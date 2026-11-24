@@ -53,7 +53,8 @@
 
     /** The most the panel holds. The ones put in by hand come first; the rest fill what is left. */
     function count() {
-        return 12;
+        const chosen = Number(settings().quickLaunchCount);
+        return [2, 4, 6, 8, 9, 12].includes(chosen) ? chosen : 8;
     }
 
     /**

@@ -12030,6 +12030,7 @@
     "quickLaunchButtonLabel": "Show the Quick launch button in the corner",
     "quickLaunchGestureLabel": "Open it by drawing circles with the mouse",
     "quickLaunchTurnsLabel": "Circles needed",
+    "quickLaunchCountLabel": "Bookmarks in the panel, at most",
     "quickLaunchSourceLabel": "Beyond the ones you add, show",
     "quickLaunchSourceMix": "Pinned, then most opened",
     "quickLaunchSourcePinned": "Pinned only",

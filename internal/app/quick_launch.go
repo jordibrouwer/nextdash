@@ -14,8 +14,11 @@ const (
 	quickLaunchSourceTop    = "top"    // most opened only
 
 	maxQuickLaunchHidden = 100
-	// The most the panel holds: the ones put in by hand come first, the rest fill what is left.
+	// The most the panel can hold, and the highest count that can be chosen. The ones
+	// put in by hand come first, the rest fill what is left.
 	maxQuickLaunch = 12
+	// How many bookmarks the panel holds unless another count is chosen.
+	defaultQuickLaunchCount = 8
 
 	defaultQuickLaunchTurns = 1.5
 	// Seconds the pointer may rest outside the panel before it closes itself.
@@ -31,6 +34,11 @@ func normalizeQuickLaunch(s *Settings) {
 	case quickLaunchSourceMix, quickLaunchSourcePinned, quickLaunchSourceTop:
 	default:
 		s.QuickLaunchSource = quickLaunchSourceMix
+	}
+	switch s.QuickLaunchCount {
+	case 2, 4, 6, 8, 9, maxQuickLaunch:
+	default:
+		s.QuickLaunchCount = defaultQuickLaunchCount
 	}
 	switch s.QuickLaunchAutoClose {
 	case 0, 3, 5, 10:

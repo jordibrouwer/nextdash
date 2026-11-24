@@ -27,7 +27,7 @@ async function loadDashboard(page, width = 1400) {
         await d.loadAllBookmarks?.();
         Object.assign(d.settings, {
             quickLaunchAdded: [], quickLaunchHidden: [], quickLaunchSource: 'mix',
-            quickLaunchButton: true, quickLaunchGesture: true, quickLaunchTurns: 1.5, quickLaunchAutoClose: 5,
+            quickLaunchButton: true, quickLaunchGesture: true, quickLaunchTurns: 1.5, quickLaunchAutoClose: 5, quickLaunchCount: 12,
         });
         await d.saveSettings();
         d.bookmarks.forEach((b) => { b.pinned = false; b.openCount = 0; });
@@ -257,6 +257,18 @@ test.describe('Quick launch', () => {
         });
         expect(list).toHaveLength(12);
         expect(list[0]).toEqual({ group: 'added', name: 'QL extra 19' });
+    });
+
+    test('the chosen count caps the panel', async ({ page }) => {
+        await loadDashboard(page);
+        await addManyBookmarks(page);
+        const sizes = await page.evaluate(() => {
+            const d = window.dashboardInstance;
+            window.__many.forEach((b, i) => { b.openCount = 100 - i; });
+            const size = (n) => { d.settings.quickLaunchCount = n; return window.QuickLaunch.list().length; };
+            return [size(2), size(4), size(6), size(9), size(undefined)];
+        });
+        expect(sizes).toEqual([2, 4, 6, 9, 8]);
     });
 
     test('adding to a full panel says which automatic tile made room', async ({ page }) => {

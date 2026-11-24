@@ -57,6 +57,16 @@ func TestNormalizeQuickLaunchKeepsChoicesInsideWhatThePanelDraws(t *testing.T) {
 	}
 }
 
+func TestNormalizeQuickLaunchCount(t *testing.T) {
+	for in, want := range map[int]int{0: 8, 2: 2, 4: 4, 6: 6, 8: 8, 9: 9, 12: 12, 5: 8, 40: 8} {
+		s := Settings{QuickLaunchCount: in}
+		normalizeQuickLaunch(&s)
+		if s.QuickLaunchCount != want {
+			t.Errorf("count %d: got %d, want %d", in, s.QuickLaunchCount, want)
+		}
+	}
+}
+
 func TestCleanQuickLaunchURLsTrimsDedupesAndCaps(t *testing.T) {
 	got := cleanQuickLaunchURLs([]string{" https://a.test ", "", "https://a.test", "https://b.test", strings.Repeat("x", 3000)}, 24)
 	if !reflect.DeepEqual(got, []string{"https://a.test", "https://b.test"}) {
