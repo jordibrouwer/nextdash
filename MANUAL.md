@@ -1383,7 +1383,7 @@ The panel holds eight bookmarks (2, 4, 6, 8, 9 or 12, set in **Config → Appear
 
 **Putting a bookmark in or taking it out** works three ways: the **+** tile opens a picker with a search field; **`Shift + Q`** with the cursor on a bookmark adds it, or takes it out again; and the right-click menu says **Add to Quick launch** or **Remove from Quick launch**. A bookmark you remove from a filled position stays out until you add it again. A bookmark added from another page stays in the panel.
 
-The panel has a search field (*Find a bookmark*). The first time the corner button is on screen, a note points at it. **Customize** opens its settings, **Got it** puts the note away. Where the button is switched off or not drawn, the note never shows; the key and the circles are in the dashboard tour.
+The panel has a search field (*Find a bookmark*). The first time the corner button is on screen, a note at the bottom of the window shows the circle gesture; **More** says the rest. **Customize** opens its settings, **Got it** puts the note away. Where the button is switched off or not drawn, the note never shows; the key and the circles are in the dashboard tour.
 
 <details>
 <summary>📷 Screenshot — Quick launch</summary>

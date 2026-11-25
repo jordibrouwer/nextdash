@@ -12650,7 +12650,6 @@
     "modeStripBody": "Cette ligne indique ce que font vos touches maintenant : taper pour chercher ou, avec le curseur sur un favori, les lettres de cette ligne. Shift+S la désactive et l’active dans toutes les vues.",
     "modeStripOff": "Le désactiver",
     "quickLaunchTitle": "Quick launch",
-    "quickLaunchBody": "Vos favoris dans un panneau au milieu de l’écran : ceux que vous avez ajoutés, ceux que vous avez épinglés et ceux que vous ouvrez le plus. Cliquez ici, appuyez sur Shift+Q ou tracez des cercles à la souris. Réglez le fonctionnement, ou masquez ce bouton, dans Config → Apparence → En-tête.",
     "quickLaunchCustomize": "Personnaliser"
   },
   "bell": {

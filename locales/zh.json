@@ -12650,7 +12650,6 @@
     "modeStripBody": "这一行会告诉你按键现在的作用：输入即可搜索；光标在书签上时，则是该行的字母键。Shift+S 在每个视图中将其关闭或开启。",
     "modeStripOff": "关闭它",
     "quickLaunchTitle": "Quick launch",
-    "quickLaunchBody": "你的书签集中在屏幕中央的一个面板里：你添加的、你置顶的和你打开最多的。点这里、按 Shift+Q 或用鼠标画圈即可打开。可在 配置 → 外观 → 标题栏 中调整它的运作方式，或隐藏这个按钮。",
     "quickLaunchCustomize": "自定义"
   },
   "bell": {

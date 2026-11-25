@@ -12650,7 +12650,6 @@
     "modeStripBody": "Esta línea dice qué hacen ahora tus teclas: escribe para buscar o, con el cursor en un marcador, las letras de esa fila. Shift+S la apaga y la enciende en todas las vistas.",
     "modeStripOff": "Apagarla",
     "quickLaunchTitle": "Quick launch",
-    "quickLaunchBody": "Tus marcadores en un panel en el centro de la pantalla: los que añadiste, los que fijaste y los que más abres. Haz clic aquí, pulsa Shift+Q o dibuja círculos con el ratón. Cambia cómo funciona, o oculta este botón, en Config → Apariencia → Encabezado.",
     "quickLaunchCustomize": "Personalizar"
   },
   "bell": {

@@ -12650,7 +12650,6 @@
     "modeStripBody": "Deze regel zegt wat je toetsen nu doen: typ om te zoeken, of, met de cursor op een bookmark, de letters voor die rij. Shift+S zet hem uit en aan, in elke weergave.",
     "modeStripOff": "Zet hem uit",
     "quickLaunchTitle": "Quick launch",
-    "quickLaunchBody": "Je bookmarks in een paneel midden op het scherm: de bookmarks die je hebt toegevoegd, de bookmarks die je hebt vastgezet en de bookmarks die je het vaakst opent. Klik hier, druk op Shift+Q of teken cirkels met de muis. Pas aan hoe het werkt, of verberg deze knop, in Config → Uiterlijk → Header.",
     "quickLaunchCustomize": "Aanpassen"
   },
   "bell": {

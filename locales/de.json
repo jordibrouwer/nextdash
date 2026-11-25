@@ -12650,7 +12650,6 @@
     "modeStripBody": "Diese Zeile sagt, was deine Tasten gerade tun: tippen zum Suchen oder, mit dem Cursor auf einem Lesezeichen, die Buchstaben für diese Zeile. Shift+S schaltet sie in jeder Ansicht aus und an.",
     "modeStripOff": "Ausschalten",
     "quickLaunchTitle": "Quick launch",
-    "quickLaunchBody": "Deine Lesezeichen in einem Panel in der Bildschirmmitte: die, die du hinzugefügt hast, die angehefteten und die, die du am häufigsten öffnest. Klicke hier, drücke Shift+Q oder zeichne Kreise mit der Maus. Wie es funktioniert, ändern oder diese Schaltfläche ausblenden kannst du in Config → Erscheinungsbild → Kopfzeile.",
     "quickLaunchCustomize": "Anpassen"
   },
   "bell": {
