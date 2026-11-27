@@ -102,6 +102,8 @@ var demoDeniedWrites = []string{
 	"/api/status-page", "/api/status-page/token",
 	// Remote Docker hosts mean connecting to an address somebody typed.
 	"/api/docker/hosts", "/api/docker/hosts/test", "/api/docker/hosts/{id}",
+	// The demo's daemon is never left halfway through an update.
+	"/api/docker/interrupted/{action}",
 }
 
 // demoAllowedWrites work in the demo as they do anywhere: they change the

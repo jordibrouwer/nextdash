@@ -221,6 +221,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **fix — Short secret names are hidden too.** In a compose file, values under names such as `DB_PW`, `WIFI_PSK` or `ADMIN_PIN` were shown in full in the Containers view, also without the write token. They are masked like any password now; names that only contain those letters, such as `SPINDOWN`, stay visible.
 
+### Containers
+
+- **fix — An update cut off halfway is noticed.** When nextDash stopped in the middle of a container update (a reboot, or Watchtower updating nextDash), the service stayed down or its old copy stayed behind under a `-nextdash-old-` name. At the next start the bell now says so, with a choice to put the old container back or finish the update, and the timeline gets a line. Nothing is changed until you pick one.
+
 ### Reminders
 
 - **fix — A moved bookmark does not remind twice.** Moving a bookmark to another page from its edit form or the tag filter, after its reminder had gone out, could send the reminder a second time. The move now keeps the reminder as the server has it.

@@ -334,6 +334,10 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/docker/binds/measure", handlers.DockerBindMeasureHandler).Methods("POST")
 	r.HandleFunc("/api/docker/volumes/{name}", handlers.DockerVolumeRemoveHandler).Methods("DELETE")
 	r.HandleFunc("/api/docker/containers/{id}/{action}", handlers.DockerActionHandler).Methods("POST")
+	// Updates nextDash was stopped in the middle of: listed for the bell, and
+	// put back or finished only when the person picks one (docker_interrupted.go).
+	r.HandleFunc("/api/docker/interrupted", handlers.DockerInterruptedHandler).Methods("GET")
+	r.HandleFunc("/api/docker/interrupted/{action}", handlers.DockerInterruptedActionHandler).Methods("POST")
 	r.HandleFunc("/api/docker/compose/{project}/files", handlers.DockerComposeFilesHandler).Methods("GET")
 	r.HandleFunc("/api/docker/compose/{project}/files/value", handlers.DockerComposeValueHandler).Methods("GET")
 	r.HandleFunc("/api/docker/compose/{project}/files/raw", handlers.DockerComposeRawHandler).Methods("GET")
@@ -577,6 +581,8 @@ func Run(files assetFS) {
 	// The last hour of CPU and memory per container, for the drawer's charts.
 	handlers.StartDockerStatsSampler(schedulerStop)
 	handlers.StartDockerAutoUpdater(schedulerStop)
+	// An update an earlier stop cut off halfway: found once the daemon answers.
+	handlers.StartInterruptedUpdateScan(schedulerStop)
 	handlers.StartDockerNotifier(schedulerStop)
 	handlers.StartUnraidWatcher(schedulerStop)
 	// The history of the Glances host, a day of it, while the feature is on.

@@ -877,6 +877,8 @@ func newDockerTestRouter(h *Handlers) http.Handler {
 	r.HandleFunc("/api/docker/binds/measure", h.DockerBindMeasureHandler).Methods("POST")
 	r.HandleFunc("/api/docker/volumes/{name}", h.DockerVolumeRemoveHandler).Methods("DELETE")
 	r.HandleFunc("/api/docker/containers/{id}/{action}", h.DockerActionHandler).Methods("POST")
+	r.HandleFunc("/api/docker/interrupted", h.DockerInterruptedHandler).Methods("GET")
+	r.HandleFunc("/api/docker/interrupted/{action}", h.DockerInterruptedActionHandler).Methods("POST")
 	r.HandleFunc("/api/docker/compose/{project}/files", h.DockerComposeFilesHandler).Methods("GET")
 	r.HandleFunc("/api/docker/compose/{project}/files/value", h.DockerComposeValueHandler).Methods("GET")
 	r.HandleFunc("/api/docker/compose/{project}/files/raw", h.DockerComposeRawHandler).Methods("GET")

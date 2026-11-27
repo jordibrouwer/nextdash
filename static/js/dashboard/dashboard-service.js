@@ -1235,6 +1235,7 @@
                 update: this.t('evUpdate', 'Updated'),
                 rollback: this.t('evRollback', 'Rolled back'),
                 'restart-loop': this.t('evLoop', 'Restart loop'),
+                'update-interrupted': this.t('evInterrupted', 'Update cut off'),
             };
             return `${words[item.kind] || item.kind}${detail}`;
         }
