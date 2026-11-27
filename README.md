@@ -28,15 +28,15 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 <summary><b>See every theme</b> — the dark and light halves of every family, each on the same dashboard</summary>
 
 <p align="center">
-  <img src="screenshots/nextdash-themes-dark.jpg" alt="All 220 dark themes, each shown on the same dashboard" width="100%" />
+  <img src="screenshots/nextdash-themes-dark.jpg" alt="Dark themes, each shown on the same dashboard" width="100%" />
   <br />
-  <sub><b>All 220 dark themes</b></sub>
+  <sub><b>Dark themes, each on the same dashboard</b></sub>
 </p>
 
 <p align="center">
-  <img src="screenshots/nextdash-themes-light.jpg" alt="All 220 light themes, each shown on the same dashboard" width="100%" />
+  <img src="screenshots/nextdash-themes-light.jpg" alt="Light themes, each shown on the same dashboard" width="100%" />
   <br />
-  <sub><b>All 220 light themes</b></sub>
+  <sub><b>Light themes, each on the same dashboard</b></sub>
 </p>
 
 </details>
@@ -293,7 +293,7 @@ nextDash has **no user accounts**. Anyone who can reach the address can read and
 
 - A private network such as [Tailscale](https://tailscale.com/).
 - A reverse proxy with authentication (Traefik, Caddy or nginx).
-- Local only: bind to `127.0.0.1` and use an SSH tunnel.
+- Local only: reach it over `127.0.0.1` and use an SSH tunnel. The server itself listens on all addresses, so with Docker publish the port as `127.0.0.1:8080:8080`.
 
 Also:
 

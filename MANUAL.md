@@ -4645,7 +4645,7 @@ Type is in the **Type** panel on the **Theme** tab; everything behind the bookma
 **Open the theme editor…** on the Theme tab opens the editor as a page of its own; the back link above it returns to Theme. A link to `/#config/appearance/custom-themes` opens it directly.
 
 - **Your themes** — **Add custom theme**, edit, reorder (↑ ↓), delete, **⤓** export to a JSON file, and **Import theme…**. A theme you make appears in the theme list beside the packaged ones.
-- A custom theme can set everything a packaged theme can: its colours, and under **Shape & character** its character, corner roundness, surface opacity, blur, glow, the **Gloss** slider (how much light a surface catches), the grain's direction and strength, the category titles, the backdrop — **Automatic** or any of the 75 backdrops, shown as tiles in the theme's own colours — and the depth and effects it asks to be drawn at. It has a light and a dark half, like the built-in themes.
+- A custom theme can set everything a packaged theme can: its colours, and under **Shape & character** its character, corner roundness, surface opacity, blur, glow, the **Gloss** slider (how much light a surface catches), the grain's direction and strength, the category titles, the backdrop — **Automatic** or any of the 285 backdrops, shown as tiles in the theme's own colours — and the depth and effects it asks to be drawn at. It has a light and a dark half, like the built-in themes.
 - **This theme's look** (in the theme studio's editor) — a theme of your own can bring a look along: backdrop and its sliders, card glass, depth, headers, type and spacing. **Take the look on screen** stores what you see, **Clear** removes it, and both halves of a pair share it. Picking the theme — a card, the Theme picker or `:theme` — applies the look; switching halves with Quick mode or the system's dark mode does not, and neither does Random theme. A theme file carries its look.
 - In the **Theme** picker your themes come first, in a group of their own, and the closed picker says **· yours**; a recoloured packaged theme says **· recoloured**.
 - A contrast check warns when text is too faint against its background.
@@ -4817,7 +4817,7 @@ The new look is drawn per material, and the themes were redrawn with it. Keeping
 
 **Getting your old look back** — there are three ways, from the biggest to the smallest:
 
-1. **Go back to your old theme.** The dialog's **Go back to ‹theme›** puts the theme you had back on the page, on the half it had. Closed the dialog already? Open the theme studio (`Shift + A`, or Config → Appearance → Theme → **Open theme studio**), find your old theme under **Themes** — every theme is still there, 190+ families — and press **Apply**. `:theme <name>` does the same from the command palette.
+1. **Go back to your old theme.** The dialog's **Go back to ‹theme›** puts the theme you had back on the page, on the half it had. Closed the dialog already? Open the theme studio (`Shift + A`, or Config → Appearance → Theme → **Open theme studio**), find your old theme under **Themes** — every theme is still there, 223 families — and press **Apply**. `:theme <name>` does the same from the command palette.
 2. **Keep the theme, flatten the surface.** Config → Appearance → **Surfaces** → **Material style** → **Classic** draws the theme on the flat surface it had before. It sets the theme you are on, so each theme keeps its own answer; with **Use these for every theme** on, it holds for the whole install.
 3. **Both.** Pick your old theme and set its Material style to Classic, and the dashboard looks as it did before.
 
@@ -5503,9 +5503,11 @@ Channel names: `mutate`, `status`, `security`, `health`, `sources`, `feeds`, `ar
 
 ### 22.1 The extension
 
-The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page or to the inbox (Chrome and Chromium).
+The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page or to the inbox. It runs in Chrome and other Chromium browsers, and in Firefox 140 or later.
 
-**Install:** open `chrome://extensions/`, switch on **Developer mode**, click **Load unpacked** and choose the `extension/` folder.
+**Install in Chrome or Chromium:** open `chrome://extensions/`, switch on **Developer mode**, click **Load unpacked** and choose the `extension/` folder.
+
+**Install in Firefox:** run `npm run build:extension` in a source checkout, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `dist/extension/firefox/manifest.json`. Firefox does not keep an unsigned add-on: after a restart you load it again. More in [`extension/README.md`](extension/README.md).
 
 **Set up:** extension icon → **Settings** → your nextDash address, the write token if the server has one, and a default page.
 
@@ -6309,7 +6311,7 @@ Docker: the mounted volume (for example `./data`, mounted at `/app/data`). Binar
 |---|---|---|
 | Environment variables | Settings the server reads from `NEXTDASH_…` variables before it starts, such as the data directory, the write token and Docker access; the full list is in the README. | [§24.1](#241-production-docker) |
 | Expected response | What a monitored page must say or return to count as healthy: a phrase, or status codes. | [§12.2](#122-expected-response) |
-| Extension | The nextDash Bookmark Saver for Chrome and Chromium, which saves the current tab to a page or the inbox. | [§22.1](#221-the-extension) |
+| Extension | The nextDash Bookmark Saver for Chrome, Chromium and Firefox, which saves the current tab to a page or the inbox. | [§22.1](#221-the-extension) |
 
 <a id="glossary-f"></a>
 
@@ -6442,7 +6444,7 @@ Docker: the mounted volume (for example `./data`, mounted at `/app/data`). Binar
 | Tag cloud and tag view | Every tag from every page in three sizes with counts; pick one to open its tag view — all its bookmarks from every page in a table, with related tags, bulk actions and rename, merge or remove for the tag. Shift to stack, type to find. | [§10.2](#102-filtering-by-tag) |
 | Tag collection | A group nextDash makes of every tag that enough bookmarks use. | [§9.7](#97-custom-and-tag-collections) |
 | Tag suggestions | Proposals for one tag for a whole group of bookmarks, from your own rules and other sources. | [§10.4](#104-tag-suggestions) |
-| Theme | A colour scheme; 190+ families each come in a light and a dark half, picked on the Theme tab or in the theme studio. | [§17.1](#171-themes) |
+| Theme | A colour scheme; 223 families each come in a light and a dark half, picked on the Theme tab or in the theme studio. | [§17.1](#171-themes) |
 | Theme browser | The panel beside the dashboard, opened with `Shift + A`, for themes, backdrops, surfaces, headers, type and looks. | [§17.1](#the-theme-browser) |
 | Theme editor | The page for recolouring a packaged theme or building a theme of your own, opened from the Theme tab; not the theme studio. | [§17.5](#175-custom-themes) |
 | Timeline | A container's history in its side panel: crashes with exit code, out-of-memory kills, health changes, updates and rollbacks. | [§15.3](#153-the-side-panel) |

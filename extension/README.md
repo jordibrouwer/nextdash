@@ -22,7 +22,7 @@ A browser extension that allows you to save bookmarks directly to your nextDash 
 
 ### Firefox
 
-Install **nextDash Bookmark Saver** from [addons.mozilla.org](https://addons.mozilla.org/). Firefox only keeps add-ons that Mozilla has signed, so the `extension` folder cannot be installed there permanently.
+Build the Firefox version and load it as a temporary add-on: see [Trying the Firefox build](#trying-the-firefox-build). Firefox only keeps add-ons that Mozilla has signed, so a build of your own is gone after Firefox restarts.
 
 When you click **Save Settings** for the first time, Firefox asks to let the extension reach your nextDash server. Allow it: without that access the popup cannot list your pages, and the shortcuts and context menu show **?** on the toolbar button. If you said no, click **Save Settings** again. You can also turn the access on in the extensions menu (puzzle icon) or under `about:addons` → nextDash Bookmark Saver → Permissions.
 

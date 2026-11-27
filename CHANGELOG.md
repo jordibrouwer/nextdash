@@ -180,6 +180,12 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it.
 - **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
 
+### Documentation
+
+- **fix — Theme and backdrop counts.** The manual now says 223 theme families and 285 backdrops where it had older numbers, and the README no longer calls its two theme overviews complete.
+- **fix — Firefox in the manual.** The extension section says how to build it and load it in Firefox.
+- **fix — Local-only setup.** The README says how to publish the port on `127.0.0.1` only.
+
 ### Quick launch
 
 - **new — A note that shows the gesture.** The one-time Quick launch note now stands at the bottom of the window while a pointer draws the circles on the page and the panel unfolds out of the corner. **More** adds what is in the panel, how to change and close it, and where its settings are. It stays up while you try the circles, and after Quick launch closes again.
