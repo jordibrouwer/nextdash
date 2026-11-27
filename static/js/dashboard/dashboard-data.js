@@ -894,6 +894,7 @@ class DashboardData {
             }
             const bookmarks = await bookmarksRes.json();
             const categories = await categoriesRes.json();
+            window.nextDashPageRevs?.take(pid, bookmarksRes, categoriesRes);
             // Half a page is not worth caching: getCachedPageData would refuse
             // it anyway, and leaving no entry lets the next hover try again.
             const blocks = await blocksRes.json().catch(() => null);
@@ -1328,6 +1329,8 @@ class DashboardData {
 
                 bookmarks = await bookmarksRes.json();
                 categories = await categoriesRes.json();
+                // What the lists were read at, for the saves made from them.
+                window.nextDashPageRevs?.take(targetPageId, bookmarksRes, categoriesRes);
                 // A failure here is not a failure of the page: widgets are an
                 // addition, and a dashboard that will not load because a block
                 // list could not be read is a worse trade than one without its

@@ -2736,12 +2736,25 @@ class DashboardRenderCore {
                 const res = await dashFetch(`/api/categories?page=${pageId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    pageRev: true
                 });
+                if (res.status === 409) {
+                    const refusal = await res.clone().json().catch(() => null);
+                    if (refusal?.error === 'stale_page') {
+                        // Its own sentence: the page has been loaded again,
+                        // and "Please try again" is added below.
+                        const stale = new Error(d.persistence?.pageChangedElsewhereMessage?.() || 'This page was changed somewhere else.');
+                        stale.pageStale = true;
+                        throw stale;
+                    }
+                }
                 if (!res.ok) throw new Error('Save failed');
                 d.data?.updatePageDataCache?.(pageId, { categories: payload });
             } catch (err) {
-                d.showErrorNotification(`${err.message || 'Failed to save category order.'} Please try again.`);
+                d.showErrorNotification(err.pageStale
+                    ? err.message
+                    : `${err.message || 'Failed to save category order.'} Please try again.`);
                 throw err;
             }
         })();

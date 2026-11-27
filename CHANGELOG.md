@@ -170,6 +170,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **new — `o` and `b` on a bookmark.** With the cursor on a bookmark, `o` opens its related links and `b` puts a label row above it (where its category is in manual order), as the right-click menu does. Related links first had `k`, which is the key that moves the cursor up; `j` and `k` move again on every row.
 
+### Saving a page
+
+- **fix — A tab that is behind no longer writes its old page over a newer one.** A bookmark added from a phone, the browser extension or a script while a dashboard tab stayed open could vanish: the tab's next save (a drag, a fetched preview, the last change as the tab closed) sent the list it had, and the new bookmark was gone, not in the trash either. The same went for a category made on another device. Each page now has a revision; the dashboard sends the one its list was read at, and a save made from an older page is refused. The tab says *This page was changed somewhere else and has been loaded again. Make your change once more.*, puts its own change back and shows the page as it now is. Scripts and the extension send no revision and are not checked (`page_rev.go`, `write-api.js`, `dashboard-persistence.js`).
+
 ### Bookmark errors
 
 - **fix — Ignore this error only where it works.** The right-click menu no longer offers to ignore or report again an error on a row from another page, such as in a collection, where the choice did nothing.

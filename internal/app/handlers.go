@@ -1527,6 +1527,7 @@ func (h *Handlers) GetBookmarks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		bookmarks = h.store.GetBookmarksByPage(pageID)
+		w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
 	} else {
 		// Silently returning an empty array here used to mask a typo'd or
 		// missing query param as "this page has zero bookmarks" — now it is
@@ -1664,14 +1665,23 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 	// last check, the fetched preview. Without this, opening a bookmark and
 	// then editing any bookmark on the page set the count back to zero. The
 	// carry runs under the store lock, so a write landing mid-request is kept.
-	beforeBookmarks, err := h.store.SaveBookmarksByPageCarrying(pageID, bookmarks, carryServerOwnedBookmarkFields)
+	//
+	// And it may have been built from a page that has changed since: then it
+	// is refused, rather than writing an older list over a newer one
+	// (page_rev.go).
+	beforeBookmarks, rev, err := h.store.SaveBookmarksByPageCarryingAt(pageID, bookmarks, carryServerOwnedBookmarkFields, strings.TrimSpace(r.Header.Get(pageRevHeader)))
+	if errors.Is(err, ErrPageStale) {
+		logBookmarkSaveFailed(pageID, "stale_page", r)
+		respondPageStale(w)
+		return
+	}
 	if !respondStorePersistError(w, err) {
 		return
 	}
 	logBookmarkSaveDiff(pageID, beforeBookmarks, bookmarks, r)
 	h.refuseRemovedTags(w, r, beforeBookmarks, bookmarks)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+	json.NewEncoder(w).Encode(map[string]string{"status": "success", "rev": rev})
 }
 
 func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
@@ -2325,6 +2335,7 @@ func (h *Handlers) GetCategories(w http.ResponseWriter, r *http.Request) {
 	}
 
 	categories := h.store.GetCategoriesByPage(pageID)
+	w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
 	writeJSONWithETag(w, r, categories)
 }
 
@@ -2389,7 +2400,14 @@ func (h *Handlers) SaveCategories(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(pageID, categories)) {
+	// Refused when the page has changed since this list was read: the save
+	// would take a category made somewhere else off the page (page_rev.go).
+	rev, err := h.store.SaveCategoriesByPageAt(pageID, categories, strings.TrimSpace(r.Header.Get(pageRevHeader)))
+	if errors.Is(err, ErrPageStale) {
+		respondPageStale(w)
+		return
+	}
+	if !respondCategoriesSaveError(w, err) {
 		return
 	}
 	// The report reads categories to find bookmarks orphaned by a deleted one,
@@ -2398,7 +2416,7 @@ func (h *Handlers) SaveCategories(w http.ResponseWriter, r *http.Request) {
 	h.invalidateHealthReportCache()
 	logCategoriesSave(pageID, len(categories), r)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+	json.NewEncoder(w).Encode(map[string]string{"status": "success", "rev": rev})
 }
 
 func (h *Handlers) GetPages(w http.ResponseWriter, r *http.Request) {

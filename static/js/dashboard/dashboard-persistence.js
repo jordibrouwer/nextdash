@@ -4,6 +4,52 @@
 class DashboardPersistence {
     constructor(dashboard) {
         this.dash = dashboard;
+        /*
+         * A save the server refused because the page changed somewhere else
+         * (write-api.js, nextDashPageRevs). The save's own handler has put
+         * this tab's change back and said so; what is left is to show the
+         * page as it now is.
+         */
+        window.addEventListener('nextdash:page-stale', (event) => {
+            const pageId = Number(event?.detail?.pageId);
+            if (!Number.isFinite(pageId)) return;
+            this.dash.data?.invalidatePageDataCache?.(pageId);
+            this.reloadStalePage(pageId);
+        });
+    }
+
+    /*
+     * One reload for however many saves were refused, and only once they have
+     * all been answered. A drag sends two saves, the second waiting on the
+     * first; both are refused. Loading a page first waits for a save still on
+     * its way, and a refused one rejects: the reload started from the first
+     * refusal waited on the second save, was thrown out with it, and the page
+     * stayed as it was while the message said it had been loaded again.
+     */
+    reloadStalePage(pageId) {
+        clearTimeout(this._staleReloadTimer);
+        this._staleReloadTimer = setTimeout(async () => {
+            const d = this.dash;
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+                await Promise.resolve(d._bookmarkOrderSaveInFlight).catch(() => {});
+                await Promise.resolve(d._categoryOrderSaveInFlight).catch(() => {});
+                if (pageId !== Number(d.currentPageId)) return;
+                const loaded = await Promise.resolve(
+                    d.data?.loadPageBookmarks?.(pageId, { forceFetch: true, quiet: true, skipInlineEditConfirm: true })
+                ).catch(() => false);
+                if (loaded) return;
+                await new Promise((resolve) => setTimeout(resolve, 400));
+            }
+        }, 150);
+    }
+
+    /** The message for a save refused because the page changed elsewhere. */
+    pageChangedElsewhereMessage() {
+        return this.dash.formatDashboardLabel(
+            'pageChangedElsewhere',
+            {},
+            'This page was changed somewhere else and has been loaded again. Make your change once more.'
+        );
     }
 
     async flushPendingDashboardSaves() {
@@ -71,6 +117,13 @@ class DashboardPersistence {
             }
         }
         const pageId = Number(d.currentPageId);
+        // The revision these lists were read at: a tab that is closing cannot
+        // be told its save was refused, but it must not write an older page
+        // over a newer one either. Only the first of the two saves carries
+        // it: that save moves the page, and the second would be refused for
+        // this tab's own change.
+        const knownRev = window.nextDashPageRevs?.get(pageId) || '';
+        let pageHeaders = knownRev ? { ...headers, [window.nextDashPageRevs.header]: knownRev } : headers;
 
         if ((hadReorder || hadPreview) && Array.isArray(d.bookmarks) && Number.isFinite(pageId)) {
             try {
@@ -81,10 +134,11 @@ class DashboardPersistence {
                 const rows = d.bookmarks.map(({ openLog, openCount, lastOpened, lastChecked, lastError, brokenSince, ...rest }) => rest);
                 void fetch(`/api/bookmarks?page=${pageId}`, {
                     method: 'POST',
-                    headers,
+                    headers: pageHeaders,
                     body: JSON.stringify(rows),
                     keepalive: true
                 }).catch(() => {});
+                pageHeaders = headers;
             } catch (_error) {
                 // Best-effort on tab close; ignore network errors.
             }
@@ -95,7 +149,7 @@ class DashboardPersistence {
                 const categoryPayload = d.categories.map((c) => ({ ...DashboardData.storedCategory(c), originalId: c.id }));
                 fetch(`/api/categories?page=${pageId}`, {
                     method: 'POST',
-                    headers,
+                    headers: pageHeaders,
                     body: JSON.stringify(categoryPayload),
                     keepalive: true
                 }).catch(() => {});
@@ -115,8 +169,16 @@ class DashboardPersistence {
             const response = await dashFetch(`/api/bookmarks?page=${d.currentPageId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(d.bookmarks)
+                body: JSON.stringify(d.bookmarks),
+                pageRev: true
             });
+            if (response.status === 409) {
+                // Nobody asked for this save, so nobody is told it was
+                // refused: the page changed elsewhere and is loaded again,
+                // and the previews are fetched for it as for any page.
+                const refusal = await response.clone().json().catch(() => null);
+                if (refusal?.error === 'stale_page') return;
+            }
             if (!response.ok) {
                 throw new Error('Failed to save bookmark preview metadata');
             }
@@ -164,7 +226,8 @@ class DashboardPersistence {
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    pageRev: true
                 });
 
                 if (!response.ok) {
@@ -181,6 +244,8 @@ class DashboardPersistence {
                                 { shortcut: String(errorBody.shortcut || '') },
                                 `Shortcut "${errorBody.shortcut}" already exists on another bookmark.`
                             );
+                        } else if (response.status === 409 && errorBody?.error === 'stale_page') {
+                            message = this.pageChangedElsewhereMessage();
                         } else if (errorBody?.message) {
                             message = String(errorBody.message);
                         }

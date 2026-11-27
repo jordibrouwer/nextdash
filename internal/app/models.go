@@ -1695,6 +1695,11 @@ type Store interface {
 	BookmarkURLExists(url string) bool
 	SaveBookmarksByPage(pageID int, bookmarks []Bookmark) error
 	SaveBookmarksByPageCarrying(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark)) ([]Bookmark, error)
+	// SaveBookmarksByPageCarryingAt and SaveCategoriesByPageAt refuse a save made
+	// from a page that has changed since; see page_rev.go.
+	SaveBookmarksByPageCarryingAt(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark), expectRev string) ([]Bookmark, string, error)
+	SaveCategoriesByPageAt(pageID int, categories []Category, expectRev string) (string, error)
+	PageRev(pageID int) string
 	SaveBookmarkPageUpdates(updates map[int][]Bookmark) error
 	TrackBookmarkOpen(pageID int, index int) error
 	TrackBookmarkOpenURL(pageID int, index int, url string) error
