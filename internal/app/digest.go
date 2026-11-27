@@ -174,7 +174,7 @@ func (h *Handlers) digestTick(ctx context.Context, now time.Time) {
 }
 
 func (h *Handlers) StartDigestScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("weekly digest", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() { <-stop; cancel() }()
@@ -189,7 +189,7 @@ func (h *Handlers) StartDigestScheduler(stop <-chan struct{}) {
 				h.digestTick(ctx, quietClock())
 			}
 		}
-	}()
+	})
 }
 
 // digestCertLines formats the report's certificates as "host (N days)",

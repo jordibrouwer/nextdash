@@ -247,7 +247,7 @@ func (d *dockerAPI) statsTotals(ctx context.Context, id string) (dockerStatsTota
 // switching it needs no restart. A sweep that runs long delays the next tick
 // rather than overlapping it: the ticker drops what it cannot deliver.
 func (h *Handlers) StartDockerStatsSampler(stop <-chan struct{}) {
-	go func() {
+	goBackground("container stats", func() {
 		ticker := time.NewTicker(dockerStatsInterval)
 		defer ticker.Stop()
 		for {
@@ -258,7 +258,7 @@ func (h *Handlers) StartDockerStatsSampler(stop <-chan struct{}) {
 				h.sampleDockerStatsOnce()
 			}
 		}
-	}()
+	})
 }
 
 func (h *Handlers) sampleDockerStatsOnce() {

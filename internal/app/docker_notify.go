@@ -514,7 +514,7 @@ func (h *Handlers) publishDockerChange(ev dockerEvent) {
 // StartDockerNotifier keeps one event stream open while there is a socket,
 // reconnecting with a growing pause when the daemon goes away.
 func (h *Handlers) StartDockerNotifier(stop <-chan struct{}) {
-	go func() {
+	goBackground("container events", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() {
@@ -553,5 +553,5 @@ func (h *Handlers) StartDockerNotifier(stop <-chan struct{}) {
 				backoff *= 2
 			}
 		}
-	}()
+	})
 }

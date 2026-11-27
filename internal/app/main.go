@@ -95,6 +95,9 @@ func Run(files assetFS) {
 		logInfo(logComponentStore, "cleared %s from the trash", plural(removed, "expired item", "expired items"))
 	}
 
+	// Temp files of writes an earlier stop cut off, an hour old or more.
+	cleanStaleTempFiles()
+
 	// Initialize handlers
 	handlers := NewHandlers(store, embeddedFiles)
 	// The sources that reach the network through the handler's own client, so
@@ -624,12 +627,19 @@ func Run(files assetFS) {
 	<-stop
 
 	logInfo(logComponentServer, "shutting down")
+	// One clock for the whole stop: the background tasks save while the HTTP
+	// server drains, and the wait for them ends in time for Docker's SIGKILL.
+	backgroundDeadline := time.Now().Add(shutdownBackgroundWait)
 	close(schedulerStop)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		logError(logComponentServer, "the shutdown did not finish cleanly: %v", err)
 	}
+	// The schedulers write what they hold once the stop channel closed (the
+	// Glances history, a backup under way). Returning before they are done ends
+	// the process in the middle of a write.
+	finishBackgroundWork(backgroundDeadline)
 	// After the drain: a request that finished during it may have changed a cache.
 	handlers.FlushCaches()
 	logInfo(logComponentServer, "stopped")

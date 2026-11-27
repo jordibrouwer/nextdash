@@ -810,7 +810,7 @@ func (h *Handlers) quietTick(ctx context.Context) {
 // files rather than keeping state, so a restart in the middle of the quiet
 // hours loses nothing and the first tick after them sends the summary.
 func (h *Handlers) StartQuietHoursScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("quiet hours", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() {
@@ -828,7 +828,7 @@ func (h *Handlers) StartQuietHoursScheduler(stop <-chan struct{}) {
 				h.quietTick(ctx)
 			}
 		}
-	}()
+	})
 }
 
 // QuietStatus answers GET /api/notify/quiet: whether the hours are open now,

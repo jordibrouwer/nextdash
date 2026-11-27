@@ -961,7 +961,7 @@ func (h *Handlers) updateSettings(mutate func(*Settings)) error {
 // StartDiscoveryScheduler runs discovery once at start and then every five
 // minutes. A run still going when the tick comes makes it skip.
 func (h *Handlers) StartDiscoveryScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("app discovery", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() {
@@ -992,7 +992,7 @@ func (h *Handlers) StartDiscoveryScheduler(stop <-chan struct{}) {
 				tick()
 			}
 		}
-	}()
+	})
 }
 
 // discoveryAppMatches says whether an app already has a bookmark, from what the

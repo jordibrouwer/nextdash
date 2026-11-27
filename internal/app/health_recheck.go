@@ -77,7 +77,7 @@ func (h *Handlers) healthAutoRecheckDue() bool {
 // across restarts by comparing the persisted last-run time rather than an
 // in-process timer.
 func (h *Handlers) StartHealthRecheckScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("health recheck", func() {
 		ticker := time.NewTicker(healthAutoRecheckCheckInterval)
 		defer ticker.Stop()
 
@@ -90,7 +90,7 @@ func (h *Handlers) StartHealthRecheckScheduler(stop <-chan struct{}) {
 				h.maybeRunHealthAutoRecheck()
 			}
 		}
-	}()
+	})
 }
 
 // maybeRunHealthAutoRecheck runs a background recheck when the setting is enabled

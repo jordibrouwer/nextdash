@@ -163,6 +163,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Health check follows PORT.** The container's health check asked port 8080 even when `PORT` named another one.
 - **fix — One script source fewer.** The Content-Security-Policy no longer allows scripts from cdnjs.cloudflare.com, which nothing used.
 - **fix — Caches written after the last request.** On shutdown the preview cache is written once the running requests have finished, so a late change is not lost.
+- **fix — A stop waits for the last saves.** On shutdown nextDash now waits up to seven seconds for its background tasks to finish writing (the Glances history, a backup under way), instead of quitting in the middle and losing the file. Temp files such a cut-off write left in the data folder are removed at the next start once they are an hour old.
 - **fix — Search engines are told to stay away.** Every answer carries `X-Robots-Tag: noindex, nofollow`, and `/robots.txt` disallows everything.
 - **fix — A refused token is always logged.** The server log now has a line for it even when the security activity channel is off.
 - **fix — Backups readable by the owner only.** New automatic backups are written with mode 0600, because a backup can hold tokens and passwords.

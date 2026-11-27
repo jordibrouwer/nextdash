@@ -138,7 +138,7 @@ func (h *Handlers) StartHealthMonitorScheduler(stop <-chan struct{}) {
 	if demoMode() {
 		return
 	}
-	go func() {
+	goBackground("uptime monitor", func() {
 		ticker := time.NewTicker(monitorTickInterval)
 		defer ticker.Stop()
 
@@ -151,7 +151,7 @@ func (h *Handlers) StartHealthMonitorScheduler(stop <-chan struct{}) {
 				h.runDueMonitors()
 			}
 		}
-	}()
+	})
 }
 
 // dueMonitorTargets collects monitored bookmarks whose last recorded sample is

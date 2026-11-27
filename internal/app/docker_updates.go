@@ -341,7 +341,7 @@ func (h *Handlers) DockerUpdatesCheckHandler(w http.ResponseWriter, r *http.Requ
 // whether anything is due, so changing the interval needs no restart and no
 // second timer.
 func (h *Handlers) StartDockerUpdateScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("image update checks", func() {
 		ticker := time.NewTicker(dockerUpdateSchedulerTick)
 		defer ticker.Stop()
 		for {
@@ -352,7 +352,7 @@ func (h *Handlers) StartDockerUpdateScheduler(stop <-chan struct{}) {
 				h.maybeRunDockerUpdateCheck()
 			}
 		}
-	}()
+	})
 }
 
 func (h *Handlers) maybeRunDockerUpdateCheck() {

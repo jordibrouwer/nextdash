@@ -185,7 +185,7 @@ func (h *Handlers) StartInstallPingScheduler(stop <-chan struct{}) {
 	}
 
 	ticker := time.NewTicker(installPingInterval)
-	go func() {
+	goBackground("install ping", func() {
 		defer ticker.Stop()
 		run()
 		for {
@@ -196,5 +196,5 @@ func (h *Handlers) StartInstallPingScheduler(stop <-chan struct{}) {
 				run()
 			}
 		}
-	}()
+	})
 }

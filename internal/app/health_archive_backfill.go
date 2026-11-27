@@ -182,7 +182,7 @@ func (h *Handlers) StartArchiveBackfillScheduler(stop <-chan struct{}) {
 	if demoMode() {
 		return // asks archive.org, which the demo does not
 	}
-	go func() {
+	goBackground("archive backfill", func() {
 		ticker := time.NewTicker(archiveBackfillInterval)
 		defer ticker.Stop()
 		for {
@@ -195,5 +195,5 @@ func (h *Handlers) StartArchiveBackfillScheduler(stop <-chan struct{}) {
 				cancel()
 			}
 		}
-	}()
+	})
 }

@@ -170,7 +170,7 @@ func (h *Handlers) reminderTick(ctx context.Context, now time.Time) {
 
 // StartReminderScheduler pushes the reminders of bookmarks as they come due.
 func (h *Handlers) StartReminderScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("reminders", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() { <-stop; cancel() }()
@@ -185,7 +185,7 @@ func (h *Handlers) StartReminderScheduler(stop <-chan struct{}) {
 				h.reminderTick(ctx, quietClock())
 			}
 		}
-	}()
+	})
 }
 
 // RemindersDue answers GET /api/reminders/due: the bookmarks whose reminder time

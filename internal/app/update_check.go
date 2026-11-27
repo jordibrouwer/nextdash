@@ -515,7 +515,7 @@ func (h *Handlers) StartUpdateCheckScheduler(stop <-chan struct{}) {
 	}
 
 	ticker := time.NewTicker(updateCheckCacheTTL)
-	go func() {
+	goBackground("release check", func() {
 		defer ticker.Stop()
 		// Inside the goroutine, like every other scheduler here. Called from
 		// main before ListenAndServe it blocked startup for the full 10s GitHub
@@ -530,5 +530,5 @@ func (h *Handlers) StartUpdateCheckScheduler(stop <-chan struct{}) {
 				run()
 			}
 		}
-	}()
+	})
 }

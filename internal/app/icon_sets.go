@@ -252,7 +252,7 @@ func iconSetsDue(now time.Time) bool {
 // StartIconSetsScheduler loads the mirrors and keeps them a week fresh. All
 // inside the goroutine, so blocked egress never holds up startup.
 func (h *Handlers) StartIconSetsScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("icon sets", func() {
 		loadIconSetsFromDisk()
 		if iconSetsDisabled() || iconSetsFixtureDir() != "" {
 			return
@@ -278,5 +278,5 @@ func (h *Handlers) StartIconSetsScheduler(stop <-chan struct{}) {
 				run()
 			}
 		}
-	}()
+	})
 }

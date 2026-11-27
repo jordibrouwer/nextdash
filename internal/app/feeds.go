@@ -351,7 +351,7 @@ func (h *Handlers) fetchFeed(ctx context.Context, feedURL, etag, lastModified st
 
 // StartFeedPollScheduler wakes the watches until stop is closed.
 func (h *Handlers) StartFeedPollScheduler(stop <-chan struct{}) {
-	go func() {
+	goBackground("feed polling", func() {
 		ticker := time.NewTicker(feedPollCheckInterval)
 		defer ticker.Stop()
 
@@ -364,7 +364,7 @@ func (h *Handlers) StartFeedPollScheduler(stop <-chan struct{}) {
 				h.maybePollWatches()
 			}
 		}
-	}()
+	})
 }
 
 // logFeedFailure says a feed round did not work, and says it louder on the

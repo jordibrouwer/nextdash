@@ -206,7 +206,7 @@ func unraidPushTag(n monitorNotification) string {
 // always written for the timeline; it goes out through the alert channels only
 // while the server's alert switch is on.
 func (h *Handlers) StartUnraidWatcher(stop <-chan struct{}) {
-	go func() {
+	goBackground("Unraid watcher", func() {
 		w := newUnraidWatcher()
 		lastBase := ""
 		ticker := time.NewTicker(unraidWatchEvery)
@@ -225,7 +225,7 @@ func (h *Handlers) StartUnraidWatcher(stop <-chan struct{}) {
 			}
 			h.unraidWatchTick(w, srv.Notify)
 		}
-	}()
+	})
 }
 
 // unraidWatchTick is one look. A panic in it is logged and the next tick goes

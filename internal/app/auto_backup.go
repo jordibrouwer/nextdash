@@ -381,7 +381,7 @@ func (h *Handlers) StartAutoBackupScheduler(stop <-chan struct{}) {
 	if demoMode() {
 		return
 	}
-	go func() {
+	goBackground("automatic backups", func() {
 		ticker := time.NewTicker(autoBackupCheckInterval)
 		defer ticker.Stop()
 
@@ -394,7 +394,7 @@ func (h *Handlers) StartAutoBackupScheduler(stop <-chan struct{}) {
 				h.maybeRunAutoBackup()
 			}
 		}
-	}()
+	})
 }
 
 // maybeRunAutoBackup creates a backup if the setting is enabled and one is due.

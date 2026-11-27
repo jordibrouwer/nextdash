@@ -293,7 +293,7 @@ func (h *Handlers) StartDemoResetScheduler(stop <-chan struct{}) {
 	if !demoMode() {
 		return
 	}
-	go func() {
+	goBackground("demo reset", func() {
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -311,7 +311,7 @@ func (h *Handlers) StartDemoResetScheduler(stop <-chan struct{}) {
 				}
 			}
 		}
-	}()
+	})
 }
 
 // DemoStatus answers GET /api/demo for the demo bar.
