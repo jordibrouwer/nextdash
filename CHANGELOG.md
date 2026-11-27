@@ -173,6 +173,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 ### Interface
 
 - **fix — "new" in Config only where it is new.** The label beside rail sections no longer shows on an install set up after the release that brought the section.
+- **fix — No shortcut letters on a phone.** The phone layout hides the shortcut chips beside bookmark rows.
 - **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it.
 - **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
 

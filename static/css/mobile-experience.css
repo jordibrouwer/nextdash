@@ -145,6 +145,13 @@ body[data-mobile-hide-previews="true"] .bookmark-preview-popup {
     display: none !important;
 }
 
+/* Shortcut letters beside a row: a phone has no keys to press them with. The
+   second selector is the same label in the "on hover" display mode. */
+body[data-phone-layout="true"] .bookmarks-list .bookmark-link > .bookmark-shortcut,
+body[data-phone-layout="true"] .bookmarks-list .bookmark-link > .bookmark-open[data-shortcut]::after {
+    display: none !important;
+}
+
 /* ── Config: tabs & general panels (phone only — tablets keep full config) ── */
 body[data-phone-layout="true"] .tab-button:not([data-tab="general"]):not([data-tab="help"]):not([data-tab="colors"]),
 body[data-phone-layout="true"] .config-keyboard-chip {
