@@ -901,6 +901,7 @@ type Settings struct {
 	KeepAutoFile            bool   `json:"keepAutoFile"`
 	SearchUnsorted          bool   `json:"searchUnsorted"`          // Let search reach bookmarks kept in Unsorted; they stay out of every other surface
 	PasteDestination        string `json:"pasteDestination"`        // ask, bookmark, or inbox when pasting a URL
+	CaptureToPage           bool   `json:"captureToPage"`           // /add?page= saves a bookmark on that page instead of an inbox link; off by default
 	InboxDedupeUrls         bool   `json:"inboxDedupeUrls"`         // Skip duplicate URLs in inbox
 	InboxShowInPageTabs     bool   `json:"inboxShowInPageTabs"`     // Show Inbox tab in page navigation
 	InboxDeleteAfterPromote bool   `json:"inboxDeleteAfterPromote"` // Remove inbox item after promote to bookmark

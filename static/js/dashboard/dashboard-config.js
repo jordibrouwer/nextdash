@@ -4680,6 +4680,7 @@ class DashboardConfig {
         domainExpiry: ['domain', 'expiry', 'registration', 'rdap', 'whois', 'renew'],
         domainWarnDays: ['domain', 'expiry', 'warn', 'renew'],
         pasteDestination: ['paste', 'clipboard', 'inbox'],
+        captureToPage: ['add', 'page', 'bookmarklet', 'shortcut', 'capture', 'token'],
         pasteUrlQuickAdd: ['paste', 'clipboard', 'quick add'],
         columnsPerRow: ['columns', 'grid', 'layout'],
         defaultCategorySpread: ['spread', 'width', 'columns', 'category', 'wide'],
@@ -9583,6 +9584,7 @@ class DashboardConfig {
         bulkFaviconConfirmFrom: { info: ['bulkFaviconConfirmFromInfoTitle', 'bulkFaviconConfirmFromInfoMessage'], def: 0 },
         bookmarkArchiveUrl: { info: ['bookmarkArchiveUrlInfoTitle', 'bookmarkArchiveUrlInfoMessage'], def: 'https://web.archive.org/web/*/{url}' },
         pasteDestination: { hint: 'pasteDestinationHint', def: 'ask' },
+        captureToPage: { info: ['captureToPageInfoTitle', 'captureToPageInfoMessage', 'Let /add save to a page', 'A link sent to /add with page= skips the inbox and becomes a bookmark on that page, named or numbered. With a write token set, the request has to carry that token; the capture token is not enough.'], def: false },
         monitorEmphasis: { hint: 'monitorEmphasisHint', def: 'problems' },
         theme: { def: 'tarnished-brass-dark' },
         // Appearance → Theme: the three Surfaces answers and the two Backdrop
@@ -11198,6 +11200,7 @@ class DashboardConfig {
                         opt('ask', t('config.pasteDestinationAsk', 'Ask each time')), opt('bookmark', t('config.pasteDestinationBookmark', 'New bookmark')),
                         opt('inbox', t('config.pasteDestinationInbox', 'Inbox')),
                     ] },
+                    bool('captureToPage', 'config.captureToPageLabel', 'Let /add save to a page'),
                     bool('inboxDeleteAfterPromote', 'config.inboxDeleteAfterPromoteLabel', 'Remove from the inbox once promoted'),
                 ],
             },

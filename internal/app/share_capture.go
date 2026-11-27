@@ -8,7 +8,9 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Saving a link from outside the dashboard.
@@ -275,6 +277,20 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 	}
 
 	title := titleFromShare(q.Get("title"), q.Get("text"), target)
+
+	// Why a page= was not followed. The link still goes to the inbox: a capture
+	// that is refused is a link lost.
+	var pageRefusal string
+	if page := strings.TrimSpace(q.Get("page")); page != "" {
+		pageID, reason := h.capturePage(r, page)
+		if reason == "" {
+			h.captureToPage(w, r, pageID, target, title,
+				strings.TrimSpace(q.Get("note")), captureTags(q["tags"]))
+			return
+		}
+		pageRefusal = reason
+	}
+
 	created, err := h.captureToInbox(target, title, "capture",
 		strings.TrimSpace(q.Get("note")), captureTags(q["tags"]))
 	switch {
@@ -285,12 +301,12 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 		}
 		h.writeCaptureResult(w, http.StatusOK, captureResult{
 			Heading: h.text("others.captureSavedHeading", "Saved to the inbox"),
-			Detail:  name,
+			Detail:  strings.TrimSpace(name + " " + pageRefusal),
 		})
 	case errors.Is(err, ErrInboxDuplicateURL):
 		h.writeCaptureResult(w, http.StatusOK, captureResult{
 			Heading: h.text("others.captureDuplicateHeading", "Already in the inbox"),
-			Detail:  target,
+			Detail:  strings.TrimSpace(target + " " + pageRefusal),
 		})
 	case errors.Is(err, ErrInboxAtCapacity):
 		h.writeCaptureResult(w, http.StatusConflict, captureResult{
@@ -310,4 +326,93 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 				"The link could not be saved. Try again, or open the inbox to check."),
 		})
 	}
+}
+
+// capturePage answers which page page= means, as a number or a name, or why the
+// link cannot go there.
+//
+// Saving to a page puts something on the dashboard, which the capture token was
+// never allowed to do: it takes the setting, and the write token when one is set.
+func (h *Handlers) capturePage(r *http.Request, wanted string) (int, string) {
+	if !h.store.GetSettings().CaptureToPage {
+		return 0, h.text("others.capturePageOff", "Saving to a page is switched off.")
+	}
+	if write := writeAccessToken(); write != "" && !tokensMatch(strings.TrimSpace(r.URL.Query().Get("token")), write) {
+		return 0, h.text("others.capturePageNeedsWriteToken", "Saving to a page needs the write token.")
+	}
+	pages := h.store.GetPages()
+	if id, err := strconv.Atoi(wanted); err == nil {
+		for _, page := range pages {
+			if page.ID == id {
+				return id, ""
+			}
+		}
+	}
+	for _, page := range pages {
+		if strings.EqualFold(strings.TrimSpace(page.Name), wanted) {
+			return page.ID, ""
+		}
+	}
+	return 0, h.text("others.capturePageUnknown", "There is no such page.")
+}
+
+// captureToPage saves a captured link as a bookmark, without a category.
+func (h *Handlers) captureToPage(w http.ResponseWriter, r *http.Request, pageID int, rawURL, title, note string, tags []string) {
+	fail := func(err error) {
+		logWarn(logComponentMutate, "a captured link could not be saved to page %d (%v)", pageID, err)
+		h.writeCaptureResult(w, http.StatusInternalServerError, captureResult{
+			Heading: h.text("others.captureFailedHeading", "Could not save"),
+			Detail: h.text("others.captureFailedDetail",
+				"The link could not be saved. Try again, or open the inbox to check."),
+		})
+	}
+	if err := h.validateBookmarkURL(rawURL); err != nil || inboxURLTooLong(rawURL) {
+		h.writeCaptureResult(w, http.StatusBadRequest, captureResult{
+			Heading: h.text("others.captureFailedHeading", "Could not save"),
+			Detail:  h.text("others.captureNoUrlDetail", "No web address was found in what was sent."),
+		})
+		return
+	}
+	already := func(onPage int) {
+		h.writeCaptureResult(w, http.StatusOK, captureResult{
+			Heading: h.text("others.captureAlreadyBookmarkHeading", "Already a bookmark"),
+			Detail:  pageNameForID(h.store, onPage),
+		})
+	}
+	// Anywhere, not only on this page: nobody is there to ask whether a second
+	// copy is meant.
+	if existing := findBookmarkByURLKey(h.store, canonicalBookmarkURLKey(rawURL)); existing != nil {
+		already(existing.PageID)
+		return
+	}
+	bookmark := Bookmark{
+		Name:      truncateRunes(title, bookmarkNameMaxLength),
+		URL:       rawURL,
+		Note:      truncateRunes(note, bookmarkNoteMaxLength),
+		Tags:      tags,
+		CreatedAt: time.Now().UnixMilli(),
+	}
+	if bookmark.Name == "" {
+		bookmark.Name = inboxDomainFromURL(rawURL)
+	}
+	if bookmark.Name == "" {
+		bookmark.Name = truncateRunes(rawURL, bookmarkNameMaxLength)
+	}
+	trimBookmarkTextFields(&bookmark)
+	err := h.store.AddBookmarkToPage(pageID, bookmark)
+	if errors.Is(err, ErrBookmarkDuplicateURL) {
+		already(pageID)
+		return
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	bookmark.PageID = pageID
+	logBookmarkAdd(bookmark, r)
+	h.archiveNewBookmark(bookmark.URL)
+	h.writeCaptureResult(w, http.StatusOK, captureResult{
+		Heading: h.text("others.captureSavedPageHeading", "Saved as a bookmark"),
+		Detail:  bookmark.Name + " · " + pageNameForID(h.store, pageID),
+	})
 }
