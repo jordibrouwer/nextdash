@@ -154,6 +154,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Server and security
+
+- **fix — Health check follows PORT.** The container's health check asked port 8080 even when `PORT` named another one.
+
 ### Quick launch
 
 - **new — A note that shows the gesture.** The one-time Quick launch note now stands at the bottom of the window while a pointer draws the circles on the page and the panel unfolds out of the corner. **More** adds what is in the panel, how to change and close it, and where its settings are. It stays up while you try the circles, and after Quick launch closes again.
