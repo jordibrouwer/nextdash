@@ -685,7 +685,10 @@
 
     function sync() {
         const s = settings();
-        document.body.setAttribute('data-quick-launch-button', s.quickLaunchButton !== false);
+        // The corner button waits out a fresh install's first quiet
+        // (first-start.js); the key and the gesture work all along.
+        const quiet = global.FirstStart?.quiet?.() === true;
+        document.body.setAttribute('data-quick-launch-button', s.quickLaunchButton !== false && !quiet);
         document.body.setAttribute('data-quick-launch-gesture', s.quickLaunchGesture !== false);
         recognizer?.setTurns(s.quickLaunchTurns);
         refreshCorner();
@@ -790,6 +793,7 @@
             event.preventDefault();
             toggle();
         });
+        document.addEventListener('nextdash:quiet-ended', sync);
         sync();
     }
 

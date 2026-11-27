@@ -224,6 +224,12 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **fix — A moved bookmark does not remind twice.** Moving a bookmark to another page from its edit form or the tag filter, after its reminder had gone out, could send the reminder a second time. The move now keeps the reminder as the server has it.
 
+### First start
+
+- **new — One question first.** A new install opens on a single window: *Welcome*, the language, and *How do you want to start?* Keep these example links, Start with an empty page, a ready-made page (Homelab, Media server, Developer), or Import my bookmarks. Closing it keeps the example links. A ready-made page takes the place of the examples, the inbox's included.
+- **improved — The Quick start no longer opens by itself.** Its bar stays at the bottom; the window opens when you click it, and is shorter: the example links block and the ready-made pages are gone from it once the first question is answered. Language, About you, Your bookmarks, Look & learn and the steps stay.
+- **new — Quiet first days.** Until you add a link of your own (any way: the form, a paste, the extension, an import, the inbox), or for three days, a new install offers nothing by itself: no tips or suggestions in the bell, no coach notes, no corner cards, no *new* labels, no What's new, no apps card, no Quick launch corner button and no intros. A link that is down, an update and a reminder you set still come. After that the Quick start bar no longer holds the corner. Existing installs are not changed (`POST /api/onboarding/choice`, `POST /api/onboarding/own-link`).
+
 ### Tours
 
 - **improved — No tour starts by itself.** The dashboard, Inbox, Bookmarks, Containers, Glances, Widgets, Monitoring, Unraid and Assistant tours now play only when you ask: the view's **Tour** button, `:tour`, `Shift+K` for the dashboard, the Quick start step, or Config. This holds for new and existing installs.

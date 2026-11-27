@@ -276,9 +276,15 @@ class DashboardConfig {
         timeline: '2026-11-23',
     };
 
+    /** "New" labels and stars wait out a fresh install's first quiet (first-start.js). */
+    newLabelsQuiet() {
+        return window.FirstStart?.quiet?.(this.dash?.settings) === true;
+    }
+
     isNewSection(section) {
         const released = DashboardConfig.NEW_SECTIONS[section];
         if (!released) return false;
+        if (this.newLabelsQuiet()) return false;
         // 0 or absent: a settings file from before firstRunAt, so an older install.
         const installedAt = Number(this.dashboard?.settings?.firstRunAt) || 0;
         return !installedAt || installedAt < Date.parse(released);
@@ -6480,6 +6486,7 @@ class DashboardConfig {
 
     /** Twinkling stars around the new-features panel border (decorative). */
     renderNewFeaturesPanelStars() {
+        if (this.newLabelsQuiet()) return '';
         return `<span class="config-new-features-panel-stars" aria-hidden="true">${'<span class="config-new-features-panel-star"></span>'.repeat(8)}</span>`;
     }
 
@@ -11947,7 +11954,7 @@ class DashboardConfig {
             // look like" without leaving the panel to find out.
             const art = c.art ? this.renderControlArt(c, val, prefix) : '';
             if (c.type === 'checkbox') {
-                const badge = c.badge
+                const badge = c.badge && !this.newLabelsQuiet()
                     ? `<span class="config-field-badge">${esc(this.t('config.newBadge', 'New'))}</span>`
                     : '';
                 return `

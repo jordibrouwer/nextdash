@@ -27,11 +27,15 @@ class DashboardPromos {
     canShowUnpromptedUi(options = {}) {
         const d = this.dash;
         if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (d.onboardingStartedInSession) return false;
-        if (!d.settings?.onboardingCompleted) return false;
+        // A fresh install is quiet until its first own link (first-start.js);
+        // past it, an unfinished Quick start no longer holds anything back.
+        const quiet = window.FirstStart?.quiet?.(d.settings) ?? null;
+        if (quiet === true) return false;
+        if (quiet === null && d.onboardingStartedInSession) return false;
+        if (quiet === null && !d.settings?.onboardingCompleted) return false;
         if (document.body.classList.contains('bookmark-inline-edit-active')) return false;
         if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (!options.ignoreQuickstart && document.querySelector('.quickstart-card')) return false;
+        if (!options.ignoreQuickstart && document.querySelector('.quickstart-card:not(.sg-yields)')) return false;
         return true;
     }
 
@@ -187,6 +191,22 @@ class DashboardPromos {
         // this flag so they don't overlap with first-run quick-start.
         d.onboardingStartedInSession = quickStart.shouldStart();
         quickStart.start();
+        this.watchFirstStartQuiet();
+    }
+
+    /**
+     * A fresh install's quiet (first-start.js) can end while the page is
+     * open: a link of the reader's own, or the third day. What's new, which
+     * gave up waiting, is asked for again then.
+     */
+    watchFirstStartQuiet() {
+        if (!window.FirstStart || this._watchingQuiet) return;
+        this._watchingQuiet = true;
+        document.addEventListener(window.FirstStart.ENDED_EVENT, () => {
+            if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return;
+            this.schedulePostOnboardingPrompts({ resetAttempts: true });
+        });
+        window.FirstStart.start();
     }
 
 

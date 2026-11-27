@@ -856,3 +856,10 @@ body.no-animations .start-guide-modal {
         padding: 0.5rem 1.5rem;
     }
 }
+
+/* The first screen (start-guide.js renderFirstScreen): the same cards, with
+   Import on a row of its own under the ready-made pages. */
+.start-guide-modal .sg-choices.sg-choices-one {
+    grid-template-columns: 1fr;
+    margin-top: 0.65rem;
+}

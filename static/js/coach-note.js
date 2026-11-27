@@ -67,7 +67,12 @@
     /** What holds every note back: the same things that hold back a toast. */
     function blocked() {
         const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.onboardingCompleted !== true) return true;
+        if (!d?.settings) return true;
+        // A fresh install: quiet until its first own link, then no longer
+        // waiting for the Quick start to be finished (first-start.js).
+        const quiet = global.FirstStart?.quiet?.(d.settings) ?? null;
+        if (quiet === true) return true;
+        if (quiet === null && d.settings.onboardingCompleted !== true) return true;
         if (global.DemoLock?.on) return true;
         if (document.querySelector('.whats-new-modal')?.offsetParent) return true;
         if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return true;
@@ -247,6 +252,9 @@
     function tick() {
         timer = null;
         if (active) return;
+        // A fresh install's quiet lasts up to days: the notes wait for its
+        // end (the event below) instead of ticking and timing out meanwhile.
+        if (global.FirstStart?.quiet?.() === true) return;
         const now = Date.now();
         queue = queue.filter((e) => {
             const def = defs.get(e.id);
@@ -312,6 +320,12 @@
     }, true);
     global.addEventListener('resize', schedulePlace);
     global.addEventListener('scroll', schedulePlace, true);
+    // The quiet is over: every waiting note gets its full ten minutes from now.
+    document.addEventListener('nextdash:quiet-ended', () => {
+        const now = Date.now();
+        queue.forEach((entry) => { entry.startedAt = now; });
+        if (queue.length && !active && !timer) arm(RETRY_MS);
+    });
 
     global.CoachNote = { define, schedule, dismiss, current };
 })(window);

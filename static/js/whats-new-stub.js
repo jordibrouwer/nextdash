@@ -59,6 +59,8 @@
 
     window.shouldShowWhatsNewInSearch = function shouldShowWhatsNewInSearch() {
         if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
+        // Not in a fresh install's first quiet days (first-start.js).
+        if (window.FirstStart?.quiet?.() === true) return false;
         if (!isReleaseUnread()) return false;
         return Date.now() - getSearchPromoStart() < SEARCH_PROMO_MS;
     };

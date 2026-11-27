@@ -1445,6 +1445,13 @@ type QuickStartState struct {
 	// seconds. The corner cards wait a few minutes after it, so they do not
 	// arrive on the heels of the setup. Zero means never finished.
 	CompletedAt int64 `json:"completedAt,omitempty"`
+	// ChoiceAt is when the first screen of a fresh install was answered (or
+	// closed, which keeps the examples), in Unix seconds; OwnLinkAt when the
+	// first link of the reader's own turned up after it. The app stays quiet
+	// between the two, for three days at most (first_start.go). Both only go
+	// from zero to a time: SaveSettings keeps the stored value.
+	ChoiceAt  int64 `json:"choiceAt,omitempty"`
+	OwnLinkAt int64 `json:"ownLinkAt,omitempty"`
 }
 
 func isValidFontPreset(s string) bool {
@@ -1716,6 +1723,9 @@ type Store interface {
 	AddBookmarkToPage(pageID int, bookmark Bookmark) error
 	// MarkPageExamples marks a page's rows as examples (bookmark_example.go).
 	MarkPageExamples(pageID int) error
+	// The addresses noted at the first start's choice (first_start.go).
+	SaveFirstStartLinks(choiceAt int64, links []string) error
+	GetFirstStartLinks() ([]string, bool)
 	DeleteBookmarkFromPage(pageID int, bookmark Bookmark) error
 	// DeleteAllBookmarks empties every page's bookmarks while keeping pages/categories/settings.
 	DeleteAllBookmarks() error
@@ -4497,6 +4507,8 @@ func (fs *FileStore) resetAllDataLocked() error {
 
 	os.Remove(fs.settingsFile)
 	os.Remove(inboxFilePath(fs.dataDir))
+	// The first start's note goes with the settings that pointed at it.
+	os.Remove(fs.firstStartFile())
 	// A factory reset that left deleted bookmarks behind would hand the next
 	// user the previous one's data through the trash.
 	os.Remove(trashFilePath(fs.dataDir))
@@ -6146,6 +6158,14 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			// next start, and the row comes back.
 			settings.LinkPreviewPartsUpgraded = settings.LinkPreviewPartsUpgraded || stored.LinkPreviewPartsUpgraded
 			settings.LinkPreviewRelatedOffered = settings.LinkPreviewRelatedOffered || stored.LinkPreviewRelatedOffered
+			// The first start's two stamps (first_start.go): once set, a tab
+			// that loaded before them cannot put the question back.
+			if stored.QuickStart.ChoiceAt > 0 {
+				settings.QuickStart.ChoiceAt = stored.QuickStart.ChoiceAt
+			}
+			if stored.QuickStart.OwnLinkAt > 0 {
+				settings.QuickStart.OwnLinkAt = stored.QuickStart.OwnLinkAt
+			}
 		}
 	}
 

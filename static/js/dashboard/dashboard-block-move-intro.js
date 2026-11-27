@@ -101,7 +101,7 @@
         if (d.activeView && d.activeView !== 'bookmarks') return true;
         if (typeof d.promos?.canShowUnpromptedUi === 'function' && !d.promos.canShowUnpromptedUi()) return true;
         if (d.searchComponent?.isActive?.()) return true;
-        if (document.querySelector('.quickstart-card, .notice-card, .whats-new-modal')) return true;
+        if (document.querySelector('.quickstart-card:not(.sg-yields), .notice-card, .whats-new-modal')) return true;
         // A toast (another tip, an answer to something the reader did) is up.
         if (global.AppNotification?._busy) return true;
         return Boolean(mover()?.isMoving?.()) || Boolean(run);

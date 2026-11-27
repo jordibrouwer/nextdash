@@ -88,8 +88,12 @@
      */
     async function turnIsFree(dash) {
         if (!dash?.settings) return false;
-        if (dash.settings.onboardingCompleted !== true) return false;
-        if (document.querySelector('.first-start-card, .quickstart-card')) return false;
+        // A fresh install: after its first quiet, not after the Quick start
+        // (first-start.js). Any other install: after the onboarding.
+        const quiet = global.FirstStart?.quiet?.(dash.settings) ?? null;
+        if (quiet === true) return false;
+        if (quiet === null && dash.settings.onboardingCompleted !== true) return false;
+        if (document.querySelector('.first-start-card, .quickstart-card:not(.sg-yields)')) return false;
         if (global.NoticeCard?.busy && (await global.NoticeCard.busy())) return false;
         if (global.DemoLock?.on) return false;
         if (dash.activeView && dash.activeView !== 'bookmarks') return false;
@@ -99,7 +103,7 @@
         // What's new for a release not read yet goes first: it opens a moment
         // after load, and the card would otherwise take the screen before it.
         // Only where What's new can show at all (not during the first run).
-        if (dash.settings.onboardingCompleted && !dash.onboardingStartedInSession
+        if ((quiet === false || (dash.settings.onboardingCompleted && !dash.onboardingStartedInSession))
             && dash.promos?.shouldShowWhatsNewPrompt?.() === true) return false;
         if (document.querySelector('.quickstart-card.notice-card, [data-holds-corner]')) return false;
         if (document.body.classList.contains('is-block-move-intro')) return false;

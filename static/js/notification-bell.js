@@ -104,11 +104,25 @@
     /** The mark that records "this is how things stood". */
     const markOf = (entry) => ({ count: entry.count, ids: entry.ids || [] });
 
+    /*
+     * A fresh install's first quiet (first-start.js) holds back the rows that
+     * offer something: tips and the quiet rows of news, clean-up and privacy.
+     * What reports a real state stays: urgent rows (an update), health, and
+     * the system rows the reader set up (a reminder, a timer, a failing
+     * integration).
+     */
+    function heldByFirstStart(source) {
+        if (global.FirstStart?.quiet?.() !== true) return false;
+        if (source.kind === 'tip') return true;
+        return source.kind === 'quiet' && source.group !== 'system' && source.group !== 'health';
+    }
+
     /** Rows as the model sees them: the source's state plus what is stored. */
     function rows() {
         const out = [];
         for (const { source, entry } of sources.values()) {
             if (!entry) continue;
+            if (heldByFirstStart(source)) continue;
             const stored = States()?.getBellRecord(source.id) || {};
             const model = { count: entry.count, ids: entry.ids || [], kind: source.kind, no: source.no && typeof source.no === 'object' ? source.no : undefined };
             const status = Model.rowStatus(model, stored);
@@ -862,6 +876,8 @@
         startTimers();
         defineIntro();
         scheduleIntro();
+        // The first start's quiet is over: the rows it held back come in now.
+        document.addEventListener('nextdash:quiet-ended', () => { void refreshAll(); });
     }
 
     /** Shift+N: the bell opens, and the same key closes it. */

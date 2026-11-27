@@ -159,7 +159,8 @@
         // Any start guide bar — the setup wizard *or* the checklist that follows
         // it — owns the same bottom-left corner, so wait until it is gone rather
         // than stacking a second card on top of it.
-        if (document.querySelector('.quickstart-card:not(.analytics-notice-card)')) return false;
+        // A bar past a fresh install's first quiet yields (sg-yields, first-start.js).
+        if (document.querySelector('.quickstart-card:not(.analytics-notice-card):not(.sg-yields)')) return false;
         if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
         if (document.body.classList.contains('bookmark-inline-edit-active')) return false;
         return true;

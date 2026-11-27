@@ -3,27 +3,32 @@ const { test, expect } = require('./fixtures');
 const { WRITE_TOKEN, markWhatsNewSeen } = require('./e2e-helpers');
 
 /**
- * The start guide: what a fresh install opens on.
+ * The start guide: the Quick start bar and its window.
  *
- * The reader first sees the dashboard with its example links. A bar slides in
- * at the bottom, "What do you want?", and opens a modal in the middle with the
- * choices, the language, the weather and the first steps. It stays on the
- * dashboard of page 1 until every step is done or the reader closes it for
- * good, and it holds the corner while it is there.
+ * A fresh install first answers one question (first-start.spec.js); then a bar
+ * sits at the bottom, "Quick start", and opens a modal in the middle with the
+ * language, the weather and the first steps. It stays on the dashboard of
+ * page 1 until every step is done or the reader closes it for good, and it
+ * holds the corner while it is there.
+ *
+ * `legacy: true` is an install from before the first screen (answered under
+ * the old guide, no choiceAt): its window still opens by itself once.
  */
 
-async function freshInstall(page, request, { settings = {} } = {}) {
+async function freshInstall(page, request, { settings = {}, legacy = false } = {}) {
     const headers = { 'X-NextDash-Token': WRITE_TOKEN };
     expect((await request.post('/api/reset', { data: { confirm: true }, headers })).ok()).toBe(true);
     expect((await request.post('/api/settings', {
         data: {
             onboardingCompleted: false,
             discoveryCardDone: true,
-            quickStart: { baselineBookmarks: -1, baselineTagged: -1, templatePicked: '' },
+            quickStart: { baselineBookmarks: -1, baselineTagged: -1, templatePicked: legacy ? 'keep' : '' },
             ...settings,
         },
         headers,
     })).ok()).toBe(true);
+    // The first screen answered: what the bar and its window are about comes after it.
+    if (!legacy) expect((await request.post('/api/onboarding/choice', { data: { picked: 'keep' }, headers })).ok()).toBe(true);
     await page.setViewportSize({ width: 1400, height: 900 });
     await markWhatsNewSeen(page);
     await page.goto('/');
@@ -119,19 +124,19 @@ test.describe('a fresh install', () => {
         await expect(page.locator('.start-guide-overlay')).toHaveCount(0);
     });
 
-    test('a data folder started from scratch opens it again, in a browser that found the bar before', async ({ page, request }) => {
+    test('a data folder started from scratch opens it again, in a browser that found the bar before (older install)', async ({ page, request }) => {
         await page.addInitScript(() => {
             window.__e2eStartGuideAutoOpenMs = 1500;
             // What an earlier install left behind in this browser.
             if (!localStorage.getItem('nextdash:start-guide-found')) localStorage.setItem('nextdash:start-guide-found', '1');
         });
-        await freshInstall(page, request);
+        await freshInstall(page, request, { legacy: true });
         await expect(modal(page)).toBeVisible({ timeout: 10_000 });
     });
 
-    test('the modal opens by itself once, three seconds after the bar, and not again after a reload', async ({ page, request }) => {
+    test('on an older install the modal opens by itself once, three seconds after the bar, and not again after a reload', async ({ page, request }) => {
         await page.addInitScript(() => { window.__e2eStartGuideAutoOpenMs = 3000; });
-        await freshInstall(page, request);
+        await freshInstall(page, request, { legacy: true });
         await expect(bar(page)).toBeVisible({ timeout: 10_000 });
         const shown = Date.now();
         await expect(modal(page)).toBeVisible({ timeout: 8_000 });
@@ -144,30 +149,6 @@ test.describe('a fresh install', () => {
         // Negative check: a late auto-open must not come, so give the three seconds time to pass.
         await page.waitForTimeout(4_000);
         await expect(modal(page)).toHaveCount(0);
-    });
-
-    test('Keep the examples records the answer and the guide stays for what comes next', async ({ page, request }) => {
-        await freshInstall(page, request);
-        await openModal(page);
-        await modal(page).locator('[data-sg-keep]').click();
-        await expect(modal(page)).toBeVisible();
-        await expect(modal(page).locator('[data-sg-keep]')).toHaveCount(0);
-        await expect.poll(async () => (await stored(page)).quickStart.templatePicked).toBe('keep');
-        expect((await stored(page)).onboardingCompleted).toBe(false);
-    });
-
-    test('Start empty asks first, then clears the examples and the guide stays', async ({ page, request }) => {
-        await freshInstall(page, request);
-        await openModal(page);
-        await modal(page).locator('[data-sg-empty]').click();
-        // Nothing is removed by the first click.
-        await expect(modal(page)).toBeVisible();
-        expect(await page.evaluate(async () => (await (await fetch('/api/bookmarks?page=1')).json()).length)).toBeGreaterThan(0);
-        await modal(page).locator('[data-sg-empty-confirm]').click();
-        await expect(modal(page).locator('[data-sg-empty]')).toHaveCount(0);
-        await expect(modal(page)).toBeVisible();
-        expect(await page.evaluate(async () => (await (await fetch('/api/bookmarks?page=1')).json()).length)).toBe(0);
-        await expect.poll(async () => (await stored(page)).quickStart.templatePicked).toBe('empty');
     });
 
     test('the theme studio link closes the modal and opens the studio', async ({ page, request }) => {
@@ -241,7 +222,8 @@ test.describe('where the guide stands', () => {
     });
 
     test('the corner cards wait ten seconds after the guide is finished', async ({ page, request }) => {
-        await freshInstall(page, request, { settings: { onboardingCompleted: true } });
+        // An older install: a new one is quiet for longer (first-start.spec.js).
+        await freshInstall(page, request, { settings: { onboardingCompleted: true }, legacy: true });
         const free = (completedAt) => page.evaluate((at) => {
             window.dashboardInstance.settings.quickStart = { ...(window.dashboardInstance.settings.quickStart || {}), completedAt: at };
             return window.NoticeCard.cornerIsFree('x-card');
@@ -469,43 +451,14 @@ test.describe('review findings', () => {
         expect(await page.evaluate(() => window.__opened)).toEqual(['https://nextdash.cc/docs/']);
     });
 
-    test('focus stays in the modal after Show more and after cancelling Start empty', async ({ page, request }) => {
+    test('focus stays in the modal after Show more', async ({ page, request }) => {
         await freshInstall(page, request);
         await openModal(page);
         await modal(page).locator('[data-sg-more]').click();
         expect(await page.evaluate(() => document.querySelector('[data-start-guide-modal]').contains(document.activeElement))).toBe(true);
-        await modal(page).locator('[data-sg-empty]').click();
-        await modal(page).locator('[data-sg-empty-cancel]').click();
-        expect(await page.evaluate(() => document.querySelector('[data-start-guide-modal]').contains(document.activeElement))).toBe(true);
         // Tab from wherever focus is must stay inside too.
         await page.keyboard.press('Tab');
         expect(await page.evaluate(() => document.querySelector('[data-start-guide-modal]').contains(document.activeElement))).toBe(true);
-    });
-
-    test('an answered choice is not offered again, after reopening or a reload', async ({ page, request }) => {
-        await freshInstall(page, request);
-        await openModal(page);
-        await modal(page).locator('[data-sg-keep]').click();
-        await modal(page).locator('[data-sg-minimise]').click();
-        await expect(modal(page)).toHaveCount(0);
-        await bar(page).locator('[data-start-guide-open]').click();
-        await expect(modal(page)).toBeVisible();
-        await expect(modal(page).locator('[data-sg-keep]')).toHaveCount(0);
-        await page.reload();
-        await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
-        await openModal(page);
-        await expect(modal(page).locator('[data-sg-keep]')).toHaveCount(0);
-        await expect(modal(page).locator('[data-sg-empty]')).toHaveCount(0);
-    });
-
-    test('Start empty still finishes when the page reload fails after the server has cleared it', async ({ page, request }) => {
-        await freshInstall(page, request);
-        await openModal(page);
-        await page.evaluate(() => { window.dashboardInstance.loadPageBookmarks = async () => { throw new Error('boom'); }; });
-        await modal(page).locator('[data-sg-empty]').click();
-        await modal(page).locator('[data-sg-empty-confirm]').click();
-        await expect(modal(page).locator('[data-sg-empty]')).toHaveCount(0);
-        await expect.poll(async () => (await stored(page)).quickStart.templatePicked).toBe('empty');
     });
 
     test('the landing glow and the pulse ring really run', async ({ page, request }) => {

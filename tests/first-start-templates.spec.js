@@ -5,8 +5,8 @@ const { WRITE_TOKEN, markWhatsNewSeen } = require('./e2e-helpers');
 /**
  * What a fresh install does with the example links, and the bundled templates
  * the import dialog offers. The choice itself ("Keep the examples", "Start
- * empty") is in the start guide's modal (start-guide.spec.js); these are the
- * parts around it.
+ * empty") is the first screen (first-start.spec.js); these are the parts
+ * around it.
  */
 
 async function freshInstall(page, request, { onboardingCompleted = false } = {}) {
@@ -22,7 +22,7 @@ async function freshInstall(page, request, { onboardingCompleted = false } = {})
     await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
 }
 
-test('a main page somebody changed gets the steps but not the choice about the examples', async ({ page, request }) => {
+test('a main page somebody changed is not offered to be emptied on the first screen', async ({ page, request }) => {
     await freshInstall(page, request);
     await page.evaluate(async () => {
         await nextDashFetch('/api/bookmarks/add', {
@@ -32,12 +32,10 @@ test('a main page somebody changed gets the steps but not the choice about the e
     });
     await page.reload();
     await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
-    await expect(page.locator('[data-start-guide-bar]')).toBeVisible({ timeout: 10_000 });
-    await page.locator('[data-start-guide-open]').click();
-    await expect(page.locator('[data-start-guide-modal]')).toBeVisible();
-    await expect(page.locator('[data-sg-step]').first()).toBeVisible();
-    await expect(page.locator('[data-sg-keep]')).toHaveCount(0);
-    await expect(page.locator('[data-sg-empty]')).toHaveCount(0);
+    await expect(page.locator('[data-sg-first-screen]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-sg-first="keep"]')).toBeVisible();
+    await expect(page.locator('[data-sg-first="empty"]')).toHaveCount(0);
+    await expect(page.locator('[data-sg-first="import"]')).toBeVisible();
 });
 
 test('the import dialog offers the bundled templates and fills them from one address', async ({ page, request }) => {

@@ -6,6 +6,10 @@ const { WRITE_TOKEN, markWhatsNewSeen } = require('./e2e-helpers');
  * The start guide's extras: ready-made pages, the Unraid and second-page
  * steps, and the language hint. The routes are mocked, so no real data is
  * written by the template calls.
+ *
+ * The ready-made pages in this window are an older install's: one that
+ * answered under the old guide (templatePicked set, no choiceAt). A new
+ * install picks them on the first screen (first-start.spec.js).
  */
 
 const BUNDLED = (extra = {}) => ({
@@ -19,7 +23,7 @@ const BUNDLED = (extra = {}) => ({
     ...extra,
 });
 
-async function setup(page, request, { bundled = BUNDLED(), language, navLanguage, picked = '' } = {}) {
+async function setup(page, request, { bundled = BUNDLED(), language, navLanguage, picked = 'keep' } = {}) {
     const headers = { 'X-NextDash-Token': WRITE_TOKEN };
     expect((await request.post('/api/reset', { data: { confirm: true }, headers })).ok()).toBe(true);
     expect((await request.post('/api/settings', {
@@ -64,30 +68,6 @@ test.describe('ready-made pages', () => {
         await expect(cards.nth(0)).toContainText('Proxmox');
         await expect(cards.nth(0)).not.toContainText('Router');
         await expect(modal(page).locator('[data-sg-starter-form]')).toBeHidden();
-    });
-
-    test('they wait for the choice about the example links, and the choice says where they go', async ({ page, request }) => {
-        await setup(page, request);
-        const cards = modal(page).locator('[data-sg-starter]');
-        // The choice has the top of the guide; the ready-made pages come after it.
-        await expect(modal(page).locator('[data-sg-keep]')).toBeVisible();
-        await expect(cards).toHaveCount(0);
-        // Keep: the page goes beside the examples.
-        await modal(page).locator('[data-sg-keep]').click();
-        await expect(modal(page)).toBeVisible();
-        await expect(modal(page).locator('[data-sg-keep]')).toHaveCount(0);
-        await expect(cards.first()).toBeEnabled();
-        await expect(modal(page).locator('[data-sg-starter-sub]')).toHaveText('Added as a new page.');
-    });
-
-    test('starting empty is the other answer: the page fills the empty page', async ({ page, request }) => {
-        await setup(page, request);
-        await modal(page).locator('[data-sg-empty]').click();
-        await modal(page).locator('[data-sg-empty-confirm]').click();
-        await expect(modal(page).locator('[data-sg-empty]')).toHaveCount(0);
-        await expect(modal(page)).toBeVisible();
-        await expect(modal(page).locator('[data-sg-starter]').first()).toBeEnabled();
-        await expect(modal(page).locator('[data-sg-starter-sub]')).toHaveText('Fills your empty page.');
     });
 
     test('says "Added as a new page" when the main page is no longer the starter', async ({ page, request }) => {
@@ -143,7 +123,7 @@ test.describe('ready-made pages', () => {
     test('an empty or failed list renders no row', async ({ page, request }) => {
         await setup(page, request, { bundled: BUNDLED({ templates: [] }) });
         await expect(modal(page).locator('[data-sg-starters]')).toHaveCount(0);
-        await expect(modal(page).locator('[data-sg-keep]')).toBeVisible();
+        await expect(modal(page).locator('[data-sg-step]').first()).toBeVisible();
     });
 });
 

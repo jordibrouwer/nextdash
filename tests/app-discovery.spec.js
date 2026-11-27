@@ -63,8 +63,8 @@ function writeContainers(workerServer, list) {
 }
 
 /**
- * The store back to an install; fresh means the first-start card is still
- * unanswered. Port links resolve on 127.0.0.1, where the stubs listen.
+ * The store back to an install; fresh means the Quick start is still
+ * unfinished (the first screen answered). Port links resolve on 127.0.0.1, where the stubs listen.
  */
 async function install(request, { fresh }) {
     expect((await request.post('/api/reset', { data: { confirm: true }, headers })).ok()).toBe(true);
@@ -86,6 +86,8 @@ async function install(request, { fresh }) {
         } }),
     };
     expect((await request.post('/api/settings', { data: settings, headers })).ok()).toBe(true);
+    // A fresh install past its first screen: the Quick start bar comes next.
+    if (fresh) expect((await request.post('/api/onboarding/choice', { data: { picked: 'keep' }, headers })).ok()).toBe(true);
 }
 
 async function runDiscovery(request) {
@@ -602,29 +604,26 @@ test('Replace the starter links leaves only the apps on main, and Undo brings th
     await expect.poll(async () => (await bookmarks(request)).length).toBe(starter);
 });
 
-test('on a new install the apps card comes last: after the start guide', async ({ page, request, workerServer }) => {
+test('on a new install the apps card waits out the first quiet, not the Quick start', async ({ page, request, workerServer }) => {
     const sonarr = await startApp('Sonarr');
     writeContainers(workerServer, [container('sonarr', 'linuxserver/sonarr', sonarr)]);
     await install(request, { fresh: true });
     await runDiscovery(request);
+    await page.addInitScript(() => { window.__e2eFirstStartPollMs = 300; });
     await open(page);
 
     // First the start guide's bar, as on an install without Docker.
     const bar = page.locator('[data-start-guide-bar]');
     await expect(bar).toBeVisible({ timeout: 10_000 });
-    // A check that the apps card does NOT show beside the guide: give it the time it would take.
+    // A check that the apps card does NOT show during the quiet: give it the time it would take.
     await page.waitForTimeout(1500);
     await expect(card(page)).toHaveCount(0);
 
-    // Closing the guide for good ends the onboarding; the apps card is next.
-    await bar.locator('[data-start-guide-close]').click();
-    await bar.locator('[data-sg-confirm-close]').click();
-    await expect(bar).toHaveCount(0);
-
-    // No tour by itself and no other corner card for a while after the guide
-    // (the quiet period), so the apps card does not wait for anything else.
+    // A link of the reader's own ends the quiet; the bar may stay.
+    expect((await request.post('/api/inbox', { data: { url: 'https://own-link.example/' }, headers })).ok()).toBe(true);
     await expect(card(page)).toBeVisible({ timeout: 20_000 });
     await expect(card(page)).toContainText('1 app is running here');
+    await expect(bar).toHaveCount(1);
 });
 
 test('a new container later is asked about in the middle first, and Add puts it on the page', async ({ page, request, workerServer }) => {
