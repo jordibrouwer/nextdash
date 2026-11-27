@@ -27,6 +27,8 @@ func readEndpoints(h *Handlers) map[string]struct {
 		"pages":      {"/api/pages", h.GetPages},
 		"settings":   {"/api/settings", h.GetSettings},
 		"finders":    {"/api/finders", h.GetFinders},
+		// A few hundred kilobytes on every page load (tag-catalogue.js).
+		"tagCatalogue": {"/api/tags/catalogue", h.TagCatalogue},
 	}
 }
 
