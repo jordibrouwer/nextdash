@@ -226,6 +226,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### First start
 
+- **fix — "New" labels follow the install date.** The Config rail showed its "new" labels on installs set up after the section came, because it read the date from the wrong place.
 - **new — One question first.** A new install opens on a single window: *Welcome*, the language, and *How do you want to start?* Keep these example links, Start with an empty page, a ready-made page (Homelab, Media server, Developer), or Import my bookmarks. Closing it keeps the example links. A ready-made page takes the place of the examples, the inbox's included.
 - **improved — The Quick start no longer opens by itself.** Its bar stays at the bottom; the window opens when you click it, and is shorter: the example links block and the ready-made pages are gone from it once the first question is answered. Language, About you, Your bookmarks, Look & learn and the steps stay.
 - **new — Quiet first days.** Until you add a link of your own (any way: the form, a paste, the extension, an import, the inbox), or for three days, a new install offers nothing by itself: no tips or suggestions in the bell, no coach notes, no corner cards, no *new* labels, no What's new, no apps card, no Quick launch corner button and no intros. A link that is down, an update and a reminder you set still come. After that the Quick start bar no longer holds the corner. Existing installs are not changed (`POST /api/onboarding/choice`, `POST /api/onboarding/own-link`).

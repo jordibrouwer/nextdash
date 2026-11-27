@@ -286,7 +286,7 @@ class DashboardConfig {
         if (!released) return false;
         if (this.newLabelsQuiet()) return false;
         // 0 or absent: a settings file from before firstRunAt, so an older install.
-        const installedAt = Number(this.dashboard?.settings?.firstRunAt) || 0;
+        const installedAt = Number(this.dash?.settings?.firstRunAt) || 0;
         return !installedAt || installedAt < Date.parse(released);
     }
 
