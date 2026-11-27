@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -55,5 +57,26 @@ func TestBusyReceiversAreRetriedAndRetryAfterIsWaitedOut(t *testing.T) {
 	}
 	if got := webhookWait(1, "3600"); got != webhookRetryAfterCap {
 		t.Errorf("an hour asked for waits %s, want the cap", got)
+	}
+}
+
+func TestACorruptBookmarksFileIsLoggedAndNotCached(t *testing.T) {
+	h, dir := healthRecheckTestHandlers(t, `{}`)
+	path := filepath.Join(dir, "bookmarks-7.json")
+	if err := os.WriteFile(path, []byte(`{"bookmarks":[`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	buf := captureLog(t)
+	if got := h.store.GetBookmarksByPage(7); len(got) != 0 {
+		t.Fatalf("got %d rows from a corrupt file", len(got))
+	}
+	if !strings.Contains(buf.String(), "bookmarks-7.json") {
+		t.Errorf("the log does not name the file: %q", buf.String())
+	}
+	if err := os.WriteFile(path, []byte(`{"bookmarks":[{"name":"A","url":"https://a.example/"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.store.GetBookmarksByPage(7); len(got) != 1 {
+		t.Errorf("the empty answer was cached: %d rows after the repair", len(got))
 	}
 }

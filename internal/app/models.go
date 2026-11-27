@@ -2730,6 +2730,7 @@ func (fs *FileStore) GetBookmarksByPage(pageID int) []Bookmark {
 
 	var pageWithBookmarks PageWithBookmarks
 	if err := json.Unmarshal(data, &pageWithBookmarks); err != nil {
+		logError(logComponentStore, "bookmarks-%d.json could not be parsed, the page shows as empty: %v", pageID, err)
 		return []Bookmark{}
 	}
 
