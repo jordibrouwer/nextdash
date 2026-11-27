@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -544,8 +545,13 @@ func Run(files assetFS) {
 		log.Fatalf("%v", err)
 	}
 
+	listenAddr, err := validateListenAddr(os.Getenv("NEXTDASH_LISTEN_ADDR"))
+	if err != nil {
+		log.Fatalf("%v", err)
+	}
+
 	srv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              net.JoinHostPort(listenAddr, port),
 		Handler:           requestLogging(gzipMiddleware(securityHeaders(hostGuard(demoGuard(r))))),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -598,8 +604,14 @@ func Run(files assetFS) {
 
 	go func() {
 		logInfo(logComponentServer, "starting on port %s", port)
-		logInfo(logComponentServer, "dashboard: http://localhost:%s", port)
-		logInfo(logComponentServer, "configuration: http://localhost:%s/#config", port)
+		shown := net.JoinHostPort(listenAddr, port)
+		if listenAddr == "" {
+			shown = "localhost:" + port
+		} else {
+			logInfo(logComponentServer, "listening on %s only", listenAddr)
+		}
+		logInfo(logComponentServer, "dashboard: http://%s", shown)
+		logInfo(logComponentServer, "configuration: http://%s/#config", shown)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server error: %v", err)
 		}

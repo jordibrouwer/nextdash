@@ -51,4 +51,6 @@ ENV PORT=8080
 ENTRYPOINT ["/entrypoint.sh"]
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget -qO- "http://127.0.0.1:${PORT:-8080}/api/health" >/dev/null || exit 1
+    CMD h="${NEXTDASH_LISTEN_ADDR:-127.0.0.1}"; \
+        case "$h" in 0.0.0.0) h=127.0.0.1 ;; ::) h="[::1]" ;; \[*) ;; *:*) h="[$h]" ;; esac; \
+        wget -qO- "http://$h:${PORT:-8080}/api/health" >/dev/null || exit 1
