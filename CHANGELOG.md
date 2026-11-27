@@ -157,6 +157,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 ### Server and security
 
 - **fix — Health check follows PORT.** The container's health check asked port 8080 even when `PORT` named another one.
+- **fix — One script source fewer.** The Content-Security-Policy no longer allows scripts from cdnjs.cloudflare.com, which nothing used.
 
 ### Quick launch
 

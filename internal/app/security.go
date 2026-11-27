@@ -384,7 +384,7 @@ func contentSecurityPolicy() string {
 		"form-action 'self'",
 		"frame-ancestors 'self'",
 		"object-src 'none'",
-		"script-src 'self' https://cdnjs.cloudflare.com https://stats.nextdash.cc",
+		"script-src 'self' https://stats.nextdash.cc",
 		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 		"img-src 'self' data: blob: https: http:",
 		"font-src 'self' data: https://fonts.gstatic.com",
