@@ -122,7 +122,7 @@ func captureAccessAllowed(r *http.Request) bool {
 // Deliberately goes through the same store call the API uses, so dedupe, the
 // item cap and eviction behave exactly as they do everywhere else — a second
 // implementation would be a second set of rules.
-func (h *Handlers) captureToInbox(rawURL, title, source string) (InboxLink, error) {
+func (h *Handlers) captureToInbox(rawURL, title, source, note string, tags []string) (InboxLink, error) {
 	if err := h.validateBookmarkURL(rawURL); err != nil {
 		return InboxLink{}, fmt.Errorf("invalid URL: %w", err)
 	}
@@ -136,6 +136,8 @@ func (h *Handlers) captureToInbox(rawURL, title, source string) (InboxLink, erro
 		URL:    rawURL,
 		Title:  title,
 		Source: source,
+		Note:   note,
+		Tags:   tags,
 	}, settings.InboxDedupeUrls, maxItems)
 	// AddInboxLink hands back what the capacity trim dropped instead of cleaning
 	// up itself, because removeUnusedIconFile needs the store lock AddInboxLink
@@ -159,6 +161,16 @@ func (h *Handlers) captureToInbox(rawURL, title, source string) (InboxLink, erro
 	return created, err
 }
 
+// captureTags reads tags=a,b, which may also be repeated. A space inside a tag
+// becomes "-", as it does for a tag typed in the app.
+func captureTags(values []string) []string {
+	var tags []string
+	for _, value := range values {
+		tags = append(tags, strings.Split(value, ",")...)
+	}
+	return hyphenNewTags(tags, nil)
+}
+
 // ShareTargetCapture handles GET /share — the PWA share target.
 func (h *Handlers) ShareTargetCapture(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -174,7 +186,7 @@ func (h *Handlers) ShareTargetCapture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err := h.captureToInbox(target, titleFromShare(q.Get("title"), q.Get("text"), target), "share")
+	_, err := h.captureToInbox(target, titleFromShare(q.Get("title"), q.Get("text"), target), "share", "", nil)
 	switch {
 	case err == nil:
 		http.Redirect(w, r, "/?captured=ok#inbox", http.StatusSeeOther)
@@ -263,7 +275,8 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 	}
 
 	title := titleFromShare(q.Get("title"), q.Get("text"), target)
-	created, err := h.captureToInbox(target, title, "capture")
+	created, err := h.captureToInbox(target, title, "capture",
+		strings.TrimSpace(q.Get("note")), captureTags(q["tags"]))
 	switch {
 	case err == nil:
 		name := created.Title

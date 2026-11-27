@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http/httptest"
+	"reflect"
 	"testing"
 )
 
@@ -15,6 +16,13 @@ func TestValidateListenAddr(t *testing.T) {
 		if _, err := validateListenAddr(in); err == nil {
 			t.Errorf("validateListenAddr(%q) was accepted", in)
 		}
+	}
+}
+
+func TestCaptureTags(t *testing.T) {
+	got := captureTags([]string{"Docker, home lab", "docker", ""})
+	if want := []string{"docker", "home-lab"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("captureTags = %v, want %v", got, want)
 	}
 }
 

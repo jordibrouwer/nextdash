@@ -158,6 +158,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **new — Choose the listen address.** `NEXTDASH_LISTEN_ADDR` makes the server listen on one address only, such as `127.0.0.1` or a Tailscale address. Empty means all addresses, as before.
 - **new — The browser picks the first language.** A new install takes the language of the browser that opens it first, when it is one of the six. Existing installs keep their language.
+- **new — Tags and a note on /add.** `/add` now accepts `tags=a,b` and `note=`, and saves them on the Inbox item.
 - **fix — Health check follows PORT.** The container's health check asked port 8080 even when `PORT` named another one.
 - **fix — One script source fewer.** The Content-Security-Policy no longer allows scripts from cdnjs.cloudflare.com, which nothing used.
 - **fix — Caches written after the last request.** On shutdown the preview cache is written once the running requests have finished, so a late change is not lost.
