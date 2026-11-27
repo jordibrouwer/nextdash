@@ -1833,6 +1833,13 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	request.Bookmark.Tags = tagged[0].Tags
 	request.Bookmark.Icon = sanitizeBookmarkIcon(request.Bookmark.Icon)
 	trimBookmarkTextFields(&request.Bookmark)
+	// A category from another page, or a deleted one, drew the row under
+	// "Unknown category".
+	if request.Bookmark.Category != "" && !h.pageHasCategory(request.Page, request.Bookmark.Category) {
+		logBookmarkSaveFailed(request.Page, "unknown_category", r)
+		http.Error(w, "That category does not exist on this page", http.StatusBadRequest)
+		return
+	}
 	// Network checks are the server's: a new row has none, and a row that moves
 	// brings the ones its stored source holds, never what the client sent.
 	request.Bookmark.Checks = nil
@@ -1917,6 +1924,16 @@ func (h *Handlers) checkBookmarkLengths(pageID int, list ...Bookmark) error {
 		}
 	}
 	return nil
+}
+
+// pageHasCategory says whether the id is one of the page's categories.
+func (h *Handlers) pageHasCategory(pageID int, categoryID string) bool {
+	for _, category := range h.store.GetCategoriesByPage(pageID) {
+		if category.ID == categoryID {
+			return true
+		}
+	}
+	return false
 }
 
 // trimBookmarkTextFields trims the free-text fields that were being stored

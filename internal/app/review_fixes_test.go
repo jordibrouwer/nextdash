@@ -172,3 +172,25 @@ func TestOverlongNamesAndNotesAreRefused(t *testing.T) {
 		t.Errorf("save keeping a stored long name = %d", code)
 	}
 }
+
+func TestAddRefusesACategoryThePageDoesNotHave(t *testing.T) {
+	h, _ := healthRecheckTestHandlers(t, `{}`)
+	if err := h.store.SaveCategoriesByPage(1, []Category{{ID: "work", Name: "Work"}}); err != nil {
+		t.Fatal(err)
+	}
+	add := func(url, category string) int {
+		rec, _ := rowsReq(t, h.AddBookmark, http.MethodPost, map[string]any{
+			"page": 1, "bookmark": map[string]any{"name": "A", "url": url, "category": category},
+		})
+		return rec.Code
+	}
+	if code := add("https://ghost.example/", "ghost"); code != http.StatusBadRequest {
+		t.Errorf("unknown category = %d", code)
+	}
+	if code := add("https://work.example/", "work"); code != http.StatusOK {
+		t.Errorf("known category = %d", code)
+	}
+	if code := add("https://none.example/", ""); code != http.StatusOK {
+		t.Errorf("no category = %d", code)
+	}
+}

@@ -1651,7 +1651,11 @@ class DashboardUiHelpers {
                             // homelab dashboard wants every new service checked,
                             // and quick-add landing everything uncategorised is
                             // what creates the cleanup work later.
-                            category: String(d.settings?.newBookmarkCategory || ''),
+                            // Only when this page has it: the setting is one id
+                            // for all pages, and the server refuses a category
+                            // the page does not have.
+                            category: (d.categories || []).some((c) => String(c.id) === String(d.settings?.newBookmarkCategory || ''))
+                                ? String(d.settings.newBookmarkCategory) : '',
                             pinned: d.settings?.newBookmarkPinned === true,
                             checkStatus: d.settings?.newBookmarkCheckMode === 'periodic'
                                 || d.settings?.newBookmarkCheckMode === 'monitor',

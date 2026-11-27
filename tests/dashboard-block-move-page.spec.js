@@ -241,8 +241,10 @@ test.describe('moving a block to another page', () => {
 
     test('a view over bookmarks (an unknown category) has no handle and does not move', async ({ page, request }) => {
         const headers = { 'X-NextDash-Token': WRITE_TOKEN };
-        expect((await request.post('/api/bookmarks/add', {
-            data: { page: 1, bookmark: { name: 'Ghost', url: 'https://ghost.example/', category: 'ghostcat' } }, headers,
+        // Saved as a whole page: /api/bookmarks/add refuses an unknown category.
+        const rows = await (await request.get('/api/bookmarks?page=1')).json();
+        expect((await request.post('/api/bookmarks?page=1', {
+            data: [...rows, { name: 'Ghost', url: 'https://ghost.example/', category: 'ghostcat' }], headers,
         })).ok()).toBeTruthy();
         await openDashboard(page);
         const ghost = page.locator(block('ghostcat'));

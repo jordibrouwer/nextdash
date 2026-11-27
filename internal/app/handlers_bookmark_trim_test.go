@@ -19,6 +19,9 @@ func TestAddBookmarkTrimsTextFields(t *testing.T) {
 
 	store := NewStore()
 	h := NewHandlers(store, embeddedFiles)
+	if err := store.SaveCategoriesByPage(1, []Category{{ID: "work", Name: "Work"}}); err != nil {
+		t.Fatal(err)
+	}
 
 	body, _ := json.Marshal(map[string]any{
 		"page": 1,
