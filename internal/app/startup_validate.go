@@ -74,6 +74,9 @@ func weakTokenReason(token string) string {
 
 // warnAboutWeakTokens logs, once at startup, each token that is set but weak.
 func warnAboutWeakTokens() {
+	if captureToken() != "" && writeAccessToken() == "" {
+		logWarn(logComponentAuth, "NEXTDASH_CAPTURE_TOKEN has no effect without NEXTDASH_WRITE_TOKEN: /add and /share stay open to anyone who can reach this server")
+	}
 	for _, name := range []string{"NEXTDASH_WRITE_TOKEN", "NEXTDASH_CAPTURE_TOKEN"} {
 		if reason := weakTokenReason(os.Getenv(name)); reason != "" {
 			logWarn(logComponentAuth, "%s is weak: %s; use a long random string, such as the output of `openssl rand -hex 32`", name, reason)

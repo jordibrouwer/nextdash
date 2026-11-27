@@ -162,6 +162,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Search engines are told to stay away.** Every answer carries `X-Robots-Tag: noindex, nofollow`, and `/robots.txt` disallows everything.
 - **fix — A refused token is always logged.** The server log now has a line for it even when the security activity channel is off.
 - **fix — Backups readable by the owner only.** New automatic backups are written with mode 0600, because a backup can hold tokens and passwords.
+- **fix — Capture token without a write token.** The server warns at start-up that `NEXTDASH_CAPTURE_TOKEN` has no effect until `NEXTDASH_WRITE_TOKEN` is set.
 - **fix — Webhooks retry a busy receiver.** An answer of 408 or 429 is retried like a server error, and a `Retry-After` of up to 30 seconds is waited out.
 - **fix — Unreadable bookmarks file in the log.** A `bookmarks-N.json` that cannot be parsed is now named in the server log.
 
