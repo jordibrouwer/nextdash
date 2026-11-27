@@ -156,6 +156,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### Server and security
 
+- **fix — New features in your language.** The texts of the new first start, the tours, /add to a page and interrupted container updates are translated in Dutch, German, French, Spanish and Chinese.
 - **fix — Quick launch in your language.** The Quick launch note and its count setting are translated in Dutch, German, French, Spanish and Chinese.
 - **fix — A script that failed to load is tried again.** Lazily loaded parts of the page no longer wait for ever on a script tag that failed, and their marker can no longer collide with the page's own attributes.
 - **fix — A stop fits within Docker's ten seconds.** Requests still running at shutdown now get seven seconds instead of fifteen, so the last saves happen before the container is killed.
