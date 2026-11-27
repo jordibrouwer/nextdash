@@ -43,7 +43,7 @@
      * rather than duplicated.
      *
      * @param {string} rel        asset path, e.g. 'js/dashboard/dashboard-health.js'
-     * @param {string} datasetKey data-* marker identifying this script's tag
+     * @param {string} datasetKey name identifying this script's tag (data-lazy-script)
      * @param {() => boolean} isReady true once the module's globals exist
      */
     function loadScriptOnce(rel, datasetKey, isReady) {
@@ -78,7 +78,7 @@
                 tick();
             };
 
-            const existing = document.querySelector(`script[data-${datasetKey}]`);
+            const existing = document.querySelector(`script[data-lazy-script="${datasetKey}"]`);
             if (existing) {
                 // The tag may already have run, in which case its load event is
                 // long gone. Poll rather than listen — listening alone is what
@@ -96,9 +96,17 @@
             const script = document.createElement('script');
             script.src = assetURL(rel);
             script.async = true;
-            script.dataset[datasetKey] = 'true';
+            // The key as a value, not as an attribute name of its own: a key such
+            // as mobileFirstStart became data-mobile-first-start and answered
+            // to every element lookup for that name.
+            script.dataset.lazyScript = datasetKey;
             script.onload = waitForReady;
-            script.onerror = () => reject(new Error(`${rel} failed to load`));
+            script.onerror = () => {
+                // A failed tag fires nothing further: left in place, the next
+                // call would find it and wait for ever.
+                script.remove();
+                reject(new Error(`${rel} failed to load`));
+            };
             document.head.appendChild(script);
         });
     }
