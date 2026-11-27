@@ -80,3 +80,21 @@ func TestACorruptBookmarksFileIsLoggedAndNotCached(t *testing.T) {
 		t.Errorf("the empty answer was cached: %d rows after the repair", len(got))
 	}
 }
+
+func TestAutoBackupsAreReadableByTheOwnerOnly(t *testing.T) {
+	h := newTestHandlers(t)
+	if err := h.writeAutoBackupPruning(false); err != nil {
+		t.Fatal(err)
+	}
+	names, err := listAutoBackupFiles()
+	if err != nil || len(names) == 0 {
+		t.Fatalf("no backup written: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(autoBackupDir(), names[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("backup mode = %v, want 0600", info.Mode().Perm())
+	}
+}

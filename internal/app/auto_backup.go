@@ -304,7 +304,7 @@ func (h *Handlers) writeAutoBackupPruning(prune bool) error {
 		return err
 	}
 
-	if err := writeFileAtomic(filepath.Join(dir, uniqueAutoBackupName(dir)), data, 0644); err != nil {
+	if err := writeFileAtomic(filepath.Join(dir, uniqueAutoBackupName(dir)), data, 0600); err != nil {
 		return err
 	}
 	if !prune {
