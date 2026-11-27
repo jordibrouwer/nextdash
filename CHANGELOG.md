@@ -172,6 +172,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### Interface
 
+- **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it.
 - **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
 
 ### Quick launch

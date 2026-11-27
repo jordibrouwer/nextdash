@@ -453,7 +453,9 @@
     <!-- Container 3: Bookmarks -->
     <div class="dashboard-section section-content">
         <div class="container">
-            <main id="dashboard-layout" class="dashboard-grid" tabindex="-1" aria-busy="true" role="grid" data-i18n-aria="dashboard.bookmarksGridLabel" aria-label="Bookmarks">
+            <!-- The grid role sits on a child: on <main> itself it replaced the landmark. -->
+            <main>
+            <div id="dashboard-layout" class="dashboard-grid" tabindex="-1" aria-busy="true" role="grid" data-i18n-aria="dashboard.bookmarksGridLabel" aria-label="Bookmarks">
                 <div class="skeleton-root skeleton-dashboard" data-skeleton-root aria-hidden="true">
                     <div class="skeleton-dashboard-col">
                         <div class="skeleton-shimmer skeleton-line skeleton-line--title"></div>
@@ -475,6 +477,7 @@
                         <div class="skeleton-shimmer skeleton-bookmark-row"></div>
                     </div>
                 </div>
+            </div>
             </main>
         </div>
     </div>
