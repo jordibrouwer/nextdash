@@ -111,10 +111,29 @@
      * the system rows the reader set up (a reminder, a timer, a failing
      * integration).
      */
-    function heldByFirstStart(source) {
-        if (global.FirstStart?.quiet?.() !== true) return false;
+    function holdable(source) {
         if (source.kind === 'tip') return true;
         return source.kind === 'quiet' && source.group !== 'system' && source.group !== 'health';
+    }
+
+    function heldByFirstStart(source) {
+        return global.FirstStart?.quiet?.() === true && holdable(source);
+    }
+
+    /*
+     * Before the settings have arrived nobody knows whether the quiet holds, so
+     * a row it could hold waits for them (a card's own refresh can come that
+     * early); one look again follows shortly. Settings that never come stop
+     * the waiting after a minute: the rows are then asked for as before.
+     */
+    let settingsRetry = null;
+    let settingsRetries = 0;
+    function waitsForSettings(source) {
+        if (global.dashboardInstance?.settings || !holdable(source) || settingsRetries >= 40) return false;
+        if (!settingsRetry) {
+            settingsRetry = setTimeout(() => { settingsRetry = null; settingsRetries += 1; void refreshAll(); }, 1500);
+        }
+        return true;
     }
 
     /** Rows as the model sees them: the source's state plus what is stored. */
@@ -663,6 +682,13 @@
     }
 
     async function refreshOne(rec) {
+        // A row the first start holds back is not asked for either: its state
+        // can cost a request (the tag row reads the whole tag catalogue), and
+        // the end of the quiet looks at every source again.
+        if (heldByFirstStart(rec.source) || waitsForSettings(rec.source)) {
+            rec.entry = null;
+            return;
+        }
         let next = null;
         try { next = await rec.source.state(); } catch { next = null; }
         rec.entry = next && Number.isFinite(next.count) ? next : null;

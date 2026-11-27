@@ -185,6 +185,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — No shortcut letters on a phone.** The phone layout hides the shortcut chips beside bookmark rows.
 - **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it.
 - **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
+- **fix — Fewer requests on load.** The bell, the corner cards and the badges asked for the same answers over and over: on a fresh install the health facts ten times in eight seconds. A read now reuses one that is on its way or answered in the last four seconds (`nextDashFetchShared`); any write from the tab, a live-channel event, a moved data revision or a return to the tab drops what was kept, errors are never kept, and the data revision itself is always asked. The bell no longer asks for rows the first start holds back.
 
 ### Documentation
 

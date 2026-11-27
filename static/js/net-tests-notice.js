@@ -36,7 +36,7 @@
     /** A bookmark that has a check, else nothing: the Bookmarks view opens on its own. */
     async function firstChecked() {
         try {
-            const res = await global.fetch('/api/net/checks', { cache: 'no-store' });
+            const res = await (global.nextDashFetchShared || global.fetch)('/api/net/checks', { cache: 'no-store' });
             if (!res.ok) return null;
             const body = await res.json();
             const item = Array.isArray(body?.items) ? body.items[0] : null;

@@ -47,7 +47,7 @@
     function load() {
         if (inflight && Date.now() - inflightAt < 2000) return inflight;
         inflightAt = Date.now();
-        inflight = global.fetch('/api/net/checks', { cache: 'no-store' })
+        inflight = (global.nextDashFetchShared || global.fetch)('/api/net/checks', { cache: 'no-store' })
             .then((res) => (res.ok ? res.json() : null))
             .then((body) => (Array.isArray(body?.items) ? body.items : []))
             .catch(() => []);

@@ -53,6 +53,9 @@ async function load(page) {
 }
 
 const refresh = (page) => page.evaluate(async () => {
+  // The mocked checks change with no live event to say so: drop the page's
+  // shared copy of recent answers (write-api.js), as the event would.
+  window.nextDashFetchShared?.invalidate?.();
   window.NetBellSource.refresh();
   await window.NotificationBell.refreshAll();
 });

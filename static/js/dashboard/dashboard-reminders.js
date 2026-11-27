@@ -147,7 +147,7 @@ class DashboardReminders {
      */
     async refreshDue() {
         try {
-            const res = await fetch('/api/reminders/due', { cache: 'no-store' });
+            const res = await (window.nextDashFetchShared || fetch)('/api/reminders/due', { cache: 'no-store' });
             if (!res.ok) return;
             const rows = await res.json();
             if (Array.isArray(rows)) this._dueRows = rows.filter((row) => row && row.url);

@@ -133,7 +133,7 @@ class DashboardNetBadges {
         if (maxAgeMs && this.at && Date.now() - this.at < maxAgeMs) return;
         this._loading = (async () => {
             try {
-                const res = await fetch('/api/net/checks', { cache: 'no-store' });
+                const res = await (window.nextDashFetchShared || fetch)('/api/net/checks', { cache: 'no-store' });
                 if (!res.ok) return;
                 const body = await res.json();
                 this.index(Array.isArray(body.items) ? body.items : []);

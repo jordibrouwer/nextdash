@@ -43,7 +43,12 @@ async function forgetSeen(page) {
 }
 
 async function renderCard(page) {
-    return page.evaluate(() => window.DigestNotice.render());
+    // A digest made through the API from outside the page: nothing tells the
+    // page, which may hold the last answer for a few seconds (write-api.js).
+    return page.evaluate(() => {
+        window.nextDashFetchShared?.invalidate?.();
+        return window.DigestNotice.render();
+    });
 }
 
 /** The window shows one part at a time: pick it from the list first. */

@@ -49,7 +49,12 @@ async function load(page) {
 
 const counts = (page) => page.evaluate(() => window.NotificationBell.counts());
 const refreshUpdate = (page) => page.evaluate(() => window.nextdashRefreshUpdateStatus(true));
-const refreshBadge = (page) => page.evaluate(() => window.dashboardInstance.updateHealthBadge());
+// The mocked report changes with no live event to say so: drop the page's
+// shared copy of recent answers (write-api.js), as the event would.
+const refreshBadge = (page) => page.evaluate(() => {
+    window.nextDashFetchShared?.invalidate?.();
+    return window.dashboardInstance.updateHealthBadge();
+});
 async function openBell(page) {
     await page.evaluate(() => window.NotificationBell.open());
 }

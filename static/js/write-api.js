@@ -143,13 +143,9 @@
     }
 
     /** fetch() with X-NextDash-Token merged when configured. */
-    // Counts the writes this tab has started; see nextDashFetchShared.
-    let writeEpoch = 0;
-
     global.nextDashFetch = function nextDashFetch(url, init) {
         const { pageRev, ...options } = { ...(init || {}) };
         const isWrite = String(options.method || 'GET').toUpperCase() !== 'GET';
-        if (isWrite) writeEpoch += 1;
         options.headers = global.nextDashWriteHeaders(options.headers);
         const path = String(url || '');
         const listSave = isWrite && pageRev ? PAGE_LIST_SAVE.exec(path) : null;
@@ -178,37 +174,138 @@
     };
 
     /*
-     * One request for the same GET asked twice at once.
+     * One request per address for the GETs the page asks for over and over.
      *
-     * Start-up has several readers of the same few routes -- the update status,
-     * the app discovery, the data revision -- each fetching for itself, so one
-     * page load asked for the same answer two or three times, a round trip each.
-     * Callers that arrive while the first is still on its way share it.
+     * Start-up has many readers of the same few routes -- the bell's sources,
+     * the corner cards, the health badge, the net badges -- each fetching for
+     * itself, and the bell looks at all of its sources again whenever a card
+     * changes. A fresh install asked for the health facts ten times in its
+     * first eight seconds. Callers now share one request: one still on its way,
+     * or one answered less than FRESH_MS ago.
      *
-     * Nothing is kept once it has answered: the next call asks the server again.
-     * A request is only shared with callers that started in the same write
-     * epoch: a read made after a write began (through nextDashFetch) never joins
-     * one that started before it, which could answer with the state from before
-     * the write. Writes made some other way are not counted; a caller that reads
-     * right after one passes `fresh: true` and gets its own request.
-     * Each caller gets its own copy of the response, as the body can be read once.
+     * Kept only while it is known to be right:
+     *   - only a 2xx answer is kept; an error or a failed request is dropped the
+     *     moment it settles, so the next caller asks again;
+     *   - any write from this tab (every non-GET fetch, through nextDashFetch or
+     *     not) drops everything, when it starts and again when it answers, so
+     *     a read that raced the write is not kept either;
+     *   - so do a change of the data revision seen here and the tab coming back
+     *     into view; a live-channel event drops the reads it is about
+     *     (live-channel.js);
+     *   - /api/data-revision itself is only shared while on its way: it is how
+     *     this tab finds changes made elsewhere, so every poll asks the server.
+     * `fresh: true` always asks the server, and its answer is the one kept.
+     * Each caller gets its own copy of the response, as a body can be read once.
      */
-    const inFlight = new Map();
+    const FRESH_MS = 4000;
+    const SHARE_IN_FLIGHT_ONLY = /^\/api\/data-revision(?:[?#]|$)/;
+    const shared = new Map();
+    let lastRevision = '';
+
+    /*
+     * Drop what is kept: everything, or only the addresses that start with one
+     * of `prefixes` (a live event names what changed, so it drops only that).
+     */
+    function invalidateShared(prefixes) {
+        if (!Array.isArray(prefixes)) {
+            shared.clear();
+            return;
+        }
+        [...shared.keys()].forEach((key) => {
+            if (prefixes.some((prefix) => key.startsWith(prefix))) shared.delete(key);
+        });
+    }
+
+    // POSTs that change nothing any shared read returns: questions sent as a
+    // body (icon matching, note rendering, the catalogue for a typed link) and
+    // the usage counters. A route
+    // that is missing here only costs a request that could have been shared.
+    const READS_AS_POST = /^\/api\/(?:icon-sets\/(?:match|search)|widgets\/notes\/render|tags\/catalogue|track-[a-z]+)(?:[?#]|$)/;
+    /*
+     * Writes that are known to change only a few reads drop only those. Every
+     * other write drops everything, which is never wrong, only a request more.
+     */
+    const HEALTH_READS = ['/api/bookmark-health', '/api/health', '/api/net/'];
+    const WRITE_SCOPES = [
+        // The statuses this tab pinged: they land in the health report only.
+        [/^\/api\/health\/statuses(?:[?#]|$)/, HEALTH_READS],
+        // The hosts this tab has seen: discovery's own data only.
+        [/^\/api\/discovery\/host-seen(?:[?#]|$)/, ['/api/discovery']],
+    ];
+    function pathOf(input) {
+        const raw = typeof input === 'string' ? input : String(input?.url || input || '');
+        try {
+            return new URL(raw, global.location?.href || 'http://localhost/').pathname;
+        } catch {
+            return raw;
+        }
+    }
+
+    /*
+     * Every write this tab makes passes here. Patching fetch once is the only
+     * way to see the writes that do not go through nextDashFetch (a few dozen
+     * call sites post with plain fetch); the call itself is untouched.
+     */
+    const rawFetch = typeof global.fetch === 'function' ? global.fetch.bind(global) : null;
+    if (rawFetch) {
+        global.fetch = function fetchSeeingWrites(input, init) {
+            const method = String(init?.method || input?.method || 'GET').toUpperCase();
+            if (method === 'GET' || method === 'HEAD' || READS_AS_POST.test(pathOf(input))) {
+                return rawFetch(input, init);
+            }
+            const path = pathOf(input);
+            const scope = WRITE_SCOPES.find(([pattern]) => pattern.test(path))?.[1];
+            invalidateShared(scope);
+            const request = rawFetch(input, init);
+            const settled = () => { invalidateShared(scope); };
+            request.then(settled, settled);
+            return request;
+        };
+    }
+
+    // A revision that moved means something changed here or elsewhere.
+    function noteRevision(response) {
+        response.clone().json().then((body) => {
+            const next = `${body?.revision || ''}|${body?.settingsRevision || ''}`;
+            if (lastRevision && next !== lastRevision) invalidateShared();
+            lastRevision = next;
+        }).catch(() => {});
+    }
+
     global.nextDashFetchShared = function nextDashFetchShared(url, init) {
-        const options = init || {};
+        const { fresh, ...options } = init || {};
         const method = String(options.method || 'GET').toUpperCase();
-        if (method !== 'GET' || options.signal || options.fresh || typeof fetch !== 'function') {
-            const { fresh, ...plain } = options;
-            return fetch(url, plain);
+        if (method !== 'GET' || options.signal || typeof fetch !== 'function') {
+            return fetch(url, options);
         }
-        const key = `${url}|${options.cache || ''}|${writeEpoch}`;
-        let pending = inFlight.get(key);
-        if (!pending) {
-            pending = fetch(url, options);
-            inFlight.set(key, pending);
-            const clear = () => { if (inFlight.get(key) === pending) inFlight.delete(key); };
-            pending.then(clear, clear);
+        const key = String(url);
+        const now = Date.now();
+        let entry = fresh ? null : shared.get(key);
+        if (entry && entry.at && (SHARE_IN_FLIGHT_ONLY.test(key) || now - entry.at > FRESH_MS)) {
+            entry = null;
         }
-        return pending.then((response) => response.clone());
+        if (!entry) {
+            const pending = fetch(url, options);
+            entry = { pending, at: 0 };
+            shared.set(key, entry);
+            const mine = entry;
+            pending.then((response) => {
+                if (SHARE_IN_FLIGHT_ONLY.test(key) && response.ok) noteRevision(response);
+                if (shared.get(key) !== mine) return;
+                if (response.ok) mine.at = Date.now();
+                else shared.delete(key);
+            }, () => {
+                if (shared.get(key) === mine) shared.delete(key);
+            });
+        }
+        return entry.pending.then((response) => response.clone());
     };
+    global.nextDashFetchShared.invalidate = invalidateShared;
+    global.nextDashFetchShared.HEALTH_READS = HEALTH_READS;
+
+    if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') invalidateShared();
+        });
+    }
 })(typeof window !== 'undefined' ? window : globalThis);
