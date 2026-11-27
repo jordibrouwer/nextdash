@@ -1,8 +1,6 @@
 /**
- * One-time Glances page tutorial — a guided tour through the page, shown the
- * first time it opens. Built like containers-tutorial.js, with the same
- * guards: a session that has turned session tips off, or is on a phone, never
- * sees it.
+ * The Glances page tour — a guided tour through the page, played on request.
+ * Built like containers-tutorial.js.
  *
  * Six steps: the machine at a glance, the sections and their keys, the side
  * panel, the record nextDash keeps, incidents, and several hosts with the link
@@ -382,23 +380,6 @@
         global.nextdashTrack?.('glances-tutorial:finished', { outcome, step: state.index + 1 });
     }
 
-    /** The first visit to the page: once, with the same guards as the other tours. */
-    function maybeShow() {
-        if (global.DiscoverabilityState?.hasSeenTip?.(TIP_ID)) return false;
-        const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.enableSessionTips === false || d.settings.enableSectionTours === false) return false;
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        if (!global.AppModal?.show) return false;
-
-        state = { index: 0, direction: 'forward' };
-        finished = false;
-        render();
-        global.nextdashTrack?.('glances-tutorial:shown');
-        return true;
-    }
-
     /** The Tour button: open it on request, seen or not. */
     function open() {
         const d = global.dashboardInstance;
@@ -407,9 +388,10 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('glances-tutorial:opened');
         return true;
     }
 
-    global.GlancesTutorial = { TIP_ID, maybeShow, open };
+    global.GlancesTutorial = { TIP_ID, open };
 }(typeof window !== 'undefined' ? window : globalThis));

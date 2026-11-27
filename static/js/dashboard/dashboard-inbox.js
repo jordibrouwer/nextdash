@@ -2512,9 +2512,6 @@ class DashboardInbox {
         // answer with a redirect — so the outcome travels in the URL and is
         // reported once, on arrival.
         this.reportCaptureOutcome();
-        // Not awaited: the view is already usable, and a slow script fetch must
-        // not hold up the navigation that asked for it.
-        void this.maybeShowTutorial();
         return true;
     }
 
@@ -2554,9 +2551,8 @@ class DashboardInbox {
     }
 
     /**
-     * The Tour button: the same tour, on request, whether or not it has been
-     * seen. Loaded on demand like the first-visit showing, so a session that
-     * never asks for it never fetches it.
+     * The Tour button: the tour, whether or not it has been seen. Loaded on
+     * demand, so a session that never asks for it never fetches it.
      */
     async openTour() {
         if (typeof window.InboxTutorial === 'undefined') {
@@ -2569,29 +2565,6 @@ class DashboardInbox {
         }
         this._trackAction('tour');
         window.InboxTutorial?.open?.();
-    }
-
-    /**
-     * Fetch and run the one-time tour, the first time someone lands here.
-     *
-     * The cheap guards are repeated before the fetch so a session that has
-     * already seen it, or has session tips off, never asks for the script at
-     * all. Everything else — an open modal, active search, mobile — is left to
-     * the module, which re-checks the tip id too.
-     */
-    async maybeShowTutorial() {
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardInbox.TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        if (typeof window.InboxTutorial === 'undefined') {
-            try {
-                await window.LazyScript.loadScriptOnce('js/inbox-tutorial.js', 'inboxTutorialModule',
-                    () => typeof window.InboxTutorial !== 'undefined');
-            } catch {
-                // A tour that cannot be fetched is not worth an error toast.
-                return;
-            }
-        }
-        window.InboxTutorial?.maybeShow?.();
     }
 
     async leaveInboxView(pageId) {
@@ -5003,7 +4976,7 @@ class DashboardInbox {
         const helpLabel = this.escape(this.t('dashboard.inboxHelpHint', 'How the inbox works'));
         host.innerHTML = `
             <button type="button" class="lvs-action lvs-action--primary inbox-triage-btn inbox-triage-btn--primary">${this.escape(this.t('dashboard.inboxTriage', 'Triage'))}<kbd>f</kbd></button>
-            <button type="button" class="lvs-action inbox-tour-btn" data-inbox-tour
+            <button type="button" class="lvs-action inbox-tour-btn" data-inbox-tour ${window.ViewTours?.attrs(DashboardInbox.TUTORIAL_TIP_ID) || ''}
                     title="${this.escape(this.t('dashboard.inboxTourHint', 'A short tour of the inbox'))}">${this.escape(this.t('dashboard.inboxTour', 'Tour'))}</button>
             <span class="inbox-menu-wrap">
                 <button type="button" class="lvs-action lvs-action--overflow inbox-toolbar-more" data-inbox-toolbar-more

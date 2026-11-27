@@ -9305,6 +9305,29 @@ body.no-animations .config-new-features-panel-star {
     cursor: not-allowed;
 }
 
+/* Help's list of the guided tours: name, seen or not, start. */
+.config-tour-list {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+}
+
+.config-tour-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    border-top: 1px solid var(--border-primary);
+}
+
+.config-tour-state {
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.config-tour-state.is-new { color: var(--accent-primary); }
+
 /*
  * A note that says the thing above it will not work yet — here, that every tour
  * is silenced while the tips switch is off. Coloured because it is a condition

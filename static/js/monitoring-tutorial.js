@@ -1,8 +1,7 @@
 /**
- * One-time Monitoring tour — shown the first time Config → Monitoring is opened.
+ * The Monitoring tour, played on request from Config → Monitoring.
  *
- * Built like widgets-tutorial.js, and sharing its guards, so a session with
- * tips switched off, or a phone, never sees it. The pictures are drawn the way
+ * Built like widgets-tutorial.js. The pictures are drawn the way
  * glances-tutorial.js draws its own: an SVG with its stylesheet inside, so the
  * colours travel with the drawing, and every animation rests on its finished
  * state for a reader who asked for less motion.
@@ -394,23 +393,6 @@
         global.nextdashTrack?.('monitoring-tutorial:finished', { outcome, step: state.index + 1 });
     }
 
-    /** The first visit to the section: once, with the same guards as the Widgets tour. */
-    function maybeShow() {
-        if (global.DiscoverabilityState?.hasSeenTip?.(TIP_ID)) return false;
-        const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.enableSessionTips === false || d.settings.enableSectionTours === false) return false;
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        if (!global.AppModal?.show) return false;
-
-        state = { index: 0, direction: 'forward' };
-        finished = false;
-        render();
-        global.nextdashTrack?.('monitoring-tutorial:shown');
-        return true;
-    }
-
     /** The Tour button in the Monitoring band, and Config's replay: on request, seen or not. */
     function open() {
         const d = global.dashboardInstance;
@@ -419,9 +401,10 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('monitoring-tutorial:opened');
         return true;
     }
 
-    global.MonitoringTutorial = { TIP_ID, maybeShow, open };
+    global.MonitoringTutorial = { TIP_ID, open };
 }(typeof window !== 'undefined' ? window : globalThis));

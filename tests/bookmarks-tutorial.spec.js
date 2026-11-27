@@ -3,12 +3,8 @@ const { test, expect } = require('./fixtures');
 const { prepareDashboardInteraction, markWhatsNewSeen } = require('./e2e-helpers');
 
 /**
- * The one-time Bookmarks view tour — shown the first time the view opens,
- * unless the tip has already been marked seen.
- *
- * Every other spec marks it seen through dismissBlockingOverlays(), so it never
- * lands on a list they want to click; this file is the one place that leaves
- * it unseen, to exercise the tour itself.
+ * The Bookmarks view tour, played from its Tour button. No tour starts by
+ * itself (guided-tours.spec.js).
  */
 
 const STEPS = 5;
@@ -32,13 +28,14 @@ async function openLibraryWithTourUnseen(page) {
     }, TIP);
     await page.evaluate(() => window.dashboardInstance.config.openLibraryView());
     await expect(page.locator('#config-bm-list')).toBeVisible({ timeout: 15_000 });
+    await page.locator('[data-bm-tour]').click();
 }
 
 const modal = (page) => page.locator('#app-modal.show .bookmarks-tutorial-modal');
 const next = (page) => page.locator('.modal-actions .modal-button').first();
 
 test.describe('bookmarks view tutorial', () => {
-    test('shows on the first visit, with five steps', async ({ page }) => {
+    test('Tour plays it, with five steps', async ({ page }) => {
         await openLibraryWithTourUnseen(page);
         await expect(modal(page)).toBeVisible();
         await expect(page.locator('.bookmarks-tutorial-progress')).toHaveText(`Step 1 of ${STEPS}`);
@@ -68,43 +65,6 @@ test.describe('bookmarks view tutorial', () => {
         await next(page).click();
         await expect(page.locator('#app-modal.show')).toHaveCount(0);
         expect(await page.evaluate((tip) => window.DiscoverabilityState.hasSeenTip(tip), TIP)).toBe(true);
-    });
-
-    test('does not show again once seen', async ({ page }) => {
-        await openLibraryWithTourUnseen(page);
-        await expect(modal(page)).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.locator('#app-modal.show')).toHaveCount(0);
-        expect(await page.evaluate((tip) => window.DiscoverabilityState.hasSeenTip(tip), TIP)).toBe(true);
-
-        await page.evaluate(() => window.dashboardInstance.config.closeConfigView());
-        await page.evaluate(() => window.dashboardInstance.config.openLibraryView());
-        await expect(page.locator('#config-bm-list')).toBeVisible();
-        // A fixed wait: the tour must not open, so there is nothing to wait for.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
-    });
-
-    test('respects enableSessionTips: false', async ({ page }) => {
-        await markWhatsNewSeen(page);
-        await page.goto('/');
-        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        await prepareDashboardInteraction(page);
-        await page.evaluate((tip) => {
-            window.dashboardInstance.settings.enableSessionTips = false;
-            window.__e2eWantTours = ['bookmarksTutorialV1'];
-            const state = window.DiscoverabilityState;
-            // Forgotten, not only left out: a tip marked on this page outlives an init.
-            state.forgetTip(tip, { persist: false });
-            const exported = state.exportState();
-            exported.seenTips = (exported.seenTips || []).filter((id) => id !== tip);
-            state.init(exported);
-        }, TIP);
-        await page.evaluate(() => window.dashboardInstance.config.openLibraryView());
-        await expect(page.locator('#config-bm-list')).toBeVisible();
-        // A fixed wait: the tour must not open, so there is nothing to wait for.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
     });
 
     // A session that has done the tour does not pay for its script again.

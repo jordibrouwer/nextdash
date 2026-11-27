@@ -80,25 +80,16 @@
         });
     }
 
-    /** Whether the one-time dashboard tour is still to come. */
-    function tourPending(dash) {
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (dash.settings?.enableSessionTips === false) return false;
-        const id = global.DashboardPromos?.DASHBOARD_TOUR_TIP_ID;
-        return Boolean(id) && global.DiscoverabilityState?.hasSeenTip?.(id) !== true;
-    }
-
     /**
      * Whether it is the card's turn. It comes last: after the onboarding (the
-     * starting-page card and the start guide bar), after What's new and
-     * the dashboard tour, and after every corner card that is up or still on
-     * its way -- and never while a dialog or form is open.
+     * starting-page card and the start guide bar), after What's new, and after
+     * every corner card that is up or still on its way -- and never while a
+     * dialog or form (a tour is one) is open.
      */
     async function turnIsFree(dash) {
         if (!dash?.settings) return false;
         if (dash.settings.onboardingCompleted !== true) return false;
         if (document.querySelector('.first-start-card, .quickstart-card')) return false;
-        if (tourPending(dash)) return false;
         if (global.NoticeCard?.busy && (await global.NoticeCard.busy())) return false;
         if (global.DemoLock?.on) return false;
         if (dash.activeView && dash.activeView !== 'bookmarks') return false;

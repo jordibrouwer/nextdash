@@ -7,8 +7,8 @@
  * block can be wide, and glides home. Then a card stays under its "//" until
  * "Got it", "Try it" or Escape. Nothing on the page moves and nothing is saved.
  *
- * It waits its turn the way the other once-only tips do: not over the dashboard
- * tour, What's new, a quick start or notice card, a toast or a modal, and not
+ * It waits its turn the way the other once-only tips do: not over What's new,
+ * a quick start or notice card, a toast or a modal (a tour is one), and not
  * inside the tips cooldown. Closing the card is what remembers it (the tip id
  * below, server-side, so "Replay tours and tips" brings it back); a key or a
  * pointer press during the animation, a page change or a redraw stops it
@@ -20,7 +20,6 @@
     const TIP_ID = 'blockMoveIntro';
     // The first-move coach: seen means the reader has already moved a block.
     const COACH_TIP = 'blockMoveCoach';
-    const TOUR_TIP = 'dashboardTutorialV3';
     // The gap dashboard-keyboard-tip.js keeps between tips.
 
     const FIRST_CHECK_MS = 1500;
@@ -102,8 +101,6 @@
         if (d.activeView && d.activeView !== 'bookmarks') return true;
         if (typeof d.promos?.canShowUnpromptedUi === 'function' && !d.promos.canShowUnpromptedUi()) return true;
         if (d.searchComponent?.isActive?.()) return true;
-        // The dashboard tour comes first; its turn is not over until it is seen.
-        if (!tips().hasSeenTip(TOUR_TIP)) return true;
         if (document.querySelector('.quickstart-card, .notice-card, .whats-new-modal')) return true;
         // A toast (another tip, an answer to something the reader did) is up.
         if (global.AppNotification?._busy) return true;

@@ -3,12 +3,9 @@ const { test, expect } = require('./fixtures');
 const { markWhatsNewSeen } = require('./e2e-helpers');
 
 /**
- * The one-time dashboard tour — the map of the whole app, shown once the
- * quick-start checklist is out of the way.
- *
- * Every other spec gets the tip seen from the fixture; this file asks for it
- * (window.__e2eWantTours) before the page loads, so the real start-up path is
- * the one that decides whether it opens.
+ * The dashboard tour, the map of the whole app, played on request: Shift+K,
+ * the start guide's step or the palette. This file asks for it unseen
+ * (window.__e2eWantTours) before the page loads.
  */
 
 const STEPS = 13;
@@ -22,6 +19,15 @@ async function loadWithTourPending(page) {
     await page.addInitScript((tip) => { window.__e2eWantTours = [tip]; }, TIP);
     await page.goto('/');
     await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+}
+
+/** Load, then ask for the tour with its key: it never starts by itself. */
+async function loadAndPlay(page) {
+    await markWhatsNewSeen(page);
+    await page.addInitScript((tip) => { window.__e2eWantTours = [tip]; }, TIP);
+    await page.goto('/');
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 15_000 });
+    await page.keyboard.press('Shift+K');
 }
 
 test.describe('dashboard tour', () => {
@@ -58,21 +64,8 @@ test.describe('dashboard tour', () => {
         }, { timeout: 10_000 }).toBe(true);
     });
 
-    test('an install past its first run gets it on the next load', async ({ page }) => {
-        await loadWithTourPending(page);
-        await expect(modal(page)).toBeVisible({ timeout: 10_000 });
-    });
-
-    test('a reader who saw the earlier tour gets this one once', async ({ page }) => {
-        await page.addInitScript(() => { window.__e2eSeenTips = ['dashboardTutorialV2']; });
-        await loadWithTourPending(page);
-        expect(await page.evaluate(() => window.DiscoverabilityState.hasSeenTip('dashboardTutorialV2'))).toBe(true);
-        await expect(modal(page)).toBeVisible({ timeout: 10_000 });
-        await expect(page.locator('.dashboard-tutorial-step-title')).toHaveText('The action bar');
-    });
-
     test('the first slide is the action bar: its nine keys, where it stands, and how it comes back', async ({ page }) => {
-        await loadWithTourPending(page);
+        await loadAndPlay(page);
         await expect(modal(page)).toBeVisible({ timeout: 10_000 });
         await expect(page.locator('.dashboard-tutorial-step-title')).toHaveText('The action bar');
         // The nine buttons, each with the key that does the same.
@@ -87,7 +80,7 @@ test.describe('dashboard tour', () => {
     });
 
     test('Next walks every step, and finishing marks it seen', async ({ page }) => {
-        await loadWithTourPending(page);
+        await loadAndPlay(page);
         await expect(modal(page)).toBeVisible({ timeout: 10_000 });
         const titles = [];
         for (let i = 0; i < STEPS; i += 1) {
@@ -118,7 +111,7 @@ test.describe('dashboard tour', () => {
     });
 
     test('the new slides say what was missing: the header and bell, Quick launch and the other letters', async ({ page }) => {
-        await loadWithTourPending(page);
+        await loadAndPlay(page);
         await expect(modal(page)).toBeVisible({ timeout: 10_000 });
         const body = page.locator('.dashboard-tutorial-step-body');
         const title = page.locator('.dashboard-tutorial-step-title');
@@ -142,33 +135,12 @@ test.describe('dashboard tour', () => {
         for (const key of ['z', 'o', 'b', 'Shift+Q']) expect(keys).toContain(key);
     });
 
-    test('respects enableSessionTips: false', async ({ page }) => {
-        await markWhatsNewSeen(page);
-        await page.addInitScript((tip) => { window.__e2eWantTours = [tip]; }, TIP);
-        await page.route('**/api/settings', async (route) => {
-            if (route.request().method() !== 'GET') return route.continue();
-            const response = await route.fetch();
-            const body = await response.json();
-            body.enableSessionTips = false;
-            await route.fulfill({ response, json: body });
-        });
-        await page.goto('/');
-        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        // A fixed wait: the tour opens a few seconds after load when it is
-        // going to, and "it did not" has nothing to poll for.
-        await page.waitForTimeout(3500);
-        await expect(modal(page)).toHaveCount(0);
-    });
-
-    // A reader who has done the tour does not pay for its script again.
-    test('the tour script is not fetched once the tip is seen', async ({ page }) => {
+    // The script waits for someone to ask for the tour.
+    test('the tour script is not fetched on a load, seen or not', async ({ page }) => {
         const requested = [];
         page.on('request', (r) => { if (r.url().includes('dashboard-tutorial.js')) requested.push(r.url()); });
-        await markWhatsNewSeen(page);
-        await page.goto('/');
-        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        // A fixed wait: the script is asked for a few seconds after load when
-        // the tour is going to open, and "it was not" has nothing to poll for.
+        await loadWithTourPending(page);
+        // A fixed wait: "it was not asked for" has nothing to poll for.
         await page.waitForTimeout(3500);
         expect(requested).toEqual([]);
     });
@@ -203,7 +175,7 @@ test.describe('dashboard tour', () => {
     });
 
     test('the scenes animate, and stand still under reduced motion', async ({ page }) => {
-        await loadWithTourPending(page);
+        await loadAndPlay(page);
         await expect(modal(page)).toBeVisible({ timeout: 10_000 });
         const running = () => page.evaluate(() =>
             [...document.querySelectorAll('.dashboard-tutorial-scene .dtv-anim')]

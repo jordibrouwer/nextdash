@@ -1517,9 +1517,6 @@ class DashboardConfig {
         d.pageNav?.setActiveConfigTab?.();
         await this.loadAndRender();
         this.restoreConfigHash();
-        // Not awaited: the view is already usable, and a slow script fetch
-        // must not hold up the navigation that asked for it.
-        void this.maybeShowLibraryTour?.();
         return true;
     }
 
@@ -2587,28 +2584,28 @@ class DashboardConfig {
         // Widgets has a tour and no view band of its own to hang it on, so
         // it rides here, after whatever else the band carries.
         const widgetsTour = this.section === 'widgets'
-            ? `<button type="button" class="lvs-action" data-widgets-tour title="${this.dash.escapeHtml(this.t('config.widgetsTourHint', 'A tour of widgets'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-widgets-tour ${window.ViewTours?.attrs('widgetsTutorialV2') || ''} title="${this.dash.escapeHtml(this.t('config.widgetsTourHint', 'A tour of widgets'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Containers has one too: the tour of the Containers view, a click away
         // from the settings that feed it.
         const containersTour = this.section === 'containers'
-            ? `<button type="button" class="lvs-action" data-containers-tour title="${this.dash.escapeHtml(this.t('config.containersTourHint', 'A tour of the Containers view'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-containers-tour ${window.ViewTours?.attrs('containersTutorialV3') || ''} title="${this.dash.escapeHtml(this.t('config.containersTourHint', 'A tour of the Containers view'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Monitoring has its own tour, as Widgets does, on the same band.
         const monitoringTour = this.section === 'monitoring'
-            ? `<button type="button" class="lvs-action" data-monitoring-tour title="${this.dash.escapeHtml(this.t('config.monitoringTourHint', 'A tour of monitoring'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-monitoring-tour ${window.ViewTours?.attrs('monitoringTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.monitoringTourHint', 'A tour of monitoring'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Unraid has its own tour too, on the same band.
         const unraidTour = this.section === 'unraid'
-            ? `<button type="button" class="lvs-action" data-unraid-tour title="${this.dash.escapeHtml(this.t('config.unraidTourHint', 'A tour of Unraid'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-unraid-tour ${window.ViewTours?.attrs('unraidTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.unraidTourHint', 'A tour of Unraid'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // The assistant too, on the same band.
         const assistantTour = this.section === 'assistant'
-            ? `<button type="button" class="lvs-action" data-assistant-tour title="${this.dash.escapeHtml(this.t('config.assistantTourHint', 'A tour of the AI Assistant'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-assistant-tour ${window.ViewTours?.attrs('assistantTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.assistantTourHint', 'A tour of the AI Assistant'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Glances the same: its tour, a click away from the settings that feed it.
         const glancesTour = this.section === 'glances'
-            ? `<button type="button" class="lvs-action" data-glances-config-tour title="${this.dash.escapeHtml(this.t('config.glancesTourHint', 'A tour of the Glances page'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-glances-config-tour ${window.ViewTours?.attrs('glancesTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.glancesTourHint', 'A tour of the Glances page'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Bookmarks and Inbox each have a view of their own: the way to it
         // is the same place in both, at the band's right edge, not a button
@@ -2860,6 +2857,9 @@ class DashboardConfig {
         // The band takes the section's own line and its filter before anything
         // binds to them: both move rather than being copied, so a handler bound
         // to the original would be bound to a node that is no longer there.
+        // A new section is a new place: for the Tour button's dot, and for a
+        // tour left behind. Before the band, which draws the button.
+        window.ViewTours?.moved(this.dash);
         this._fillShellHeadFromSection(container, { reset: true });
         // An old widgets link is answered once per arrival; leaving the
         // section is what lets the next one be.
@@ -2891,14 +2891,12 @@ class DashboardConfig {
             this.bindContainersSection(container);
         } else if (this.section === 'unraid') {
             void this.bindUnraidSection?.(container);
-            void this.maybeShowUnraidTutorial();
         } else if (this.section === 'glances') {
             void this.bindGlancesSection?.(container);
         } else if (this.section === 'status-page') {
             void this.bindStatusPageSection?.(container);
         } else if (this.section === 'assistant') {
             this.bindAssistantSection?.(container);
-            void this.maybeShowAssistantTutorial();
         } else if (this.section === 'inbox') {
             this.bindControlPanels(container, 'behavior');
             this.bindInboxSection?.(container);
@@ -2909,7 +2907,6 @@ class DashboardConfig {
             // The custom widget offers a credential by name; the names are two
             // dozen bytes and cheaper to have than to wait for.
             void this.loadCredentialNames();
-            void this.maybeShowWidgetsTutorial();
         } else if (this.section === 'appearance') {
             this.bindAppearanceControls(container);
             void this.loadThemeList();
@@ -2929,7 +2926,6 @@ class DashboardConfig {
             this.bindBehaviorControls(container);
         } else if (this.section === 'monitoring') {
             this.bindMonitoringControls(container);
-            void this.maybeShowMonitoringTutorial();
         } else if (this.section === 'structure') {
             this.bindPagesTags(container);
         } else if (this.section === 'finders') {
@@ -4457,7 +4453,7 @@ class DashboardConfig {
         { tab: 'inbox', titleKey: 'config.helpInboxTitle', fallback: 'Inbox' },
         { tab: 'inbox', titleKey: 'config.helpInboxWorkTitle', fallback: 'Working through the inbox' },
         { tab: 'inbox', titleKey: 'config.helpInboxUnsortedTitle', fallback: 'Kept links: Bookmarks → Unsorted' },
-        { tab: 'inbox', titleKey: 'config.helpInboxTourTitle', fallback: 'The one-time tour' },
+        { tab: 'inbox', titleKey: 'config.helpInboxTourTitle', fallback: 'Guided tours' },
         { tab: 'data', titleKey: 'config.helpDataTitle', fallback: 'Backups, import & export' },
         { tab: 'data', titleKey: 'config.helpSelfHostingTitle', fallback: 'Self-hosting' },
         { tab: 'logs', titleKey: 'config.helpServerLogTitle', fallback: 'Server log' },
@@ -10555,7 +10551,7 @@ class DashboardConfig {
                 note: t('config.generalGroupOnboardingNote', 'The Quick start bar and guide, the occasional keyboard tip, the release summary, and the two review offers.'),
                 controls: [
                     bool('enableSessionTips', 'config.sessionTipsLabel', 'Show occasional keyboard tips'),
-                    bool('enableSectionTours', 'config.sectionToursLabel', 'Offer a tour the first time a section opens'),
+                    bool('enableSectionTours', 'config.sectionToursLabel', 'Mark tours you have not seen'),
                     // The two cards that offer a review on their own. Here
                     // rather than beside the feature each belongs to, because
                     // this group is where everything that appears unasked is
@@ -13740,26 +13736,47 @@ class DashboardConfig {
      * all, however often these are pressed, so the row says so rather than
      * letting a click do nothing visible.
      */
+    tourSeen(id) {
+        return id === 'quickStart'
+            ? this.dash.settings?.quickStart?.dismissed === true
+            : window.DiscoverabilityState?.hasSeenTip?.(id) === true;
+    }
+
+    /** Help's list of every guided tour: seen or not, and a button that starts it. */
+    renderHelpTourList() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const rows = DashboardConfig.GUIDED_TOURS.map((tour) => {
+            const seen = this.tourSeen(tour.id);
+            const name = this.t(tour.labelKey, tour.label);
+            const start = this.t('config.helpTourStart', 'Start');
+            return `<li class="config-tour-row" data-tour-row="${esc(tour.id)}">
+                    <span class="config-tour-name">${esc(name)}</span>
+                    <span class="config-tour-state${seen ? '' : ' is-new'}">${esc(seen
+                        ? this.t('config.helpTourSeen', 'Seen')
+                        : this.t('config.helpTourNotSeen', 'Not seen'))}</span>
+                    <button type="button" class="config-btn config-btn--small" data-replay-tour="${esc(tour.id)}"
+                            aria-label="${esc(`${start}: ${name}`)}">${esc(start)}</button>
+                </li>`;
+        }).join('');
+        return `<ul class="config-tour-list">${rows}</ul>`;
+    }
+
     renderTourReplayRow() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const seen = (id) => (id === 'quickStart'
-            ? this.dash.settings?.quickStart?.dismissed === true
-            : window.DiscoverabilityState?.hasSeenTip?.(id) === true);
-
-        // The view tours play on request, so their buttons never wait.
-        const onRequest = new Set(['inboxTutorialV3', 'bookmarksTutorialV1', 'containersTutorialV3', 'glancesTutorialV1', 'widgetsTutorialV2', 'monitoringTutorialV1', 'unraidTutorialV1', 'assistantTutorialV1']);
+        // These play on request, so their buttons never wait.
+        const onRequest = new Set(['dashboardTutorialV3', 'keyboardTutorialV1', 'inboxTutorialV3', 'bookmarksTutorialV1', 'containersTutorialV3', 'glancesTutorialV1', 'widgetsTutorialV2', 'monitoringTutorialV1', 'unraidTutorialV1', 'assistantTutorialV1']);
         const buttons = DashboardConfig.GUIDED_TOURS.map((tour) => {
-            const replayable = onRequest.has(tour.id) || seen(tour.id);
+            const replayable = onRequest.has(tour.id) || this.tourSeen(tour.id);
             const label = esc(this.t(tour.labelKey, tour.label));
             return `<button type="button" class="config-btn config-btn--small"
                         data-replay-tour="${esc(tour.id)}" ${replayable ? '' : 'disabled'}
-                        title="${replayable ? '' : esc(this.t('config.tourNotSeenYet', 'You have not seen this one yet — it will appear on its own.'))}">${label}</button>`;
+                        title="${replayable ? '' : esc(this.t('config.tourNotSeenYet', 'You have not seen this one yet.'))}">${label}</button>`;
         }).join('');
 
         const tipsOff = this.dash.settings?.enableSessionTips === false;
         const note = tipsOff
             ? this.t('config.tourReplayBlocked',
-                'Occasional keyboard tips are switched off, so no tour will appear until you turn them back on above.')
+                'Occasional keyboard tips are switched off, so Tour buttons carry no dot. Every tour still plays from here.')
             : this.t('config.tourReplayHint',
                 'Show one guided tour again. It appears where it belongs — in Health, the inbox, or wherever it explains.');
 
@@ -13819,26 +13836,6 @@ class DashboardConfig {
         this.bindFormKeyboard(container);
     }
 
-    /**
-     * The one-time Monitoring tour, the first time this section is opened --
-     * the same guards and the same order as the Widgets tour's: the cheap
-     * checks run before the fetch, so a reader who has seen it, or has session
-     * tips off, never asks for the script at all.
-     */
-    async maybeShowMonitoringTutorial() {
-        // Once: binding runs again on every repaint of the section, and a
-        // second call would replace the tour on screen.
-        if (this._monitoringTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.MONITORING_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._monitoringTutorialAsked = true;
-        if (!(await this.loadMonitoringTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'monitoring' || !this.isActiveView()) { this._monitoringTutorialAsked = false; return; }
-        window.MonitoringTutorial?.maybeShow?.();
-    }
-
     /** Fetch the tour script once. False when it cannot be had. */
     async loadMonitoringTour() {
         if (typeof window.MonitoringTutorial !== 'undefined') return true;
@@ -13858,24 +13855,6 @@ class DashboardConfig {
         return window.MonitoringTutorial?.open?.() === true;
     }
 
-    /**
-     * The one-time Unraid tour, the first time this section is opened -- the
-     * same guards and the same order as the Monitoring tour's.
-     */
-    async maybeShowUnraidTutorial() {
-        // Once: binding runs again on every repaint of the section, and a
-        // second call would replace the tour on screen.
-        if (this._unraidTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.UNRAID_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._unraidTutorialAsked = true;
-        if (!(await this.loadUnraidTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'unraid' || !this.isActiveView()) { this._unraidTutorialAsked = false; return; }
-        window.UnraidTutorial?.maybeShow?.();
-    }
-
     /** Fetch the tour script once. False when it cannot be had. */
     async loadUnraidTour() {
         if (typeof window.UnraidTutorial !== 'undefined') return true;
@@ -13893,24 +13872,6 @@ class DashboardConfig {
     async openUnraidTour() {
         if (!(await this.loadUnraidTour())) return false;
         return window.UnraidTutorial?.open?.() === true;
-    }
-
-    /**
-     * The one-time AI Assistant tour, the first time this section is opened --
-     * the same guards and the same order as the Unraid tour's.
-     */
-    async maybeShowAssistantTutorial() {
-        // Once: binding runs again on every repaint of the section, and a
-        // second call would replace the tour on screen.
-        if (this._assistantTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.ASSISTANT_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._assistantTutorialAsked = true;
-        if (!(await this.loadAssistantTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'assistant' || !this.isActiveView()) { this._assistantTutorialAsked = false; return; }
-        window.AssistantTutorial?.maybeShow?.();
     }
 
     /** Fetch the tour script once. False when it cannot be had. */
@@ -17407,18 +17368,14 @@ class DashboardConfig {
     static ASSISTANT_TUTORIAL_TIP_ID = 'assistantTutorialV1';
 
     /*
-     * The six guided tours, in one list.
+     * The guided tours, in one list.
      *
-     * Each records a tip id the first time it runs and never offers itself
-     * again, and until this list existed those ids lived in six different files
-     * -- two as constants here, four only inside the tutorial that owns them.
-     * Anything wanting to know "which tours are there" had to enumerate them a
-     * second time and stay in step by hand.
+     * Each records a tip id once it has been shown; none starts by itself.
+     * Without this list those ids live in many files, and anything wanting to
+     * know "which tours are there" has to enumerate them a second time.
      *
-     * `where` is what a reader is told after clearing one, because none of
-     * these can start from this panel: they belong to a view, and the honest
-     * answer is where it will turn up rather than a click that appears to do
-     * nothing.
+     * `where` is what a reader is told after clearing one that cannot start
+     * at once (the Quick start card).
      */
     static GUIDED_TOURS = [
         { id: 'changesTourV1', labelKey: 'config.tourChanges', label: 'What has changed',
@@ -25604,13 +25561,11 @@ class DashboardConfig {
                 'config.helpInboxUnsortedBody', '')
             + this.helpPanel('config.helpInboxSettingsTitle', 'Settings behind the scenes',
                 'config.helpInboxSettingsBody', '')
-            // Last, not first: someone reading this page has already found the
-            // documentation, so what the tour said is a footnote for them. It
-            // is here for the reader who skipped or dismissed it and wants to
-            // know what they walked past.
+            // Last, not first: no tour starts by itself, so this is the list a
+            // reader comes to for one, with what has been seen.
             + this.renderCapturePanel()
-            + this.helpPanel('config.helpInboxTourTitle', 'The one-time tour',
-                'config.helpInboxTourBody', '');
+            + this.helpPanel('config.helpInboxTourTitle', 'Guided tours',
+                'config.helpInboxTourBody', '', this.renderHelpTourList());
     }
 
     /**
@@ -26167,6 +26122,11 @@ class DashboardConfig {
             if (btn.dataset.helpKeysBound) return;
             btn.dataset.helpKeysBound = '1';
             btn.addEventListener('click', () => this.dash.showKeyboardCheatSheet?.({ context: btn.getAttribute('data-help-keys') }));
+        });
+        container.querySelectorAll('[data-replay-tour]').forEach((btn) => {
+            if (btn.dataset.helpTourBound === '1') return;
+            btn.dataset.helpTourBound = '1';
+            btn.addEventListener('click', () => { void this.replayTour(btn.getAttribute('data-replay-tour')); });
         });
         container.querySelectorAll('[data-help-panel-link]').forEach((btn) => {
             if (btn.dataset.helpLinkBound === '1') return;

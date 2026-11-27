@@ -1280,6 +1280,8 @@ class Dashboard {
         // CSS that belongs to one view only (the grid's key legend) keys off this.
         document.body?.setAttribute('data-active-view', view);
         window.nextdashTrackNav?.('view', view);
+        // A tour left behind closes; a view with a Tour button counts a visit.
+        window.ViewTours?.moved(this);
         // Leaving config stamps where you were, whichever route took you out —
         // the header buttons and page tabs switch view without config being
         // asked, and the five-minute expiry is measured from this moment rather

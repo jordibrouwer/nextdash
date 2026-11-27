@@ -3,12 +3,8 @@ const { test, expect } = require('./fixtures');
 const { prepareDashboardInteraction, markWhatsNewSeen } = require('./e2e-helpers');
 
 /**
- * The one-time Inbox tutorial — a guided tour shown the first time the Inbox
- * view opens, unless the tip has already been marked seen.
- *
- * Most test files mark it seen via dismissBlockingOverlays() so it never gets
- * in the way of unrelated flows; this file is the one place that deliberately
- * leaves it unseen, to exercise the tour itself.
+ * The Inbox tour, played from its Tour button. No tour starts by itself
+ * (guided-tours.spec.js).
  */
 
 const STEPS = 4;
@@ -49,32 +45,19 @@ async function openInboxWithoutMarkingTutorialSeen(page) {
     });
     await page.locator('#page-nav-inbox-btn').click();
     await expect(page.locator('.inbox-layout')).toBeVisible({ timeout: 15_000 });
+    await page.locator('.inbox-actions-own [data-inbox-tour]').click();
 }
 
 const modal = (page) => page.locator('#app-modal.show .inbox-tutorial-modal');
 
 test.describe('inbox tutorial', () => {
-    test('shows on first visit to the inbox, with four steps', async ({ page }) => {
+    test('Tour plays it, with four steps', async ({ page }) => {
         await openInboxWithoutMarkingTutorialSeen(page);
 
         await expect(modal(page)).toBeVisible();
         await expect(page.locator('.inbox-tutorial-progress')).toHaveText(`Step 1 of ${STEPS}`);
         await expect(page.locator('.inbox-tutorial-dot')).toHaveCount(STEPS);
         await expect(page.locator('.inbox-tutorial-dot.is-active')).toHaveCount(1);
-    });
-
-    test('does not show again once seen', async ({ page }) => {
-        await openInboxWithoutMarkingTutorialSeen(page);
-        await expect(modal(page)).toBeVisible();
-        await page.locator('.modal-actions .modal-button', { hasText: 'Skip' }).click();
-        await expect(page.locator('#app-modal.show')).toHaveCount(0);
-
-        await page.evaluate(() => window.dashboardInstance.inbox.closeInboxView());
-        await page.locator('#page-nav-inbox-btn').click();
-        await expect(page.locator('.inbox-layout')).toBeVisible();
-        // Negative check: the tour must not open on its own; give a late auto-open time to show.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
     });
 
     test('Next walks through every step in order, Back returns', async ({ page }) => {
@@ -126,31 +109,6 @@ test.describe('inbox tutorial', () => {
 
         const seen = await page.evaluate(() => window.DiscoverabilityState?.hasSeenTip?.('inboxTutorialV3'));
         expect(seen).toBe(true);
-    });
-
-    test('respects enableSessionTips: false', async ({ page }) => {
-        await page.goto('/');
-        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        await prepareDashboardInteraction(page);
-        // prepareDashboardInteraction already marked the tip seen — reset it so
-        // this test genuinely exercises the enableSessionTips guard rather than
-        // passing for the wrong reason.
-        await page.evaluate(() => {
-            window.dashboardInstance.settings.enableSessionTips = false;
-            const state = window.DiscoverabilityState;
-            if (state?.exportState) {
-                // Forgotten, not only left out: a tip marked on this page outlives an init.
-                state.forgetTip?.('inboxTutorialV3', { persist: false });
-                const exported = state.exportState();
-                exported.seenTips = (exported.seenTips || []).filter((id) => id !== 'inboxTutorialV3');
-                state.init?.(exported);
-            }
-        });
-        await page.locator('#page-nav-inbox-btn').click();
-        await expect(page.locator('.inbox-layout')).toBeVisible();
-        // Negative check: the tour must not open when session tips are off; give a late auto-open time to show.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
     });
 
     // The script is fetched on demand rather than riding along with the inbox

@@ -73,7 +73,7 @@
                         ${rest.join('')}
                     </div>
                 </span>
-                <button type="button" class="lvs-action" data-bm-tour
+                <button type="button" class="lvs-action" data-bm-tour ${global.ViewTours?.attrs(global.DashboardConfig.LIBRARY_TOUR_TIP_ID) || ''}
                         title="${esc(t('config.bmTourHint', 'A tour of the Bookmarks view'))}">${esc(t('dashboard.inboxTour', 'Tour'))}</button>
                 <button type="button" class="lvs-action view-help-btn" data-bm-help aria-haspopup="dialog" title="${help}" aria-label="${help}">ℹ</button>`;
         },
@@ -92,16 +92,6 @@
                 // A tour that cannot be fetched is not worth an error toast.
                 return false;
             }
-        },
-
-        /** First visit: the tour, once. Checked before the script is fetched at all. */
-        async maybeShowLibraryTour() {
-            if (global.DiscoverabilityState?.hasSeenTip?.(global.DashboardConfig.LIBRARY_TOUR_TIP_ID)) return;
-            if (this.dash.settings?.enableSessionTips === false) return;
-            if (!(await this.loadLibraryTour())) return;
-            // The reader may have left while the script came in.
-            if (this.dash.activeView !== global.DashboardConfig.LIBRARY_VIEW) return;
-            global.BookmarksTutorial?.maybeShow?.();
         },
 
         /** The Tour button, and Config's replay: seen or not. */

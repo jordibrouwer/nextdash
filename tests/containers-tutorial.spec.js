@@ -4,12 +4,8 @@ const { prepareDashboardInteraction, markWhatsNewSeen } = require('./e2e-helpers
 const { mockDocker } = require('./helpers/docker-mock');
 
 /**
- * The one-time Containers view tour — shown the first time the view opens,
- * unless the tip has already been marked seen. The same shape as
- * containers-tutorial.spec.js, over the Containers view with Docker mocked.
- *
- * Every other spec gets the tip seen from the fixture, so it never lands on a
- * list they want to click; this file is the one place that asks for it.
+ * The Containers view tour, played from its Tour button, over the view with
+ * Docker mocked. No tour starts by itself (guided-tours.spec.js).
  */
 
 const STEPS = 7;
@@ -34,13 +30,14 @@ async function openViewWithTourUnseen(page) {
     }, TIP);
     await page.evaluate(() => window.dashboardInstance.docker.openDockerView());
     await expect(page.locator('[data-docker-row]').first()).toBeVisible({ timeout: 15_000 });
+    await page.locator('[data-docker-tour]').click();
 }
 
 const modal = (page) => page.locator('#app-modal.show .containers-tutorial-modal');
 const next = (page) => page.locator('.modal-actions .modal-button').first();
 
 test.describe('containers view tutorial', () => {
-    test('shows on the first visit, with seven steps', async ({ page }) => {
+    test('Tour plays it, with seven steps', async ({ page }) => {
         await openViewWithTourUnseen(page);
         await expect(modal(page)).toBeVisible();
         await expect(page.locator('.containers-tutorial-progress')).toHaveText(`Step 1 of ${STEPS}`);
@@ -72,44 +69,6 @@ test.describe('containers view tutorial', () => {
         await next(page).click();
         await expect(page.locator('#app-modal.show')).toHaveCount(0);
         expect(await page.evaluate((tip) => window.DiscoverabilityState.hasSeenTip(tip), TIP)).toBe(true);
-    });
-
-    test('does not show again once seen', async ({ page }) => {
-        await openViewWithTourUnseen(page);
-        await expect(modal(page)).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.locator('#app-modal.show')).toHaveCount(0);
-        expect(await page.evaluate((tip) => window.DiscoverabilityState.hasSeenTip(tip), TIP)).toBe(true);
-
-        await page.evaluate(() => window.dashboardInstance.docker.closeDockerView());
-        await page.evaluate(() => window.dashboardInstance.docker.openDockerView());
-        await expect(page.locator('[data-docker-row]').first()).toBeVisible();
-        // A fixed wait: the tour must not open, so there is nothing to wait for.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
-    });
-
-    test('respects enableSessionTips: false', async ({ page }) => {
-        await mockDocker(page);
-        await markWhatsNewSeen(page);
-        await page.goto('/');
-        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        await prepareDashboardInteraction(page);
-        await page.evaluate((tip) => {
-            window.dashboardInstance.settings.enableSessionTips = false;
-            window.__e2eWantTours = ['containersTutorialV3'];
-            const state = window.DiscoverabilityState;
-            // Forgotten, not only left out: a tip marked on this page outlives an init.
-            state.forgetTip(tip, { persist: false });
-            const exported = state.exportState();
-            exported.seenTips = (exported.seenTips || []).filter((id) => id !== tip);
-            state.init(exported);
-        }, TIP);
-        await page.evaluate(() => window.dashboardInstance.docker.openDockerView());
-        await expect(page.locator('[data-docker-row]').first()).toBeVisible();
-        // A fixed wait: the tour must not open, so there is nothing to wait for.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
     });
 
     // A session that has done the tour does not pay for its script again.

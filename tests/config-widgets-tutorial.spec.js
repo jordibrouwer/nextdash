@@ -3,7 +3,7 @@ const { test, expect } = require('./fixtures');
 const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays } = require('./e2e-helpers');
 
 /**
- * The one-time Widgets tour.
+ * The Widgets tour, played from its Tour button.
  *
  * The Widgets tab opens on your own widgets and one button, which says nothing
  * about the two things worth knowing: that the picker offers ready-made
@@ -34,6 +34,12 @@ const openWidgetsSection = (page) => page.evaluate(async () => {
     await window.dashboardInstance.config.openConfigView('widgets');
 });
 
+/** The section, then its Tour button: no tour starts by itself. */
+async function playWidgetsTour(page) {
+    await openWidgetsSection(page);
+    await page.locator('[data-widgets-tour]').click();
+}
+
 /** The confirm button — first in the row, Next until the last step. */
 const next = async (page) => {
     const progress = page.locator('#app-modal.show .widgets-tutorial-progress');
@@ -45,9 +51,9 @@ const next = async (page) => {
 };
 
 test.describe('the widgets tour', () => {
-    test('opens the first time the Widgets section does, and only then', async ({ page }) => {
+    test('plays from the Tour button, and again afterwards', async ({ page }) => {
         await openDashboard(page);
-        await openWidgetsSection(page);
+        await playWidgetsTour(page);
 
         const tour = page.locator('#app-modal.show .widgets-tutorial-modal');
         await expect(tour).toBeVisible({ timeout: 15_000 });
@@ -60,38 +66,14 @@ test.describe('the widgets tour', () => {
         }
         await expect(page.locator('#app-modal.show')).toHaveCount(0, { timeout: 10_000 });
 
-        // Write the seen-marker through before reopening: the config panel
-        // reloads settings when a section opens, and an init() landing with the
-        // server's older copy would put the tip back to unseen — which is the
-        // test's own race, not the app's.
-        await page.evaluate(async () => { await window.DiscoverabilityState?.persistNow?.(); });
-
-        // Second visit: the tab is just the tab.
-        await page.evaluate(async () => {
-            await window.dashboardInstance.config.openConfigView('overview');
-            await window.dashboardInstance.config.openConfigView('widgets');
-        });
-        // A fixed wait: the tour must not come back, so there is nothing to wait for.
-        await page.waitForTimeout(800);
-        // The modal element stays in the document once used; what matters is
-        // that it is not shown again.
-        await expect(page.locator('#app-modal.show .widgets-tutorial-modal')).toHaveCount(0);
-
         // Seen or not, the Tour button in the band brings it back.
         await page.locator('[data-widgets-tour]').click();
         await expect(tour).toBeVisible({ timeout: 15_000 });
     });
 
-    test('someone who saw V1 sees the tour once more', async ({ page }) => {
-        await openDashboard(page);
-        await page.evaluate(() => { window.DiscoverabilityState?.markTipSeen?.('widgetsTutorialV1'); });
-        await openWidgetsSection(page);
-        await expect(page.locator('#app-modal.show .widgets-tutorial-modal')).toBeVisible({ timeout: 15_000 });
-    });
-
     test('every step carries a visual beside its prose', async ({ page }) => {
         await openDashboard(page);
-        await openWidgetsSection(page);
+        await playWidgetsTour(page);
         await expect(page.locator('#app-modal.show .widgets-tutorial-modal')).toBeVisible({ timeout: 15_000 });
 
         const seen = [];
@@ -114,15 +96,5 @@ test.describe('the widgets tour', () => {
         });
         // The custom widget is the reason this tour exists, so it has to be in it.
         expect(seen.map((s) => s.title).join(' ')).toContain('JSON');
-    });
-
-    test('says nothing when session tips are off', async ({ page }) => {
-        await openDashboard(page);
-        await page.evaluate(() => { window.dashboardInstance.settings.enableSessionTips = false; });
-        await openWidgetsSection(page);
-        // A fixed wait: the tour must stay away, so there is nothing to wait for.
-        await page.waitForTimeout(900);
-
-        await expect(page.locator('#app-modal.show .widgets-tutorial-modal')).toHaveCount(0);
     });
 });

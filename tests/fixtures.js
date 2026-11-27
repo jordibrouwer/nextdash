@@ -145,13 +145,11 @@ const test = base.test.extend({
                 body: 'retry: 3600000\n\n',
             }));
         }
-        // The Bookmarks, Containers and dashboard tours open by themselves on a first
-        // visit, and a spec that cold-loads #bookmarks meets it before dismissBlockingOverlays()
-        // can mark it seen: the tour wins the race and eats the first click.
-        // Specs also re-init the tips outright ({ seenTips: [...] }), which
-        // would bring it back. So every init() keeps those tips seen, unless the
-        // page asks for one -- the tour specs themselves list theirs in
-        // window.__e2eWantTours first.
+        // Tours and the block coach are kept seen: unseen ones put a dot on Tour
+        // buttons, the keyboard tour adds a row to the empty search panel and the
+        // block intro stands over the grid. Specs also re-init the tips outright
+        // ({ seenTips: [...] }), so every init() keeps them seen, unless the
+        // page asks for one in window.__e2eWantTours first.
         // The start guide opens by itself three seconds after its bar is up; a spec
         // that is not about that would find a modal over what it is clicking.
         await page.addInitScript(() => { window.__e2eStartGuideAutoOpenMs = -1; });

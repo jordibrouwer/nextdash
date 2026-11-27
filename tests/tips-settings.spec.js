@@ -49,7 +49,7 @@ test.describe('tips settings', () => {
         await expect(group.locator('[data-behavior-field="sessionTipsFrequency"]')).toHaveCount(0);
     });
 
-    for (const [name, on] of [['offers the tour on a first visit while the switch is on', true], ['keeps a first visit quiet once the switch is off', false]]) {
+    for (const [name, on] of [['marks an unseen tour while the switch is on', true], ['draws no dot once the switch is off', false]]) {
         test(`section tours: ${name}`, async ({ page }) => {
             // The fixture keeps every tour seen unless a spec asks for it.
             await page.addInitScript(() => { window.__e2eWantTours = ['monitoringTutorialV1']; });
@@ -58,21 +58,13 @@ test.describe('tips settings', () => {
                 const d = window.dashboardInstance;
                 d.settings.enableSessionTips = true;
                 d.settings.enableSectionTours = enabled;
-                const state = window.DiscoverabilityState;
-                state.forgetTip?.('monitoringTutorialV1', { persist: false });
-                const exported = state.exportState();
-                exported.seenTips = (exported.seenTips || []).filter((id) => id !== 'monitoringTutorialV1');
-                state.init?.(exported);
+                window.DiscoverabilityState.forgetTip('monitoringTutorialV1', { persist: false });
             }, on);
             await page.evaluate(async () => { await window.dashboardInstance.config.openConfigView('monitoring'); });
-            const tour = page.locator('#app-modal.show .monitoring-tutorial-modal');
-            if (on) {
-                await expect(tour).toBeVisible({ timeout: 15_000 });
-            } else {
-                // A fixed wait: the tour must stay away, so there is nothing to wait for.
-                await page.waitForTimeout(900);
-                await expect(tour).toHaveCount(0);
-            }
+            const button = page.locator('[data-monitoring-tour]');
+            await expect(button).toBeVisible({ timeout: 15_000 });
+            if (on) await expect(button).toHaveAttribute('data-tour-new', '');
+            else await expect(button).not.toHaveAttribute('data-tour-new', '');
         });
     }
 });

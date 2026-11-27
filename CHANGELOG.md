@@ -223,6 +223,14 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **fix — A moved bookmark does not remind twice.** Moving a bookmark to another page from its edit form or the tag filter, after its reminder had gone out, could send the reminder a second time. The move now keeps the reminder as the server has it.
 
+### Tours
+
+- **improved — No tour starts by itself.** The dashboard, Inbox, Bookmarks, Containers, Glances, Widgets, Monitoring, Unraid and Assistant tours now play only when you ask: the view's **Tour** button, `:tour`, `Shift+K` for the dashboard, the Quick start step, or Config. This holds for new and existing installs.
+- **new — A dot on the Tour button.** It stays until you have seen that tour or visited the view three times (counted per browser). *Offer a tour the first time a section opens* is now called **Mark tours you have not seen** and switches the dot off; so does switching off the keyboard tips.
+- **new — All tours in Help.** **Config → Help → Inbox → Guided tours** lists every tour with *Seen* or *Not seen* and a **Start** button.
+- **fix — A tour closes with its view.** Following a link, typing another address or pressing Back left an open tour on top of the next view. It now closes and counts as seen.
+- **improved — No more waiting for the dashboard tour.** The block-move demonstration and the card with the apps found on your machine no longer wait until the dashboard tour has been seen.
+
 ## v1.34.0 — 24 November 2026
 
 Quick launch, a panel with your bookmarks that opens on Shift+Q, a corner button or circles drawn with the mouse; a failure can be ignored per bookmark and then stays quiet everywhere, alerts included; a Timeline that reads at a glance; `O` and `B` on a bookmark row; and two tour slides.

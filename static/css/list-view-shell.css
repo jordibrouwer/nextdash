@@ -489,6 +489,20 @@ html[data-theme] body:not([data-depth="flat"]) .lvs-header {
     font-weight: 500;
 }
 
+/* A Tour button whose tour has not been seen (view-tours.js). */
+.lvs-action[data-tour-new] { position: relative; }
+.lvs-action[data-tour-new]::before {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    pointer-events: none;
+}
+
 /* The pair is one control, on the same surface as the field beside it. */
 .lvs-density {
     display: inline-flex;

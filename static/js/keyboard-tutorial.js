@@ -276,6 +276,7 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('keyboard-tour:opened', { via });
         return true;
     }

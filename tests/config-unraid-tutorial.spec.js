@@ -3,13 +3,8 @@ const { test, expect } = require('./fixtures');
 const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays } = require('./e2e-helpers');
 
 /**
- * The one-time Unraid tour.
- *
- * Config → Unraid opens on an address field and a key field, and neither says
- * what connecting gives you, where the key comes from, or that nextDash only
- * reads. Built and offered exactly like the Monitoring tour: once, on the
- * first visit to the section, and on request from its Tour button, Config's
- * tour list and :tour.
+ * The Unraid tour, played on request from its Tour button, Config's tour list
+ * and :tour.
  */
 
 const TIP = 'unraidTutorialV1';
@@ -46,6 +41,12 @@ const openUnraid = (page) => page.evaluate(async () => {
     await window.dashboardInstance.config.openConfigView('unraid');
 });
 
+/** The section, then its Tour button: no tour starts by itself. */
+async function playUnraidTour(page) {
+    await openUnraid(page);
+    await page.locator('[data-unraid-tour]').click();
+}
+
 const tour = (page) => page.locator('#app-modal.show .unraid-tutorial-modal');
 const progress = (page) => page.locator('#app-modal.show .unraid-tutorial-progress');
 const confirmButton = (page) => page.locator('#app-modal.show .modal-actions .modal-button').first();
@@ -62,9 +63,9 @@ test.describe('the unraid tour', () => {
         }, TIP).catch(() => { /* the page may already be closed */ });
     });
 
-    test('opens the first time Unraid does, walks Next and Back, and finishes seen', async ({ page }) => {
+    test('plays from its Tour button, walks Next and Back, and finishes seen', async ({ page }) => {
         await openDashboard(page);
-        await openUnraid(page);
+        await playUnraidTour(page);
 
         await expect(tour(page)).toBeVisible({ timeout: 15_000 });
         await expect(progress(page)).toHaveText(`Step 1 of ${STEPS}`);
@@ -102,7 +103,7 @@ test.describe('the unraid tour', () => {
         expect(await seen(page)).toBe(true);
         const tracked = await page.evaluate(() => window.__tracked.filter((e) => e.name.startsWith('unraid-tutorial:')));
         expect(tracked).toEqual([
-            { name: 'unraid-tutorial:shown', props: null },
+            { name: 'unraid-tutorial:opened', props: null },
             { name: 'unraid-tutorial:finished', props: { outcome: 'completed', step: STEPS } },
         ]);
 
@@ -124,7 +125,7 @@ test.describe('the unraid tour', () => {
 
     test('Skip on the first step and Escape later both count as seen', async ({ page }) => {
         await openDashboard(page);
-        await openUnraid(page);
+        await playUnraidTour(page);
         await expect(tour(page)).toBeVisible({ timeout: 15_000 });
         await cancelButton(page).click();
         await expect(page.locator('#app-modal.show')).toHaveCount(0);
@@ -160,15 +161,6 @@ test.describe('the unraid tour', () => {
         await page.evaluate(async () => { await window.dashboardInstance.config.openConfigView('monitoring'); });
         await expect(page.locator('[data-monitoring-tour]')).toBeVisible();
         await expect(page.locator('[data-unraid-tour]')).toHaveCount(0);
-    });
-
-    test('says nothing when session tips are off', async ({ page }) => {
-        await openDashboard(page);
-        await page.evaluate(() => { window.dashboardInstance.settings.enableSessionTips = false; });
-        await openUnraid(page);
-        // A fixed wait: the tour must stay away, so there is nothing to wait for.
-        await page.waitForTimeout(900);
-        await expect(tour(page)).toHaveCount(0);
     });
 
     test('plays from :tour, seen or not', async ({ page }) => {

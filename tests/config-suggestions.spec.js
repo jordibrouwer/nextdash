@@ -159,35 +159,3 @@ test.describe('the actions land where they say', () => {
         expect(opened).toBe(true);
     });
 });
-
-test.describe('a tour does not open over a section that was left', () => {
-    test('a tour script that arrives after the reader moved on stays unopened', async ({ page }) => {
-        await openConfig(page, 'overview');
-        const result = await page.evaluate(async () => {
-            const c = window.dashboardInstance.config._module || window.dashboardInstance.config;
-            await c.ensureSection('widgets');
-            window.DiscoverabilityState.hasSeenTip = () => false;
-            window.dashboardInstance.settings.enableSessionTips = true;
-            let shown = 0;
-            window.WidgetsTutorial = { maybeShow: () => { shown += 1; return true; }, open: () => true };
-            let arrive = () => {};
-            c.loadWidgetsTour = () => new Promise((resolve) => { arrive = () => resolve(true); });
-            c._widgetsTutorialAsked = false;
-            c.section = 'widgets';
-            const pending = c.maybeShowWidgetsTutorial();
-            // The reader leaves before the script is in.
-            c.section = 'overview';
-            arrive();
-            await pending;
-            const whileAway = { shown, asked: c._widgetsTutorialAsked };
-            // Back in the section, the tour is still on offer.
-            c.section = 'widgets';
-            const again = c.maybeShowWidgetsTutorial();
-            arrive();
-            await again;
-            return { whileAway, afterReturn: shown };
-        });
-        expect(result.whileAway).toEqual({ shown: 0, asked: false });
-        expect(result.afterReturn).toBe(1);
-    });
-});

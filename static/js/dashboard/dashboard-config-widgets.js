@@ -4448,25 +4448,6 @@
         });
     },
 
-    /**
-     * The one-time tour, the first time this section is opened. The cheap
-     * guards run before the fetch, so a reader who has seen it, or has session
-     * tips off, never asks for the script at all.
-     */
-    async maybeShowWidgetsTutorial() {
-        // Once per visit to the section: binding runs again on every repaint
-        // of the tab, and a second call would replace the tour on screen.
-        if (this._widgetsTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.WIDGETS_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._widgetsTutorialAsked = true;
-        if (!(await this.loadWidgetsTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'widgets' || !this.isActiveView()) { this._widgetsTutorialAsked = false; return; }
-        window.WidgetsTutorial?.maybeShow?.();
-    },
-
     /** Fetch the tour script once. False when it cannot be had. */
     async loadWidgetsTour() {
         if (typeof window.WidgetsTutorial !== 'undefined') return true;

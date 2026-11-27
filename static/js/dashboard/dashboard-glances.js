@@ -354,7 +354,6 @@
                 this._bindKeys();
                 this.startBadges();
                 void this._revalidate(seq);
-                void this.maybeShowTutorial();
                 return true;
             }
 
@@ -386,8 +385,6 @@
             this._bindVisibility();
             this._bindKeys();
             this.startBadges();
-            // Not awaited: the page is already usable, and a slow script fetch must not hold up the navigation.
-            void this.maybeShowTutorial();
             return true;
         }
 
@@ -535,6 +532,7 @@
             button.type = 'button';
             button.className = 'lvs-action';
             button.setAttribute('data-glances-tour', '');
+            window.ViewTours?.mark(button, DashboardGlances.TUTORIAL_TIP_ID);
             button.title = this.t('dashboard.glancesTourHint', 'A tour of the Glances page');
             button.textContent = this.t('dashboard.inboxTour', 'Tour');
             button.addEventListener('click', () => { void this.openTour(); });
@@ -555,16 +553,6 @@
                 // A tour that cannot be fetched is not worth an error toast.
                 return false;
             }
-        }
-
-        /** First visit: the tour, once. Checked before the script is fetched at all. */
-        async maybeShowTutorial() {
-            if (window.DiscoverabilityState?.hasSeenTip?.(DashboardGlances.TUTORIAL_TIP_ID)) return;
-            if (this.dash.settings?.enableSessionTips === false) return;
-            if (!(await this.loadTutorial())) return;
-            // The reader may have left while the script came in.
-            if (!this.isActiveView()) return;
-            window.GlancesTutorial?.maybeShow?.();
         }
 
         /** The Tour button, and Config's replay: seen or not. */

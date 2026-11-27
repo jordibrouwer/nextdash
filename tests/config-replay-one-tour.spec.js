@@ -71,19 +71,16 @@ test.describe('a single tour can be replayed', () => {
         await openBehaviorGeneral(page);
 
         await page.evaluate(() => {
-            // The fixture keeps the dashboard tour seen through every init
-            // unless a spec asks for it, and a tip marked on this page
-            // outlives an init unless it is forgotten.
-            window.__e2eWantTours = ['dashboardTutorialV3'];
-            window.DiscoverabilityState.forgetTip('dashboardTutorialV3', { persist: false });
+            // A tip marked on this page outlives an init unless it is forgotten.
+            window.DiscoverabilityState.forgetTip('changesTourV1', { persist: false });
             window.DiscoverabilityState.init({ seenTips: ['inboxTutorialV3'] });
             window.dashboardInstance.config.render();
         });
 
-        // Seen: replayable. Unseen: shown, but not as a button that pretends to
-        // put back something that was never taken away.
+        // Seen: replayable. Unseen What has changed: shown, but not as a button
+        // that pretends to put back something that was never taken away.
         await expect(page.locator('[data-replay-tour="inboxTutorialV3"]')).toBeEnabled({ timeout: 10_000 });
-        await expect(page.locator('[data-replay-tour="dashboardTutorialV3"]')).toBeDisabled();
+        await expect(page.locator('[data-replay-tour="changesTourV1"]')).toBeDisabled();
     });
 
     // What has changed has no view to wait in and no card to offer it any

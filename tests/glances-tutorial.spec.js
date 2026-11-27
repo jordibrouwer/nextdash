@@ -3,13 +3,8 @@ const { test, expect } = require('./fixtures');
 const { prepareDashboardInteraction, markWhatsNewSeen } = require('./e2e-helpers');
 
 /**
- * The one-time Glances page tour: shown the first time the page opens, unless
- * the tip has already been marked seen. The same shape as
- * containers-tutorial.spec.js, over the Glances page with every Glances answer
- * mocked (the tour is drawn, so it needs no data).
- *
- * Every other spec gets the tip seen from the fixture, so it never lands on a
- * page they want to click; this file is the one place that asks for it.
+ * The Glances page tour, played from its Tour button, with every Glances
+ * answer mocked (the tour is drawn, so it needs no data).
  */
 
 const STEPS = 6;
@@ -49,13 +44,14 @@ async function openPageWithTourUnseen(page) {
     }, TIP);
     await page.evaluate(() => window.dashboardInstance.glances.openGlancesView({}));
     await expect(page.locator('#dashboard-layout.glances-layout [data-glances-body]')).toBeVisible({ timeout: 15_000 });
+    await page.locator('[data-glances-tour]').click();
 }
 
 const modal = (page) => page.locator('#app-modal.show .glances-tutorial-modal');
 const next = (page) => page.locator('.modal-actions .modal-button').first();
 
 test.describe('glances page tour', () => {
-    test('shows on the first visit, with six steps and a drawn scene', async ({ page }) => {
+    test('Tour plays it, with six steps and a drawn scene', async ({ page }) => {
         await openPageWithTourUnseen(page);
         await expect(modal(page)).toBeVisible();
         await expect(page.locator('.glances-tutorial-progress')).toHaveText(`Step 1 of ${STEPS}`);
@@ -87,43 +83,6 @@ test.describe('glances page tour', () => {
         await next(page).click();
         await expect(page.locator('#app-modal.show')).toHaveCount(0);
         expect(await page.evaluate((tip) => window.DiscoverabilityState.hasSeenTip(tip), TIP)).toBe(true);
-    });
-
-    test('does not show again once seen', async ({ page }) => {
-        await openPageWithTourUnseen(page);
-        await expect(modal(page)).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.locator('#app-modal.show')).toHaveCount(0);
-        expect(await page.evaluate((tip) => window.DiscoverabilityState.hasSeenTip(tip), TIP)).toBe(true);
-
-        await page.evaluate(() => window.dashboardInstance.glances.closeGlancesView());
-        await page.evaluate(() => window.dashboardInstance.glances.openGlancesView({}));
-        await expect(page.locator('#dashboard-layout.glances-layout [data-glances-body]')).toBeVisible();
-        // A fixed wait: the tour must not open, so there is nothing to wait for.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
-    });
-
-    test('respects enableSessionTips: false', async ({ page }) => {
-        await mockGlances(page);
-        await markWhatsNewSeen(page);
-        await page.goto('/');
-        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        await prepareDashboardInteraction(page);
-        await page.evaluate((tip) => {
-            window.dashboardInstance.settings.enableSessionTips = false;
-            window.__e2eWantTours = [tip];
-            const state = window.DiscoverabilityState;
-            state.forgetTip(tip, { persist: false });
-            const exported = state.exportState();
-            exported.seenTips = (exported.seenTips || []).filter((id) => id !== tip);
-            state.init(exported);
-        }, TIP);
-        await page.evaluate(() => window.dashboardInstance.glances.openGlancesView({}));
-        await expect(page.locator('#dashboard-layout.glances-layout [data-glances-body]')).toBeVisible();
-        // Checks that no tour opens: it would open within this time, and a check that ran at once would pass either way.
-        await page.waitForTimeout(700);
-        await expect(modal(page)).toHaveCount(0);
     });
 
     // A session that has done the tour does not pay for its script again.
