@@ -169,7 +169,7 @@ test.describe('config info + reset affordances', () => {
             'notesProcessing',
             // Appearance → Header → Quick launch: a group note says what the panel is and how it opens;
             // each control under it is a switch or a choice named for what it does.
-            'quickLaunchButton', 'quickLaunchGesture', 'quickLaunchTurns', 'quickLaunchSource', 'quickLaunchAutoClose',
+            'quickLaunchButton', 'quickLaunchGesture', 'quickLaunchTurns', 'quickLaunchCount', 'quickLaunchSource', 'quickLaunchAutoClose',
         ]);
         expect(gaps.filter((f) => !allowed.has(f))).toEqual([]);
     });
