@@ -166,6 +166,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Webhooks retry a busy receiver.** An answer of 408 or 429 is retried like a server error, and a `Retry-After` of up to 30 seconds is waited out.
 - **fix — Unreadable bookmarks file in the log.** A `bookmarks-N.json` that cannot be parsed is now named in the server log.
 
+### Bookmarks
+
+- **fix — Auto-heal note in your language.** The note that keeps the old address no longer always starts with the English *Was*.
+
 ### Interface
 
 - **fix — Capture page language.** The page `/add` answers with now names the language it is written in.

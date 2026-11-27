@@ -6295,7 +6295,7 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 				return ErrBookmarkDuplicateURL
 			}
 			if req.KeepOriginalInNote {
-				appendBookmarkNote(bookmark, "Was: "+strings.TrimSpace(bookmark.URL))
+				appendBookmarkNote(bookmark, h.text("others.autoHealWasNote", "Was")+": "+strings.TrimSpace(bookmark.URL))
 			}
 			bookmark.URL = updatedURL
 			appliedURL = true
