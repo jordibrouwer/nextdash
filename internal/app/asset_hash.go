@@ -262,6 +262,8 @@ var lazyLoadedAssets = []string{
 	"js/first-start-templates.js",
 	// The start guide: the bar and the modal a fresh install opens on.
 	"js/start-guide.js",
+	// The phone's three first steps, in place of the start guide there.
+	"js/mobile-first-start.js",
 	// The "x apps found" card, in its place when containers have web apps.
 	"js/app-discovery-card.js",
 	"js/widgets-tutorial.js",

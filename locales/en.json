@@ -13369,7 +13369,7 @@
       "visibility": "Per block",
       "visibilityText": "A block can be set to show on the phone only, or on the desktop only.",
       "quickstart": "The quick start",
-      "quickstartText": "Go through it once on a computer.",
+      "quickstartText": "Its bar with the next steps shows on a computer.",
       "edit": "Editing the dashboard",
       "editText": "Edit mode, moving blocks, categories and widgets, and choosing where a block shows.",
       "config": "Most of Config",
@@ -13389,9 +13389,30 @@
       "services": "Services",
       "count": "{ok} of {total} fine"
     },
-    "quickstart": {
-      "title": "Finish the quick start on a desktop first",
-      "text": "The quick start has choices and first steps that need a bigger screen. Open nextDash on a computer, go through it once, and this phone is ready."
+    "firstStart": {
+      "stepOf": "Step {n} of 3",
+      "close": "Close",
+      "closeKeeps": "Closing this keeps the example links.",
+      "needsToken": "This server asks for its write token, and this page was opened without it. Reload the page and try again.",
+      "linkTitle": "Your first link",
+      "linkText": "The address of something you open often: your router, a server, a site.",
+      "linkLabel": "Address",
+      "linkPlaceholder": "nas.local:5000 or example.com",
+      "linkWhere": "It goes on {page}, under {block}.",
+      "linkEmpty": "Type an address, or skip this step.",
+      "linkInvalid": "That is not a web address. Try one like nas.local:5000 or https://example.com.",
+      "linkRefused": "That address cannot be saved: {reason}",
+      "linkDuplicate": "That link is already saved.",
+      "linkDuplicateOn": "That link is already saved, on {page}.",
+      "saveFailed": "The link could not be saved. Check the connection and try again.",
+      "skip": "Skip",
+      "save": "Save link",
+      "saving": "Saving…",
+      "doneTitle": "You are set",
+      "doneSaved": "{name} is on {page}, under {block}.",
+      "doneSkipped": "The + button adds a link whenever you like.",
+      "doneDesktop": "On a computer, the Quick start bar has the next steps: widgets, status checks and a look of your own.",
+      "doneButton": "Go to the dashboard"
     },
     "swipe": {
       "title": "Swipe to change page",

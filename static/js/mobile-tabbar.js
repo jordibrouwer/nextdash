@@ -1,6 +1,7 @@
 /**
  * The phone's bottom tab bar, its Status and More screens, and the two start
- * screens (mobile-experience.css has the look).
+ * screens (mobile-experience.css has the look). A fresh install's first steps
+ * on a phone are mobile-first-start.js.
  *
  * Phone layout only (MobileExperience.isPhoneLayout): a tablet and a desktop
  * never get any of this. The bar replaces the old footer, which held search and
@@ -362,7 +363,7 @@
             [t('mobile.guide.visibility', 'Per block'), t('mobile.guide.visibilityText', 'A block can be set to show on the phone only, or on the desktop only.')],
         ];
         const desktop = [
-            [t('mobile.guide.quickstart', 'The quick start'), t('mobile.guide.quickstartText', 'Go through it once on a computer.')],
+            [t('mobile.guide.quickstart', 'The quick start'), t('mobile.guide.quickstartText', 'Its bar with the next steps shows on a computer.')],
             [t('mobile.guide.edit', 'Editing the dashboard'), t('mobile.guide.editText', 'Edit mode, moving blocks, categories and widgets, and choosing where a block shows.')],
             [t('mobile.guide.config', 'Most of Config'), t('mobile.guide.configText', 'Structure, themes and the theme studio, containers, data and backups, integrations.')],
             [t('mobile.guide.keys', 'Keyboard shortcuts'), t('mobile.guide.keysText', 'Shortcuts, the finder shortcuts and the full cheat sheet need a keyboard.')],
@@ -562,16 +563,6 @@
         }).join('')}</nav>`;
     }
 
-    /** The quick start waits for a desktop: say so, in the page, where a toast would be hidden. */
-    function quickStartNotice() {
-        const qs = dash()?.quickStart;
-        if (!qs?.shouldStart?.()) return '';
-        return `<div class="mobile-notice" role="note">
-            <b>${esc(t('mobile.quickstart.title', 'Finish the quick start on a desktop first'))}</b>
-            <span>${esc(t('mobile.quickstart.text', 'The quick start has choices and first steps that need a bigger screen. Open nextDash on a computer, go through it once, and this phone is ready.'))}</span>
-        </div>`;
-    }
-
     function renderHome() {
         const layout = document.getElementById('dashboard-layout');
         let el = document.getElementById(HOME_ID);
@@ -600,14 +591,13 @@
             : '';
         if (variant === 'search') {
             el.innerHTML = `
-                ${quickStartNotice()}
                 <button type="button" class="mobile-search mobile-search--big" data-home-search>${ICON.search}<span>${esc(searchLabel)}</span></button>
                 ${recentChips()}
                 ${pill}`;
             return;
         }
         const pct = list.length ? Math.round((ok / list.length) * 100) : 100;
-        el.innerHTML = quickStartNotice() + (list.length
+        el.innerHTML = (list.length
             ? `<button type="button" class="mobile-statuscard" data-home-status>
                    <small>${esc(t('mobile.home.services', 'Services'))}</small>
                    <b>${esc(t('mobile.home.count', '{ok} of {total} fine', { ok, total: list.length }))}</b>
@@ -636,12 +626,15 @@
         if (!(d.pages?.length > 1)) return;
         if (window.DiscoverabilityState?.hasSeenSettingPromo?.(SWIPE_HINT_ID)) return;
         if (document.getElementById('mobile-swipe-hint') || swipeHintTimer) return;
-        // Not over the quick-start card, nor while the search sheet is open.
-        if (document.querySelector('#mobile-home .mobile-notice, #shortcut-search.show')) return;
+        // Not during a fresh install's first quiet (first-start.js), nor over
+        // its first steps or the search sheet.
+        if (window.FirstStart?.quiet?.() === true) return;
+        if (document.querySelector('[data-mobile-first-start], #shortcut-search.show')) return;
         swipeHintTimer = setTimeout(() => {
             swipeHintTimer = null;
             const title = document.querySelector('.title');
             if (!isPhone() || panel || !title || d.activeView !== 'bookmarks') return;
+            if (window.FirstStart?.quiet?.() === true || document.querySelector('[data-mobile-first-start]')) return;
             window.DiscoverabilityState?.markSettingPromoSeen?.(SWIPE_HINT_ID);
             const rect = title.getBoundingClientRect();
             const pop = document.createElement('div');

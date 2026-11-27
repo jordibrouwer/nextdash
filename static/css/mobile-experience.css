@@ -520,16 +520,106 @@ body[data-mobile-panel] #dashboard-layout {
     text-decoration: none;
 }
 
-.mobile-notice {
-    display: grid;
-    gap: 0.25rem;
-    margin-bottom: 0.75rem;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid color-mix(in srgb, var(--status-warning, #c77d0a) 60%, transparent);
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--status-warning, #c77d0a) 12%, var(--background-secondary));
-    font-size: 0.9rem;
+/* ── Phone: a fresh install's three first steps (mobile-first-start.js) ──
+   A screen of its own over the dashboard and the tab bar, in the phone's
+   own parts (heading, lede, buttons); the two choices are the desktop first
+   screen's cards, stacked. It stays up when the phone is turned. */
+.mobile-first-start {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 2147483000;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top, 0px) 0 calc(var(--mobile-kb, 0px) + env(safe-area-inset-bottom, 0px));
+    background: var(--background-primary);
+    color: var(--text-primary);
 }
+.mfs-sheet {
+    width: calc(100% - 2rem);
+    max-width: 30rem;
+    margin: 0 auto;
+    padding: 0.5rem 0 1.5rem;
+    box-sizing: border-box;
+}
+.mfs-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin-bottom: 0.75rem;
+}
+.mfs-dots { display: inline-flex; gap: 6px; }
+.mfs-dots i {
+    width: 22px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-primary);
+}
+.mfs-dots i.is-done { background: color-mix(in srgb, var(--accent-primary) 55%, var(--border-primary)); }
+.mfs-dots i.is-on { background: var(--accent-primary); }
+.mfs-close {
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 1.6rem;
+    line-height: 1;
+    touch-action: manipulation;
+}
+.mobile-first-start .mobile-h { font-size: 1.6rem; }
+.mfs-choices { display: grid; gap: 0.65rem; margin: 1rem 0 0.75rem; }
+.mfs-choice {
+    display: grid;
+    gap: 0.2rem;
+    min-height: 64px;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    background: var(--background-secondary);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    touch-action: manipulation;
+}
+.mfs-choice span { color: var(--text-secondary); font-size: 0.9rem; }
+.mfs-choice--primary {
+    border-color: transparent;
+    background: var(--accent-primary);
+    color: var(--on-accent, #fff);
+}
+.mfs-choice--primary span { color: color-mix(in srgb, var(--on-accent, #fff) 80%, transparent); }
+.mfs-choice:disabled, .mfs-close:disabled, .mobile-first-start .mobile-btn:disabled { opacity: 0.6; }
+.mfs-lang, .mfs-field { display: grid; gap: 0.35rem; margin: 1.25rem 0 0.5rem; color: var(--text-secondary); font-size: 0.85rem; }
+.mfs-field { margin-top: 1rem; }
+.mfs-lang select, .mfs-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 0.85rem;
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    background: var(--background-secondary);
+    color: var(--text-primary);
+    font: inherit;
+    /* 16px: smaller, and iOS zooms the page in on focus. */
+    font-size: 16px;
+}
+.mfs-field input[aria-invalid="true"] { border-color: var(--status-error, #c0392b); }
+.mfs-lang select:focus-visible, .mfs-field input:focus-visible, .mfs-choice:focus-visible, .mfs-close:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+.mfs-error { margin: 0.25rem 0 0.75rem; color: var(--status-error, #c0392b); font-size: 0.9rem; }
+.mfs-error[hidden] { display: none; }
+.mobile-first-start .mobile-btn-row { margin-top: 1rem; }
 
 /* ── Phone: the search palette as a compact sheet ──
    The desktop palette is a terminal line fed by key presses. On a phone the real

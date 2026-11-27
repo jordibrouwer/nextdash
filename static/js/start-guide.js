@@ -46,10 +46,7 @@
     const FOUND_KEY = 'nextdash:start-guide-found';
     const VISIBLE_STEPS = 3;
     const STARTER_IDS = ['homelab', 'media-server', 'developer'];
-    const LANGUAGES = [
-        ['en', 'English'], ['nl', 'Nederlands'], ['de', 'Deutsch'],
-        ['fr', 'Français'], ['zh', '中文'], ['es', 'Español'],
-    ];
+    const LANGUAGES = global.FirstStart?.LANGUAGES || [['en', 'English']];
 
     function dash() {
         return global.dashboardInstance || null;
@@ -357,7 +354,10 @@
                 this.onDone();
                 return;
             }
-            const visible = this.revealed && this.atHome();
+            // Not on a phone: a tablet or window narrowed (or turned) to the
+            // phone layout has the tab bar there, and its own first steps.
+            const phone = global.MobileExperience?.isPhoneLayout?.() === true;
+            const visible = this.revealed && this.atHome() && !phone;
             // Past the first start's quiet the bar stops holding the corner.
             bar.classList.toggle(global.FirstStart?.BAR_YIELDS_CLASS || 'sg-yields', global.FirstStart?.quiet?.(this.dash.settings) === false);
             bar.classList.toggle('show', visible);

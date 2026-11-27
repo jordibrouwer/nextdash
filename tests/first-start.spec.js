@@ -13,7 +13,7 @@ const headers = { 'X-NextDash-Token': WRITE_TOKEN };
 const DAY_S = 24 * 60 * 60;
 
 /** A fresh install as the server writes it: nothing answered yet. */
-async function freshInstall(page, request, { quickStart = {}, settings = {}, whatsNewSeen = true } = {}) {
+async function freshInstall(page, request, { quickStart = {}, settings = {}, whatsNewSeen = true, phone = false } = {}) {
     expect((await request.post('/api/reset', { data: { confirm: true }, headers })).ok()).toBe(true);
     expect((await request.post('/api/settings', {
         data: {
@@ -24,7 +24,8 @@ async function freshInstall(page, request, { quickStart = {}, settings = {}, wha
         },
         headers,
     })).ok()).toBe(true);
-    await page.setViewportSize({ width: 1400, height: 900 });
+    // A phone keeps the viewport its describe block gives it.
+    if (!phone) await page.setViewportSize({ width: 1400, height: 900 });
     // Quick to notice an own link, so the test does not wait half a minute.
     await page.addInitScript(() => { window.__e2eFirstStartPollMs = 300; });
     if (whatsNewSeen) await markWhatsNewSeen(page);
@@ -218,5 +219,127 @@ test.describe('an install from before the first screen', () => {
         await expect.poll(() => tipCount(page)).toBeGreaterThan(0);
         expect(await page.evaluate(() => document.body.getAttribute('data-quick-launch-button'))).toBe('true');
         expect(await page.evaluate(() => window.NoticeCard.cornerIsFree('probe-card'))).toBe(true);
+    });
+});
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    const steps = (page) => page.locator('[data-mobile-first-start]');
+    const mainLinks = async (request) => (await (await request.get('/api/bookmarks?page=1')).json());
+
+    test('three steps: keep, a first link that ends the quiet, done; no desktop message and no bar', async ({ page, request }) => {
+        await freshInstall(page, request, { phone: true });
+        await expect(steps(page)).toBeVisible({ timeout: 10_000 });
+        await expect(steps(page)).toHaveAttribute('data-step', '1');
+        await expect(steps(page).locator('h2')).toHaveText('Welcome');
+        await expect(steps(page).locator('[data-mfs-pick="keep"]')).toBeVisible();
+        await expect(steps(page).locator('[data-mfs-pick="empty"]')).toBeVisible();
+        await expect(steps(page).locator('[data-mfs-language]')).toBeVisible();
+        await expect(page.locator('.start-guide-overlay, [data-start-guide-bar]')).toHaveCount(0);
+        await expect(page.locator('body')).not.toContainText(/quick start on a desktop/i);
+        const before = (await mainLinks(request)).length;
+
+        await steps(page).locator('[data-mfs-pick="keep"]').tap();
+        await expect(steps(page)).toHaveAttribute('data-step', '2');
+        expect((await stored(request)).quickStart.templatePicked).toBe('keep');
+        expect((await stored(request)).quickStart.choiceAt).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.FirstStart.quiet())).toBe(true);
+        await expect(steps(page)).toContainText('under Other');
+
+        await steps(page).locator('[data-mfs-url]').fill('my-first-phone-link.example');
+        await steps(page).locator('[data-mfs-save]').tap();
+        await expect(steps(page)).toHaveAttribute('data-step', '3');
+        await expect(steps(page)).toContainText('my-first-phone-link.example is on');
+        const after = await mainLinks(request);
+        expect(after.length).toBe(before + 1);
+        expect(after.some((b) => b.url === 'https://my-first-phone-link.example' && !b.category)).toBe(true);
+        // The link of the reader's own ends the quiet, there and then.
+        expect((await stored(request)).quickStart.ownLinkAt).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.FirstStart.quiet())).toBe(false);
+
+        await steps(page).locator('[data-mfs-done]').tap();
+        await expect(steps(page)).toHaveCount(0);
+        await expect(page.locator('#mobile-tabbar')).toBeVisible();
+        await expect(page.locator('#dashboard-layout a.bookmark-open[href*="my-first-phone-link.example"]')).toHaveCount(1);
+        await expect(page.locator('[data-start-guide-bar], .start-guide-overlay')).toHaveCount(0);
+        await expect(page.locator('body')).not.toContainText(/quick start on a desktop/i);
+    });
+
+    test('closing the first step keeps the examples, and it does not come back', async ({ page, request }) => {
+        await freshInstall(page, request, { phone: true });
+        await expect(steps(page)).toBeVisible({ timeout: 10_000 });
+        const before = (await mainLinks(request)).length;
+        await steps(page).locator('[data-mfs-close]').tap();
+        await expect(steps(page)).toHaveCount(0);
+        await expect.poll(async () => (await stored(request)).quickStart.templatePicked).toBe('keep');
+        expect((await mainLinks(request)).length).toBe(before);
+        // Nothing was added by the reader: the quiet holds, and the phone shows nothing unasked.
+        expect(await page.evaluate(() => window.FirstStart.quiet())).toBe(true);
+        await addTipProbe(page);
+        await page.waitForTimeout(2500);
+        expect(await tipCount(page)).toBe(0);
+        await expect(page.locator('.notice-card.show, .coach-note, #mobile-swipe-hint, .whats-new-modal')).toHaveCount(0);
+
+        await page.reload();
+        await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true);
+        await page.waitForTimeout(1500);
+        await expect(steps(page)).toHaveCount(0);
+    });
+
+    test('start empty; a wrong address and a missing write token are said in place, nothing lost; skip ends at done', async ({ page, request }) => {
+        await freshInstall(page, request, { phone: true });
+        await expect(steps(page)).toBeVisible({ timeout: 10_000 });
+        await steps(page).locator('[data-mfs-language]').selectOption('de');
+        await expect.poll(async () => (await stored(request)).language).toBe('de');
+        await steps(page).locator('[data-mfs-pick="empty"]').tap();
+        await expect(steps(page)).toHaveAttribute('data-step', '2');
+        expect((await stored(request)).quickStart.templatePicked).toBe('empty');
+        expect(await mainLinks(request)).toHaveLength(0);
+
+        const field = steps(page).locator('[data-mfs-url]');
+        await field.fill('not an address');
+        await steps(page).locator('[data-mfs-save]').tap();
+        await expect(steps(page).locator('[data-mfs-error]')).toBeVisible();
+        await expect(field).toHaveValue('not an address');
+        await expect(steps(page)).toHaveAttribute('data-step', '2');
+
+        // A page opened without the write token the server asks for.
+        await page.evaluate(() => document.querySelector('meta[name="nextdash-write-token"]')?.remove());
+        await field.fill('router.example');
+        await steps(page).locator('[data-mfs-save]').tap();
+        await expect(steps(page).locator('[data-mfs-error]')).toContainText(/token|Token/);
+        await expect(field).toHaveValue('router.example');
+        expect(await mainLinks(request)).toHaveLength(0);
+
+        await steps(page).locator('[data-mfs-skip]').tap();
+        await expect(steps(page)).toHaveAttribute('data-step', '3');
+        await steps(page).locator('[data-mfs-done]').tap();
+        await expect(steps(page)).toHaveCount(0);
+        expect(await page.evaluate(() => window.FirstStart.quiet())).toBe(true);
+        // The data dir is shared: back to English.
+        await request.post('/api/settings', { data: { language: 'en' }, headers });
+    });
+
+    test('turned mid-way the answer stays; on the wider screen the Quick start bar follows', async ({ page, request }) => {
+        await freshInstall(page, request, { phone: true });
+        await expect(steps(page)).toBeVisible({ timeout: 10_000 });
+        await steps(page).locator('[data-mfs-pick="keep"]').tap();
+        await expect(steps(page)).toHaveAttribute('data-step', '2');
+        // Landscape on a big phone: past the phone layout's width.
+        await page.setViewportSize({ width: 900, height: 420 });
+        await page.waitForTimeout(600);
+        await expect(steps(page)).toHaveAttribute('data-step', '2');
+        await expect(page.locator('.start-guide-overlay')).toHaveCount(0);
+        await steps(page).locator('[data-mfs-skip]').click();
+        await steps(page).locator('[data-mfs-done]').click();
+        await expect(steps(page)).toHaveCount(0);
+        await expect(bar(page)).toBeVisible({ timeout: 10_000 });
+        await expect(firstScreen(page)).toHaveCount(0);
+        expect((await stored(request)).quickStart.templatePicked).toBe('keep');
+        // Back to the phone: the bar steps aside for the tab bar.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(bar(page)).not.toHaveClass(/\bshow\b/, { timeout: 5000 });
+        await expect(steps(page)).toHaveCount(0);
     });
 });

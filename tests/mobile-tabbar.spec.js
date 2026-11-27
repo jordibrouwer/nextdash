@@ -174,23 +174,24 @@ test.describe('phone', () => {
         await expect(page.locator('#search-matches')).not.toContainText(/assistant/i);
     });
 
-    test('the quick start does not open on a phone; Home says to do it on a desktop', async ({ page }) => {
+    test('an unfinished install from before the first steps gets no guide and no desktop message on a phone', async ({ page }) => {
         await page.route('**/api/settings', async (route) => {
             if (route.request().method() !== 'GET') return route.continue();
             const res = await route.fetch();
             const body = await res.json();
             body.onboardingCompleted = false;
+            body.firstRunInstall = false;
             body.quickStart = { dismissed: false };
             await route.fulfill({ response: res, json: body });
         });
         await page.goto('/');
         await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
-        await expect(page.locator('#mobile-home .mobile-notice')).toContainText('quick start on a desktop');
-        // The guide loads a script and draws a bar; give it the time it would need, then it must not be there.
         await page.waitForFunction(() => window.dashboardInstance?.quickStart?.shouldStart?.() === true);
+        await expect(page.locator('#mobile-home')).toBeVisible();
         // This guards that something does NOT happen: the guide needs the time it would take to load and draw before its absence means anything.
         await page.waitForTimeout(1500);
-        await expect(page.locator('.start-guide-bar, .start-guide-overlay')).toHaveCount(0);
+        await expect(page.locator('#mobile-home')).not.toContainText(/desktop/i);
+        await expect(page.locator('.start-guide-bar, .start-guide-overlay, [data-mobile-first-start]')).toHaveCount(0);
     });
 
     test('with more than one page a one-time popover says a swipe changes page', async ({ page }) => {

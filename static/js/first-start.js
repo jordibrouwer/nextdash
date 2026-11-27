@@ -24,8 +24,9 @@
  *
  * The answer itself (`choose`) is a server call that notes every address
  * there is at that moment; POST /api/onboarding/own-link later finds the
- * first one that was not there (first_start.go). A phone flow can call
- * `choose` the same way.
+ * first one that was not there (first_start.go). The phone's three steps
+ * (mobile-first-start.js) call `choose` the same way, and `check` once their
+ * first link is saved.
  *
  * When the quiet ends while the page is open, 'nextdash:quiet-ended' is sent
  * on document, once, so whatever was held back can look again.
@@ -41,6 +42,12 @@
     // The Quick start bar, once the quiet is over, stops holding the corner:
     // it carries this class, and the corner's blockers pass over it.
     const BAR_YIELDS_CLASS = 'sg-yields';
+    // The languages the first screen offers, on the desktop (start-guide.js)
+    // and on a phone (mobile-first-start.js).
+    const LANGUAGES = [
+        ['en', 'English'], ['nl', 'Nederlands'], ['de', 'Deutsch'],
+        ['fr', 'Français'], ['zh', '中文'], ['es', 'Español'],
+    ];
 
     let timer = null;
     let wasQuiet = false;
@@ -71,8 +78,8 @@
             if (Number(qs.ownLinkAt) > 0) return 0;
             return Number(qs.choiceAt) * 1000 + QUIET_MS;
         }
-        // Not answered yet (a phone, which does not ask; a desktop never
-        // opened): three days from the install, so it does not last forever.
+        // Not answered yet (the first screen never reached, or a phone not
+        // opened yet): three days from the install, so it does not last forever.
         if (p === 'ask') return (Number(s.firstRunAt) || 0) + QUIET_MS;
         return 0;
     }
@@ -172,7 +179,7 @@
     }
 
     global.FirstStart = {
-        QUIET_MS, ENDED_EVENT, BAR_YIELDS_CLASS,
+        QUIET_MS, ENDED_EVENT, BAR_YIELDS_CLASS, LANGUAGES,
         phase, quiet, quietEndsAt, choose, start, check,
     };
 })(window);
