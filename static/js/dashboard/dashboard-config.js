@@ -264,8 +264,25 @@ class DashboardConfig {
      * Sections that carry a small "new" in the rail: new, or reworked enough to
      * be worth a second look. Cleared when the release is no longer recent,
      * for the same reason as the twinkle above.
+     *
+     * Each with the date of the release that brought it: an install set up on
+     * or after that day never had a rail without it, so nothing is new there.
      */
-    static NEW_SECTIONS = ['status-page', 'glances', 'assistant', 'feed-watch', 'timeline'];
+    static NEW_SECTIONS = {
+        'status-page': '2026-10-10',
+        glances: '2026-10-23',
+        assistant: '2026-10-30',
+        'feed-watch': '2026-11-02',
+        timeline: '2026-11-23',
+    };
+
+    isNewSection(section) {
+        const released = DashboardConfig.NEW_SECTIONS[section];
+        if (!released) return false;
+        // 0 or absent: a settings file from before firstRunAt, so an older install.
+        const installedAt = Number(this.dashboard?.settings?.firstRunAt) || 0;
+        return !installedAt || installedAt < Date.parse(released);
+    }
 
     /** The sections that open a named group in the rail. */
     static NAV_GROUP_LABELS = {
@@ -5441,7 +5458,7 @@ class DashboardConfig {
             const stars = isNew ? this.renderNewFeaturesPanelStars() : '';
             // Drawn by CSS from the attribute, so the button's name stays the
             // section's name for readers, keys and searches.
-            const newBadge = DashboardConfig.NEW_SECTIONS.includes(section)
+            const newBadge = this.isNewSection(section)
                 ? ` data-config-new="${esc(this.t('config.sectionNewBadge', 'new'))}"` : '';
             // A label above the first row of each group the rail turns at.
             // aria-hidden: the tablist admits tabs only, and the rows already
