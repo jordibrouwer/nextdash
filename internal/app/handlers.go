@@ -23,6 +23,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gorilla/mux"
 )
@@ -1654,6 +1655,12 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if err := h.checkBookmarkLengths(pageID, bookmarks...); err != nil {
+		logBookmarkSaveFailed(pageID, "text_too_long", r)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	h.hyphenSavedTags(pageID, bookmarks, "")
 	for i := range bookmarks {
 		bookmarks[i].Icon = sanitizeBookmarkIcon(bookmarks[i].Icon)
@@ -1723,6 +1730,10 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// Validate the bookmark URL
 	if err := h.validateBookmarkURL(request.Bookmark.URL); err != nil {
 		http.Error(w, fmt.Sprintf("Invalid bookmark URL: %v", err), http.StatusBadRequest)
+		return
+	}
+	if err := h.checkBookmarkLengths(request.Page, request.Bookmark); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -1866,6 +1877,46 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	h.archiveNewBookmark(request.Bookmark.URL)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+}
+
+// The longest name and note a bookmark takes, in characters. Refused rather
+// than cut: a note cut short is text lost without a word.
+const (
+	bookmarkNameMaxLength = 500
+	bookmarkNoteMaxLength = 20000
+)
+
+/*
+checkBookmarkLengths refuses a name or note over the limit.
+
+A value that is already stored passes, wherever it stands: a page that holds one
+from before the limit has to stay savable, and the row movable.
+*/
+func (h *Handlers) checkBookmarkLengths(pageID int, list ...Bookmark) error {
+	var names, notes map[string]bool
+	loadStored := func() {
+		if names != nil {
+			return
+		}
+		names, notes = map[string]bool{}, map[string]bool{}
+		for _, b := range append(h.store.GetAllBookmarks(), h.store.GetBookmarksByPage(pageID)...) {
+			names[strings.TrimSpace(b.Name)] = true
+			notes[strings.TrimSpace(b.Note)] = true
+		}
+	}
+	for _, b := range list {
+		if name := strings.TrimSpace(b.Name); utf8.RuneCountInString(name) > bookmarkNameMaxLength {
+			if loadStored(); !names[name] {
+				return fmt.Errorf("The name is too long: %d characters at most", bookmarkNameMaxLength)
+			}
+		}
+		if note := strings.TrimSpace(b.Note); utf8.RuneCountInString(note) > bookmarkNoteMaxLength {
+			if loadStored(); !notes[note] {
+				return fmt.Errorf("The note is too long: %d characters at most", bookmarkNoteMaxLength)
+			}
+		}
+	}
+	return nil
 }
 
 // trimBookmarkTextFields trims the free-text fields that were being stored

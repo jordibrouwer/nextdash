@@ -507,7 +507,7 @@ class DashboardInbox {
                     page: Number(pageId),
                     ...(allowDuplicate ? { allowDuplicate: true } : {}),
                     bookmark: {
-                        name: item.previewTitle || item.title || item.domain || item.url,
+                        name: String(item.previewTitle || item.title || item.domain || item.url).slice(0, 500),
                         url: item.url,
                         category: String(category || ''),
                         tags: Array.isArray(item.tags) ? item.tags : [],
@@ -2405,7 +2405,7 @@ class DashboardInbox {
                 body: JSON.stringify({
                     page: found.pageId,
                     bookmark: {
-                        name: item.previewTitle || item.title || item.url,
+                        name: String(item.previewTitle || item.title || item.url).slice(0, 500),
                         url: item.url,
                         category: found.category || '',
                         note: item.note || '',
@@ -6045,7 +6045,7 @@ class DashboardInbox {
     /** The kept-page bookmark an inbox item becomes: everything it carried. */
     keptBookmarkFor(item) {
         return {
-            name: item.previewTitle || item.title || item.url,
+            name: String(item.previewTitle || item.title || item.url).slice(0, 500),
             url: item.url,
             category: '',
             /*

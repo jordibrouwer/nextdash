@@ -168,6 +168,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### Bookmarks
 
+- **fix — Length limits.** A new bookmark name over 500 characters or note over 20,000 is refused. Ones already stored can stay.
 - **fix — Tags without spaces.** A space inside a newly added tag becomes `-`; a tag a bookmark already has keeps its name. A tag with `<` or `>` is dropped.
 - **fix — Auto-heal note in your language.** The note that keeps the old address no longer always starts with the English *Was*.
 

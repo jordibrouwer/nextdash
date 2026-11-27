@@ -137,3 +137,38 @@ func TestAStoredTagWithASpaceKeepsItsName(t *testing.T) {
 		t.Errorf("after a patch (%d): %q", rec.Code, got)
 	}
 }
+
+func TestOverlongNamesAndNotesAreRefused(t *testing.T) {
+	h, _ := healthRecheckTestHandlers(t, `{}`)
+	long := strings.Repeat("é", bookmarkNameMaxLength+1)
+	add := func(bm map[string]any) int {
+		rec, _ := rowsReq(t, h.AddBookmark, http.MethodPost, map[string]any{"page": 1, "bookmark": bm})
+		return rec.Code
+	}
+	if code := add(map[string]any{"name": long, "url": "https://long.example/"}); code != http.StatusBadRequest {
+		t.Errorf("add with a long name = %d", code)
+	}
+	if code := add(map[string]any{"name": "N", "url": "https://note.example/", "note": strings.Repeat("x", bookmarkNoteMaxLength+1)}); code != http.StatusBadRequest {
+		t.Errorf("add with a long note = %d", code)
+	}
+	if code := add(map[string]any{"name": strings.Repeat("é", bookmarkNameMaxLength), "url": "https://ok.example/"}); code != http.StatusOK {
+		t.Errorf("add at the limit = %d", code)
+	}
+
+	save := func(rows []Bookmark) int {
+		raw, _ := json.Marshal(rows)
+		rec := httptest.NewRecorder()
+		h.SaveBookmarks(rec, httptest.NewRequest(http.MethodPost, "/api/bookmarks?page=1", strings.NewReader(string(raw))))
+		return rec.Code
+	}
+	if code := save([]Bookmark{{Name: long, URL: "https://long.example/"}}); code != http.StatusBadRequest {
+		t.Errorf("save with a new long name = %d", code)
+	}
+	// One from before the limit must not stop the page being saved.
+	if err := h.store.SaveBookmarksByPage(1, []Bookmark{{Name: long, URL: "https://old.example/"}}); err != nil {
+		t.Fatal(err)
+	}
+	if code := save([]Bookmark{{Name: long, URL: "https://old.example/"}}); code != http.StatusOK {
+		t.Errorf("save keeping a stored long name = %d", code)
+	}
+}

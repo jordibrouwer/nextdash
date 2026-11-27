@@ -216,6 +216,17 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Only the name and note a patch sends, and before the lock for the reason
+	// below.
+	for _, update := range byKey {
+		var sent Bookmark
+		_ = json.Unmarshal(update.Fields["name"], &sent.Name)
+		_ = json.Unmarshal(update.Fields["note"], &sent.Note)
+		if err := h.checkBookmarkLengths(request.Page, sent); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
 	// Read before the lock is taken: GetAllBookmarks takes it too. A shortcut
 	// is checked against every other page, as SaveBookmarks does.
 	otherPages := make([]Bookmark, 0)
