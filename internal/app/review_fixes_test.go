@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -96,5 +97,43 @@ func TestAutoBackupsAreReadableByTheOwnerOnly(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o600 {
 		t.Errorf("backup mode = %v, want 0600", info.Mode().Perm())
+	}
+}
+
+func TestTagsLoseSpacesAndAngleBrackets(t *testing.T) {
+	got := hyphenNewTags([]string{" Read  Later ", "<b>", "a>b", "read-later", "Go"}, nil)
+	if strings.Join(got, ",") != "read-later,go" {
+		t.Errorf("tags = %q", got)
+	}
+}
+
+func TestAStoredTagWithASpaceKeepsItsName(t *testing.T) {
+	h, _ := healthRecheckTestHandlers(t, `{}`)
+	row := Bookmark{Name: "A", URL: "https://a.example/", CreatedAt: 5, Tags: []string{"read later", "<b>"}}
+	if err := h.store.SaveBookmarksByPage(1, []Bookmark{row}); err != nil {
+		t.Fatal(err)
+	}
+	save := func(url string) string {
+		row.URL, row.Tags = url, []string{"read later", "to do", "<b>"}
+		raw, _ := json.Marshal([]Bookmark{row})
+		rec := httptest.NewRecorder()
+		h.SaveBookmarks(rec, httptest.NewRequest(http.MethodPost, "/api/bookmarks?page=1", strings.NewReader(string(raw))))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("save = %d: %s", rec.Code, rec.Body.String())
+		}
+		return strings.Join(h.store.GetBookmarksByPage(1)[0].Tags, ",")
+	}
+	if got := save("https://a.example/"); got != "read later,to-do" {
+		t.Errorf("tags = %q", got)
+	}
+	// A changed address is still the same bookmark.
+	if got := save("https://b.example/"); got != "read later,to-do" {
+		t.Errorf("after a new address: %q", got)
+	}
+	rec, _ := rowsReq(t, h.PatchBookmarks, http.MethodPost, map[string]any{
+		"page": 1, "updates": []map[string]any{{"url": "https://b.example/", "addTags": []string{"new one"}}},
+	})
+	if got := strings.Join(h.store.GetBookmarksByPage(1)[0].Tags, ","); got != "read later,to-do,new-one" {
+		t.Errorf("after a patch (%d): %q", rec.Code, got)
 	}
 }

@@ -110,7 +110,7 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 	if err := json.Unmarshal(out, &next); err != nil {
 		return bookmark, err
 	}
-	next.Tags = normalizeTags(next.Tags)
+	next.Tags = hyphenNewTags(next.Tags, bookmark.Tags)
 	next.Icon = sanitizeBookmarkIcon(next.Icon)
 	next.Shortcut = normalizeShortcut(next.Shortcut)
 	trimBookmarkTextFields(&next)
@@ -337,7 +337,7 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 				kept = append(kept, tag)
 			}
 		}
-		bookmark.Tags = normalizeTags(append(kept, update.AddTags...))
+		bookmark.Tags = hyphenNewTags(append(kept, update.AddTags...), bookmark.Tags)
 	}
 	if update.PreviewTitle != nil {
 		bookmark.PreviewTitle = strings.TrimSpace(*update.PreviewTitle)

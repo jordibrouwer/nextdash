@@ -197,7 +197,7 @@ func raindropItemToBookmark(item raindropItem, collections map[int64]string, fal
 		URL:       link,
 		Category:  category,
 		Note:      note,
-		Tags:      normalizeTags(item.Tags),
+		Tags:      hyphenNewTags(item.Tags, nil),
 		CreatedAt: raindropTime(item.Created),
 		UpdatedAt: raindropTime(item.LastUpdate),
 	}

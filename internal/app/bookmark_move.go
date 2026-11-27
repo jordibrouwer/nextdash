@@ -274,9 +274,17 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 	}
 	to := normalizeTags([]string{req.To})
 
+	// A new name loses its spaces; renaming into a tag that exists keeps it.
+	all := h.store.GetAllBookmarks()
+	var existing []string
+	for _, b := range all {
+		existing = append(existing, b.Tags...)
+	}
+	to = hyphenNewTags(to, existing)
+
 	pageIDs := make([]int, 0)
 	seen := map[int]bool{}
-	for _, b := range h.store.GetAllBookmarks() {
+	for _, b := range all {
 		if !seen[b.PageID] {
 			seen[b.PageID] = true
 			pageIDs = append(pageIDs, b.PageID)

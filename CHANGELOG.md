@@ -168,6 +168,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### Bookmarks
 
+- **fix — Tags without spaces.** A space inside a newly added tag becomes `-`; a tag a bookmark already has keeps its name. A tag with `<` or `>` is dropped.
 - **fix — Auto-heal note in your language.** The note that keeps the old address no longer always starts with the English *Was*.
 
 ### Interface

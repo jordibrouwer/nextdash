@@ -1654,8 +1654,8 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	h.hyphenSavedTags(pageID, bookmarks, "")
 	for i := range bookmarks {
-		bookmarks[i].Tags = normalizeTags(bookmarks[i].Tags)
 		bookmarks[i].Icon = sanitizeBookmarkIcon(bookmarks[i].Icon)
 		trimBookmarkTextFields(&bookmarks[i])
 	}
@@ -1817,7 +1817,9 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 		request.Bookmark.CreatedAt = time.Now().UnixMilli()
 	}
 
-	request.Bookmark.Tags = normalizeTags(request.Bookmark.Tags)
+	tagged := []Bookmark{request.Bookmark}
+	h.hyphenSavedTags(request.Page, tagged, request.MovedFrom)
+	request.Bookmark.Tags = tagged[0].Tags
 	request.Bookmark.Icon = sanitizeBookmarkIcon(request.Bookmark.Icon)
 	trimBookmarkTextFields(&request.Bookmark)
 	// Network checks are the server's: a new row has none, and a row that moves
@@ -1885,12 +1887,14 @@ func normalizeBookmarkIconMode(b *Bookmark) {
 }
 
 // normalizeTags trims, lowercases, deduplicates, and removes empty tag values.
+// A tag with "<" or ">" is dropped. Spaces are hyphenNewTags' business: this
+// runs over stored tags too, and those keep their names.
 func normalizeTags(tags []string) []string {
 	seen := make(map[string]struct{}, len(tags))
 	result := make([]string, 0, len(tags))
 	for _, t := range tags {
 		t = strings.ToLower(strings.TrimSpace(t))
-		if t == "" {
+		if t == "" || strings.ContainsAny(t, "<>") {
 			continue
 		}
 		if _, exists := seen[t]; exists {
@@ -1900,6 +1904,51 @@ func normalizeTags(tags []string) []string {
 		result = append(result, t)
 	}
 	return result
+}
+
+// hyphenNewTags is normalizeTags for tags being written to a bookmark: the
+// whitespace inside a new one becomes "-". One already stored on that bookmark
+// keeps its name, since colours, rules, collections and saved searches know it
+// by that name.
+func hyphenNewTags(tags, stored []string) []string {
+	keep := make(map[string]bool, len(stored))
+	for _, tag := range normalizeTags(stored) {
+		keep[tag] = true
+	}
+	out := normalizeTags(tags)
+	for i, tag := range out {
+		if !keep[tag] {
+			out[i] = strings.Join(strings.Fields(tag), "-")
+		}
+	}
+	return normalizeTags(out)
+}
+
+/*
+hyphenSavedTags applies hyphenNewTags to rows about to be added or saved.
+
+"That bookmark" is any stored row with the same address, so a move keeps its
+tags; movedFrom is the address before an edit that also moves the row. The
+creation time finds a row whose address a whole-page save changed.
+*/
+func (h *Handlers) hyphenSavedTags(pageID int, list []Bookmark, movedFrom string) {
+	byURL, byCreated := map[string][]string{}, map[int64][]string{}
+	for _, b := range append(h.store.GetAllBookmarks(), h.store.GetBookmarksByPage(pageID)...) {
+		key := canonicalBookmarkURLKey(b.URL)
+		byURL[key] = append(byURL[key], b.Tags...)
+		if b.PageID == pageID && b.CreatedAt != 0 {
+			byCreated[b.CreatedAt] = append(byCreated[b.CreatedAt], b.Tags...)
+		}
+	}
+	for i := range list {
+		var stored []string
+		stored = append(stored, byURL[canonicalBookmarkURLKey(list[i].URL)]...)
+		stored = append(stored, byCreated[list[i].CreatedAt]...)
+		if movedFrom != "" {
+			stored = append(stored, byURL[canonicalBookmarkURLKey(movedFrom)]...)
+		}
+		list[i].Tags = hyphenNewTags(list[i].Tags, stored)
+	}
 }
 
 // tagRulesMax bounds how many rules one install may keep. A reader with more
@@ -2254,7 +2303,7 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 			// imported row cannot hold a shape a typed one could not.
 			Shortcut: shortcut,
 			Note:     strings.TrimSpace(bm.Note),
-			Tags:     normalizeTags(bm.Tags),
+			Tags:     hyphenNewTags(bm.Tags, nil),
 			// Only what a file actually carried. Zero leaves the store to stamp
 			// it, so a bookmark with no ADD_DATE is dated on arrival rather than
 			// in 1970.
