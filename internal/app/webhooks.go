@@ -516,8 +516,9 @@ var webhookOutboundLimiter = newSlidingWindowLimiter(outboundRequestsPerMinute()
 /*
 deliverWebhook posts one delivery, retrying a failure.
 
-Only a transport error or a 5xx is retried. A 4xx is the receiver saying the
-request itself is wrong -- a bad path, a rejected signature -- and sending it
+Only a transport error, a 5xx, a 408 or a 429 is retried; the last two say
+"not now", and a Retry-After in seconds is waited out. Any other 4xx is the
+receiver saying the request itself is wrong -- a bad path, a rejected signature -- and sending it
 again unchanged produces the same answer while looking like an outage.
 */
 // webhookEndpointHost is the part of a receiver's address safe to log.
@@ -526,6 +527,22 @@ func webhookEndpointHost(raw string) string {
 		return u.Host
 	}
 	return "the webhook receiver"
+}
+
+// webhookRetryAfterCap bounds what a receiver's Retry-After can ask for.
+const webhookRetryAfterCap = 30 * time.Second
+
+// webhookWait is the gap before the next attempt: the receiver's Retry-After in
+// seconds when it gave one, and the usual growing gap otherwise.
+func webhookWait(attempt int, retryAfter string) time.Duration {
+	seconds, err := strconv.Atoi(strings.TrimSpace(retryAfter))
+	if err != nil || seconds < 0 {
+		return time.Duration(attempt) * webhookRetryDelay
+	}
+	if seconds > int(webhookRetryAfterCap/time.Second) {
+		return webhookRetryAfterCap
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any) {
@@ -546,8 +563,10 @@ func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any)
 			return
 		}
 		resp, err := client.Do(req)
+		retryAfter := ""
 		if err == nil {
 			status := resp.StatusCode
+			retryAfter = resp.Header.Get("Retry-After")
 			drainAndCloseResponse(resp)
 			cancel()
 			if status < 400 {
@@ -561,7 +580,7 @@ func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any)
 				}
 				return
 			}
-			if status < 500 {
+			if status < 500 && status != http.StatusRequestTimeout && status != http.StatusTooManyRequests {
 				logWarn(logComponentNotify, "%s answered %d and did not accept %s", host, status, event)
 				return
 			}
@@ -588,7 +607,7 @@ func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any)
 		// Growing gap: a receiver that is restarting is usually back within
 		// seconds, and hammering it while it boots is how a slow start becomes
 		// a failed one.
-		time.Sleep(time.Duration(attempt) * webhookRetryDelay)
+		time.Sleep(webhookWait(attempt, retryAfter))
 	}
 }
 
