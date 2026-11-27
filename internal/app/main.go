@@ -120,6 +120,7 @@ func Run(files assetFS) {
 
 	// Routes
 	r.HandleFunc("/version", Version).Methods("GET")
+	r.HandleFunc("/robots.txt", robotsTxt).Methods("GET", "HEAD")
 	r.HandleFunc("/manifest.webmanifest", handlers.WebAppManifest).Methods("GET")
 	// The address bar as a search box; see opensearch.go.
 	r.HandleFunc("/opensearch.xml", handlers.OpenSearchDescription).Methods("GET")

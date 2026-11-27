@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/subtle"
 	"html"
+	"io"
 	"math"
 	"net/http"
 	"os"
@@ -410,11 +411,19 @@ func contentSecurityPolicy() string {
 	}, "; ")
 }
 
+// robotsTxt tells a crawler that reaches this server to leave all of it alone.
+func robotsTxt(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
+}
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		// A dashboard of private links has no business in a search index.
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		if csp := contentSecurityPolicy(); csp != "" {
 			w.Header().Set("Content-Security-Policy", csp)
 		}
