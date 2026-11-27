@@ -234,6 +234,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### First start
 
+- **fix — Narrow windows.** In a very narrow window the footer of the first screen wraps instead of running off the edge.
 - **fix — "New" labels follow the install date.** The Config rail showed its "new" labels on installs set up after the section came, because it read the date from the wrong place.
 - **new — One question first.** A new install opens on a single window: *Welcome*, the language, and *How do you want to start?* Keep these example links, Start with an empty page, a ready-made page (Homelab, Media server, Developer), or Import my bookmarks. Closing it keeps the example links. A ready-made page takes the place of the examples, the inbox's included.
 - **improved — The Quick start no longer opens by itself.** Its bar stays at the bottom; the window opens when you click it, and is shorter: the example links block and the ready-made pages are gone from it once the first question is answered. Language, About you, Your bookmarks, Look & learn and the steps stay.

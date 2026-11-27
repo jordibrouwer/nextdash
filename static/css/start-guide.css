@@ -857,6 +857,23 @@ body.no-animations .start-guide-modal {
     }
 }
 
+/* Very narrow: the footer's line wraps and the button keeps its place, instead
+   of both running off the right edge. */
+@media (max-width: 480px) {
+    .start-guide-modal .sg-foot {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .start-guide-modal .sg-foot > * {
+        white-space: normal;
+    }
+
+    .start-guide-modal .sg-foot .sg-back {
+        flex-basis: 100%;
+    }
+}
+
 /* The first screen (start-guide.js renderFirstScreen): the same cards, with
    Import on a row of its own under the ready-made pages. */
 .start-guide-modal .sg-choices.sg-choices-one {
