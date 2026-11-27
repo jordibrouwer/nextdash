@@ -689,6 +689,12 @@ func logBookmarkStatusBatch(tested, online, offline int, source string) {
 
 func logAuthDenied(r *http.Request, reason string) {
 	if !activityEnabled(activityCategorySecurity) {
+		// A refused token is said in the server log whatever the channels are:
+		// the default ones leave security out, and someone guessing at a token
+		// then left no trace. With the channel on, logActivity writes the line.
+		if reason != "host_not_allowed" {
+			logWarn(logComponentAuth, "refused %s %s: %s", r.Method, r.URL.EscapedPath(), reason)
+		}
 		return
 	}
 	fields := activityFieldsFromRequest(r)

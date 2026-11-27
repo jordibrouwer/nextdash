@@ -160,6 +160,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — One script source fewer.** The Content-Security-Policy no longer allows scripts from cdnjs.cloudflare.com, which nothing used.
 - **fix — Caches written after the last request.** On shutdown the preview cache is written once the running requests have finished, so a late change is not lost.
 - **fix — Search engines are told to stay away.** Every answer carries `X-Robots-Tag: noindex, nofollow`, and `/robots.txt` disallows everything.
+- **fix — A refused token is always logged.** The server log now has a line for it even when the security activity channel is off.
 
 ### Quick launch
 
