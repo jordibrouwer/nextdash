@@ -610,12 +610,12 @@ func Run(files assetFS) {
 
 	logInfo(logComponentServer, "shutting down")
 	close(schedulerStop)
-	handlers.FlushCaches()
-
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		logError(logComponentServer, "the shutdown did not finish cleanly: %v", err)
 	}
+	// After the drain: a request that finished during it may have changed a cache.
+	handlers.FlushCaches()
 	logInfo(logComponentServer, "stopped")
 }
