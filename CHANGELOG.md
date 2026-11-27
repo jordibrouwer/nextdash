@@ -156,6 +156,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### Server and security
 
+- **fix — A stop fits within Docker's ten seconds.** Requests still running at shutdown now get seven seconds instead of fifteen, so the last saves happen before the container is killed.
 - **new — Choose the listen address.** `NEXTDASH_LISTEN_ADDR` makes the server listen on one address only, such as `127.0.0.1` or a Tailscale address. Empty means all addresses, as before.
 - **new — The browser picks the first language.** A new install takes the language of the browser that opens it first, when it is one of the six. Existing installs keep their language.
 - **new — Tags and a note on /add.** `/add` now accepts `tags=a,b` and `note=`, and saves them on the Inbox item.

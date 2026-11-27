@@ -637,7 +637,10 @@ func Run(files assetFS) {
 	// server drains, and the wait for them ends in time for Docker's SIGKILL.
 	backgroundDeadline := time.Now().Add(shutdownBackgroundWait)
 	close(schedulerStop)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	// The same clock for the requests still running: with its own fifteen
+	// seconds a slow one outlived Docker's ten, and the kill came before the
+	// last saves and the cache flush.
+	ctx, cancel := context.WithDeadline(context.Background(), backgroundDeadline)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		logError(logComponentServer, "the shutdown did not finish cleanly: %v", err)
