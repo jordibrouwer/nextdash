@@ -254,7 +254,8 @@
             const attention = Math.max(0, total - (Number(summary.healthyCount) || 0) - (Number(summary.ignoredCount) || 0));
             const scores = issues.map((i) => Number(i.score)).filter((n) => Number.isFinite(n));
             const avg = scores.length ? Math.round(scores.reduce((a, n) => a + n, 0) / scores.length) : null;
-            const never = issues.filter((i) => !Number(i.openCount)).length;
+            // Untouched example links are not the reader's to have neglected.
+            const never = issues.filter((i) => !Number(i.openCount) && i.example !== true).length;
             const copies = issues.filter((i) => Number(i.localCopies) > 0).length;
             const shortcuts = issues.filter((i) => i.shortcut).length;
             const stats = [

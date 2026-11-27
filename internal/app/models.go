@@ -58,6 +58,10 @@ type Bookmark struct {
 	PreviewImage string   `json:"previewImage,omitempty"` // Preview image URL
 	Note         string   `json:"note,omitempty"`         // User note for bookmark
 	Tags         []string `json:"tags,omitempty"`
+	// Example marks a link a fresh install put there (the seed, or a
+	// ready-made page from the start guide) that nobody has opened, edited or
+	// moved yet. Written by the server alone; see bookmark_example.go.
+	Example bool `json:"example,omitempty"`
 	// RemindAt is when to remind the reader of this link (unix ms; 0 is no
 	// reminder). Set from the dashboard like any other field of the row.
 	RemindAt int64 `json:"remindAt,omitempty"`
@@ -1710,6 +1714,8 @@ type Store interface {
 	MutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) error
 	DeleteBookmarkAt(pageID int, index int) error
 	AddBookmarkToPage(pageID int, bookmark Bookmark) error
+	// MarkPageExamples marks a page's rows as examples (bookmark_example.go).
+	MarkPageExamples(pageID int) error
 	DeleteBookmarkFromPage(pageID int, bookmark Bookmark) error
 	// DeleteAllBookmarks empties every page's bookmarks while keeping pages/categories/settings.
 	DeleteAllBookmarks() error
@@ -1890,6 +1896,13 @@ func (fs *FileStore) initializeDefaultFiles() {
 		stampAt := time.Now()
 		for _, seedPage := range seedPages {
 			stampDefaultBookmarkCreatedAt(seedPage.Bookmarks, stampAt)
+			// Examples until used (bookmark_example.go). Only on a fresh
+			// install: main re-seeded on its own sits among pages someone
+			// made. Not the test suite's minimal set either, which stands in
+			// for the starter page as it was before examples were told apart.
+			if fresh && !minimalSeed() {
+				markSeedExamples(seedPage.Bookmarks)
+			}
 			stampAt = stampAt.Add(time.Duration(len(seedPage.Bookmarks)) * time.Millisecond)
 			data, _ := json.MarshalIndent(seedPage, "", "  ")
 			writeFileAtomic(filepath.Join(fs.dataDir, fmt.Sprintf("bookmarks-%d.json", seedPage.Page.ID)), data, 0644)
@@ -2775,6 +2788,15 @@ func (fs *FileStore) readPageWithBookmarksLocked(pageID int) (PageWithBookmarks,
 
 func (fs *FileStore) writePageWithBookmarksLocked(pageID int, pageWithBookmarks PageWithBookmarks) error {
 	filePath := fmt.Sprintf("%s/bookmarks-%d.json", fs.dataDir, pageID)
+	// Settled against the page as stored, read again only while it holds an
+	// example: the callers mutate the copy they read (bookmark_example.go).
+	if hasExampleMarker(pageWithBookmarks.Bookmarks) {
+		var stored []Bookmark
+		if current, err := fs.readPageWithBookmarksLocked(pageID); err == nil {
+			stored = current.Bookmarks
+		}
+		settleExampleMarkers(stored, pageWithBookmarks.Bookmarks)
+	}
 	for i := range pageWithBookmarks.Bookmarks {
 		pageWithBookmarks.Bookmarks[i].PageID = pageID
 	}
@@ -2810,6 +2832,8 @@ func (fs *FileStore) TrackBookmarkOpenURL(pageID int, index int, url string) err
 
 	now := time.Now().UnixMilli()
 	opened := &pageWithBookmarks.Bookmarks[index]
+	// Opened, so no longer an example (bookmark_example.go).
+	opened.Example = false
 	opened.OpenCount++
 	opened.LastOpened = now
 	opened.OpenLog = pruneOpenLog(append(opened.OpenLog, now), now)
@@ -2893,6 +2917,8 @@ func (fs *FileStore) saveBookmarksByPageLocked(pageID int, bookmarks []Bookmark)
 		if !os.IsNotExist(err) {
 			return err
 		}
+		// Nothing stored to be the same row as: none of these is an example.
+		settleExampleMarkers(nil, bookmarks)
 		pageWithBookmarks := PageWithBookmarks{
 			Page: Page{
 				ID:   pageID,
@@ -2913,6 +2939,9 @@ func (fs *FileStore) saveBookmarksByPageLocked(pageID int, bookmarks []Bookmark)
 	}
 
 	stampBookmarkUpdatedAt(pageWithBookmarks.Bookmarks, bookmarks, time.Now().UnixMilli())
+	// Every page replace goes through here: an example stays one only while
+	// it is the stored row, untouched (bookmark_example.go).
+	settleExampleMarkers(pageWithBookmarks.Bookmarks, bookmarks)
 	pageWithBookmarks.Bookmarks = bookmarks
 	return fs.writeStoreJSONFile(filePath, pageWithBookmarks, pageID)
 }
@@ -3047,6 +3076,9 @@ func (fs *FileStore) DeleteAllBookmarks() error {
 func (fs *FileStore) AddBookmarkToPage(pageID int, bookmark Bookmark) error {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
+
+	// An added row is somebody's own, whatever the request said.
+	bookmark.Example = false
 
 	fs.ensureDataDir()
 
@@ -7192,6 +7224,11 @@ type HealthSummary struct {
 	MissingPreviewCount   int `json:"missingPreviewCount"`
 	UnusedCount           int `json:"unusedCount"`
 	ShortcutConflictCount int `json:"shortcutConflictCount"`
+	// ExampleCount is the untouched example links among TotalBookmarks. They
+	// are in the total and in Healthy, Broken and the rest that say whether a
+	// link answers, and left out of the housekeeping counts: unused, stale,
+	// unchecked, missing preview (bookmark_example.go).
+	ExampleCount int `json:"exampleCount,omitempty"`
 	// OrphanedCategoryCount is bookmarks whose Category id matches no category
 	// on their own page — the category was deleted without moving them. They
 	// still work and still open; they have just dropped out of the structure,
@@ -7234,6 +7271,8 @@ type HealthIssue struct {
 	Pinned      bool   `json:"pinned"`
 	CheckStatus bool   `json:"checkStatus"`
 	OpenCount   int    `json:"openCount"`
+	// Example is an untouched example link (HealthSummary.ExampleCount).
+	Example     bool   `json:"example,omitempty"`
 	LastOpened  int64  `json:"lastOpened,omitempty"`
 	LastChecked int64  `json:"lastChecked,omitempty"`
 	LastError   string `json:"lastError,omitempty"`

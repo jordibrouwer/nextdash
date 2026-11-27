@@ -16,6 +16,8 @@ func mergeBookmarkMetadata(keeper *Bookmark, sources []Bookmark) {
 }
 
 func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
+	// Merging duplicates is an edit of the keeper: no longer an example.
+	keeper.Example = false
 	keeper.OpenCount += src.OpenCount
 	if len(src.OpenLog) > 0 {
 		keeper.OpenLog = pruneOpenLog(append(append([]int64{}, keeper.OpenLog...), src.OpenLog...), time.Now().UnixMilli())

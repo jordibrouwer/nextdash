@@ -867,6 +867,18 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				isOrphanedCategory = !known
 			}
 			isDrifting := bm.Monitor && bm.WatchDrift && strings.TrimSpace(bm.DriftNoticed) != ""
+			// An example link nobody has used yet is not the reader's to tidy:
+			// none of the housekeeping holds for it. Whether it answers still
+			// counts -- a broken example is a broken link -- and so do the
+			// clashes with the reader's own rows (bookmark_example.go).
+			isExample := isUntouchedExample(bm)
+			if isExample {
+				isUnused = false
+				isStale = false
+				isMissingPreview = false
+				isUnchecked = false
+				isStaleCheck = false
+			}
 
 			/*
 			 * Conditions this bookmark has been told to stop reporting.
@@ -1041,6 +1053,9 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 			}
 
 			report.Summary.TotalBookmarks++
+			if isExample {
+				report.Summary.ExampleCount++
+			}
 			if bm.LastChecked > report.Summary.LastCheckedAt {
 				report.Summary.LastCheckedAt = bm.LastChecked
 			}
@@ -1180,6 +1195,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				Pinned:                 bm.Pinned,
 				CheckStatus:            bm.CheckStatus,
 				OpenCount:              bm.OpenCount,
+				Example:                isExample,
 				LastOpened:             bm.LastOpened,
 				LastChecked:            bm.LastChecked,
 				LastError:              bm.LastError,

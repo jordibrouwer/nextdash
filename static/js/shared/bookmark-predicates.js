@@ -37,6 +37,17 @@
         return Number(bookmark?.openCount || 0) || 0;
     }
 
+    /**
+     * A link a fresh install put there that nobody has opened, edited or
+     * moved yet. The server sets and clears the marker (bookmark_example.go);
+     * the open test is here because this tab's copy may predate the clear.
+     * It counts toward the total and toward nothing that judges the reader's
+     * own collection: never opened, the cleanup score.
+     */
+    function isExample(bookmark) {
+        return bookmark?.example === true && !opens(bookmark) && !Number(bookmark?.lastOpened || 0);
+    }
+
     const PREDICATES = {
         untagged: (b) => tagCount(b) === 0,
         tagged: (b) => tagCount(b) > 0,
@@ -47,8 +58,9 @@
         checked: (b) => b?.checkStatus === true,
         unchecked: (b) => b?.checkStatus !== true,
         // Never opened is opens *and* a timestamp: an import can carry a count
-        // with no date, and a restored bookmark the other way round.
-        never: (b) => !opens(b) && !Number(b?.lastOpened || 0),
+        // with no date, and a restored bookmark the other way round. An
+        // example link is left out: it is not the reader's to have neglected.
+        never: (b) => !opens(b) && !Number(b?.lastOpened || 0) && !isExample(b),
         once: (b) => opens(b) === 1,
         insecure: (b) => /^http:\/\//i.test(String(b?.url || '')),
         // Not a letter chosen on purpose, nor an app that shows its set icon
@@ -76,5 +88,6 @@
             typeof PREDICATES[name] === 'function' ? PREDICATES[name](bookmark, ctx || {}) : true
         ),
         names: () => Object.keys(PREDICATES),
+        isExample,
     };
 }(typeof window !== 'undefined' ? window : globalThis));

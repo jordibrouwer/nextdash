@@ -5877,7 +5877,15 @@ class DashboardConfig {
         const s = this.computeStats();
         const sum = this.dash.health?.report?.summary || {};
         const conflicts = Number(sum.shortcutConflictCount) || 0;
-        const pagesUnit = this.t('config.overviewBookmarksInPages', 'in {n} pages').replace('{n}', String(s.pages));
+        // How many of them are examples nobody has used yet, so a fresh
+        // install's hundred links read as what they are.
+        const examples = Number(s.examples) || 0;
+        const pagesUnit = (examples === 0
+            ? this.t('config.overviewBookmarksInPages', 'in {n} pages')
+            : (examples === 1
+                ? this.t('config.overviewBookmarksInPagesOneExample', 'in {n} pages (1 example)')
+                : this.t('config.overviewBookmarksInPagesExamples', 'in {n} pages ({examples} examples)')))
+            .replace('{n}', String(s.pages)).replace('{examples}', String(examples));
         return this.renderOverviewWidget({
             id: 'bookmarks',
             title: this.t('config.statsBookmarks', 'Bookmarks'),
@@ -24261,7 +24269,7 @@ class DashboardConfig {
             .map((b) => [b.name || b.url, Number(b.openCount || 0)]);
         const topOpened = topOpenedAll.slice(0, LIST_LIMIT);
         const neverOpenedAll = all
-            .filter((b) => !Number(b.openCount || 0) && !Number(b.lastOpened || 0))
+            .filter((b) => window.BookmarkPredicates.match('never', b))
             .map((b) => [b.name || b.url, b.url]);
         const neverOpenedList = neverOpenedAll.slice(0, LIST_LIMIT);
         const listTotals = {
@@ -24290,9 +24298,13 @@ class DashboardConfig {
         const untagged = all.filter((b) => !(Array.isArray(b.tags) && b.tags.length)).length;
         const insecure = all.filter((b) => /^http:\/\//i.test(String(b.url || ''))).length;
         const missingIcon = all.filter((b) => !String(b.icon || '').trim()).length;
+        // Links a fresh install put there and nobody has used: in the total,
+        // and left out of the cleanup score, which is about the reader's own.
+        const examples = all.filter((b) => window.BookmarkPredicates.isExample(b)).length;
 
         return {
             total,
+            examples,
             pages: pages.length,
             categories: categoryKeys.size,
             tagCount: tagCounts.size,
@@ -24335,15 +24347,21 @@ class DashboardConfig {
             // is worse than no export, because it looks complete.
             topTagsAll,
             topOpenedAll,
-            cleanup: this.computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts }),
+            cleanup: this.computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts, examples }),
             activity: this.computeActivity(all),
         };
     }
 
     /** The old config's scoring weights, kept identical so the number carries over. */
-    computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts }) {
-        const total = all.length;
-        if (!total) return { score: 0, details: [] };
+    computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts, examples = 0 }) {
+        if (!all.length) return { score: 0, details: [] };
+        // The shares are of the reader's own links: example links are neither
+        // neglected nor tidy, so they leave the denominator as well. With
+        // nothing but examples there is nothing of theirs to clean up.
+        const total = all.length - examples;
+        if (total <= 0) {
+            return { score: 100, details: [{ type: 'good', text: this.t('config.statsScoreOnlyExamples', 'Only example links so far — nothing of yours to clean up.') }] };
+        }
 
         let score = 100;
         const details = [];

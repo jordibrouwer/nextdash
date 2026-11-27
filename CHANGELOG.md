@@ -176,6 +176,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Tags without spaces.** A space inside a newly added tag becomes `-`; a tag a bookmark already has keeps its name. A tag with `<` or `>` is dropped.
 - **fix — No unknown category on add.** Adding a bookmark with a category the page does not have is refused. Quick add leaves the category empty on a page without your default one.
 - **fix — Auto-heal note in your language.** The note that keeps the old address no longer always starts with the English *Was*.
+- **improved — Example links do not count against you.** On a new install the starter links, and a ready-made page picked in the start guide, are examples until you open, edit or move them. Until then they stay out of the cleanup score, *Never opened* and the housekeeping counts of Health, its trend, the weekly digest and the review in the bell. A broken example is still reported as broken. Config → Overview says how many of your bookmarks are examples. Existing installs are not changed.
 
 ### Interface
 

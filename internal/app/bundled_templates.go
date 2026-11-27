@@ -301,6 +301,11 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 		if !respondStorePersistError(w, h.replacePageWithTemplate(target, plan)) {
 			return
 		}
+		// Picked as a set, not link by link: examples until used, like the
+		// starter links they replace (bookmark_example.go).
+		if !respondStorePersistError(w, h.store.MarkPageExamples(target.ID)) {
+			return
+		}
 		// The public links (GitHub, nextdash.cc) get their favicons the way the
 		// starter links did; LAN addresses are skipped by the prefetch itself.
 		h.startDefaultBookmarkIconPrefetch()
@@ -312,6 +317,9 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 	plan := h.planPageTemplate(tpl, values)
 	pageID, err := h.writePageTemplate(plan)
 	if !respondStorePersistError(w, err) {
+		return
+	}
+	if !respondStorePersistError(w, h.store.MarkPageExamples(pageID)) {
 		return
 	}
 	plan.result.PageID = pageID

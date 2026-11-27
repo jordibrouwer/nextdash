@@ -166,6 +166,53 @@ test.describe('Config overview — your install', () => {
     });
 
     /*
+     * A fresh install's starter links are examples until used: the bookmarks
+     * panel says how many, and neither "never opened" nor the cleanup score
+     * counts them. The e2e seed has no examples (the server marks only the
+     * full seed), so the marker comes in on the list the app reads.
+     */
+    test('example links are counted in the total and left out of the cleanup score', async ({ page }) => {
+        let marked = 0;
+        await page.route('**/api/bookmarks?all=true', async (route) => {
+            const res = await route.fetch();
+            const rows = await res.json();
+            // All but the first two, which stay the reader's own, never opened.
+            const out = rows.map((row, i) => {
+                if (i < 2 || Number(row.openCount) || Number(row.lastOpened)) {
+                    return { ...row, openCount: 0, lastOpened: 0 };
+                }
+                marked += 1;
+                return { ...row, example: true };
+            });
+            await route.fulfill({ response: res, json: out });
+        });
+        await openOverview(page);
+
+        const s = await page.evaluate(() => {
+            const st = window.dashboardInstance.config.computeStats();
+            return { total: st.total, examples: st.examples, never: st.neverOpened, cleanup: st.cleanup };
+        });
+        expect(marked).toBeGreaterThan(0);
+        expect(s.examples).toBe(marked);
+        expect(s.never).toBe(s.total - marked);
+        await expect(page.locator('.config-widget--bookmarks .config-widget-unit'))
+            .toContainText(`(${marked} example`);
+
+        // Every own link is never opened: 100% of them, not of the total.
+        const own = s.total - marked;
+        const never = s.cleanup.details.find((d) => d.penalty === 25);
+        expect(never?.text).toContain(`${own} bookmarks never opened (100%)`);
+
+        // The Bookmarks view's "Never opened": the rail's count and the list agree.
+        await page.evaluate(() => {
+            window.location.hash = '#bookmarks?filter=never';
+        });
+        await expect(page.locator('#config-bm-list .config-bm-row')).toHaveCount(own);
+        const rail = page.locator('button', { hasText: /Never opened/ }).filter({ hasText: /\d/ }).first();
+        await expect(rail).toContainText(String(own));
+    });
+
+    /*
      * The four states the report keeps apart, not three invented ones: a
      * bookmark is healthy, or answered with the wrong content, or is a monitor
      * that is down, or is an ordinary dead link -- never two at once, so the
