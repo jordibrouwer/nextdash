@@ -191,7 +191,7 @@ func (h *Handlers) ShareTargetCapture(w http.ResponseWriter, r *http.Request) {
 
 // captureResultPage is the one-line answer /add gives a bookmarklet.
 var captureResultPage = template.Must(template.New("capture").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="{{.Lang}}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Heading}}</title>
 <style>
@@ -210,6 +210,8 @@ var captureResultPage = template.Must(template.New("capture").Parse(`<!doctype h
 </main></body></html>`))
 
 type captureResult struct {
+	// Lang is the language the strings are in, for the html element.
+	Lang    string
 	Heading string
 	Detail  string
 	// InboxLink is the way back, and the only string on this page that is the
@@ -228,6 +230,10 @@ only place a capture failure is explained.
 */
 func (h *Handlers) writeCaptureResult(w http.ResponseWriter, status int, result captureResult) {
 	result.InboxLink = h.text("others.captureOpenInbox", "Open the inbox")
+	result.Lang = strings.TrimSpace(h.store.GetSettings().Language)
+	if result.Lang == "" {
+		result.Lang = "en"
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

@@ -165,6 +165,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Webhooks retry a busy receiver.** An answer of 408 or 429 is retried like a server error, and a `Retry-After` of up to 30 seconds is waited out.
 - **fix — Unreadable bookmarks file in the log.** A `bookmarks-N.json` that cannot be parsed is now named in the server log.
 
+### Interface
+
+- **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
+
 ### Quick launch
 
 - **new — A note that shows the gesture.** The one-time Quick launch note now stands at the bottom of the window while a pointer draws the circles on the page and the panel unfolds out of the corner. **More** adds what is in the panel, how to change and close it, and where its settings are. It stays up while you try the circles, and after Quick launch closes again.
