@@ -1294,7 +1294,7 @@ func (h *Handlers) Dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settings := h.store.GetSettings()
+	settings := h.languageFromFirstVisit(r, h.store.GetSettings())
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, h.htmlPageData(settings)); err != nil {
@@ -1305,6 +1305,24 @@ func (h *Handlers) Dashboard(w http.ResponseWriter, r *http.Request) {
 	// Serve the shell with a content-based ETag so browsers (Safari especially)
 	// revalidate against a real validator and reliably pick up new ?v= asset URLs.
 	writeHTMLShell(w, r, buf.Bytes())
+}
+
+// languageFromFirstVisit gives a fresh install the language of the browser that
+// opens it first, once. A request without Accept-Language (a script, a probe)
+// leaves the choice for a real browser. The public demo stays as it is set up.
+func (h *Handlers) languageFromFirstVisit(r *http.Request, settings Settings) Settings {
+	accept := r.Header.Get("Accept-Language")
+	if !settings.LanguageFromBrowser || accept == "" || demoMode() {
+		return settings
+	}
+	chosen := settings
+	chosen.Language = statusPageLang(accept)
+	chosen.LanguageFromBrowser = false
+	if err := h.store.SaveSettings(chosen); err != nil {
+		logWarn(logComponentMutate, "the browser language could not be saved (%v)", err)
+		return settings
+	}
+	return chosen
 }
 
 // Config now redirects into the dashboard shell, where configuration lives as an

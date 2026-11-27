@@ -547,6 +547,7 @@ type Settings struct {
 	EnableCustomFont              bool     `json:"enableCustomFont"`                        // Enable custom font
 	CustomFontPath                string   `json:"customFontPath"`                          // Path to custom font file
 	Language                      string   `json:"language"`                                // Language code, e.g., "en" or "es"
+	LanguageFromBrowser           bool     `json:"languageFromBrowser,omitempty"`           // a fresh install that has not been opened yet: the first browser picks the language
 	InterleaveMode                bool     `json:"interleaveMode"`                          // Search mode: on, letters find names and / finds shortcuts; off (the default), the reverse
 	ShowPageTabs                  bool     `json:"showPageTabs"`                            // Show page navigation tabs
 	AlwaysCollapseCategories      bool     `json:"alwaysCollapseCategories"`                // Always collapse categories on load
@@ -2058,6 +2059,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			ActionBarRightMigrated:          true,
 			HeaderClockClassicMigrated:      true,
 			FirstRunInstall:                 true,
+			LanguageFromBrowser:             true,
 			FirstRunAt:                      time.Now().UnixMilli(),
 			HeaderActionsDefaultTwoMigrated: true,
 			PageSwitcherTextMigrated:        true,
@@ -4871,6 +4873,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			ActionBarRightMigrated:          true,
 			HeaderClockClassicMigrated:      true,
 			FirstRunInstall:                 true,
+			LanguageFromBrowser:             true,
 			FirstRunAt:                      time.Now().UnixMilli(),
 			HeaderActionsDefaultTwoMigrated: true,
 			PageSwitcherTextMigrated:        true,
@@ -6093,6 +6096,9 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			settings.ActionBarRightMigrated = settings.ActionBarRightMigrated || stored.ActionBarRightMigrated
 			settings.HeaderClockClassicMigrated = settings.HeaderClockClassicMigrated || stored.HeaderClockClassicMigrated
 			settings.FirstRunInstall = settings.FirstRunInstall || stored.FirstRunInstall
+			// Spent for good, and by choosing a language as well as by the first visit.
+			settings.LanguageFromBrowser = settings.LanguageFromBrowser && stored.LanguageFromBrowser &&
+				settings.Language == stored.Language
 			if settings.FirstRunAt == 0 {
 				settings.FirstRunAt = stored.FirstRunAt
 			}
