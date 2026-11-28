@@ -11344,3 +11344,10 @@ button.bookmark-related-chip:focus-visible {
         animation: none;
     }
 }
+
+/* A row far outside the window on a very long page (big-page.js). "auto" keeps
+   the height it had when it was last drawn. */
+#dashboard-layout .bookmark-link.row-far {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--row-far-height, 24px);
+}

@@ -173,22 +173,32 @@ window.ScrollLock = new ScrollLock();
      * on a throttled CPU. A change only matters when it happens on a candidate,
      * inside one, around one (a parent that un-hides it), or when a candidate is
      * added or removed. Everything else cannot change the answer.
+     *
+     * Asked of the node that changed, never of the whole document: a query for
+     * every candidate on each batch cost seconds on a page of 2,000 rows.
      */
     const touchesModal = (records) => {
-        const candidates = document.querySelectorAll(SELECTOR);
+        // One answer per node and kind: a render writes to the same few often.
+        const seen = new Set();
+        const seenAround = new Set();
         for (const record of records) {
             const target = record.target;
-            if (record.type === 'attributes' && (record.attributeName === 'aria-modal' || record.attributeName === 'open')) {
+            const attribute = record.type === 'attributes';
+            if (attribute && (record.attributeName === 'aria-modal' || record.attributeName === 'open')) {
                 return true;
+            }
+            if (!seen.has(target)) {
+                seen.add(target);
+                // On a candidate, or inside one.
+                if (target.closest?.(SELECTOR)) return true;
             }
             // Around one counts only as an attribute: a class or style on a
             // parent can un-hide it, but a child added to or taken from a
             // parent (body, every time a view opens) leaves it as it was --
             // and a candidate that is itself added or removed is caught below.
-            const around = record.type === 'attributes';
-            for (const candidate of candidates) {
-                if (candidate === target || candidate.contains(target)
-                    || (around && target.contains(candidate))) return true;
+            if (attribute && !seenAround.has(target)) {
+                seenAround.add(target);
+                if (target.querySelector?.(SELECTOR)) return true;
             }
             for (const node of [...record.addedNodes, ...record.removedNodes]) {
                 if (node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR))) return true;

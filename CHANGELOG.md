@@ -176,6 +176,8 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ### Speed and pointing
 
+- **fix — A very long page answers sooner.** Past 500 rows, the ones far outside the window are not laid out until you scroll near them; opening search just after loading a 2,000-row page went from about 7 to 4 seconds on a slowed processor. Rows on screen are drawn as before. Watching for open dialogs no longer searches the whole page on every change.
+
 - **new — The Inbox's code loads when you open it.** The page reads the list for the unread count and search; the 370 KB of Inbox scripts are fetched on the first open, paste or action.
 - **new — This visit's speed, and what refreshes.** Config → About → Install shows how long the page took to load, the requests and bytes it needed and the largest file, and lists each refresh timer with how often it runs. **Calmer** doubles those intervals in this browser; **Copy figures** puts them on the clipboard. Nothing is sent anywhere.
 - **fix — "Never stand out" covers an offline row too.** With the monitor emphasis on never, a monitored bookmark that was down still got its red edge.
