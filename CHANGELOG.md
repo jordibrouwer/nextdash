@@ -154,6 +154,20 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Security, storage and platforms
+
+- **fix — `settings.json` is readable only by nextDash's own user.** The file holds the alert address (a Telegram one carries the bot token), the Pushover keys, the archive key and the calendar feed address, and was written world-readable. It is now `0600`; an existing file is changed at start, and a restored one is written that way.
+- **new — The trash's limits are settings.** Config → Data & backups → Trash: keep deleted items 7, 30, 90 or 365 days, and at most 100 to 5,000 of them. The defaults stay 30 days and 500.
+- **new — 32-bit ARM.** The images and release binaries are also built for `linux/arm/v7`, for a Raspberry Pi on a 32-bit system.
+
+### Speed and pointing
+
+- **new — The Inbox's code loads when you open it.** The page reads the list for the unread count and search; the 370 KB of Inbox scripts are fetched on the first open, paste or action.
+- **new — This visit's speed, and what refreshes.** Config → About → Install shows how long the page took to load, the requests and bytes it needed and the largest file, and lists each refresh timer with how often it runs. **Calmer** doubles those intervals in this browser; **Copy figures** puts them on the clipboard. Nothing is sent anywhere.
+- **fix — "Never stand out" covers an offline row too.** With the monitor emphasis on never, a monitored bookmark that was down still got its red edge.
+- **new — The extra weather places have their own panel.** *Weather widget* under Appearance → Date & weather.
+- **fix — Small controls are easier to hit.** Bookmark names and icons, the category's drag grip and its add button now take a click over at least 24 pixels. Nothing looks different.
+
 ### Offline, errors and keys
 
 - **new — `NEXTDASH_OFFLINE=1` closes every call nextDash makes on its own.** The update check, posts from nextdash.cc, the install count, analytics, the app icon sets, the weather (also left out of the browser's CSP), Wikidata tag suggestions, domain expiry lookups and the Wayback dating of dead links, in one switch. Your bookmarks' checks, your feeds and your integrations stay on. Config → Behavior → Privacy says *Offline mode: on (NEXTDASH_OFFLINE)* and what it closed (`offline_mode.go`). The analytics and install-count switches there are now greyed out under `DISABLE_TELEMETRY` too, which they were meant to be.
