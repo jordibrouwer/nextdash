@@ -180,6 +180,8 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Texts that stayed English.** About 130 texts, among them the panel explanations under Config → Appearance, the action bar tour, the demo's notices, the preview card's rows and the pager under Recent, are now translated in Dutch, German, French, Spanish and Chinese. CI checks that every such text has its translation key.
 - **new — The dashboard's size is watched.** A test fails when the main script bundle or stylesheet grows past its limit.
 - **new — JavaScript is linted.** CI fails on an undefined name or an unread variable; the unread ones found were removed.
+- **new — Accessibility is checked.** The browser tests run axe over the dashboard, the search panel, Config and the Inbox, desktop and phone, dark and light, and fail on a new serious or critical fault; what is known and not yet fixed is listed in `tests/helpers/a11y-allow-list.js`.
+- **fix — Screen readers.** The header's Bookmarks and Inbox icons and the notification bell now say their count, the Inbox icon is announced as one of the page tabs, column resize handles say their width, a page group under Structure is named after the page, and the dashboard no longer puts grid attributes where they do not belong.
 - **new — Race detector in CI.** The Go tests also run with `-race`.
 
 ### Fetched icons

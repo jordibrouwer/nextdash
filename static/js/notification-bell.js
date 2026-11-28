@@ -163,7 +163,8 @@
         setBadge(greyEl, grey);
         const total = red + grey;
         const label = t('title', 'Notifications');
-        button.setAttribute('aria-label', total > 0 ? `${label} (${total})` : label);
+        // A comma, not brackets: the number on the bell has to be part of the name.
+        button.setAttribute('aria-label', total > 0 ? `${label}, ${total}` : label);
     }
 
     /*

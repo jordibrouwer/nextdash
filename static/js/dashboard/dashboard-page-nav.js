@@ -409,7 +409,9 @@ class DashboardPageNav {
             ? `${base} · ${d.formatDashboardLabel?.('inboxKeptCount', { count: kept }, '{count} kept') || `${kept} kept`}`
             : base;
         inboxBtn.title = text;
-        inboxBtn.setAttribute('aria-label', text);
+        // The unread count on the icon is part of the name, so it is heard too.
+        const unread = inboxBtn.querySelector('.page-inbox-badge:not([hidden])')?.textContent;
+        inboxBtn.setAttribute('aria-label', unread ? `${text}, ${unread}` : text);
     }
 
     isInboxTabHighlightActive() {
@@ -887,6 +889,7 @@ class DashboardPageNav {
 
         container.innerHTML = '';
         container.setAttribute('role', 'tablist');
+        container.removeAttribute('aria-owns');
         const tabsLabel = d.formatDashboardLabel('pageTabsAria', {}, 'Dashboard pages');
         container.setAttribute('aria-label', tabsLabel);
 
@@ -1012,6 +1015,9 @@ class DashboardPageNav {
                 }
             });
             (inboxHost || container).appendChild(inboxBtn);
+            // The Inbox tab is drawn outside the strip; this keeps it one of the
+            // strip's tabs for a screen reader, as it is for the arrow keys.
+            if (inboxHost) container.setAttribute('aria-owns', inboxBtn.id);
             this.updateInboxTabBadge();
             this.syncInboxTabHighlight();
         }

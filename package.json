@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.61.0",
+    "axe-core": "4.14.1",
     "eslint": "10.15.0",
     "espree": "11.2.0",
     "globals": "17.14.0",

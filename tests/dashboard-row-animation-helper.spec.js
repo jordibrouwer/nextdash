@@ -138,13 +138,14 @@ test.describe('the grid ARIA columns', () => {
             return {
                 total: links.length,
                 withColIndex: links.filter((l) => l.getAttribute('aria-colindex') === '1').length,
-                withColCount: links.filter((l) => l.getAttribute('aria-colcount') === '1').length,
+                // The column count is the grid's to say; a cell may not carry it.
+                withColCount: links.filter((l) => l.hasAttribute('aria-colcount')).length,
             };
         });
 
         expect(attrs.total).toBeGreaterThan(0);
         expect(attrs.withColIndex).toBe(attrs.total);
-        expect(attrs.withColCount).toBe(attrs.total);
+        expect(attrs.withColCount).toBe(0);
     });
 
     test('survive an incremental repaint, and the row indices still track', async ({ page }) => {

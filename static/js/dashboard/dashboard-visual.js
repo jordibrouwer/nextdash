@@ -581,6 +581,21 @@ class DashboardVisual {
      * added up, in the colour of the worst of them.
      */
     applyLibraryBadge(anchor, summary, utils) {
+        this.drawLibraryBadge(anchor, summary, utils);
+        this.syncLibraryLinkName(anchor);
+    }
+
+
+    /** The icon's name carries its count, or a screen reader never hears it. */
+    syncLibraryLinkName(anchor) {
+        const base = anchor.getAttribute('title');
+        if (!base) return;
+        const count = anchor.querySelector('.health-badge')?.getAttribute('aria-label');
+        anchor.setAttribute('aria-label', count ? `${base}, ${count}` : base);
+    }
+
+
+    drawLibraryBadge(anchor, summary, utils) {
         const d = this.dash;
         const s = d.settings || {};
         if (s.bmViewBadge === false) {

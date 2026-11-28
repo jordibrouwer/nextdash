@@ -18161,7 +18161,7 @@ class DashboardConfig {
                 <li class="structure-group-head" data-structure-group="${esc(g.key)}">
                     <button type="button" class="structure-group-toggle" data-structure-group-toggle="${esc(g.key)}"
                             aria-expanded="${open ? 'true' : 'false'}"
-                            aria-label="${esc(t('config.structureGroupToggle', 'Show or hide the categories of {page}').replace('{page}', name))}">
+                            aria-description="${esc(t('config.structureGroupToggle', 'Show or hide the categories of {page}').replace('{page}', name))}">
                         <span class="structure-group-name">${esc(g.page.icon || '⌂')} ${esc(name)}</span>
                         <span class="structure-group-meta">${g.loaded
                             ? `${esc(String(g.list.length))} · ${esc(t('config.categoryBookmarkCount', '{count} bookmarks').replace('{count}', String(total)))}`

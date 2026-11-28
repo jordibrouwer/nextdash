@@ -70,9 +70,13 @@
         el.setAttribute('role', 'separator');
         el.setAttribute('aria-orientation', 'vertical');
         el.setAttribute('aria-label', label(key));
+        el.setAttribute('aria-valuemin', String(MIN));
+        el.setAttribute('aria-valuemax', String(MAX));
+        el.setAttribute('aria-valuenow', String(load(key)[id] || MIN));
         el.tabIndex = 0;
         el.dataset.crKey = key;
         el.dataset.crId = id;
+        queueValues();
         return el;
     }
 
@@ -81,7 +85,23 @@
     }
 
     function handleHtml(key, id) {
-        return `<span class="cr-handle" role="separator" aria-orientation="vertical" aria-label="${esc(label(key))}" tabindex="0" data-cr-key="${esc(key)}" data-cr-id="${esc(id)}"></span>`;
+        queueValues();
+        return `<span class="cr-handle" role="separator" aria-orientation="vertical" aria-label="${esc(label(key))}" aria-valuemin="${MIN}" aria-valuemax="${MAX}" aria-valuenow="${Number(load(key)[id]) || MIN}" tabindex="0" data-cr-key="${esc(key)}" data-cr-id="${esc(id)}"></span>`;
+    }
+
+    // A focusable separator says how wide its column is. The width is only known
+    // once the heading is on screen, so it is read a frame later.
+    let valuesQueued = false;
+    function queueValues() {
+        if (valuesQueued || typeof requestAnimationFrame !== 'function') return;
+        valuesQueued = true;
+        requestAnimationFrame(() => {
+            valuesQueued = false;
+            document.querySelectorAll('.cr-handle').forEach((h) => {
+                const width = h.parentElement?.getBoundingClientRect().width;
+                if (width) h.setAttribute('aria-valuenow', String(Math.round(Math.min(MAX, Math.max(MIN, width)))));
+            });
+        });
     }
 
     function paint(key) {
@@ -89,6 +109,7 @@
         if (reg && typeof reg.apply === 'function') reg.apply(load(key));
         // A column's width is what the tag chips fit into: the view refits them.
         if (reg && typeof reg.refit === 'function') reg.refit();
+        queueValues();
     }
 
     function set(key, id, width) {

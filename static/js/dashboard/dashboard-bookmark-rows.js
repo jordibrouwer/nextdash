@@ -626,9 +626,9 @@ class DashboardBookmarkRows {
         openLink.id = this.bookmarkCellId(bookmark, bookmarkIndex, categoryId);
         openLink.setAttribute('role', 'gridcell');
         // Constant: the grid is one column wide. Stamped here so syncBookmarkGridA11y
-        // does not have to find this element again on every render to rewrite them.
+        // does not have to find this element again on every render to rewrite it.
+        // The column count belongs to the grid; ARIA does not allow it on a cell.
         openLink.setAttribute('aria-colindex', '1');
-        openLink.setAttribute('aria-colcount', '1');
         /* Roving tabindex: only the arrow-selected row’s link is in tab order (see KeyboardNavigation). */
         openLink.tabIndex = -1;
         const displayLabel = this.bookmarkDisplayLabel(bookmark);
