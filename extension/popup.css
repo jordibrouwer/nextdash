@@ -403,3 +403,20 @@ button[type="submit"].btn-primary {
 .ext-more-content .ext-preview-section {
   margin-top: 0.65rem;
 }
+/* The permission prompt, and the message of a quick save that no page could show. */
+.access-panel,
+.quick-save-result {
+  margin: 0 var(--padding-medium) var(--padding-medium) var(--padding-medium);
+  padding: var(--padding-medium);
+  border: var(--border-width) solid var(--accent-warning);
+  color: var(--text-primary);
+}
+
+.access-panel p {
+  margin: 0 0 var(--padding-medium) 0;
+}
+
+.access-panel[hidden],
+.quick-save-result[hidden] {
+  display: none;
+}

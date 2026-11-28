@@ -5523,7 +5523,7 @@ The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page 
 
 **Install in Firefox:** run `npm run build:extension` in a source checkout, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `dist/extension/firefox/manifest.json`. Firefox does not keep an unsigned add-on: after a restart you load it again. More in [`extension/README.md`](extension/README.md).
 
-**Set up:** extension icon → **Settings** → your nextDash address, the write token if the server has one, and a default page.
+**Set up:** extension icon → **Settings** → your nextDash address, the write token if the server has one, and a default page. When you save, the browser asks to let the extension reach that address; it asks for no other site. If it has no access, for example after an update, the toolbar button shows **?** and the popup has **Allow access**.
 
 **Save:**
 
@@ -5531,7 +5531,8 @@ The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page 
 - An address you already have is reported, with **Save anyway**.
 - After saving: **Open in nextDash** or **Open Inbox in nextDash**. An open dashboard tab refreshes itself.
 - **Right-click** a page or link → *Save to nextDash* or *Save to nextDash Inbox*.
-- **Keyboard** — `Ctrl/Cmd + Shift + Y` saves as a bookmark, `Ctrl/Cmd + Shift + U` to the inbox. The icon badge reports **+** saved, **D** already there, **?** no server set, **!** failed.
+- **Keyboard** — `Ctrl/Cmd + Shift + Y` saves as a bookmark, `Ctrl/Cmd + Shift + U` to the inbox; on Linux `Alt + Shift + Y` and `Alt + Shift + U`.
+- **What happened** — after a shortcut or right-click save, a short message on the page says it: *Saved to Work → Tools*, *Already there*, *Server not reachable*, *Not allowed*. The icon badge reports **+** saved, **D** already there, **?** not set up or not allowed yet, **!** failed. On pages that take no script, open the popup within a minute to read the message.
 
 The extension needs no CORS setting: its origin is always allowed. Errors: **401** wrong or missing write token, **403** origin not allowed, **409** shortcut already used on that page.
 
@@ -6145,6 +6146,7 @@ They need HTTPS in Safari and on iPhone and iPad, and nextDash on the home scree
 ### The extension cannot save
 
 - Check the server address and that nextDash runs.
+- **?** on the toolbar button — open the popup: set the address, or press **Allow access**.
 - **401** — set the write token in the extension's settings.
 - **409** — the shortcut is already used on that page.
 - Refused writes and rate limits are logged when the **Refused access** channel is on (Logs → Activity trail, or `NEXTDASH_ACTIVITY_LOG=security`).

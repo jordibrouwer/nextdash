@@ -290,6 +290,22 @@ document.addEventListener('DOMContentLoaded', async function() {
         });
     });
 
+    // Allow access: the permission prompt needs this click, so the address is
+    // read from what the panel already holds, with no await before asking.
+    document.getElementById('access-allow-btn')?.addEventListener('click', async () => {
+        const granted = await requestServerAccess(extAccessUrl);
+        if (!granted) return;
+        hideAccessPanel();
+        hideMessage();
+        if (document.getElementById('settings-tab').classList.contains('active')) {
+            await refreshSettingsLists(extAccessUrl);
+        } else {
+            await loadSaveTab();
+        }
+    });
+
+    void showLastQuickSave();
+
     // Load initial data
     loadSettings();
     loadSaveTab();
@@ -430,9 +446,10 @@ async function loadPages(providedServerUrl) {
     if (!extFormPreview) initExtensionPreview();
 
     if (!(await hasServerAccess(serverUrl))) {
-        showMessage(extT('msgServerAccessNeeded', 'nextDash needs access to {origin}. Open Settings and click Save Settings to allow it.', { origin: serverOrigin(serverUrl) }), 'info');
+        showAccessPanel(serverUrl);
         return;
     }
+    hideAccessPanel();
 
     try {
         const response = await fetch(new URL('/api/pages', serverUrl));
@@ -494,6 +511,39 @@ async function loadPages(providedServerUrl) {
     } catch (error) {
         console.error('Error loading pages:', error);
         showMessage(extT('msgFailedPages', 'Failed to load pages. Check your server URL.'), 'error');
+    }
+}
+
+// The address the Allow access button asks for.
+let extAccessUrl = '';
+
+function showAccessPanel(serverUrl) {
+    extAccessUrl = serverUrl;
+    const panel = document.getElementById('access-panel');
+    document.getElementById('access-text').textContent = extT('msgServerAccessNeeded',
+        'nextDash needs your permission to reach {origin}.', { origin: serverOrigin(serverUrl) });
+    panel.hidden = false;
+}
+
+function hideAccessPanel() {
+    document.getElementById('access-panel').hidden = true;
+}
+
+// A quick save whose message could not be put on the page (a browser page, the
+// add-on store, a PDF) is told here, when the popup is opened soon after.
+const LAST_QUICK_SAVE_MS = 60000;
+
+async function showLastQuickSave() {
+    try {
+        const { lastQuickSave } = await chrome.storage.local.get('lastQuickSave');
+        if (!lastQuickSave) return;
+        await chrome.storage.local.remove('lastQuickSave');
+        if (Date.now() - lastQuickSave.at > LAST_QUICK_SAVE_MS) return;
+        const el = document.getElementById('quick-save-result');
+        el.textContent = lastQuickSave.message;
+        el.hidden = false;
+    } catch (error) {
+        console.error('Error reading the last quick save:', error);
     }
 }
 
@@ -746,6 +796,7 @@ async function saveSettings(event) {
 
     updateUrlDuplicateHint();
     if (!(await accessRequest)) {
+        showAccessPanel(serverUrl);
         showMessage(extT('msgServerAccessDenied', 'Settings saved, but the browser did not allow access to {origin}. Click Save Settings again and allow it.', { origin: serverOrigin(serverUrl) }), 'error');
         return;
     }
@@ -797,6 +848,11 @@ async function performSave(serverUrl, pageId, name, url, category, note, tags, s
             previewImage: extDraftState.previewImage || undefined,
             shortcut,
         };
+        // No shortcut typed: the server suggests a free one for the name.
+        if (!normalizeShortcutValue(shortcut)) {
+            const check = await quickCheckBookmark(serverUrl, name, url);
+            extras.shortcut = check?.shortcut || '';
+        }
         let response = await postAddBookmark(serverUrl, pageId, name, url, category, note, tags, extras);
         if (response.status === 409) {
             let body = {};
@@ -874,6 +930,7 @@ async function resetSettings() {
     document.getElementById('category-select').innerHTML = '';
 
     extAllowDuplicateUrls = false;
+    hideAccessPanel();
     const allowCheckbox = document.getElementById('extension-allow-duplicate-urls');
     if (allowCheckbox) allowCheckbox.checked = false;
     updateUrlDuplicateHint();

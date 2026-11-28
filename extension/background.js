@@ -12,6 +12,7 @@ if (typeof importScripts === 'function') {
 }
 
 const BADGE_MS = 3500;
+const TOAST_MS = 4000;
 
 // One badge, so one timer: an earlier save's timeout used to clear the badge
 // of a save made within 3.5 seconds of it.
@@ -23,8 +24,126 @@ function flashBadge(text, color) {
   clearTimeout(badgeTimer);
   badgeTimer = setTimeout(() => {
     badgeTimer = null;
-    chrome.action.setBadgeText({ text: '' });
+    // Back to the resting badge, which is not always an empty one.
+    void showAccessState();
   }, BADGE_MS);
+}
+
+async function ensureBackgroundI18n() {
+  if (!Object.keys(extStrings).length) await initExtensionI18nBackground();
+}
+
+/**
+ * The resting state of the toolbar button: a ? and an explanation while a
+ * server is set that the browser does not let the extension reach, which is
+ * what an install can look like after an update.
+ */
+async function showAccessState() {
+  const { serverUrl } = await chrome.storage.sync.get(['serverUrl']);
+  const blocked = Boolean(serverUrl) && !(await hasServerAccess(serverUrl));
+  // A quick save's own badge is on screen; its timer comes back here.
+  if (badgeTimer) return;
+  let title = chrome.runtime.getManifest().action.default_title;
+  if (blocked) {
+    await ensureBackgroundI18n();
+    title = extT('quickNoAccess', 'Not allowed yet: open the extension and allow access to nextDash');
+    chrome.action.setBadgeBackgroundColor({ color: '#FFD600' });
+  }
+  chrome.action.setBadgeText({ text: blocked ? '?' : '' });
+  chrome.action.setTitle({ title });
+}
+
+// Runs in the page, so it can use nothing from here. A closed shadow root: the
+// site cannot read which of your pages the link went to.
+function showQuickSaveToast(message, color, ms) {
+  const id = 'nextdash-quick-save-toast';
+  document.getElementById(id)?.remove();
+  const host = document.createElement('div');
+  host.id = id;
+  const box = document.createElement('div');
+  box.setAttribute('role', 'status');
+  box.textContent = message;
+  Object.assign(box.style, {
+    position: 'fixed', right: '16px', bottom: '16px', zIndex: '2147483647',
+    maxWidth: 'min(360px, calc(100vw - 32px))', padding: '10px 14px',
+    background: '#1b1f24', color: '#f2f4f6', borderLeft: `4px solid ${color}`,
+    borderRadius: '6px', boxShadow: '0 4px 16px rgba(0,0,0,0.35)',
+    font: '14px/1.4 system-ui, sans-serif', textAlign: 'left', overflowWrap: 'anywhere',
+  });
+  host.attachShadow({ mode: 'closed' }).appendChild(box);
+  document.documentElement.appendChild(host);
+  // This world is the extension's own; the page's scripts do not see it.
+  globalThis.nextDashQuickSaveToast = box;
+  setTimeout(() => host.remove(), ms);
+}
+
+const QUICK_OUTCOMES = {
+  saved: ['+', '#00FF9C', 'quickSaved', 'Saved to {where}'],
+  savedPlain: ['+', '#00FF9C', 'quickSavedPlain', 'Saved to nextDash'],
+  savedInbox: ['+', '#00FF9C', 'quickSavedInbox', 'Saved to Inbox'],
+  duplicate: ['D', '#FFD600', 'quickDuplicate', 'Already there'],
+  duplicateAt: ['D', '#FFD600', 'quickDuplicateAt', 'Already there: {where}'],
+  duplicateInbox: ['D', '#FFD600', 'quickDuplicateInbox', 'Already in Inbox'],
+  noServer: ['?', '#FFD600', 'quickNoServer', 'Not set up yet: open the extension and enter your nextDash URL'],
+  noAccess: ['?', '#FFD600', 'quickNoAccess', 'Not allowed yet: open the extension and allow access to nextDash'],
+  badUrl: ['×', '#FF0055', 'quickBadUrl', 'This page cannot be saved'],
+  notAllowed: ['!', '#FF0055', 'quickNotAllowed', 'Not allowed: check the write token in the extension settings'],
+  unreachable: ['!', '#FF0055', 'quickUnreachable', 'Server not reachable'],
+  serverError: ['!', '#FF0055', 'quickServerError', 'Not saved: the server answered {status}'],
+  failed: ['!', '#FF0055', 'quickFailed', 'Not saved: something went wrong'],
+};
+
+/**
+ * Say how a quick save ended: the badge, the button's tooltip, and a short
+ * message on the page it was made from. activeTab, which the shortcut and the
+ * context menu grant, is enough for that. Where a page takes no script, the
+ * popup shows the message instead.
+ */
+async function reportQuickSave(tab, outcome, vars) {
+  const [badge, color, key, fallback] = QUICK_OUTCOMES[outcome];
+  flashBadge(badge, color);
+  try {
+    await ensureBackgroundI18n();
+    const message = extT(key, fallback, vars);
+    chrome.action.setTitle({ title: message });
+    let shown = false;
+    if (tab?.id != null && tab.id >= 0) {
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: showQuickSaveToast,
+          args: [message, color, TOAST_MS],
+        });
+        shown = true;
+      } catch {
+        // A browser page, the add-on store, a PDF viewer.
+      }
+    }
+    if (shown) await chrome.storage.local.remove('lastQuickSave');
+    else await chrome.storage.local.set({ lastQuickSave: { message, at: Date.now() } });
+  } catch (e) {
+    console.error('nextDash quick save message:', e);
+  }
+}
+
+// A refusal with a status, a server that never answered, or anything else.
+function failureOutcome(error) {
+  if (error?.status === 401 || error?.status === 403) return ['notAllowed'];
+  if (error?.status) return ['serverError', { status: error.status }];
+  // fetch rejects with a TypeError when nothing answers, and a timeout aborts.
+  if (error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+    return ['unreachable'];
+  }
+  return ['failed'];
+}
+
+function placeLabel(pageName, categoryName) {
+  return [pageName, categoryName].map((part) => String(part || '').trim()).filter(Boolean).join(' → ');
+}
+
+function duplicateOutcome(conflict) {
+  const where = placeLabel(conflict?.pageName, conflict?.categoryName);
+  return where ? ['duplicateAt', { where }] : ['duplicate'];
 }
 
 async function installContextMenus() {
@@ -65,138 +184,153 @@ async function installContextMenus() {
 
 chrome.runtime.onInstalled.addListener(() => {
   installContextMenus();
+  void showAccessState();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   installContextMenus();
+  void showAccessState();
 });
+
+chrome.permissions?.onAdded?.addListener(() => void showAccessState());
+chrome.permissions?.onRemoved?.addListener(() => void showAccessState());
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'sync' && changes.extensionLocale) {
+    // Drop the old language, so the next message loads the new one.
+    extStrings = {};
     installContextMenus();
+  }
+  if (area === 'sync' && changes.serverUrl) {
+    void showAccessState();
   }
 });
 
-async function quickSaveBookmark(name, url) {
+// tab is the one the save was made from, where the message is shown.
+async function quickSaveBookmark(name, url, tab) {
+  const done = async (result, outcome, vars) => {
+    await reportQuickSave(tab, outcome, vars);
+    return result;
+  };
   const sync = await chrome.storage.sync.get(['serverUrl', 'defaultPage', 'defaultCategory']);
   const serverUrl = sync.serverUrl;
   if (!serverUrl) {
-    flashBadge('?', '#FFD600');
-    return { ok: false, reason: 'no_server' };
+    return done({ ok: false, reason: 'no_server' }, 'noServer');
   }
-  // Firefox: the server's origin is granted in the popup's settings. Without
-  // it every request below fails, so this says "set me up", like no server.
+  // Without the server's origin granted there is no save: say what to do.
   if (!(await hasServerAccess(serverUrl))) {
-    flashBadge('?', '#FFD600');
-    return { ok: false, reason: 'no_access' };
+    return done({ ok: false, reason: 'no_access' }, 'noAccess');
   }
   if (!isBookmarkableUrl(url)) {
-    flashBadge('×', '#FF0055');
-    return { ok: false, reason: 'bad_url' };
+    return done({ ok: false, reason: 'bad_url' }, 'badUrl');
   }
 
   const saveUrl = (typeof BookmarkUrlUtils !== 'undefined' ? BookmarkUrlUtils.ensureHttpUrl(url) : ensureHttpUrl(url)) || url;
 
   const { lastSaveContext } = await chrome.storage.local.get('lastSaveContext');
 
-  let pageId;
-  let category;
+  let target;
   try {
-    const resolved = await resolveSaveTarget(serverUrl, sync, lastSaveContext || null);
-    pageId = resolved.pageId;
-    category = resolved.category;
+    target = await resolveSaveTarget(serverUrl, sync, lastSaveContext || null);
   } catch (e) {
     console.error('nextDash quick save:', e);
-    flashBadge('!', '#FF0055');
-    return { ok: false, reason: 'resolve' };
+    return done({ ok: false, reason: 'resolve' }, ...failureOutcome(e));
   }
+  const { pageId, category, pageName, categoryName } = target;
 
   try {
-    // Inside the try: findDuplicateBookmark can reject on a non-JSON body (a
-    // proxy error page, an auth redirect), and neither the command nor the
-    // context-menu caller awaits this promise -- so the failure surfaced as an
-    // unhandled rejection in the service worker and the user got no badge at
-    // all, which is the only feedback those two paths have.
-    const dup = await findDuplicateBookmark(serverUrl, pageId, saveUrl);
-    if (dup) {
-      flashBadge('D', '#FFD600');
-      return { ok: false, reason: 'duplicate' };
+    // Inside the try: neither the command nor the context-menu caller awaits
+    // this promise, so a rejection here would leave the user without a word.
+    const check = await quickCheckBookmark(serverUrl, name, saveUrl);
+    if (check?.duplicate) {
+      return done({ ok: false, reason: 'duplicate' }, ...duplicateOutcome(check.conflict));
     }
 
     // After the duplicate check: the favicon upload stores a file only a
     // saved bookmark refers to.
     const extras = await fetchBookmarkExtras(serverUrl, saveUrl);
     const { icon, previewTitle, previewDesc, previewImage } = extras;
-    const res = await postAddBookmark(serverUrl, pageId, name, saveUrl, category, '', [], {
+    const add = (shortcut) => postAddBookmark(serverUrl, pageId, name, saveUrl, category, '', [], {
+      shortcut,
       icon,
       previewTitle,
       previewDesc,
       previewImage,
     });
-    // The address already filed on another page: the server says so with a
-    // 409, which is a duplicate, not a failure -- "D", not the red "!".
-    if (res.status === 409) {
-      const body = await res.json().catch(() => ({}));
-      if (body?.error === 'duplicate_url') {
-        flashBadge('D', '#FFD600');
-        return { ok: false, reason: 'duplicate' };
-      }
+    let res = await add(check?.shortcut || '');
+    let body = res.status === 409 ? await res.json().catch(() => ({})) : null;
+    // Taken between the check and the add: save without one.
+    if (body?.error === 'duplicate_shortcut') {
+      res = await add('');
+      body = res.status === 409 ? await res.json().catch(() => ({})) : null;
+    }
+    // The address already filed: the server says so with a 409, which is a
+    // duplicate, not a failure.
+    if (body?.error === 'duplicate_url') {
+      return done({ ok: false, reason: 'duplicate' }, ...duplicateOutcome(body.conflict));
     }
     if (!res.ok) {
-      flashBadge('!', '#FF0055');
-      return { ok: false, reason: 'http' };
+      return done({ ok: false, reason: 'http' }, ...failureOutcome({ status: res.status }));
     }
-    await persistLastSaveContext(serverUrl, pageId, category);
-    await notifyDashboardBookmarkSaved(serverUrl, pageId, name);
-    flashBadge('+', '#00FF9C');
-    return { ok: true };
+    const where = placeLabel(pageName, categoryName);
+    await reportQuickSave(tab, where ? 'saved' : 'savedPlain', { where });
   } catch (e) {
     console.error('nextDash quick save POST:', e);
-    flashBadge('!', '#FF0055');
-    return { ok: false, reason: 'network' };
+    return done({ ok: false, reason: 'network' }, ...failureOutcome(e));
   }
+
+  // The bookmark is in: nothing from here on may report it as failed.
+  try {
+    await persistLastSaveContext(serverUrl, pageId, category);
+    await notifyDashboardBookmarkSaved(serverUrl, pageId, name);
+  } catch (e) {
+    console.error('nextDash quick save follow-up:', e);
+  }
+  return { ok: true };
 }
 
 /**
- * Save a URL straight to the inbox, with the same badge vocabulary the bookmark
- * path uses: + saved, D duplicate, ? no server, ! failed.
+ * Save a URL straight to the inbox, with the same badge and messages as the
+ * bookmark path.
  *
  * No page, no category, no duplicate lookup against a page — the inbox is the
  * place for a link you have not decided about yet, and the server refuses a URL
  * it already holds.
  */
-async function quickSaveToInbox(title, url) {
+async function quickSaveToInbox(title, url, tab) {
+  const done = async (result, outcome, vars) => {
+    await reportQuickSave(tab, outcome, vars);
+    return result;
+  };
   const { serverUrl } = await chrome.storage.sync.get(['serverUrl']);
   if (!serverUrl) {
-    flashBadge('?', '#FFD600');
-    return { ok: false, reason: 'no_server' };
+    return done({ ok: false, reason: 'no_server' }, 'noServer');
   }
   if (!(await hasServerAccess(serverUrl))) {
-    flashBadge('?', '#FFD600');
-    return { ok: false, reason: 'no_access' };
+    return done({ ok: false, reason: 'no_access' }, 'noAccess');
   }
   if (!isBookmarkableUrl(url)) {
-    flashBadge('×', '#FF0055');
-    return { ok: false, reason: 'bad_url' };
+    return done({ ok: false, reason: 'bad_url' }, 'badUrl');
   }
   try {
     const res = await postInboxLink(serverUrl, url, { title: title || '', source: 'extension' });
     if (res.status === 409) {
+      const body = await res.json().catch(() => ({}));
+      // Also a 409: a full inbox, on a server that still caps it.
+      if (body?.error === 'at_capacity') {
+        return done({ ok: false, reason: 'http' }, 'serverError', { status: res.status });
+      }
       // The URL is already in the inbox: not a failure, and not something to
       // report as one.
-      flashBadge('D', '#FFD600');
-      return { ok: false, reason: 'duplicate' };
+      return done({ ok: false, reason: 'duplicate' }, 'duplicateInbox');
     }
     if (!res.ok) {
-      flashBadge('!', '#FF0055');
-      return { ok: false, reason: 'http' };
+      return done({ ok: false, reason: 'http' }, ...failureOutcome({ status: res.status }));
     }
-    flashBadge('+', '#00FF9C');
-    return { ok: true };
+    return done({ ok: true }, 'savedInbox');
   } catch (e) {
     console.error('nextDash inbox save:', e);
-    flashBadge('!', '#FF0055');
-    return { ok: false, reason: 'network' };
+    return done({ ok: false, reason: 'network' }, ...failureOutcome(e));
   }
 }
 
@@ -206,11 +340,11 @@ chrome.commands.onCommand.addListener((command) => {
     if (!tab?.url) return;
     const title = tab.title || tab.url;
     if (command === 'quick-save') {
-      quickSaveBookmark(title, tab.url);
+      quickSaveBookmark(title, tab.url, tab);
       return;
     }
     if (command === 'quick-save-inbox') {
-      quickSaveToInbox(title, tab.url);
+      quickSaveToInbox(title, tab.url, tab);
     }
   });
 });
@@ -218,20 +352,20 @@ chrome.commands.onCommand.addListener((command) => {
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'nextdash-inbox-link' && info.linkUrl) {
     const name = (info.linkText && String(info.linkText).trim()) || info.linkUrl;
-    quickSaveToInbox(name.slice(0, 500), info.linkUrl);
+    quickSaveToInbox(name.slice(0, 500), info.linkUrl, tab);
     return;
   }
   if (info.menuItemId === 'nextdash-inbox-page' && tab?.url) {
-    quickSaveToInbox(tab.title || tab.url, tab.url);
+    quickSaveToInbox(tab.title || tab.url, tab.url, tab);
     return;
   }
   if (info.menuItemId === 'nextdash-save-link' && info.linkUrl) {
     const name = (info.linkText && String(info.linkText).trim()) || info.linkUrl;
-    quickSaveBookmark(name.slice(0, 500), info.linkUrl);
+    quickSaveBookmark(name.slice(0, 500), info.linkUrl, tab);
     return;
   }
   if (info.menuItemId === 'nextdash-save-page' && tab?.url) {
     const title = tab.title || tab.url;
-    quickSaveBookmark(title, tab.url);
+    quickSaveBookmark(title, tab.url, tab);
   }
 });

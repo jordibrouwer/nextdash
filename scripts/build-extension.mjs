@@ -45,13 +45,6 @@ export function backgroundHelperScripts(backgroundSource) {
 export function firefoxManifest(chromiumManifest, helperScripts) {
   const manifest = structuredClone(chromiumManifest);
   manifest.background = { scripts: [...helperScripts, 'background.js'] };
-  // Firefox MV3 treats host permissions as opt-in. Listing them as optional
-  // keeps the install prompt quiet; the popup asks for the server's origin
-  // when the settings are saved (requestServerAccess in save-common.js).
-  if (manifest.host_permissions) {
-    manifest.optional_host_permissions = manifest.host_permissions;
-    delete manifest.host_permissions;
-  }
   manifest.browser_specific_settings = {
     gecko: {
       id: GECKO_ID,

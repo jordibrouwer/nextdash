@@ -4,10 +4,10 @@ function normalizeServerUrl(serverUrl) {
   return String(serverUrl || '').trim().replace(/\/+$/, '');
 }
 
-// Firefox treats host permissions as optional: its build lists them under
-// optional_host_permissions, and the server's origin is asked for when the
-// settings are saved. Chromium grants them at install, so there the request
-// resolves at once without a prompt. Match patterns carry no port.
+// The manifest asks for no site at install: http and https are optional host
+// permissions, and only the nextDash server's origin is asked for, from the
+// popup (Save Settings, the reload button or Allow access). Match patterns
+// carry no port.
 function serverAccessPattern(serverUrl) {
   try {
     const url = new URL(normalizeServerUrl(serverUrl));
@@ -172,10 +172,21 @@ function normalizePagesData(pages) {
   return list;
 }
 
+// How long a save waits for a server before calling it not reachable. Without
+// a limit an address that does not answer held a quick save until the browser
+// stopped the background script, and nothing was ever said.
+const SERVER_TIMEOUT_MS = 10000;
+
+function requestTimeout() {
+  return typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+    ? AbortSignal.timeout(SERVER_TIMEOUT_MS)
+    : undefined;
+}
+
 async function loadPagesList(serverUrl) {
   const base = normalizeServerUrl(serverUrl);
-  const response = await fetch(new URL('/api/pages', base));
-  if (!response.ok) throw new Error('pages');
+  const response = await fetch(new URL('/api/pages', base), { signal: requestTimeout() });
+  if (!response.ok) throw Object.assign(new Error('pages'), { status: response.status });
   const pages = await response.json();
   return normalizePagesData(pages);
 }
@@ -183,85 +194,35 @@ async function loadPagesList(serverUrl) {
 async function loadCategoriesList(serverUrl, pageId) {
   const base = normalizeServerUrl(serverUrl);
   const response = await fetch(new URL(`/api/categories?page=${pageId}`, base));
-  if (!response.ok) throw new Error('categories');
+  if (!response.ok) throw Object.assign(new Error('categories'), { status: response.status });
   return response.json();
-}
-
-async function findDuplicateBookmark(serverUrl, pageId, bookmarkUrl) {
-  const base = normalizeServerUrl(serverUrl);
-  const response = await fetch(new URL(`/api/bookmarks?page=${pageId}`, base));
-  if (!response.ok) return null;
-  const bookmarks = await response.json();
-  const key = typeof BookmarkUrlUtils !== 'undefined'
-    ? BookmarkUrlUtils.canonicalBookmarkURLKey(bookmarkUrl)
-    : String(bookmarkUrl || '').trim().toLowerCase();
-  if (!key) return null;
-  return bookmarks.find((b) => {
-    const other = typeof BookmarkUrlUtils !== 'undefined'
-      ? BookmarkUrlUtils.canonicalBookmarkURLKey(b.url)
-      : String(b.url || '').trim().toLowerCase();
-    return other === key;
-  }) || null;
-}
-
-async function loadAllBookmarks(serverUrl) {
-  const base = normalizeServerUrl(serverUrl);
-  const response = await fetch(new URL('/api/bookmarks?all=true', base));
-  if (!response.ok) return [];
-  const bookmarks = await response.json();
-  return Array.isArray(bookmarks) ? bookmarks : [];
 }
 
 function normalizeShortcutValue(raw) {
   return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 }
 
-function collectUsedShortcuts(bookmarks) {
-  const used = new Set();
-  (bookmarks || []).forEach((bookmark) => {
-    const shortcut = normalizeShortcutValue(bookmark?.shortcut);
-    if (shortcut) used.add(shortcut);
-  });
-  return used;
-}
-
-function suggestBookmarkShortcut(name, bookmarks) {
-  const used = collectUsedShortcuts(bookmarks);
-  const candidates = [];
-  const seen = new Set();
-
-  const addCandidate = (value) => {
-    const shortcut = normalizeShortcutValue(value);
-    if (!shortcut || seen.has(shortcut)) return;
-    seen.add(shortcut);
-    candidates.push(shortcut);
-  };
-
-  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
-  const alnum = String(name || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  for (let len = 1; len <= Math.min(5, alnum.length); len += 1) {
-    addCandidate(alnum.slice(0, len));
+/**
+ * Ask the server whether the address is filed already and which shortcut for
+ * the name is free: { duplicate, conflict, shortcut }. null when it cannot say
+ * (a nextDash from before this route); the add still refuses a duplicate.
+ */
+async function quickCheckBookmark(serverUrl, name, url) {
+  const target = new URL('/api/bookmarks/quick-check', normalizeServerUrl(serverUrl));
+  target.searchParams.set('url', url);
+  target.searchParams.set('name', name || '');
+  const response = await fetch(target, { signal: requestTimeout() });
+  if (!response.ok) return null;
+  try {
+    return await response.json();
+  } catch {
+    return null;
   }
-  if (words.length >= 2) {
-    addCandidate(words.map((word) => word.replace(/[^a-zA-Z0-9]/g, '').charAt(0)).join(''));
-  }
-
-  for (const shortcut of candidates) {
-    if (!used.has(shortcut)) return shortcut;
-  }
-  return '';
-}
-
-async function resolveBookmarkShortcut(serverUrl, name, explicitShortcut) {
-  const normalized = normalizeShortcutValue(explicitShortcut);
-  if (normalized) return normalized;
-  const bookmarks = await loadAllBookmarks(serverUrl);
-  return suggestBookmarkShortcut(name, bookmarks);
 }
 
 async function postAddBookmark(serverUrl, pageId, name, url, category, note, tags, extras = {}) {
   const base = normalizeServerUrl(serverUrl);
-  const shortcut = await resolveBookmarkShortcut(serverUrl, name, extras.shortcut);
+  const shortcut = normalizeShortcutValue(extras.shortcut);
   const bookmark = {
     name,
     url,
@@ -304,6 +265,7 @@ async function postInboxLink(serverUrl, url, options = {}) {
       // way in with no error to notice.
       tags: Array.isArray(options.tags) ? options.tags : [],
     }),
+    signal: requestTimeout(),
   });
 }
 
@@ -332,10 +294,11 @@ async function resolveSaveTarget(serverUrl, syncDefaults, lastCtx) {
   }
 
   const cats = await loadCategoriesList(serverUrl, pageId);
-  const catIds = new Set(cats.map((c) => c.id));
-  if (category && !catIds.has(category)) category = '';
+  const found = category ? cats.find((c) => c.id === category) : null;
+  if (!found) category = '';
 
-  return { pageId, category };
+  const pageName = pages.find((p) => String(p.id) === pageId)?.name || '';
+  return { pageId, category, pageName, categoryName: found?.name || '' };
 }
 
 async function persistLastSaveContext(serverUrl, pageId, category) {

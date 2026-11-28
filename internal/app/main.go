@@ -145,6 +145,7 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/bookmarks", handlers.DeleteBookmark).Methods("DELETE")
 	r.HandleFunc("/api/bookmarks", handlers.PatchBookmarks).Methods("PATCH", "OPTIONS")
 	r.HandleFunc("/api/bookmarks/add", handlers.AddBookmark).Methods("POST")
+	r.HandleFunc("/api/bookmarks/quick-check", handlers.QuickCheckBookmark).Methods("GET")
 	r.HandleFunc("/api/bookmarks/move", handlers.MoveBookmarks).Methods("POST")
 	r.HandleFunc("/api/bookmarks/delete", handlers.DeleteHealthBookmarksBulk).Methods("POST")
 	r.HandleFunc("/api/tags/rewrite", handlers.RewriteTag).Methods("POST")

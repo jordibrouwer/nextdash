@@ -7,10 +7,9 @@
     "activeTab",
     "contextMenus",
     "storage",
-    "scripting",
-    "tabs"
+    "scripting"
   ],
-  "host_permissions": [
+  "optional_host_permissions": [
     "http://*/*",
     "https://*/*"
   ],
@@ -30,6 +29,7 @@
     "quick-save": {
       "suggested_key": {
         "default": "Ctrl+Shift+Y",
+        "linux": "Alt+Shift+Y",
         "mac": "Command+Shift+Y"
       },
       "description": "Quick-save tab to nextDash (defaults + last used page/category)"
@@ -37,6 +37,7 @@
     "quick-save-inbox": {
       "suggested_key": {
         "default": "Ctrl+Shift+U",
+        "linux": "Alt+Shift+U",
         "mac": "Command+Shift+U"
       },
       "description": "Save tab to the nextDash Inbox"

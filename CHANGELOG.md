@@ -154,6 +154,13 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Browser extension
+
+- **new** — The browser extension asks for no site at install, only for the nextDash address you set, when you save its settings. If it has no access, for example after an update, the toolbar button shows **?** and the popup has **Allow access**. The *browsing history* permission is gone.
+- **new** — After a shortcut or right-click save, the extension says in words how it went: where it was saved, that it was already there, that the server was not reachable or that it was not allowed.
+- **fix** — A quick save no longer downloads your bookmarks to find a free shortcut and duplicates; the server answers that in one small request.
+- **fix** — The extension's shortcuts on Linux are now `Alt+Shift+Y` and `Alt+Shift+U`: the old ones open Downloads in Firefox and type Unicode characters. An extension that is already installed keeps its keys until you change them.
+
 ### Releases and the project
 
 - **new — Image tags that move.** Besides the exact version and `latest`, a release now also gets `1` and `1.34`, and `stable` points at the newest release that has been out for a week. A patch for an older line no longer takes `latest`.

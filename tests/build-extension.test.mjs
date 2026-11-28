@@ -6,7 +6,8 @@
  * the same order. The list is read from background.js; this test builds both
  * targets into a temporary folder and checks that the Firefox manifest carries
  * exactly those files, that the Chromium one is the source manifest, and that
- * Firefox gets its gecko settings and opt-in host permissions.
+ * Firefox gets its gecko settings, and that neither asks for any site at
+ * install time.
  *
  * Run with: node tests/build-extension.test.mjs
  */
@@ -36,8 +37,11 @@ try {
   const ff = JSON.parse(readFileSync(join(firefox.dir, 'manifest.json'), 'utf8'));
   assert.deepStrictEqual(ff.background, { scripts: [...helpers, 'background.js'] });
   assert.ok(helpers.includes('save-common.js') && helpers.includes('i18n.js'), `helpers read: ${helpers}`);
-  assert.strictEqual(ff.host_permissions, undefined, 'Firefox gets no install-time host permissions');
-  assert.deepStrictEqual(ff.optional_host_permissions, source.host_permissions);
+  for (const manifest of [builtChromium, ff]) {
+    assert.strictEqual(manifest.host_permissions, undefined, 'no site is asked for at install');
+    assert.deepStrictEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+    assert.ok(!manifest.permissions.includes('tabs'), 'no browsing-history warning');
+  }
   assert.strictEqual(ff.browser_specific_settings.gecko.id, GECKO_ID);
   assert.strictEqual(ff.browser_specific_settings.gecko.strict_min_version, GECKO_MIN_VERSION);
   assert.deepStrictEqual(ff.browser_specific_settings.gecko.data_collection_permissions.required, ['browsingActivity']);

@@ -8,6 +8,22 @@ const { WRITE_TOKEN } = require('./e2e-helpers');
 const extensionPath = path.join(__dirname, '..', 'extension');
 
 /**
+ * A copy of the extension with the sites granted at install. The real manifest
+ * asks for the server's origin from the popup, in a browser prompt that no test
+ * can answer.
+ */
+function grantedExtensionCopy() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nextdash-extension-src-'));
+    fs.cpSync(extensionPath, dir, { recursive: true });
+    const manifestPath = path.join(dir, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest.host_permissions = manifest.optional_host_permissions;
+    delete manifest.optional_host_permissions;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    return dir;
+}
+
+/**
  * Load the unpacked extension and point it at this worker's server, the way a
  * user does: the popup's settings tab, server URL and write token.
  */
@@ -22,8 +38,12 @@ async function launchConfigured(baseURL) {
     return launched;
 }
 
-/** The unpacked extension in a fresh profile, popup open, nothing set yet. */
-async function launchExtension() {
+/**
+ * The unpacked extension in a fresh profile, popup open, nothing set yet.
+ * granted false loads it as it ships, with no site allowed.
+ */
+async function launchExtension({ granted = true } = {}) {
+    const source = granted ? grantedExtensionCopy() : extensionPath;
     // A fresh profile per launch. The one kept in the repo held the service
     // worker of an earlier run, so the background script under test could be
     // an old copy of background.js.
@@ -33,8 +53,8 @@ async function launchExtension() {
         // persistent context — CI runs the suite under xvfb-run.
         headless: false,
         args: [
-            `--disable-extensions-except=${extensionPath}`,
-            `--load-extension=${extensionPath}`,
+            `--disable-extensions-except=${source}`,
+            `--load-extension=${source}`,
         ],
     });
     let serviceWorker = context.serviceWorkers()[0];
@@ -53,6 +73,7 @@ async function launchExtension() {
     const close = async () => {
         await context.close();
         fs.rmSync(userDataDir, { recursive: true, force: true });
+        if (granted) fs.rmSync(source, { recursive: true, force: true });
     };
     return { context, serviceWorker, extensionId, page, close };
 }
@@ -200,6 +221,119 @@ test.describe('extension popup', () => {
             }, url);
             expect(second.result).toEqual({ ok: false, reason: 'duplicate' });
             expect(second.asked.filter((a) => a.includes('/api/icon/from-url'))).toEqual([]);
+        } finally {
+            await close();
+        }
+    });
+
+    /*
+     * An install that has the address but not the browser's permission for it,
+     * as an update from the all-sites manifest can leave behind.
+     */
+    test('without permission for the server the popup asks for it', async ({ baseURL }) => {
+        const { close, page, serviceWorker } = await launchExtension({ granted: false });
+        try {
+            await serviceWorker.evaluate((url) => chrome.storage.sync.set({ serverUrl: url }), baseURL);
+            await page.reload();
+            await expect(page.locator('#access-panel')).toBeVisible();
+            await expect(page.locator('#access-text')).toContainText(new URL(baseURL).origin);
+            await expect.poll(() => serviceWorker.evaluate(() => chrome.action.getBadgeText({}))).toBe('?');
+
+            // The click asks for the server's origin, and for nothing wider.
+            await page.evaluate(() => {
+                chrome.permissions.request = (what) => {
+                    window.asked = what;
+                    return Promise.resolve(false);
+                };
+            });
+            await page.locator('#access-allow-btn').click();
+            const { hostname, protocol } = new URL(baseURL);
+            await expect.poll(() => page.evaluate(() => window.asked)).toEqual({ origins: [`${protocol}//${hostname}/*`] });
+
+            const result = await serviceWorker.evaluate(() => quickSaveBookmark('No access', 'https://no-access.example.com/'));
+            expect(result).toEqual({ ok: false, reason: 'no_access' });
+            // No page to show it on: the popup tells it on the next open.
+            await page.reload();
+            await expect(page.locator('#quick-save-result')).toContainText('Not allowed yet');
+        } finally {
+            await close();
+        }
+    });
+
+    /** A page of our own to save from, and what the quick save wrote on it. */
+    async function openSourcePage(context, serviceWorker) {
+        const url = `https://extension-source-${Date.now()}-${Math.random().toString(36).slice(2)}.example.com/`;
+        const source = await context.newPage();
+        await source.route(url, (route) => route.fulfill({ contentType: 'text/html', body: '<title>Source</title>' }));
+        await source.goto(url);
+        const tabId = await serviceWorker.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u).id, url);
+        const message = () => serviceWorker.evaluate(async (id) => {
+            const [{ result }] = await chrome.scripting.executeScript({
+                target: { tabId: id },
+                func: () => globalThis.nextDashQuickSaveToast?.textContent || '',
+            });
+            return result;
+        }, tabId);
+        return { url, source, tab: { id: tabId }, message };
+    }
+
+    test('a quick save says in words how it ended, on the page', async ({ baseURL }) => {
+        const { context, close, serviceWorker } = await launchConfigured(baseURL);
+        try {
+            const { url, source, tab, message } = await openSourcePage(context, serviceWorker);
+            const save = (fn) => serviceWorker.evaluate(([f, u, t]) => self[f]('Words', u, t), [fn, url, tab]);
+
+            expect(await save('quickSaveBookmark')).toEqual({ ok: true });
+            await expect(source.locator('#nextdash-quick-save-toast')).toBeAttached();
+            expect(await message()).toMatch(/^Saved to \S/);
+
+            expect(await save('quickSaveBookmark')).toEqual({ ok: false, reason: 'duplicate' });
+            expect(await message()).toMatch(/^Already there: \S/);
+
+            expect(await save('quickSaveToInbox')).toEqual({ ok: true });
+            expect(await message()).toBe('Saved to Inbox');
+
+            await serviceWorker.evaluate(() => chrome.storage.sync.set({ writeToken: 'wrong' }));
+            expect((await save('quickSaveToInbox')).ok).toBe(false);
+            expect(await message()).toContain('Not allowed');
+
+            // Nothing listens on the discard port.
+            await serviceWorker.evaluate(() => chrome.storage.sync.set({ serverUrl: 'http://127.0.0.1:9' }));
+            expect(await save('quickSaveBookmark')).toEqual({ ok: false, reason: 'resolve' });
+            expect(await message()).toBe('Server not reachable');
+            expect(await save('quickSaveToInbox')).toEqual({ ok: false, reason: 'network' });
+            expect(await message()).toBe('Server not reachable');
+        } finally {
+            await close();
+        }
+    });
+
+    // One question to the server, not the page's bookmarks and then all of them.
+    test('a quick save downloads no bookmark list and still gets a free shortcut', async ({ baseURL, request }) => {
+        const { close, serviceWorker } = await launchConfigured(baseURL);
+        try {
+            const url = `https://extension-lean-${Date.now()}.example.com/`;
+            const name = 'Zyxwv Lean';
+            const { result, asked } = await serviceWorker.evaluate(async ([n, u]) => {
+                const seen = [];
+                const realFetch = self.fetch;
+                self.fetch = (input, init) => {
+                    seen.push(`${init?.method || 'GET'} ${String(input)}`);
+                    return realFetch(input, init);
+                };
+                try {
+                    return { result: await quickSaveBookmark(n, u), asked: seen };
+                } finally {
+                    self.fetch = realFetch;
+                }
+            }, [name, url]);
+            expect(result).toEqual({ ok: true });
+            expect(asked.filter((a) => /^GET \S+\/api\/bookmarks(\?|$)/.test(a))).toEqual([]);
+            expect(asked.filter((a) => a.includes('/api/bookmarks/quick-check'))).toHaveLength(1);
+
+            const all = await (await request.get('/api/bookmarks?all=true')).json();
+            const saved = all.find((bookmark) => bookmark.url === url);
+            expect(saved.shortcut).toMatch(/^Z/);
         } finally {
             await close();
         }
