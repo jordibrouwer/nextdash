@@ -154,6 +154,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Releases and the project
+
+- **new — Image tags that move.** Besides the exact version and `latest`, a release now also gets `1` and `1.34`, and `stable` points at the newest release that has been out for a week. A patch for an older line no longer takes `latest`.
+
 ### Fetched icons
 
 - **fix — Icons arriving are not an edit.** An icon the server fetched by itself counted as a change to the page. On a new install the first move was then refused with "changed somewhere else", the page history listed edits nobody made, and a save from an older copy removed the icons.

@@ -208,12 +208,14 @@ publish_github_release() {
 }
 
 # Files that must exist on main regardless of PRUNE_DIRS — the Dockerfile
-# needs the two scripts/ entries to build at all, and docker-publish.yml is
-# the workflow that builds and publishes that same image on every release.
+# needs the two scripts/ entries to build at all, docker-publish.yml is the
+# workflow that builds and publishes that same image on every release, and
+# docker-stable.yml moves :stable on a schedule, which GitHub runs from main.
 KEEP_FILES=(
   scripts/docker-entrypoint.sh
   scripts/gen-asset-hashes.go
   .github/workflows/docker-publish.yml
+  .github/workflows/docker-stable.yml
 )
 
 is_kept() {

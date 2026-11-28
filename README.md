@@ -206,6 +206,8 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 
 ## Quick Start
 
+**Which image tag?** `latest` follows every release. `1` follows the newest 1.x and `1.34` only the patches of 1.34, where those releases exist. `stable` is the newest release that has been out for a week. A full version such as `v1.34.0` never moves.
+
 ### Docker Compose (recommended)
 
 ```yaml
