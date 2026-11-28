@@ -329,7 +329,7 @@ More: [manual § 24](MANUAL.md#24-security-and-self-hosting).
 
 ### Production Docker
 
-`docker-compose.prod.yml` mounts only `./data` and limits memory to 2 GB. For TLS, run `docker compose -f docker-compose.proxy.yml up -d` with `deploy/Caddyfile`. Recommended LAN/VPS environment:
+`docker-compose.prod.yml` mounts only `./data` and limits memory to 512 MB. For TLS, run `docker compose -f docker-compose.proxy.yml up -d` with `deploy/Caddyfile`. Recommended LAN/VPS environment:
 
 ```yaml
 environment:

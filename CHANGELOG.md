@@ -171,7 +171,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 ### Backups and monitoring
 
 - **fix — A backup no longer has to fit in memory.** The archive was built whole in memory before it was written; with saved copies of pages a container limited to 256 MB was killed while making it, and again at every start. It is now written to disk as it is made, for stored and downloaded backups alike.
-- **new — The compose file allows 2 GB.** `docker-compose.prod.yml` limited memory to 256 MB; it is 2048 MB now.
+- **new — The compose file allows 512 MB.** `docker-compose.prod.yml` limited memory to 256 MB; it is 512 MB now.
 - **fix — Missed checks are said.** A monitor round that ran out of its 10 minutes dropped the remaining checks without a word. The server log now says how many, and how many since start.
 
 ### Speed and pointing
