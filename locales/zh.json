@@ -1,5 +1,8 @@
 {
   "dashboard": {
+    "assistantLabel": "助手",
+    "quickLaunchAria": "Quick launch (Shift+Q)",
+    "searchCloseAria": "关闭搜索",
     "themeGroupWordOnline": "在线",
     "themeGroupWordChecking": "检查中",
     "themeGroupWordOffline": "离线",

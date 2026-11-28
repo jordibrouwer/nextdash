@@ -1,5 +1,8 @@
 {
   "dashboard": {
+    "assistantLabel": "Assistent",
+    "quickLaunchAria": "Quick launch (Shift+Q)",
+    "searchCloseAria": "Suche schließen",
     "themeGroupWordOnline": "online",
     "themeGroupWordChecking": "prüfen",
     "themeGroupWordOffline": "offline",

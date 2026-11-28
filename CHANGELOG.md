@@ -313,6 +313,10 @@ A backup that no longer has to fit in memory and a `settings.json` only nextDash
 - **fix — Screen readers.** The header's Bookmarks and Inbox icons and the notification bell now say their count, the Inbox icon is announced as one of the page tabs, column resize handles say their width, a page group under Structure is named after the page, and the dashboard no longer puts grid attributes where they do not belong.
 - **new — Race detector in CI.** The Go tests also run with `-race`.
 
+### Translations
+
+- **fix — Three screen labels are translated.** The assistant tab in search, the Quick launch corner button and the close button of mobile search stayed English in every language.
+
 ### Documentation
 
 - **improved — Plainer README and manual.** Both were reread for plain wording; nothing in them changed meaning.
