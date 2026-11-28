@@ -386,9 +386,10 @@ func contentSecurityPolicy() string {
 		"frame-ancestors 'self'",
 		"object-src 'none'",
 		"script-src 'self' https://stats.nextdash.cc",
-		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+		// Every font is served from /static/fonts; no font CDN is allowed.
+		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: blob: https: http:",
-		"font-src 'self' data: https://fonts.gstatic.com",
+		"font-src 'self' data:",
 		"connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://stats.nextdash.cc",
 		"manifest-src 'self'",
 		"child-src 'self' blob:",

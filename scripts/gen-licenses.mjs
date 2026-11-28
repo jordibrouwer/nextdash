@@ -121,12 +121,25 @@ const icons = [
     { name: 'selfh.st/icons', version: '', license: 'CC BY 4.0', url: 'https://github.com/selfhst/icons' },
 ].sort(byName);
 
+// The fonts in static/fonts (and the popup's copy of Source Code Pro in
+// extension/fonts), all SIL OFL 1.1, which allows bundling them with software.
+// Their licence texts ship next to them in static/fonts/licenses.
+const fonts = [
+    { name: 'Source Code Pro', version: '', license: 'OFL-1.1', url: 'https://github.com/adobe-fonts/source-code-pro' },
+    { name: 'Inter', version: '', license: 'OFL-1.1', url: 'https://github.com/rsms/inter' },
+    { name: 'JetBrains Mono', version: '', license: 'OFL-1.1', url: 'https://github.com/JetBrains/JetBrainsMono' },
+    { name: 'IBM Plex Mono', version: '', license: 'OFL-1.1', url: 'https://github.com/IBM/plex' },
+    { name: 'IBM Plex Sans', version: '', license: 'OFL-1.1', url: 'https://github.com/IBM/plex' },
+    { name: 'DM Sans', version: '', license: 'OFL-1.1', url: 'https://github.com/googlefonts/dm-fonts' },
+].sort(byName);
+
 const out = {
     generatedAt: new Date().toISOString(),
     groups: [
         { name: 'Go modules', items: [nextdash, ...goModules()] },
         { name: 'Bundled in the browser', items: vendorLibs() },
         { name: 'Icons', items: icons },
+        { name: 'Fonts', items: fonts },
     ],
 };
 

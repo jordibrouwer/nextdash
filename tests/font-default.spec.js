@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
-const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays } = require('./e2e-helpers');
+const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays, markConfigSettingPromosSeen, openConfigPanel } = require('./e2e-helpers');
 
 /**
  * The dashboard is Source Code Pro, stored on the server, as are the // and the
@@ -141,4 +141,44 @@ test('a modal opened on the dashboard is Source Code Pro; the same modal in Conf
     await expect.poll(() => page.evaluate(() => document.body.dataset.activeView)).toBe('config');
     const inConfig = await confirmFont();
     expect(inConfig.title, 'the modal title in Config').toMatch(/Inter/);
+});
+
+/**
+ * The other presets were fetched from fonts.googleapis.com, which told Google
+ * the address of everyone who opened the dashboard and drew a system font on a
+ * box without internet. They are files in /static/fonts now, like the default.
+ */
+test('choosing JetBrains Mono in Appearance loads it from /static/fonts, not a font CDN', async ({ page }) => {
+    const outside = [];
+    const local = [];
+    page.on('request', (request) => {
+        const url = request.url();
+        if (/fonts\.(googleapis|gstatic)\.com/.test(url)) outside.push(url);
+        if (/\/static\/fonts\/jetbrains-mono-/.test(url)) local.push(url);
+    });
+    // The choice is not saved: other specs on this server read the font.
+    await page.route('**/api/settings', (route) => (route.request().method() === 'POST'
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+        : route.fallback()));
+
+    await page.setViewportSize({ width: 1500, height: 950 });
+    await markWhatsNewSeen(page);
+    await page.goto('/');
+    await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 20_000 });
+    await dismissOnboardingIfPresent(page);
+    await dismissBlockingOverlays(page);
+    await markConfigSettingPromosSeen(page);
+    await page.evaluate(() => window.dashboardInstance.config.openConfigView('appearance'));
+    await openConfigPanel(page, 'Type');
+    await page.locator('[data-appearance-select="fontPreset"]').selectOption('jetbrains-mono');
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-font-preset'))).toBe('jetbrains-mono');
+
+    // The header bar stays in the dashboard font while Config is open, so the
+    // preset is drawn, and fetched, right here.
+    await expect.poll(() => page.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'JetBrains Mono' && f.status === 'loaded');
+    }), { timeout: 10_000 }).toBe(true);
+    expect(local.length, 'the woff2 came from /static/fonts').toBeGreaterThan(0);
+    expect(outside, 'no request to a font CDN').toEqual([]);
 });
