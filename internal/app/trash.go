@@ -17,14 +17,70 @@ var ErrTrashItemNotFound = errors.New("trash item not found")
 
 const trashDataVersion = 1
 
-// trashRetention matches health history: long enough that "I noticed a week
-// later" is still recoverable, short enough that the file stays small.
-const trashRetention = 30 * 24 * time.Hour
+/*
+How long a deleted item waits, and how many of them. Settings
+(trashRetentionDays, trashMaxItems); 0 is the default.
 
-// trashMaxItems caps the file independently of age. A bulk delete of a filtered
-// tag view can drop hundreds of bookmarks at once, and without a cap a single
-// mistake would leave the trash larger than the bookmarks it shadows.
-const trashMaxItems = 500
+30 days matches health history: long enough that "I noticed a week later" is
+still recoverable, short enough that the file stays small. The count caps the
+file independently of age: a bulk delete of a filtered tag view can drop
+hundreds of bookmarks at once.
+*/
+const (
+	trashDefaultRetentionDays = 30
+	trashDefaultMaxItems      = 500
+	trashMaxRetentionDays     = 365
+	trashMinItems             = 50
+	trashMaxItemsCeiling      = 10000
+)
+
+type trashLimits struct {
+	days     int
+	maxItems int
+}
+
+func (l trashLimits) retention() time.Duration { return time.Duration(l.days) * 24 * time.Hour }
+
+// normalizeTrashSettings keeps 0 as "the default" and holds the rest in range.
+func normalizeTrashSettings(s *Settings) {
+	if s.TrashRetentionDays != 0 {
+		s.TrashRetentionDays = max(1, min(s.TrashRetentionDays, trashMaxRetentionDays))
+	}
+	if s.TrashMaxItems != 0 {
+		s.TrashMaxItems = max(trashMinItems, min(s.TrashMaxItems, trashMaxItemsCeiling))
+	}
+}
+
+func trashLimitsFor(s Settings) trashLimits {
+	normalizeTrashSettings(&s)
+	limits := trashLimits{days: s.TrashRetentionDays, maxItems: s.TrashMaxItems}
+	if limits.days == 0 {
+		limits.days = trashDefaultRetentionDays
+	}
+	if limits.maxItems == 0 {
+		limits.maxItems = trashDefaultMaxItems
+	}
+	return limits
+}
+
+// trashLimitsLocked reads the two settings without GetSettings, which takes the
+// mutex the trash writers already hold.
+func (fs *FileStore) trashLimitsLocked() trashLimits {
+	if fs.readCache.settingsOK {
+		return trashLimitsFor(fs.readCache.settings)
+	}
+	var stored Settings
+	if data, err := os.ReadFile(fs.settingsFile); err == nil {
+		_ = json.Unmarshal(data, &stored)
+	}
+	return trashLimitsFor(stored)
+}
+
+// TrashLimits is what the trash holds on to, for whoever has to say so.
+func (fs *FileStore) TrashLimits() (days, maxItems int) {
+	limits := trashLimitsFor(fs.GetSettings())
+	return limits.days, limits.maxItems
+}
 
 // Trash entry kinds. The zero value is the bookmark kind on purpose: entries
 // written before pages and categories could be trashed have no `kind` field at
@@ -194,9 +250,9 @@ func (fs *FileStore) saveTrashDataLocked(trash TrashData) error {
 // left to the newest trashMaxItems.
 //
 // Age is applied before the cap so a burst of deletions cannot push out older
-// items that are still inside their 30 days while itself being expired.
-func pruneTrashItems(items []TrashedBookmark, now time.Time) []TrashedBookmark {
-	cutoff := now.Add(-trashRetention).UnixMilli()
+// items that are still inside their days while itself being expired.
+func pruneTrashItems(items []TrashedBookmark, now time.Time, limits trashLimits) []TrashedBookmark {
+	cutoff := now.Add(-limits.retention()).UnixMilli()
 	kept := make([]TrashedBookmark, 0, len(items))
 	for _, item := range items {
 		if item.DeletedAt >= cutoff {
@@ -204,8 +260,8 @@ func pruneTrashItems(items []TrashedBookmark, now time.Time) []TrashedBookmark {
 		}
 	}
 	sortTrashNewestFirst(kept)
-	if len(kept) > trashMaxItems {
-		kept = kept[:trashMaxItems]
+	if len(kept) > limits.maxItems {
+		kept = kept[:limits.maxItems]
 	}
 	return kept
 }
@@ -262,7 +318,7 @@ func (fs *FileStore) AddTrashedBookmarks(entries []TrashedBookmark) error {
 		}
 		trash.Items = append(trash.Items, entry)
 	}
-	trash.Items = pruneTrashItems(trash.Items, now)
+	trash.Items = pruneTrashItems(trash.Items, now, fs.trashLimitsLocked())
 	return fs.saveTrashDataLocked(trash)
 }
 
@@ -330,7 +386,7 @@ func (fs *FileStore) PruneTrash() (int, error) {
 		return 0, err
 	}
 	before := len(trash.Items)
-	trash.Items = pruneTrashItems(trash.Items, time.Now())
+	trash.Items = pruneTrashItems(trash.Items, time.Now(), fs.trashLimitsLocked())
 	removed := before - len(trash.Items)
 	if removed == 0 {
 		return 0, nil

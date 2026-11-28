@@ -591,6 +591,8 @@ type Settings struct {
 	// "switched off" rather than "never offered".
 	LinkPreviewRelatedOffered      bool                         `json:"linkPreviewRelatedOffered,omitempty"`
 	LinkPreviewHoverDelayMs        int                          `json:"linkPreviewHoverDelayMs"`                  // Hover delay before preview card appears
+	TrashRetentionDays             int                          `json:"trashRetentionDays,omitempty"`             // Days a deleted item waits in the trash; 0 means 30
+	TrashMaxItems                  int                          `json:"trashMaxItems,omitempty"`                  // Most items the trash holds; 0 means 500
 	PreviewImageCacheMB            int                          `json:"previewImageCacheMB,omitempty"`            // Disk cap for data/preview-images
 	ShowShortcuts                  bool                         `json:"showShortcuts"`                            // Legacy on/off for the shortcut label (migrated to shortcutDisplay); read on upgrade, never written to again
 	ShortcutDisplay                string                       `json:"shortcutDisplay,omitempty"`                // When the shortcut label is on screen: "always", "hover" (pointer or keyboard selection only) or "never". Empty reads as "always"; see normalizeShortcutDisplay
@@ -1833,6 +1835,8 @@ type Store interface {
 
 	// Trash (deleted bookmarks, pages and categories, restorable for 30 days)
 	GetTrashItems() []TrashedBookmark
+	// TrashLimits is how long a deleted item waits, and how many the trash holds.
+	TrashLimits() (days, maxItems int)
 	RestorePage(snapshot TrashedPage) error
 	AddTrashedBookmarks(entries []TrashedBookmark) error
 	TakeTrashItem(id string) (TrashedBookmark, error)
@@ -6113,6 +6117,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 	}
 	// Same shape: 0 means the built-in 30 days, anything else is held inside a
 	// range where a renewal reminder is still a reminder.
+	normalizeTrashSettings(&settings)
 	if settings.CertWarnDays != 0 && settings.CertWarnDays != certWarnExpiredOnly {
 		if settings.CertWarnDays < certWarnDaysMin {
 			settings.CertWarnDays = certWarnDaysMin

@@ -26,12 +26,13 @@ func (h *Handlers) GetTrash(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	days, maxItems := h.store.TrashLimits()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"items":         items,
 		"count":         len(items),
-		"retentionDays": int(trashRetention.Hours() / 24),
-		"maxItems":      trashMaxItems,
+		"retentionDays": days,
+		"maxItems":      maxItems,
 	})
 }
 

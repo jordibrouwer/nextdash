@@ -2006,6 +2006,36 @@
      * Lives beside Reset because both are about data that is on its way out;
      * this is the one that can still be taken back.
      */
+    /** How long a deleted item waits, and how many. Above the list in every state. */
+    renderTrashKeep() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const s = this.dash.settings || {};
+        const select = (name, label, current, choices, text) => {
+            // A value set by hand or through the API is still shown as chosen.
+            const values = choices.includes(current) ? choices : [...choices, current].sort((a, b) => a - b);
+            const options = values
+                .map((n) => `<option value="${n}" ${n === current ? 'selected' : ''}>${esc(text(n))}</option>`)
+                .join('');
+            return `
+                <div class="config-field">
+                    <span class="config-field-label">${esc(label)}</span>
+                    <select class="config-select" data-backup-select="${name}" aria-label="${esc(label)}">${options}</select>
+                </div>`;
+        };
+        return `
+            <div class="config-panel">
+                <h3 class="config-panel-title">${esc(this.t('config.trashKeepTitle', 'How long it waits'))}</h3>
+                ${select('trashRetentionDays', this.t('config.trashKeepDaysLabel', 'Keep deleted items'),
+                    Number(s.trashRetentionDays) || 30, [7, 30, 90, 365],
+                    (n) => this.t('config.trashKeepDays', '{n} days').replace('{n}', String(n)))}
+                ${select('trashMaxItems', this.t('config.trashKeepItemsLabel', 'Keep at most'),
+                    Number(s.trashMaxItems) || 500, [100, 500, 1000, 5000],
+                    (n) => this.t('config.trashKeepItems', '{n} items').replace('{n}', String(n)))}
+                <p class="config-panel-note">${esc(this.t('config.trashKeepHint',
+                    'Past either limit the oldest go for good. A lower number applies from the next deletion.'))}</p>
+            </div>`;
+    },
+
     renderDataTrash() {
         const esc = (v) => this.dash.escapeHtml(v);
         const data = this._trashData;
@@ -2026,6 +2056,7 @@
         if (this._trashLoadFailed) {
             return `
                 <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
                 <p class="config-panel-empty">${esc(this.t('config.trashLoadFailed',
                     'The trash could not be loaded.'))}</p>
                 <div class="config-actions">
@@ -2037,6 +2068,7 @@
         if (!allItems.length) {
             return `
                 <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
                 <p class="config-panel-empty">${esc(this.t('config.trashEmpty', 'The trash is empty.'))}</p>
             `;
         }
@@ -2062,6 +2094,7 @@
         if (!items.length) {
             return `
                 <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
                 <div class="config-panel">
                     <h3 class="config-panel-title">${esc(this.t('config.trashTitle', 'Deleted items'))}</h3>
                     ${toolbar}
@@ -2111,6 +2144,7 @@
 
         return `
             <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
             <div class="config-panel">
                 <h3 class="config-panel-title">${esc(this.t('config.trashTitle', 'Deleted items'))}</h3>
                 ${toolbar}
@@ -2892,6 +2926,12 @@
             // The tile says when the next one is due, which this changes --
             // read once the new interval is stored.
             void this.saveSettingsWithFeedback().then(() => this.loadBackupData());
+            return;
+        }
+        if (name === 'trashRetentionDays' || name === 'trashMaxItems') {
+            this.dash.settings[name] = Number(value) || 0;
+            // The sentence above the list names the days: read it back.
+            void this.saveSettingsWithFeedback().then(() => this.loadTrash());
             return;
         }
         if (name === 'previewImageCacheMB') {

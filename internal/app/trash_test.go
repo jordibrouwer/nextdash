@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -171,7 +172,7 @@ func TestPruneTrashDropsExpiredItems(t *testing.T) {
 	store := newTrashTestStore(t)
 
 	now := time.Now()
-	expired := now.Add(-trashRetention - time.Hour).UnixMilli()
+	expired := now.Add(-defaultTrashRetention - time.Hour).UnixMilli()
 	fresh := now.Add(-time.Hour).UnixMilli()
 
 	if err := store.AddTrashedBookmarks([]TrashedBookmark{
@@ -196,7 +197,7 @@ func TestPruneTrashKeepsItemsInsideRetention(t *testing.T) {
 
 	// One hour inside the window must survive — an off-by-one on the cutoff
 	// comparison would destroy bookmarks a day early.
-	justInside := time.Now().Add(-trashRetention + time.Hour).UnixMilli()
+	justInside := time.Now().Add(-defaultTrashRetention + time.Hour).UnixMilli()
 	if err := store.AddTrashedBookmarks([]TrashedBookmark{
 		{PageID: 1, DeletedAt: justInside, Bookmark: Bookmark{Name: "edge", URL: "https://edge.example"}},
 	}); err != nil {
@@ -220,7 +221,7 @@ func TestPruneTrashReportsRemovedCount(t *testing.T) {
 
 	// Write an expired item directly, bypassing the prune that AddTrashedBookmarks
 	// applies, so PruneTrash has something to find — this is the restart case.
-	expired := time.Now().Add(-trashRetention - time.Hour).UnixMilli()
+	expired := time.Now().Add(-defaultTrashRetention - time.Hour).UnixMilli()
 	store.mutex.Lock()
 	err := store.saveTrashDataLocked(TrashData{
 		Version: trashDataVersion,
@@ -251,8 +252,8 @@ func TestTrashCapsAtMaxItems(t *testing.T) {
 	store := newTrashTestStore(t)
 
 	now := time.Now().UnixMilli()
-	entries := make([]TrashedBookmark, 0, trashMaxItems+50)
-	for i := 0; i < trashMaxItems+50; i++ {
+	entries := make([]TrashedBookmark, 0, trashDefaultMaxItems+50)
+	for i := 0; i < trashDefaultMaxItems+50; i++ {
 		entries = append(entries, TrashedBookmark{
 			PageID: 1,
 			// Ascending timestamps so the newest are the highest-numbered.
@@ -265,11 +266,11 @@ func TestTrashCapsAtMaxItems(t *testing.T) {
 	}
 
 	items := store.GetTrashItems()
-	if len(items) != trashMaxItems {
-		t.Fatalf("items len = %d, want %d", len(items), trashMaxItems)
+	if len(items) != trashDefaultMaxItems {
+		t.Fatalf("items len = %d, want %d", len(items), trashDefaultMaxItems)
 	}
 	// The cap must drop the oldest, not the newest.
-	if items[0].DeletedAt != now+int64(trashMaxItems+49) {
+	if items[0].DeletedAt != now+int64(trashDefaultMaxItems+49) {
 		t.Fatalf("newest item was dropped: first deletedAt = %d", items[0].DeletedAt)
 	}
 }
@@ -288,5 +289,40 @@ func TestTrashWriteRefusesAnUnreadableFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(store.trashFile()); string(got) != string(broken) {
 		t.Fatalf("trash.json changed: %s", got)
+	}
+}
+
+const defaultTrashRetention = trashDefaultRetentionDays * 24 * time.Hour
+
+// The two limits are settings; a number out of range is held in range, and 0
+// stays the default.
+func TestTrashLimitsFollowTheSettings(t *testing.T) {
+	now := time.Now()
+	items := []TrashedBookmark{
+		{ID: "new", DeletedAt: now.UnixMilli()},
+		{ID: "week", DeletedAt: now.Add(-8 * 24 * time.Hour).UnixMilli()},
+		{ID: "old", DeletedAt: now.Add(-40 * 24 * time.Hour).UnixMilli()},
+	}
+	ids := func(s Settings) (out []string) {
+		for _, item := range pruneTrashItems(append([]TrashedBookmark(nil), items...), now, trashLimitsFor(s)) {
+			out = append(out, item.ID)
+		}
+		return out
+	}
+	for name, tc := range map[string]struct {
+		settings Settings
+		want     string
+	}{
+		"default":      {Settings{}, "new,week"},
+		"a week":       {Settings{TrashRetentionDays: 7}, "new"},
+		"a year":       {Settings{TrashRetentionDays: 365}, "new,week,old"},
+		"out of range": {Settings{TrashRetentionDays: -5, TrashMaxItems: 1}, "new"},
+	} {
+		if got := strings.Join(ids(tc.settings), ","); got != tc.want {
+			t.Errorf("%s: kept %q, want %q", name, got, tc.want)
+		}
+	}
+	if got := trashLimitsFor(Settings{TrashMaxItems: 1}).maxItems; got != trashMinItems {
+		t.Errorf("max items 1 became %d, want %d", got, trashMinItems)
 	}
 }
