@@ -41,3 +41,27 @@ func TestCarryFetchedIcon(t *testing.T) {
 		t.Error("a client set the fetched mark")
 	}
 }
+
+// The dashboard saves a page with its categories in the order they are drawn,
+// which is not the order the file holds. That moves no bookmark.
+func TestExamplesSurviveAReorderedSave(t *testing.T) {
+	row := func(url, cat string) Bookmark { return Bookmark{URL: "https://" + url, Category: cat, Example: true} }
+	prev := []Bookmark{row("a", "one"), row("b", "one"), row("c", "one"), row("d", "two"), row("e", "two")}
+	marks := func(next []Bookmark) string {
+		settleExampleMarkers(prev, next)
+		out := ""
+		for _, b := range next {
+			if b.Example {
+				out += b.URL[len("https://"):]
+			}
+		}
+		return out
+	}
+	if got := marks([]Bookmark{prev[3], prev[4], prev[0], prev[1], prev[2]}); got != "deabc" {
+		t.Errorf("category blocks in another order: markers left on %q, want all five", got)
+	}
+	// One row dragged inside its category, the blocks regrouped as well.
+	if got := marks([]Bookmark{prev[3], prev[4], prev[1], prev[2], prev[0]}); got != "debc" {
+		t.Errorf("one row moved: markers left on %q, want debc", got)
+	}
+}

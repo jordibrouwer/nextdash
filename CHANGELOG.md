@@ -157,6 +157,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 ### Fetched icons
 
 - **fix — Icons arriving are not an edit.** An icon the server fetched by itself counted as a change to the page. On a new install the first move was then refused with "changed somewhere else", the page history listed edits nobody made, and a save from an older copy removed the icons.
+- **fix — One move, one example.** Moving a bookmark on a new install no longer turns dozens of other example links into your own.
 
 ### Readability
 

@@ -65,9 +65,10 @@ A row stays an example only when all of these hold:
   - its content (name, URL, shortcut, category, tags, pin, check, icon, note)
     and its health settings are the twin's: an edit ends it;
   - it has not been opened;
-  - it kept its place among the rows that were there before: a row dragged to
-    another spot is moved. Places are compared as an order, not as indexes,
-    so adding or deleting other rows moves nobody.
+  - it kept its place among the rows of its category that were there before: a
+    row dragged to another spot is moved. Places are compared as an order, not
+    as indexes, so adding or deleting other rows moves nobody, and neither does
+    saving the categories in another order.
 
 A row with no twin on this page is new here -- added, imported, restored from
 the trash or moved in from another page -- and is never an example.
@@ -77,7 +78,7 @@ func settleExampleMarkers(prev, next []Bookmark) {
 		return
 	}
 	twins := exampleTwinIndexes(prev, next)
-	inPlace := rowsKeepingOrder(twins)
+	inPlace := rowsKeepingOrderPerCategory(next, twins)
 	for i := range next {
 		if !next[i].Example {
 			continue
@@ -126,6 +127,28 @@ func exampleTwinIndexes(prev, next []Bookmark) []int {
 		}
 	}
 	return twins
+}
+
+// rowsKeepingOrderPerCategory judges each category by itself. The dashboard
+// saves a page with its categories in the order they are drawn, which need not
+// be the order the file holds: over the whole list, whole blocks then read as
+// moved, and one drag took the marker off half the page.
+func rowsKeepingOrderPerCategory(next []Bookmark, twins []int) []bool {
+	byCategory := map[string][]int{}
+	for i := range next {
+		byCategory[next[i].Category] = append(byCategory[next[i].Category], i)
+	}
+	kept := make([]bool, len(next))
+	for _, rows := range byCategory {
+		own := make([]int, len(rows))
+		for k, i := range rows {
+			own[k] = twins[i]
+		}
+		for k, ok := range rowsKeepingOrder(own) {
+			kept[rows[k]] = ok
+		}
+	}
+	return kept
 }
 
 // rowsKeepingOrder marks the rows that kept their relative order: the longest
