@@ -642,6 +642,8 @@
     <!-- First, so it sees the errors of every script after it. -->
     <script src="{{asset "js/error-report.js"}}" defer></script>
     <script src="{{asset "js/server-reachability.js"}}" defer></script>
+    <!-- Before every script that fetches on a timer. -->
+    <script src="{{asset "js/pace.js"}}" defer></script>
     <!-- Before every keydown listener: it has to be the first to hear a key. -->
     <script src="{{asset "js/shortcut-gate.js"}}" defer></script>
     <script src="{{asset "js/theme-icon-styling.js"}}" defer></script>

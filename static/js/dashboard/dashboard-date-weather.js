@@ -105,7 +105,7 @@ class DashboardDateWeather {
             }
             this._weatherMissed = false;
             this.refreshWeather(true);
-        }, intervalMs);
+        }, window.NextdashPace?.every('weather', intervalMs) ?? intervalMs);
         if (!this._weatherVisibilityBound) {
             this._weatherVisibilityBound = true;
             document.addEventListener('visibilitychange', () => {

@@ -374,7 +374,7 @@ class DashboardFeedWatch {
         // found, so a slow client tick is enough.
         setInterval(() => {
             if (document.visibilityState !== 'hidden') void this.load({ force: true });
-        }, 5 * 60 * 1000);
+        }, window.NextdashPace?.every('feeds', 5 * 60 * 1000) ?? 5 * 60 * 1000);
         const refreshSignals = () => {
             this._evaluateWindow();
             const open = this._phase === 'open' || this._phase === 'pending';

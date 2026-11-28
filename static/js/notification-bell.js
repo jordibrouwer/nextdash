@@ -885,7 +885,7 @@
             }
             tick();
         };
-        setInterval(slowTick, REFRESH_EVERY_MS);
+        setInterval(slowTick, global.NextdashPace?.every('bell', REFRESH_EVERY_MS) ?? REFRESH_EVERY_MS);
         document.addEventListener('visibilitychange', tick);
         setInterval(remind, REMINDER_EVERY_MS);
         setInterval(nag, NAG_EVERY_MS);

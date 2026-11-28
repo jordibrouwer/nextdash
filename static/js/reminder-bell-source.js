@@ -101,7 +101,7 @@
         // A reminder falls due while the page is open: look again once a minute,
         // which is as fine as a time can be chosen.
         // A hidden tab waits: the bell looks again itself when the tab returns.
-        if (!timer) timer = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 60000);
+        if (!timer) timer = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, global.NextdashPace?.every('reminders', 60000) ?? 60000);
     }
 
     /** Ask the bell to look again, after a reminder was set, moved or cleared. */

@@ -780,7 +780,8 @@ class DashboardRenderCore {
 
         const timer = setInterval(() => {
             void this.tickWidget(widget);
-        }, this.widgetPollSeconds(widget) * 1000);
+        }, window.NextdashPace?.every(`widget:${widget.id}`, this.widgetPollSeconds(widget) * 1000,
+            widget.title || widget.config?.title || widget.type) ?? this.widgetPollSeconds(widget) * 1000);
         this._widgetTimers.set(widget.id, timer);
     }
 
@@ -857,12 +858,16 @@ class DashboardRenderCore {
         if (timer) {
             clearInterval(timer);
             this._widgetTimers.delete(id);
+            window.NextdashPace?.drop(`widget:${id}`);
         }
     }
 
     /* Every clock at once: leaving the dashboard, or rebuilding the grid. */
     stopWidgetTimers() {
-        this._widgetTimers?.forEach((timer) => clearInterval(timer));
+        this._widgetTimers?.forEach((timer, id) => {
+            clearInterval(timer);
+            window.NextdashPace?.drop(`widget:${id}`);
+        });
         this._widgetTimers?.clear();
     }
 

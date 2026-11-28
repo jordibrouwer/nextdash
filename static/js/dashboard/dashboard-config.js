@@ -25959,6 +25959,7 @@ class DashboardConfig {
                 ${chipText ? `<p class="config-about-version-status${chipTone ? ` is-${chipTone}` : ''}" data-about-update-status>${esc(chipText)}${behind && status.releaseUrl ? ` <a href="${esc(status.releaseUrl)}" target="_blank" rel="noopener noreferrer">${esc(this.t('config.overviewUpdateAvailableCta', 'View release on GitHub →'))}</a>` : ''}</p>` : ''}
             </div>
             <div class="config-about-facts">${tiles}</div>
+            ${this.renderSpeedPanel?.() || ''}
             <div class="config-panel config-panel--plain">
                 <h3 class="config-panel-title">${esc(this.t('config.aboutDiagTitle', 'Diagnostics'))}</h3>
                 <p class="config-panel-note">${esc(this.t('config.aboutDiagNote',

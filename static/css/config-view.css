@@ -10457,6 +10457,10 @@ body.no-animations .unraid-wire-run { transform: translateX(50%); }
     background: var(--card-bg, rgba(128, 128, 128, 0.04));
 }
 .config-about-fact-label { color: var(--text-secondary); font-size: 0.8rem; }
+.config-pace-title { margin: 1rem 0 0.4rem; font-size: 0.95rem; }
+.config-pace-list { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.config-pace-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border-primary); }
+.config-pace-row span:last-child { color: var(--text-secondary); white-space: nowrap; }
 .config-about-fact-value { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
     .config-about-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
