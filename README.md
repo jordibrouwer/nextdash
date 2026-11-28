@@ -329,7 +329,7 @@ More: [manual § 24](MANUAL.md#24-security-and-self-hosting).
 
 ### Production Docker
 
-`docker-compose.prod.yml` mounts only `./data` and limits memory to 512 MB. For TLS, run `docker compose -f docker-compose.proxy.yml up -d` with `deploy/Caddyfile`. Recommended LAN/VPS environment:
+`docker-compose.prod.yml` mounts only `./data` and limits memory to 512 MB. The images are built for amd64, arm64 and 32-bit ARM v7. For TLS, run `docker compose -f docker-compose.proxy.yml up -d` with `deploy/Caddyfile`. Recommended LAN/VPS environment:
 
 ```yaml
 environment:
@@ -371,6 +371,7 @@ environment:
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `PORT` | `8080` | HTTP port (1–65535) |
+| `NEXTDASH_LISTEN_ADDR` | *(all)* | Listen on one address only, such as `127.0.0.1` or a Tailscale address |
 | `NEXTDASH_DATA_DIR` | `./data` | Where pages, bookmarks, settings and uploads live |
 | `NEXTDASH_WRITE_TOKEN` | *(unset)* | Require `X-NextDash-Token` on writes |
 | `NEXTDASH_ALLOWED_HOSTS` | *(unset)* | With a write token: extra host names the dashboard may be opened by, comma-separated (`*.example.com` allowed, `*` turns the check off). IPs, `localhost` and private names always pass |
@@ -428,7 +429,7 @@ The [manual](MANUAL.md) explains everything.
 - **Widgets:** [64 kinds](MANUAL.md#16-widgets), including a [custom widget](MANUAL.md#165-the-custom-widget) for any JSON service.
 - **Containers:** [Containers view](MANUAL.md#15-containers), [updates and rollback](MANUAL.md#155-actions-and-updates), [compose stacks](MANUAL.md#1512-compose-stacks), [Glances](MANUAL.md#16a-glances).
 - **Appearance:** [themes, backdrops and theme studio](MANUAL.md#17-appearance).
-- **Data:** [imports, backups and trash](MANUAL.md#20-data-backups-and-import), [sources](MANUAL.md#202-sources), [logs](MANUAL.md#21-logs).
+- **Data:** [imports, backups and trash](MANUAL.md#20-data-backups-and-import), [sources](MANUAL.md#202-sources), [logs](MANUAL.md#21-logs), an [emergency page](MANUAL.md#201-backups-data) with every link that opens without the server.
 
 ---
 

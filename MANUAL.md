@@ -787,6 +787,8 @@ go build -o nextDash && ./nextDash
 
 Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it elsewhere.
 
+**Without building.** Each release carries a binary for Linux (amd64, arm64, 32-bit ARM v7), macOS and Windows ([README](README.md#without-docker-release-binaries)). The Docker images cover the same Linux processors.
+
 <p align="center"><img src="screenshots/manual.md/02-install-routes.svg" alt="Three ways to install end at the same place. Docker Compose, the recommended route, pulls the ghcr.io image and mounts the data folder; Unraid, through Community Applications, uses an AppData folder; building from source runs the binary with a data folder beside it. All three keep your bookmarks, inbox, settings, icons and backups in that one data folder. Small dots travel from each route to the folder" width="720"></p>
 <p align="center"><sub>Three routes in, one place for your data.</sub></p>
 
@@ -803,12 +805,9 @@ Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it els
 
 ### 🚦 First launch
 
-1. **The dashboard comes first.** A new install opens on the dashboard with its example links. After a moment a **Quick start** bar slides in at the bottom of the screen and pulses until you have found it. Three seconds after the bar is up, the guide grows out of it to the middle of the page, once, so you meet it first; closing it folds it back into the bar. After that it opens only when you press the bar.
-2. **The guide.** It reads *Welcome to nextDash* until you have answered the first question, and *Quick start* after that. At the top left, **Keep these example links** leaves the starter pages as they are, to look around; remove the links any time. **Start with an empty page** asks first (*Remove the example links from this page?*), then clears the example links and their categories off the first page — its widgets stay — and removes the example news page and the ten example links waiting in the inbox, as long as you have not changed them (an inbox link you have read or put to sleep stays). **Open the theme studio** is a link under them. Under that come **Weather** (a city and Celsius or Fahrenheit, the same settings as Appearance → Date & weather) and **A lot to explore**, a button that opens the manual in a new window. **Language** sits at the top right and changes the dashboard and the guide at once; when your browser speaks one of the other five languages, a line says so, with a **Switch** button.
-   - **Bring your bookmarks.** **Import a CSV file** reads a file straight from the guide (it needs a `url` column; name, category, tags and notes are optional), and a link points to the other ways in under Config → Data & backups ([§20](#20-data-backups-and-import)).
-   - **Start from a ready-made page.** Homelab, Media server and Developer ([§9.8](#98-page-templates)). They wait for your answer about the example links: kept, the page is added beside them as a new page; started empty, it fills the page that is left. Type your server's address once to fill every service, then **Create page**; a short note says how to edit, delete, add and monitor links on it. On an Unraid server the cards say so.
-   - **Next steps.** Ten, in the order a reader would take them: take the 1-minute tour, open the Bookmarks view, browse by tag, open the Inbox view, add a widget, turn on status checks, set up notifications, open the Config settings, learn the shortcuts and add a second page. On an Unraid server an eleventh, *Connect your Unraid server*, opens Config → Unraid. Three show at a time; **Show … more** lists the rest as a grid, and each step ticks itself off when you do it. *Browse by tag* opens the tag cloud — or, while no bookmark has a tag yet, an example cloud ([§10.2](#102-filtering-by-tag)) — and counts as done once you go on to the Tags view.
-3. **The bar.** **Close for now** (the ×, a click outside the guide, or `Escape`) folds the guide back into the bar. The bar stays on the dashboard, on every page, until every step is done — it steps aside in Config and the other views, then says **All set**; **Close for good** closes it for ever, after asking. **Show quick start again** (Behavior → Privacy & sync → Onboarding) brings it back. While the bar is up no other corner card shows, and the others wait ten seconds after it is closed; an *Undo* for something you have just done still appears. The ready-made pages are also in the import dialog ([§9.8](#98-page-templates)).
+1. **One question first** (**v1.35.0**). A new install opens on a single window: *Welcome*, the language (taken from your browser when it is one of the six), and *How do you want to start?* **Keep these example links**, **Start with an empty page**, a ready-made page (Homelab, Media server, Developer; [§9.8](#98-page-templates)) or **Import my bookmarks**. Closing the window keeps the example links. A ready-made page takes the place of the examples, the inbox's included. On a phone it is three short steps instead: keep the example links or start empty (with the language beside it), one first link (you can skip it), then **Go to the dashboard**.
+2. **The Quick start bar.** It sits at the bottom of the screen and opens when you click it; it no longer opens by itself. It holds the language, *About you* (weather and your name), *Your bookmarks* (**Import a CSV file** needs a `url` column; name, category, tags and notes are optional, and a link points to the other ways in under [§20](#20-data-backups-and-import)), *Look & learn* and the **Next steps**: ten, in the order a reader would take them: take the 1-minute tour, open the Bookmarks view, browse by tag, open the Inbox view, add a widget, turn on status checks, set up notifications, open the Config settings, learn the shortcuts and add a second page. On an Unraid server an eleventh, *Connect your Unraid server*, opens Config → Unraid. Three show at a time; **Show … more** lists the rest, and each step ticks itself off when you do it.
+3. **Quiet first days.** Until you add a link of your own (the form, a paste, the extension, an import, the inbox, any way), or for three days, a new install offers nothing by itself: no tips or suggestions in the bell, no coach notes, no corner cards, no *new* labels, no What's new, no apps card, no Quick launch corner button and no intros. A link that is down, an update and a reminder you set still come. **Show quick start again** (Behavior → Privacy & sync → Onboarding) brings the bar back after **Close for good**.
 4. **Example bookmarks.** Kept the example links? A new install starts with 98 links on two pages, so there is something to try search, tags and the keys on. **main** has Development, Docker, Unraid, Self-hosted, Tools and Daily, the **Today** collection and three widgets: Notes at the top right, and Health and Health trend at the bottom; **news** has Tech news, Dev & blogs, Security, Communities, Videos and News. With the Docker socket mounted, a card in the middle of the screen then offers the apps running on this server as bookmarks — once the guide, the tour and any corner card are out of the way ([§15.10](#1510-apps-it-finds-on-its-own)). The inbox starts with ten example links, none of them on the pages, to read, keep, promote or throw away ([§13](#13-inbox)).
 5. **Your own bookmarks.** Import your browser's bookmark file under **Config → Data & backups** ([§20](#20-data-backups-and-import)), or add them with **+** and **&** ([§5](#5-adding-bookmarks)).
 6. **Config.** Press **`,`** or click the gear. Config is a view inside the dashboard; **`Escape`** takes you back.
@@ -818,24 +817,12 @@ Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it els
 <details>
 <summary>📷 Screenshot — a new install on its first launch, full page</summary>
 
-<p align="center"><img src="screenshots/manual.md/02-first-launch.jpg" alt="A new install on its first launch: the dashboard with the example links, Today, Development, Notes at the top right, and the Quick start bar at the bottom of the screen" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/02-first-launch.jpg" alt="The dashboard of a new install after the first question: the example links in Today, Development and Docker, Notes at the top right, and the Quick start bar at the bottom of the screen" width="860"></p>
 
 </details>
 
-<details>
-<summary>📷 Screenshot — the Quick start guide, open</summary>
-
-<p align="center"><img src="screenshots/manual.md/02-start-guide.jpg" alt="The Quick start guide open over the dashboard: the choice about the example links, the language and the weather, and the first of the next steps" width="860"></p>
-
-</details>
-
-The guide as a new install shows it, in two columns: the choice about the example links, the weather and the manual on the left, a CSV import and the ready-made pages on the right, and the first three next steps along the bottom.
-
-<p align="center"><img src="screenshots/manual.md/02-quick-start.jpg" alt="The Quick start guide on a new install: Keep these example links and Start with an empty page, Set up Weather, A lot to explore, Bring your bookmarks with Import a CSV file, three ready-made pages and the first three next steps" width="760"></p>
-
-**Show 7 more** unfolds every step.
-
-<p align="center"><img src="screenshots/manual.md/02-quick-start-steps.jpg" alt="The Quick start guide with all ten next steps shown as a grid of three columns, and Show fewer under it" width="760"></p>
+<p align="center"><img src="screenshots/manual.md/02-first-screen.jpg" alt="The first screen of a new install: Welcome, the language at the top right, How do you want to start, Keep these example links, Start with an empty page, three ready-made pages and Import my bookmarks" width="760"></p>
+<p align="center"><sub>The one question a new install asks.</sub></p>
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -1069,9 +1056,9 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 
 **Occasional tips.** Tips do not pop up over your work. Two keyboard tips a day wait in the notifications bell ([§4](#the-notifications-bell)), a new pair each calendar day whether or not yesterday's were read, never one you have already read, each with a button to the place it is about. **Show occasional keyboard tips** (Behavior → Privacy & sync → Onboarding) turns them off.
 
-<p align="center"><img src="screenshots/manual.md/17-onboarding-tips.jpg" alt="Config, Behavior, Privacy and sync, the Onboarding group: the switch Show occasional keyboard tips and the switch Offer a tour the first time a section opens" width="760"></p>
+<p align="center"><img src="screenshots/manual.md/17-onboarding-tips.jpg" alt="Config, Behavior, Privacy and sync, the Onboarding group: the switch Show occasional keyboard tips and the switch Mark tours you have not seen" width="760"></p>
 
-**Tours on a first visit.** **Offer a tour the first time a section opens** (the same group, on by default) decides whether Monitoring, Widgets, the Inbox, the Bookmarks view and the other sections open their tour by themselves the first time you visit. It needs the keyboard tips switch on. Switched off, every tour is still one click away on its **Tour** button.
+**Tours start when you ask** (**v1.35.0**). No tour opens by itself, on a new or an existing install. A tour plays from a view's **Tour** button, `:tour`, `Shift + K` for the dashboard, its Quick start step, Config → Help → Inbox → **Guided tours** (every tour, *Seen* or *Not seen*, with **Start**) or the Onboarding list. A dot on a **Tour** button says you have not seen that tour; it goes once you have seen it or visited the view three times (counted per browser). **Mark tours you have not seen** (the same group) switches the dot off, as does switching off the keyboard tips. A tour closes with its view.
 
 <a id="corner-cards"></a>
 
@@ -1377,7 +1364,7 @@ A panel in the middle of the window with the bookmarks you reach for most. It op
 
 - **`Shift + Q`**, with no bookmark under the cursor;
 - **the corner button**, an element in the top right corner of the window. It shows only in a window of 992 px or wider with a mouse;
-- **circles drawn with the mouse**: move the pointer round in a circle one and a half times (one to three, set in Config).
+- **circles drawn with the mouse**: move the pointer round in a circle one and a half times (one to three, set in Config). Only a real circle counts: moving from one column to another, an S-bend or rubbing back and forth shows nothing, and the ring appears once nearly a whole circle has been drawn.
 
 The panel holds eight bookmarks (2, 4, 6, 8, 9 or 12, set in **Config → Appearance → Header**) in rows of equal length, under the headings *Yours*, *Pinned* and *Most opened*. While there is room it ends with a **+** tile; once it is full, an *Add a bookmark* button in the foot does the same. The ones you put in by hand come first, then the ones you pinned, then the ones you open most; **Config → Appearance → Header** says which of the last two fill the rest. It works in every view of the app. `Esc` closes it, and so does a click beside it. With the pointer left outside the panel for five seconds it closes by itself (three, five or ten seconds, or never).
 
@@ -2540,6 +2527,8 @@ Every bookmark has one of three modes:
 
 Set the mode in the bookmark form, the Bookmarks view's side panel, the right-click menu, with **`c`** on the dashboard or in the Bookmarks view. On a monitored row the menu also shows the **check interval**: 5m, 15m, 30m, 1h, 6h or 24h.
 
+**A round has ten minutes.** Checks on one host are done one at a time, so many addresses on one machine that is down can take longer than that. The ones left over go first in the next round, and the server log says how many did not finish and how many since start (**v1.35.0**).
+
 **Nothing checked at all?** In the Bookmarks view, pick **Unchecked** under Health in the rail, tick every row with `X`, and set the checking to **Periodic** under **Edit…** ([§11.4](#114-selecting-several)).
 
 **Config → Monitoring** holds the rest, on three tabs:
@@ -2972,7 +2961,7 @@ An Unsorted bookmark stays off the dashboard, the tag cloud, smart collections a
 
 Inbox settings moved to their own config section — **Config → Inbox** ([§18.6](#186-config-inbox)): showing it in the header, quick-adding a pasted URL, keeping links without filing them, filing a kept link where its neighbours already are, the paste destination, and removing an inbox entry once it is promoted.
 
-The first visit plays a four-step tour: the waiting room the inbox is, reading, snoozing and noting a link, the three ways a link leaves (promote, keep, delete) and where a kept link goes (Bookmarks → Unsorted), and triage with its keys. **Tour**, above the list, plays it again; so does Behavior → Privacy & sync → Onboarding.
+**Tour**, above the list, plays a four-step tour: the waiting room the inbox is, reading, snoozing and noting a link, the three ways a link leaves (promote, keep, delete) and where a kept link goes (Bookmarks → Unsorted), and triage with its keys. So does Behavior → Privacy & sync → Onboarding.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -3068,7 +3057,7 @@ The **Containers view** shows the Docker containers on the machine nextDash runs
 
 ### 15.1 Opening it
 
-Open it with **`Shift + C`**, the Containers icon in the header, `:docker`, or `/#docker`. Search also finds containers by name, and the **Containers** widget's tile opens the view. Two tabs sit above the list: **Containers** and **Disk** ([§15.7](#157-disk)). The **ℹ** beside **Tour** in the header gives a five-part reference: the list, acting on containers, the side panel, updates and Disk. **Tour** plays a seven-step walkthrough with moving drawings, one of them on other Docker hosts ([§15.11](#1511-other-docker-hosts)) — offered once on your first visit ([§18](#view-tours)).
+Open it with **`Shift + C`**, the Containers icon in the header, `:docker`, or `/#docker`. Search also finds containers by name, and the **Containers** widget's tile opens the view. Two tabs sit above the list: **Containers** and **Disk** ([§15.7](#157-disk)). The **ℹ** beside **Tour** in the header gives a five-part reference: the list, acting on containers, the side panel, updates and Disk. **Tour** plays a seven-step walkthrough with moving drawings, one of them on other Docker hosts ([§15.11](#1511-other-docker-hosts)) ([§18](#view-tours)).
 
 <a id="152-the-list"></a>
 
@@ -3741,7 +3730,7 @@ The server reads the address and the key itself and only acts on a line the tile
 
 A widget added from the picker lands on **Your widgets**, with its settings open. The old addresses `/#config/widgets/catalogue`, `/#config/widgets/types` and `/#config/widgets/custom` still work: the first two open the Add widget picker, and `/custom` opens the wizard on Custom's Connect screen.
 
-The first visit to Config → Widgets offers a short tour (four steps: the list, the picker, Connect and Test, and Custom); the **Tour** button beside the **ℹ** plays it again.
+The **Tour** button beside the **ℹ** in Config → Widgets plays a short tour (four steps: the list, the picker, Connect and Test, and Custom).
 
 Each widget is a card: a badge with the first letter of its kind, the title (click it to rename) with the kind under it, a small chip for the state of a kind that connects (**Not set up**, **Set up**, and after a Connect or a test **Connected** or **Not reachable**), the **Shown** switch, and — while the list spans all pages — its page. The chip only shows what is already known; it never asks a server by itself. **Settings** opens the card in place, across the whole row, with the three sections below; one card is open at a time, and opening another while the first has unsaved edits asks before it drops them. **Settings** in a widget's own menu on the dashboard opens that widget's card with every other one closed. The width that counts is the section's own, not the window's.
 
@@ -4144,7 +4133,7 @@ Press **Ask now** first. It shows the status and the answer, which is usually th
 
 Seven widgets read an Unraid server through its API: **Unraid**, **Unraid array**, **Parity**, **Shares**, **VMs**, **UPS** and **Unraid notifications**. They are read-only — nextDash never starts or stops anything on the server.
 
-**A tour and a step.** The first visit to Config → Unraid opens a five-step tour, and its **Tour** button above the tabs plays it again ([§18.8](#config-tours)). On an Unraid server the Quick start guide adds a step, *Connect your Unraid server*, that opens this section.
+**A tour and a step.** The **Tour** button above the tabs of Config → Unraid plays a five-step tour ([§18.8](#config-tours)). On an Unraid server the Quick start guide adds a step, *Connect your Unraid server*, that opens this section.
 
 **What they need.** Unraid 7.2, or an older Unraid with the Unraid Connect plugin, and an API key with the role **Viewer** (in Unraid: Settings → Management Access → API Keys). A key that can do more than read is accepted, but Config says Viewer is enough.
 
@@ -4366,7 +4355,7 @@ The disk notice goes out once when the forecast says so, and again only after th
 
 ### 16A.9 The tour
 
-**Tour**, in the head of the page, plays a six-step walkthrough with moving drawings: the page at a glance, the keys, the side panel, the record, incidents, and several hosts and the Containers view. It is offered once on your first visit; finishing, skipping and `Esc` all count as seen. It comes back from the **Tour** button on the page and on Config → Glances, from the **Play the Glances tour** button in Config → Help → Glances, and from Config → Behavior → Privacy & sync → Onboarding ([§18.5](#185-behavior)).
+**Tour**, in the head of the page, plays a six-step walkthrough with moving drawings: the page at a glance, the keys, the side panel, the record, incidents, and several hosts and the Containers view. Finishing, skipping and `Esc` all count as seen. It also plays from the **Tour** button on Config → Glances, from the **Play the Glances tour** button in Config → Help → Glances, and from Config → Behavior → Privacy & sync → Onboarding ([§18.5](#185-behavior)).
 
 <a id="16a10-config-glances"></a>
 
@@ -4762,7 +4751,7 @@ Each chip group has **Show all / Hide all**.
 
 - **Clock & weather** — leads the tab: where they stand — beside the view name, in a column of their own, or on their own line.
 - **Date & time** — show date, show time (chips), date format, 12- or 24-hour clock.
-- **Weather** — on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
+- **Weather** — on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. In its own panel, **Weather widget**, **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
 - **Calendar** — **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
 
 <a id="179-finding-and-resetting"></a>
@@ -5054,7 +5043,7 @@ The other tabs:
 |---|---|
 | **General** | Language; remember where you were on a page; **Lock layout**; open links in a new tab; allow localhost and private-network bookmarks; **Hypr mode**; **On phones and tablets** ([§23](#23-phones-tablets-and-the-installed-app)); **Notes widget → Notes are processed**, *On the server* (the default) or *In the browser*, which needs no requests while you type ([§16](#16-widgets)) |
 | **Keyboard & search** | Typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; **Web search** (engine, SearXNG address, Brave key, Test connection); and the keys: **Only shortcuts with Ctrl, Alt or Cmd** ([§7](#7-keyboard)), global shortcuts, shortcut hints on header links, the key legend under the grid |
-| **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **Keep settings on this device only**; **Onboarding**: keyboard tips (they wait in the bell, two a day) and the bell's sound, whether a section offers its tour on a first visit, the review and offer notices, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices — each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)) |
+| **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **Keep settings on this device only**; **Onboarding**: keyboard tips (they wait in the bell, two a day) and the bell's sound, the dot on tours you have not seen, the review and offer notices, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices — each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)) |
 
 Watch feeds has its own section (Feeds · Settings, [§14](#14-watch-feeds)), and so has Finders; neither is a Behavior tab.
 
@@ -5129,7 +5118,7 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 
 **Guided tours.** Eleven tours run over the real page rather than a picture of it: *What has changed*, *First steps*, *The dashboard*, *The keyboard*, *Inbox*, *Bookmarks view*, *Containers*, *Glances*, *Widgets*, *Monitoring* and *Unraid*. Each is short, four to nine steps, and covers the main things; the rest is in Help. Replay any of them from **Behavior → Privacy & sync → Onboarding**, or by name from the command palette — `:changes` opens the first. *What has changed* is the one offered by a card in the corner after an upgrade that moved things: its steps say where things now are, and where a default changed the step hands the old arrangement back in one click. The release notes stay separate — see *What's new* below.
 
-**The dashboard tour.** Ten steps with moving drawings, offered once when the guide and any other first-run card are out of the way, and the first of the guide's next steps: the action bar (its buttons and keys, where it docks and how it comes back); pages, categories and bookmarks; the mouse, with the menus of the right button on a bookmark and on a category title; typing to search; two keys to open and Shift to act; edit mode; adding by paste, `+` or the extension; the tag cloud and a view per tag; the Bookmarks, Inbox and Containers views; and making it yours, with the cheat sheet and Help. Replay it from the same Onboarding list or with `:tour`.
+**The dashboard tour.** Thirteen steps with moving drawings, the first of the guide's next steps: the action bar (its buttons and keys, where it docks and how it comes back); pages, categories and bookmarks; the mouse, with the menus of the right button on a bookmark and on a category title; typing to search; two keys to open and Shift to act; edit mode; adding by paste, `+` or the extension; the tag cloud and a view per tag; the Bookmarks, Inbox and Containers views; and making it yours, with the cheat sheet and Help. Replay it from the same Onboarding list or with `:tour`.
 
 
 <details>
@@ -5141,15 +5130,15 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 
 <a id="view-tours"></a>
 
-**The view tours.** The Bookmarks view, Containers, the Inbox and Config → Widgets each have a tour of their own, drawn in a window and offered once, the first time you visit. A **Tour** button beside the **ℹ** at the top of the view plays it again whenever you want. The Bookmarks view tour has five steps: the list and its rail, the three ways to check a link, charts and collection health, alerts, and clearing the backlog. The Containers tour has six: the list, acting on containers, the side panel, updates with a way back, Disk, and settings and alerts. The Inbox tour has four and the Widgets tour four: your widgets in one list, the Add widget picker, Connect and Test, and the Custom widget. **Behavior → Privacy & sync → Onboarding** replays each of them.
+**The view tours.** The Bookmarks view, Containers, the Inbox and Config → Widgets each have a tour of their own, drawn in a window. A **Tour** button beside the **ℹ** at the top of the view plays it. The Bookmarks view tour has five steps: the list and its rail, the three ways to check a link, charts and collection health, alerts, and clearing the backlog. The Containers tour has six: the list, acting on containers, the side panel, updates with a way back, Disk, and settings and alerts. The Inbox tour has four and the Widgets tour four: your widgets in one list, the Add widget picker, Connect and Test, and the Custom widget. **Behavior → Privacy & sync → Onboarding** replays each of them.
 
 <a id="config-tours"></a>
 
-**The Config tours.** Monitoring and Unraid, two sections of Config, have the same kind of tour, opened the first time you visit the section and again from its **Tour** button above the tabs. The Monitoring tour has five steps: what Checks, Notifications and Schedules are for; Off, Periodic or Monitor per bookmark; what you see when something goes down; how an outage reaches you; and maintenance windows against quiet hours. The Unraid tour has five: one connection for every Unraid widget, the address and the Viewer key, the seven widgets, alerts and statistics, and staying safe. Both stay quiet on a first visit when **Offer a tour the first time a section opens** is off.
+**The Config tours.** Monitoring and Unraid, two sections of Config, have the same kind of tour, played from the **Tour** button above the tabs. The Monitoring tour has five steps: what Checks, Notifications and Schedules are for; Off, Periodic or Monitor per bookmark; what you see when something goes down; how an outage reaches you; and maintenance windows against quiet hours. The Unraid tour has five: one connection for every Unraid widget, the address and the Viewer key, the seven widgets, alerts and statistics, and staying safe.
 
 <p align="center"><img src="screenshots/manual.md/17-monitoring-tour.jpg" alt="The Monitoring tour on its first step, Watching your services, not only your links: a drawing of the three tabs Checks, Notifications and Schedules, and the Next and Skip buttons" width="520"></p>
 
-**About** has three tabs. **Project** says what nextDash is and why it exists, links to the docs, the issues, the changelog, the manual and the maker's site, has a Ko-fi card for those who want to chip in, and ends in a collapsed **Credits and licences** block. **Install** shows the release you run and whether a newer one is out, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and **Copy diagnostics**, which puts the facts a bug report asks for on the clipboard. **Copy error report** beside it copies the release and commit, the browser, which switches are on (offline mode, settings on this device, shortcuts with modifiers only, and so on) and the last script errors of this tab, as text for an issue. It holds no addresses and no secrets: every URL in an error is replaced, only the paths of nextDash's own scripts stay. **News & features** lists every post from nextdash.cc, every release and every setting worth switching on, with source filters.
+**About** has three tabs. **Project** says what nextDash is and why it exists, links to the docs, the issues, the changelog, the manual and the maker's site, has a Ko-fi card for those who want to chip in, and ends in a collapsed **Credits and licences** block. **Install** shows the release you run and whether a newer one is out, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and **Copy diagnostics**, which puts the facts a bug report asks for on the clipboard. **Copy error report** beside it copies the release and commit, the browser, which switches are on (offline mode, settings on this device, shortcuts with modifiers only, and so on) and the last script errors of this tab, as text for an issue. It holds no addresses and no secrets: every URL in an error is replaced, only the paths of nextDash's own scripts stay. **This tab** (**v1.35.0**), under the tiles, shows how long this visit took to load, how many requests and bytes it needed and its largest file, measured by your browser and kept in it, and lists each refresh timer with how often it runs and the total per minute. **Calmer** doubles those intervals in this browser only and reloads the page; what you have open, such as Containers or a log, keeps its own pace. **Copy figures** puts them on the clipboard. **News & features** lists every post from nextdash.cc, every release and every setting worth switching on, with source filters.
 
 <details>
 <summary>📷 Screenshot — Config → About, Project tab</summary>
@@ -5161,7 +5150,7 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 <details>
 <summary>📷 Screenshot — Config → About, Install tab</summary>
 
-<p align="center"><img src="screenshots/manual.md/17-about-install.jpg" alt="Config, About on the Install tab: the release this install runs and that it is the newest, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and Diagnostics with a Copy diagnostics button" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/17-about-install.jpg" alt="Config, About on the Install tab: the release this install runs, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and This tab with the load time, requests, bytes fetched and largest file above the list of what refreshes and how often" width="860"></p>
 
 </details>
 
@@ -5279,6 +5268,8 @@ Every tab opens with a line on what it is about and a row of **six figures**. Be
   - **Tokens and passwords** — source tokens, stored sign-ins, webhook keys, the Containers view's GitHub token, the Unraid and Brave keys, the assistant's keys, and the secrets in the alert settings (the alert address with its bot token, Pushover's keys, the archive keys and the iCal address). Without them, those settings go into the backup blanked, and restoring it keeps the ones in use. With them in, a restore needs nothing typed again, and the ZIP itself becomes a secret. They are written back with owner-only permissions.
 - The assistant's conversations travel in every backup, whatever the two switches say.
 - Left out on purpose: cached previews and pictures, the health cache, and browser push subscriptions — all rebuilt or re-registered after a restore. The Containers view's timeline, update history, disk sizes and logs stay out too: they belong to the Docker host, not to the data.
+- **Move → Emergency page** (**v1.35.0**) — **Download emergency page** gives one HTML file with every link, address and note, grouped by page and category, with a search box. It opens without nextDash, which is when the router's or the NAS's address is wanted, and prints from the browser (`Ctrl/Cmd + P`; what you searched for is what prints). A fresh copy, `nextdash-emergency.html`, is written beside the stored backups after each of them, except after one that holds far fewer bookmarks. Passwords in an address and parameters that look like tokens are taken out; notes go in as written, so keep the file as private as they are.
+- An archive is written to disk as it is made, so a backup does not have to fit in memory.
 - **Restore → Stored backups** — each with its age, size and contents (*1.7 MB · 412 bookmarks on 5 pages*), and **Download**, **Restore** and **Delete**. **Download all** saves them all.
 - **Restore → From a file** → **Import backup…** — restores a ZIP.
 
@@ -5290,6 +5281,8 @@ Every tab opens with a line on what it is about and a row of **six figures**. Be
 > In Docker, keep `data/` on a mounted volume, or automatic backups are lost with the container.
 
 <a id="import-and-export-bookmarks"></a>
+
+A CSV import reads the **Page** column the export writes: each bookmark goes back onto the page it names, and the rest, a page this install does not have among them, land on the current page. No page is made for an unknown name.
 
 **Bring things in** is the top group of the tab. It shows a card for each kind of file you can import, with the file type, the services it covers, and what comes along (a green chip) and what does not (a grey one). The button on a card, **Choose a file…**, is the same one as in the table below.
 
@@ -5411,9 +5404,9 @@ The MCP endpoint is switched on from this tab as well — see [§24.6](#246-the-
 
 ### 20.5 Trash
 
-Deleted **bookmarks, pages and categories** stay in the trash for **30 days** (at most 500 entries). `:trash` opens it. Every route into the trash — the dashboard, the Bookmarks view, `:remove`, single or bulk — lands here.
+Deleted **bookmarks, pages and categories** stay in the trash for **30 days**, at most 500 entries, unless you change it: **How long it waits** at the top of the tab offers 7, 30, 90 or 365 days or **Forever**, and 100, 500, 1,000, 2,500, 5,000 items or **Unlimited**. Past either limit the oldest go for good; a lower number applies from the next deletion. With both off nothing leaves by itself, and the trash file keeps growing until you empty it. `:trash` opens it. Every route into the trash — the dashboard, the Bookmarks view, `:remove`, single or bulk — lands here.
 
-<p align="center"><img src="screenshots/manual.md/19-trash.jpg" alt="The trash with two deleted bookmarks, each with its address, when it was deleted and from which page, and Restore and Delete forever; under them Select all, Restore selected and Empty trash" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/19-trash.jpg" alt="The trash: How long it waits with Keep deleted items on 30 days and Keep at most on 500 items, and under it two deleted bookmarks, each with its address, when it was deleted and from which page, and Restore and Delete forever; then Select all, Restore selected and Empty trash" width="860"></p>
 <p align="center"><sub>The trash: restore one, a few, or empty it.</sub></p>
 
 - **Search** by name, URL, tag, category or page.
@@ -5584,6 +5577,8 @@ GET /add?url=<address>&title=<optional title>[&token=<capture token>]
 
 It saves to the inbox with the usual duplicate check and answers with a readable page.
 
+Add `tags=a,b` and `note=…` to save them with the link. With **Config → Inbox → Collecting → Let /add save to a page** on (off by default), `page=` takes a page name or number and saves a bookmark there; with a write token set, that request needs the write token. Otherwise the link goes to the inbox and the answer says why.
+
 After a save the page has **Back to the page**, a link to the address you saved, and **Never mind**, which takes that one save back out of the inbox (or off the page it went to). It works once and for two minutes; after that, or when the link was changed or removed in the meantime, the page says *Not undone* and nothing is touched. The button sends a form with a one-time key only that page was given, so a link or another site cannot remove anything.
 
 ```sh
@@ -5750,6 +5745,8 @@ environment:
 ```
 
 Before it listens, the server checks that `PORT` is valid and that the data directory can be created and written; otherwise it stops with a clear error. The full list of environment variables is in the [README](README.md#environment-variables-reference).
+
+**Files on disk.** `settings.json`, automatic backups, the emergency page and the files that hold keys are readable by nextDash's own user only (`0600`), because they hold tokens and private addresses.
 
 <a id="242-the-write-token"></a>
 
@@ -5945,6 +5942,9 @@ Every count is rounded into a band. **Never recorded:** bookmark names, URLs, se
 ### 24.9 Operations
 
 - `GET /version` — version and commit.
+- `GET /api/health` — the server answers. `GET /api/health?deep=1` also checks that the data folder takes a write and has 100 MB free, and answers `503` with a reason when not.
+- `NEXTDASH_LISTEN_ADDR` makes the server listen on one address only, such as `127.0.0.1` or a Tailscale address; empty means all.
+- Every error under `/api/` is JSON: `{"error": "…", "code": "…"}`.
 - `GET /api/data-revision` — a hash of the bookmark data; open dashboard tabs poll it and refresh when something changes elsewhere.
 - Preview data is kept in memory and written to disk every 30 seconds and on shutdown.
 - `NEXTDASH_DATA_DIR` sets the data directory; `NEXTDASH_DISABLE_PREFETCH=1` skips the icon prefetch at start-up.

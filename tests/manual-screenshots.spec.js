@@ -1120,10 +1120,12 @@ test('19 trash', async ({ page }) => {
     await page.locator('[data-config-section="data-backups"]').click();
     await subtab(page, 'Trash').click();
     await waitOutNotice(page);
-    const panel = page.locator('.config-panel', { has: page.locator('.config-panel-title', { hasText: 'Deleted items' }) }).first();
-    await panel.waitFor();
+    // Tall enough for the limits, the list and its keys to stand clear of each other.
+    await page.setViewportSize({ width: 1440, height: 1250 });
+    const body = page.locator('#config-db-body');
+    await body.locator('[data-backup-select="trashRetentionDays"]').waitFor();
     await page.waitForTimeout(600);
-    await snap(page, panel, '19-trash.jpg', { pad: 10 });
+    await snap(page, body, '19-trash.jpg', { pad: 10 });
 });
 
 test('19 webhooks', async ({ page }) => {
@@ -1209,27 +1211,29 @@ test.describe('phone bookmarks', () => {
  */
 
 test.describe('first launch', () => {
-    // A new install as it really starts: the example links on the dashboard,
-    // and after a moment the Quick start bar at the bottom of the screen.
+    // A new install as it really starts: first the one question, then (after
+    // Keep these example links) the dashboard with the Quick start bar.
     test.use({ dataPatch: 'empty' });
-    /** The bar is the subject; settle() would close it. */
-    async function firstLaunch(page) {
+    async function firstScreen(page) {
         await prepare(page);
         await page.goto('/');
         await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 30_000 });
+        const modal = page.locator('[data-start-guide-modal]');
+        await modal.waitFor({ state: 'visible', timeout: 30_000 });
+        // Pacing for the capture, not a condition: the window finishes rising.
+        await page.waitForTimeout(900);
+        return modal;
+    }
+    test('02 first screen', async ({ page }) => {
+        await snap(page, await firstScreen(page), '02-first-screen.jpg', { pad: 16 });
+    });
+    test('full 02 first launch', async ({ page }) => {
+        await firstScreen(page);
+        await page.locator('[data-sg-first="keep"]').click();
+        await page.locator('[data-start-guide-modal]').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => page.keyboard.press('Escape'));
         await page.locator('[data-start-guide-bar]').waitFor({ state: 'visible', timeout: 30_000 });
         await page.waitForTimeout(1_500);
-    }
-    test('full 02 first launch', async ({ page }) => {
-        await firstLaunch(page);
         await shot(page, '02-first-launch.jpg');
-    });
-    test('full 02 start guide', async ({ page }) => {
-        await firstLaunch(page);
-        await page.locator('[data-start-guide-open]').click();
-        await page.locator('[data-start-guide-modal]').waitFor({ state: 'visible' });
-        await page.waitForTimeout(900);
-        await shot(page, '02-start-guide.jpg');
     });
 });
 
@@ -1384,6 +1388,13 @@ test('full 17 about install', async ({ page }) => {
     await page.locator('[data-about-tab="install"]').click();
     await page.locator('[data-about-action="copy-diagnostics"]').waitFor();
     await page.waitForTimeout(1_000);
+    // The kit's fixed clock leaves the browser without timings: give the block
+    // the figures a real visit measured, then draw it again.
+    await page.evaluate(() => {
+        window.NextdashPace.figures = () => ({ loadMs: 420, requests: 118, transferred: 3_150_000, cached: 0, largest: { name: 'dashboard.js', bytes: 1_050_000 } });
+        window.dashboardInstance.config.repaintAboutInstall();
+    });
+    await page.locator('[data-speed-fact="load"]').waitFor();
     await shot(page, '17-about-install.jpg');
 });
 

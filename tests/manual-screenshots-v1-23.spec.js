@@ -32,12 +32,16 @@ async function openConfig(page, section) {
 }
 
 test.describe('first start', () => {
-    // A new install as it really starts: the Quick start bar, opened by the reader.
+    // A new install as it really starts: the one question, answered with an
+    // empty page, then the Quick start bar opened by the reader.
     test.use({ dataPatch: 'empty' });
     async function openGuide(page) {
         await prepare(page);
         await page.goto('/');
         await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 30_000 });
+        await page.locator('[data-sg-first="empty"]').click();
+        const confirm = page.locator('[data-sg-empty-confirm], [data-sg-first-confirm]');
+        if (await confirm.first().isVisible().catch(() => false)) await confirm.first().click();
         await page.locator('[data-start-guide-bar]').waitFor({ state: 'visible', timeout: 30_000 });
         // Pacing for the capture, not a condition: the bar finishes sliding in before it is clicked.
         await page.waitForTimeout(1_500);
@@ -49,28 +53,9 @@ test.describe('first start', () => {
         return guide;
     }
 
-    test('02 quick start', async ({ page }) => {
-        const guide = await openGuide(page);
-        await snap(page, guide, '02-quick-start.jpg', { pad: 16 });
-    });
-
-    test('02 quick start steps', async ({ page }) => {
-        // Tall enough for the whole grid and the foot of the guide.
-        await page.setViewportSize({ width: 1440, height: 1000 });
-        const guide = await openGuide(page);
-        await guide.locator('[data-sg-more]').click();
-        await page.locator('[data-sg-less]').waitFor();
-        // Pacing for the capture, not a condition: the modal settles at its new height.
-        await page.waitForTimeout(600);
-        await snap(page, guide, '02-quick-start-steps.jpg', { pad: 16 });
-    });
-
     test('08 tag cloud example', async ({ page }) => {
         const guide = await openGuide(page);
         // A page started empty has no tags yet, which is when the example is offered.
-        await guide.locator('[data-sg-empty]').click();
-        await guide.locator('[data-sg-empty-confirm]').click();
-        await page.locator('[data-sg-empty]').waitFor({ state: 'detached', timeout: 15_000 });
         await guide.locator('[data-sg-more]').click();
         await guide.locator('[data-sg-step="tags"] .sg-step-button').click();
         const cloud = page.locator('#tag-cloud-modal.is-open');
