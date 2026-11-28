@@ -24,8 +24,9 @@ const (
 	autoBackupDirName = "auto-backups"
 	// autoBackupPrefix + a sortable UTC timestamp + ".zip" forms each filename.
 	autoBackupPrefix = "nextdash-auto-backup-"
-	// defaultMaxAutoBackups is the rotation limit: the oldest is pruned beyond
-	// this. Override with NEXTDASH_AUTO_BACKUP_KEEP.
+	// defaultMaxAutoBackups is how many of the newest backups are kept, on top of
+	// the weekly and monthly generations (auto_backup_retention.go). Override
+	// with NEXTDASH_AUTO_BACKUP_KEEP.
 	defaultMaxAutoBackups = 3
 	// autoBackupInterval is the default minimum age of the newest backup before
 	// a new one is made. Settings.AutoBackupIntervalDays overrides it.
@@ -134,6 +135,9 @@ type autoBackupInfo struct {
 	// be read, which the client renders as nothing rather than as "0".
 	Bookmarks int `json:"bookmarks,omitempty"`
 	Pages     int `json:"pages,omitempty"`
+	// Shrunk marks a backup with far fewer bookmarks than the last full one
+	// before it: kept apart, so it never pushes a full one out.
+	Shrunk bool `json:"shrunk,omitempty"`
 }
 
 // autoBackupListResponse is the payload for GET /api/auto-backups.
@@ -142,7 +146,10 @@ type autoBackupListResponse struct {
 	Backups []autoBackupInfo `json:"backups"`
 	// Keep is the rotation limit and IntervalDays how often one is made, both
 	// so the panel can say what will happen rather than only what has happened.
+	// KeepWeeks and KeepMonths are the generations kept on top of Keep.
 	Keep         int `json:"keep"`
+	KeepWeeks    int `json:"keepWeeks"`
+	KeepMonths   int `json:"keepMonths"`
 	IntervalDays int `json:"intervalDays"`
 	/*
 	 * Where the backups actually are, and whether that is inside the thing
@@ -313,23 +320,30 @@ func (h *Handlers) writeAutoBackupPruning(prune bool) error {
 	return pruneAutoBackups()
 }
 
-// pruneAutoBackups deletes the oldest auto-backups until at most maxAutoBackups() remain.
+// pruneAutoBackups removes what the rotation no longer keeps: everything
+// outside the newest maxAutoBackups() full backups and the weekly and monthly
+// generations, and outside the newest maxAutoBackups() shrunk ones
+// (auto_backup_retention.go). An archive whose count cannot be read is never
+// removed.
 func pruneAutoBackups() error {
-	names, err := listAutoBackupFiles()
+	classified, err := classifyStoredAutoBackups()
 	if err != nil {
 		return err
 	}
 	keep := maxAutoBackups()
-	// names is newest-first; anything past the limit is oldest and gets removed.
+	kept := autoBackupsToKeep(classified, keep)
 	removed := 0
-	for _, name := range names[min(len(names), keep):] {
-		if err := os.Remove(filepath.Join(autoBackupDir(), name)); err != nil && !os.IsNotExist(err) {
+	for _, b := range classified {
+		if kept[b.Name] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(autoBackupDir(), b.Name)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		removed++
 	}
 	if removed > 0 {
-		logInfo(logComponentBackup, "removed %s past the limit of %d", plural(removed, "backup", "backups"), keep)
+		logInfo(logComponentBackup, "removed %s past the limit of %d plus the weekly and monthly ones", plural(removed, "backup", "backups"), keep)
 		if activityEnabled(activityCategoryBackup) {
 			logActivity(activityCategoryBackup, "backup.prune", map[string]any{
 				"removed": removed,
@@ -430,6 +444,12 @@ func (h *Handlers) ListAutoBackups(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to list backups", http.StatusInternalServerError)
 		return
 	}
+	// Counted once per archive (auto_backup_retention.go), not on every listing.
+	counts := autoBackupCountsFor(names)
+	classes := map[string]backupClass{}
+	for _, b := range classifyAutoBackups(names, counts, readAutoBackupShrinkOK().AcceptedThrough) {
+		classes[b.Name] = b.Class
+	}
 	backups := make([]autoBackupInfo, 0, len(names))
 	for _, name := range names {
 		info, err := os.Stat(filepath.Join(autoBackupDir(), name))
@@ -440,8 +460,10 @@ func (h *Handlers) ListAutoBackups(w http.ResponseWriter, r *http.Request) {
 			Name:      name,
 			Size:      info.Size(),
 			CreatedAt: info.ModTime().UTC().Format(time.RFC3339),
+			Bookmarks: counts[name].Bookmarks,
+			Pages:     counts[name].Pages,
+			Shrunk:    classes[name] == backupShrunk,
 		}
-		entry.Bookmarks, entry.Pages = countBackupContents(filepath.Join(autoBackupDir(), name))
 		backups = append(backups, entry)
 	}
 
@@ -454,6 +476,8 @@ func (h *Handlers) ListAutoBackups(w http.ResponseWriter, r *http.Request) {
 		// pushes the oldest out, which is what makes "Make a backup now" a
 		// destructive button on a full rotation.
 		Keep:          maxAutoBackups(),
+		KeepWeeks:     autoBackupKeepWeeks,
+		KeepMonths:    autoBackupKeepMonths,
 		IntervalDays:  int(h.autoBackupInterval() / (24 * time.Hour)),
 		Dir:           autoBackupDir(),
 		InsideDataDir: autoBackupsAreInsideTheDataDir(),
@@ -777,35 +801,6 @@ func (h *Handlers) RunAutoBackup(w http.ResponseWriter, r *http.Request) {
 // to render because one old archive is unreadable is worse than a row without
 // a count.
 func countBackupContents(path string) (bookmarks int, pages int) {
-	// The central directory only, entries opened as needed: read whole, a
-	// listing of a few backups with local copies held hundreds of MB at once.
-	zr, err := zip.OpenReader(path)
-	if err != nil {
-		return 0, 0
-	}
-	defer zr.Close()
-	for _, f := range zr.File {
-		name := filepath.Base(f.Name)
-		if !strings.HasPrefix(name, "bookmarks-") || !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			continue
-		}
-		body, err := io.ReadAll(io.LimitReader(rc, importEntryLimit))
-		rc.Close()
-		if err != nil {
-			continue
-		}
-		var page struct {
-			Bookmarks []json.RawMessage `json:"bookmarks"`
-		}
-		if json.Unmarshal(body, &page) != nil {
-			continue
-		}
-		pages++
-		bookmarks += len(page.Bookmarks)
-	}
+	bookmarks, pages, _ = countBackupContentsChecked(path)
 	return bookmarks, pages
 }

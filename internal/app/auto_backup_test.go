@@ -43,11 +43,14 @@ func TestWriteAutoBackupRotatesToThree(t *testing.T) {
 	if err := os.MkdirAll(autoBackupDir(), 0755); err != nil {
 		t.Fatal(err)
 	}
+	// Four in one ISO week (Monday 5 to Thursday 8 January): the weekly and
+	// monthly generations are the newest of them, so only the newest three
+	// stay. Spread a week apart, as they were, all four are now kept.
 	stamps := []string{
-		"2026-01-01T000000Z",
+		"2026-01-05T000000Z",
+		"2026-01-06T000000Z",
+		"2026-01-07T000000Z",
 		"2026-01-08T000000Z",
-		"2026-01-15T000000Z",
-		"2026-01-22T000000Z",
 	}
 	for _, s := range stamps {
 		name := autoBackupPrefix + s + ".zip"
@@ -67,12 +70,12 @@ func TestWriteAutoBackupRotatesToThree(t *testing.T) {
 	if len(names) != maxAutoBackups() {
 		t.Fatalf("kept %d backups, want %d", len(names), maxAutoBackups())
 	}
-	// Newest-first; oldest (Jan 01) must be gone, newest (Jan 22) present.
-	if names[0] != autoBackupPrefix+"2026-01-22T000000Z.zip" {
-		t.Fatalf("newest = %q, want Jan 22", names[0])
+	// Newest-first; oldest (Jan 05) must be gone, newest (Jan 08) present.
+	if names[0] != autoBackupPrefix+"2026-01-08T000000Z.zip" {
+		t.Fatalf("newest = %q, want Jan 08", names[0])
 	}
 	for _, n := range names {
-		if n == autoBackupPrefix+"2026-01-01T000000Z.zip" {
+		if n == autoBackupPrefix+"2026-01-05T000000Z.zip" {
 			t.Fatalf("oldest backup was not pruned")
 		}
 	}

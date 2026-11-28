@@ -121,7 +121,7 @@
         status: ['dbInfoStatusTitle', 'dbInfoStatusMessage', 'Backups',
             'A backup is one zip with your bookmarks, pages, widgets and settings. Back up now saves it on this machine; Download gives you the file as well. Keep a copy somewhere other than this machine: a backup next to the data it protects does not survive losing the disk.'],
         auto: ['dbInfoAutoTitle', 'dbInfoAutoMessage', 'Automatic backups',
-            'nextDash writes a backup on this machine at the interval you choose and keeps the newest ones. Making another one, or restoring, removes the oldest.'],
+            'nextDash writes a backup on this machine at the interval you choose. It keeps the newest few, and the newest of each of the last 4 weeks and 6 months, so a mistake noticed late still has a backup from before it. A backup with far fewer bookmarks than the last full one is kept apart: it never pushes a full one out, and the bell asks whether that was meant.'],
         archives: ['dbInfoArchivesTitle', 'dbInfoArchivesMessage', 'Local copies of pages',
             'A saved page may be the only copy left, and these are by far the largest thing in a backup.'],
         secrets: ['dbInfoSecretsTitle', 'dbInfoSecretsMessage', 'Tokens and passwords',
@@ -1617,11 +1617,15 @@
         // nothing about a fourth pushing the oldest out — which makes "Make a
         // backup now" a destructive button once the rotation is full, and the
         // same is true of the copy taken before a restore.
+        // Generations since G15: the newest few, one per recent week and one per
+        // recent month, and a smaller-than-usual backup apart from them.
         const keep = Number(this._backupData?.keep) || 0;
         const note = keep
-            ? `<p class="config-panel-note">${esc(this.t('config.backupRotationNote',
-                'The newest {keep} are kept. Making another — or restoring, which copies the current data first — removes the oldest.')
-                .replace('{keep}', String(keep)))}</p>`
+            ? `<p class="config-panel-note">${esc(this.t('config.backupGenerationsNote',
+                'Kept: the newest {keep}, and the newest of each of the last {weeks} weeks and {months} months. A backup with far fewer bookmarks than the last full one is kept apart and never pushes a full one out.')
+                .replace('{keep}', String(keep))
+                .replace('{weeks}', String(Number(this._backupData?.keepWeeks) || 4))
+                .replace('{months}', String(Number(this._backupData?.keepMonths) || 6)))}</p>`
             : '';
         /*
          * Where they are, and whether that is a problem.
@@ -1646,7 +1650,9 @@
             <li class="config-backup-row" data-backup-row="${esc(b.name)}">
                 <div class="config-backup-meta">
                     <span class="config-backup-name" title="${esc(this.formatExactTime(b.createdAt))}">${esc(this.formatRelative(b.createdAt) || b.name)}</span>
-                    <span class="config-backup-size">${esc(this.formatBytes(b.size))}${esc(this.backupContentsLabel(b))}</span>
+                    <span class="config-backup-size">${esc(this.formatBytes(b.size))}${esc(this.backupContentsLabel(b))}${b.shrunk
+                        ? ` · <span data-backup-shrunk title="${esc(this.t('config.backupShrunkTitle', 'Far fewer bookmarks than the last full backup before it. Kept apart, so it does not push a full one out.'))}">${esc(this.t('config.backupShrunkMark', 'far fewer bookmarks'))}</span>`
+                        : ''}</span>
                 </div>
                 <div class="config-backup-row-actions">
                     <button type="button" class="config-btn config-btn--small" data-backup-item="restore" data-backup-name="${esc(b.name)}">${esc(this.t('config.autoBackupRestore', 'Restore'))}</button>

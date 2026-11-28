@@ -110,6 +110,8 @@ var demoDeniedWrites = []string{
 // demo's own data, which the next reset puts back.
 var demoAllowedWrites = []string{
 	"/api/auto-backups", "/api/auto-backups/run",
+	// Only the demo's own backups; the bell asks nothing there (AutoBackupShrink).
+	"/api/auto-backups/shrink-ok",
 	// Network checks are saved in the demo's own data; running them is refused.
 	"/api/net/checks",
 	"/api/net/accept-baseline",

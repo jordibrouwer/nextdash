@@ -236,6 +236,8 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/auto-backups/download", handlers.DownloadAutoBackup).Methods("GET")
 	r.HandleFunc("/api/auto-backups", handlers.DeleteAutoBackup).Methods("DELETE")
 	r.HandleFunc("/api/auto-backups/run", handlers.RunAutoBackup).Methods("POST")
+	r.HandleFunc("/api/auto-backups/shrink", handlers.AutoBackupShrink).Methods("GET")
+	r.HandleFunc("/api/auto-backups/shrink-ok", handlers.ConfirmAutoBackupShrink).Methods("POST")
 	r.HandleFunc("/api/auto-backups/restore", handlers.RestoreAutoBackup).Methods("POST")
 	r.HandleFunc("/api/logs", handlers.GetServerLog).Methods("GET")
 	r.HandleFunc("/api/logs", handlers.ClearServerLog).Methods("DELETE")

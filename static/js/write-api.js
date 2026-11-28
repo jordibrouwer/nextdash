@@ -73,7 +73,8 @@
         /^\/api\/reminders(?:[/?#]|$)/,
         /^\/api\/sources(?:[/?#]|$)/,
         /^\/api\/page-templates(?:[/?#]|$)/,
-        /^\/api\/auto-backups(?:[/?#]|$)/,
+        // Not the shrink answer: it changes which backup counts as full, not a page.
+        /^\/api\/auto-backups(?!\/shrink)(?:[/?#]|$)/,
         /^\/api\/reset(?:[/?#]|$)/,
         /^\/api\/tags\/(?!catalogue|lookup|keywords|scan)/,
         /^\/api\/ai(?:[/?#]|$)/,
