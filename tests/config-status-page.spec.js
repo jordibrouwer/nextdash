@@ -321,7 +321,13 @@ test('Help → Monitoring explains the status page and how to share it', async (
 });
 
 test('the rail marks the new and reworked sections with "new", and only those', async ({ page }) => {
-    await openSection(page);
+    // A fresh test install marks nothing new; this is about an older one.
+    await page.goto('/');
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+    await page.evaluate(() => {
+        Object.assign(window.dashboardInstance.settings, { firstRunAt: 0, firstRunInstall: false });
+        return window.dashboardInstance.config.openConfigView('status-page');
+    });
     const badges = await page.evaluate(() => [...document.querySelectorAll('[data-config-section]')]
         .map((el) => [el.getAttribute('data-config-section'), getComputedStyle(el, '::after').content])
         .filter(([, content]) => content && content !== 'none' && content !== 'normal')

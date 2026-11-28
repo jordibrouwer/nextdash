@@ -40,16 +40,19 @@ test.describe('config info + reset affordances', () => {
         await page.route('**/api/settings', async (route) => {
             if (route.request().method() === 'POST') {
                 saved = JSON.parse(route.request().postData() || '{}');
-                return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+                return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ settings: saved }) });
             }
             return route.fallback();
         });
         await loadDashboard(page);
         // dateFormat default is 'short-slash'; set a non-default first.
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
             window.dashboardInstance.settings.dateFormat = 'iso';
+            // Stored first: a save sends only what differs from it.
+            await window.dashboardInstance.saveSettings();
             (window.dashboardInstance.config.appearanceTab = window.dashboardInstance.config.appearanceTab || 'general', window.dashboardInstance.config).openConfigView('appearance');
         });
+        saved = null;
         await page.locator('[data-appearance-tab="datetime"]').click();
         await openConfigPanel(page, 'Date & time');
 
@@ -106,6 +109,8 @@ test.describe('config info + reset affordances', () => {
             // Carried for the ↺ button and the changed-settings count; it has no
             // control of its own, so there is nothing for an ℹ to sit beside.
             'newBookmarkCategory',
+            // A hint line under the control says what each does.
+            'shortcutsModifierOnly', 'weatherMorePlaces',
             // The bell's sound carries a hint line under the toggle, and the name for the
             // greeting a note above it: the explanation is on screen, so no ℹ.
             'bellSound', 'greetingName',
@@ -231,16 +236,19 @@ test.describe('config info + reset affordances', () => {
         await page.route('**/api/settings', async (route) => {
             if (route.request().method() === 'POST') {
                 saved = JSON.parse(route.request().postData() || '{}');
-                return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+                return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ settings: saved }) });
             }
             return route.fallback();
         });
         await loadDashboard(page);
         // backgroundType default is 'none'; set a non-default first.
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
             window.dashboardInstance.settings.backgroundType = 'gradient';
+            // Stored first: a save sends only what differs from it.
+            await window.dashboardInstance.saveSettings();
             (window.dashboardInstance.config.appearanceTab = window.dashboardInstance.config.appearanceTab || 'general', window.dashboardInstance.config).openConfigView('appearance');
         });
+        saved = null;
         await page.locator('[data-appearance-tab="background"]').click();
 
         const resetBtn = page.locator('[data-reset-field="backgroundType"]');

@@ -186,7 +186,11 @@ test('Watch feeds carries a "new" in the Config rail', async ({ page }) => {
     await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
     await dismissOnboardingIfPresent(page);
     await dismissBlockingOverlays(page);
-    await page.evaluate(() => window.dashboardInstance.config.openConfigView('overview'));
+    // A fresh test install marks nothing new; this is about an older one.
+    await page.evaluate(() => {
+        Object.assign(window.dashboardInstance.settings, { firstRunAt: 0, firstRunInstall: false });
+        return window.dashboardInstance.config.openConfigView('overview');
+    });
     await expect(page.locator('[data-config-section="feed-watch"]')).toHaveAttribute('data-config-new', 'new');
 });
 

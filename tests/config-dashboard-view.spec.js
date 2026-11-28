@@ -374,7 +374,7 @@ test.describe('config dashboard view (scaffold)', () => {
         await page.route('**/api/settings', async (route) => {
             if (route.request().method() === 'POST') {
                 saved = JSON.parse(route.request().postData() || '{}');
-                return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+                return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ settings: saved }) });
             }
             return route.fallback();
         });
@@ -383,10 +383,13 @@ test.describe('config dashboard view (scaffold)', () => {
             await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ enabled: false, backups: [] }) });
         });
         await loadDashboard(page);
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
             window.dashboardInstance.settings.autoBackupEnabled = false;
+            // Stored first: a save sends only what differs from it.
+            await window.dashboardInstance.saveSettings();
             window.dashboardInstance.config.openConfigView('data-backups');
         });
+        saved = null;
 
         await page.locator('[data-backup-toggle="autoBackupEnabled"]').check();
 
@@ -756,15 +759,18 @@ test.describe('config dashboard view (scaffold)', () => {
         await page.route('**/api/settings', async (route) => {
             if (route.request().method() === 'POST') {
                 saved = JSON.parse(route.request().postData() || '{}');
-                return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+                return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ settings: saved }) });
             }
             return route.fallback();
         });
         await loadDashboard(page);
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
             window.dashboardInstance.settings.openInNewTab = false;
+            // Stored first: a save sends only what differs from it.
+            await window.dashboardInstance.saveSettings();
             (window.dashboardInstance.config.behaviorTab = window.dashboardInstance.config.behaviorTab || 'general', window.dashboardInstance.config).openConfigView('behavior');
         });
+        saved = null;
 
         await page.locator('[data-behavior-field="openInNewTab"]').check();
 

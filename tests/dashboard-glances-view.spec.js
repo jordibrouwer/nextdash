@@ -1537,7 +1537,13 @@ test.describe('Config navigation: Glances', () => {
     test('the Glances section carries the "new" badge in the rail', async ({ page }) => {
         await mockGlances(page);
         await markWhatsNewSeen(page);
-        await gotoConfig(page, '/#config/glances');
+        // A fresh test install marks nothing new; this is about an older one.
+        await page.goto('/');
+        await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+        await page.evaluate(() => {
+            Object.assign(window.dashboardInstance.settings, { firstRunAt: 0, firstRunInstall: false });
+            return window.dashboardInstance.config.openConfigView('glances');
+        });
         const item = page.locator('[data-config-section="glances"]');
         await expect(item).toBeVisible();
         await expect(item).toHaveAttribute('data-config-new', /new/i);
