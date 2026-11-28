@@ -109,7 +109,7 @@ func TestRestoredCredentialFilesKeepTheirPermissions(t *testing.T) {
 	}
 
 	for name, want := range map[string]os.FileMode{
-		"settings.json":           0644,
+		"settings.json":           0600,
 		"sources.json":            0600,
 		"health-credentials.json": 0600,
 	} {

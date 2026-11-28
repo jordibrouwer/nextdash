@@ -542,6 +542,9 @@ func importFileMode(relPath string) os.FileMode {
 	if relPath == "ai-conversations.json" {
 		return 0600
 	}
+	if relPath == settingsFileName {
+		return settingsFileMode
+	}
 	return 0644
 }
 

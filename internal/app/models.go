@@ -1960,6 +1960,9 @@ func (fs *FileStore) initializeDefaultFiles() {
 		fs.markDefaultBookmarkIconPrefetch()
 	}
 
+	// An existing settings file from before it was private.
+	restrictSettingsFile(fs.settingsFile)
+
 	// Initialize settings if file doesn't exist
 	if _, err := os.Stat(fs.settingsFile); os.IsNotExist(err) {
 		defaultSettings := Settings{
