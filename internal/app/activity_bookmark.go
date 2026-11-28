@@ -70,6 +70,11 @@ func bookmarkChangedFields(before, after Bookmark) []string {
 }
 
 func bookmarkContentFingerprint(bm Bookmark) string {
+	// An icon the server fetched is not an edit (Bookmark.IconFetched).
+	icon := strings.TrimSpace(bm.Icon)
+	if bm.IconFetched {
+		icon = ""
+	}
 	return strings.Join([]string{
 		strings.TrimSpace(bm.Name),
 		canonicalBookmarkURLKey(bm.URL),
@@ -78,7 +83,7 @@ func bookmarkContentFingerprint(bm Bookmark) string {
 		strings.Join(normalizeTags(bm.Tags), ","),
 		strconv.FormatBool(bm.Pinned),
 		strconv.FormatBool(bm.CheckStatus),
-		strings.TrimSpace(bm.Icon),
+		icon,
 		strings.TrimSpace(bm.Note),
 	}, "\x01")
 }

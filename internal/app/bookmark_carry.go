@@ -78,6 +78,7 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		// Left out of the payload or sent by a tab that never saw it, the
 		// marker is the stored row's; an edit in this save still ends it.
 		next[i].Example = previous.Example
+		carryFetchedIcon(&next[i], previous)
 		// A reminder is set and cleared with PATCH /api/bookmarks, never by a
 		// page save: a tab that still holds the page from before a reminder was
 		// answered would otherwise write the old time back, and a time that
@@ -167,5 +168,21 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 			next[i].ArchiveJobID = previous.ArchiveJobID
 			next[i].ArchiveJobAt = previous.ArchiveJobAt
 		}
+	}
+}
+
+// carryFetchedIcon settles an icon the server fetched against what a save
+// sent. A tab or script that read the page before the icon arrived sends none:
+// the stored one stays. One that had seen it (it sends the mark back) and sends
+// none has removed it, and so has "use a letter". A different icon was chosen
+// by someone, and is theirs.
+func carryFetchedIcon(next *Bookmark, previous Bookmark) {
+	switch {
+	case next.Icon == previous.Icon:
+		next.IconFetched = previous.IconFetched
+	case next.Icon == "" && previous.IconFetched && !next.IconFetched && next.IconMode != "letter":
+		next.Icon, next.IconFetched = previous.Icon, true
+	default:
+		next.IconFetched = false
 	}
 }

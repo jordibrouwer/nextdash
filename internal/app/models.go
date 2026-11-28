@@ -38,8 +38,12 @@ type Bookmark struct {
 	// for automatic (the app's set icon, else a fetched favicon), "letter" for
 	// the letter tile and nothing fetched. An icon of its own always wins, so
 	// setting one clears this (normalizeBookmarkIconMode).
-	IconMode  string `json:"iconMode,omitempty"`
-	CreatedAt int64  `json:"createdAt,omitempty"` // Timestamp when bookmark was created
+	IconMode string `json:"iconMode,omitempty"`
+	// IconFetched marks an icon the server fetched by itself. Such an icon is
+	// not part of what a person put on the page: it does not move the page
+	// revision or count as an edit, and a save that never saw it keeps it.
+	IconFetched bool  `json:"iconFetched,omitempty"`
+	CreatedAt   int64 `json:"createdAt,omitempty"` // Timestamp when bookmark was created
 	// UpdatedAt records the last change to a bookmark's own content — name, URL,
 	// category, tags and the like. It is deliberately not touched by the health
 	// monitor or by opening a bookmark: LastChecked and LastOpened already carry
@@ -4656,6 +4660,7 @@ func (fs *FileStore) MergePrefetchBookmarkIcons(pageID int, updates []PrefetchIc
 				continue
 			}
 			bookmarks[update.Index].Icon = ""
+			bookmarks[update.Index].IconFetched = false
 			bookmarks[update.Index].PageID = pageID
 			applied++
 			continue
@@ -4671,6 +4676,7 @@ func (fs *FileStore) MergePrefetchBookmarkIcons(pageID int, updates []PrefetchIc
 			continue
 		}
 		bookmarks[update.Index].Icon = safeIcon
+		bookmarks[update.Index].IconFetched = true
 		bookmarks[update.Index].PageID = pageID
 		applied++
 	}

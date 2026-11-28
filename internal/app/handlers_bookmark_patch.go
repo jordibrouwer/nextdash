@@ -44,7 +44,7 @@ var serverOwnedBookmarkFields = map[string]bool{
 	"archiveDiedAt": true, "archiveSnapshotUrl": true, "archiveCheckedAt": true,
 	"archiveJobId": true, "archiveJobAt": true, "driftUrl": true, "driftTitle": true,
 	"driftFingerprint": true, "driftNoticed": true, "driftSince": true, "driftReason": true,
-	"checks": true, "remindSentAt": true, "example": true,
+	"checks": true, "remindSentAt": true, "example": true, "iconFetched": true,
 }
 
 // serverOwnedBookmarkFieldsFolded is the same set lowercased. json.Unmarshal
@@ -362,6 +362,7 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 	}
 	if update.Icon != nil {
 		bookmark.Icon = sanitizeBookmarkIcon(*update.Icon)
+		bookmark.IconFetched = false
 		normalizeBookmarkIconMode(bookmark)
 	}
 	if update.Name != nil {

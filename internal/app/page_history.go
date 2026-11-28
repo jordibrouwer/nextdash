@@ -135,6 +135,7 @@ func historyBookmark(bm Bookmark) Bookmark {
 		CheckStatus:            bm.CheckStatus,
 		Icon:                   bm.Icon,
 		IconMode:               bm.IconMode,
+		IconFetched:            bm.IconFetched,
 		CreatedAt:              bm.CreatedAt,
 		Note:                   bm.Note,
 		Tags:                   append([]string(nil), bm.Tags...),

@@ -154,6 +154,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Fetched icons
+
+- **fix — Icons arriving are not an edit.** An icon the server fetched by itself counted as a change to the page. On a new install the first move was then refused with "changed somewhere else", the page history listed edits nobody made, and a save from an older copy removed the icons.
+
 ### Readability
 
 - **fix — Quiet text readable on every theme.** Notes and summaries in dialogs opened over the dashboard, such as the page history, used one flat grey. They now follow the theme's own text colour.
