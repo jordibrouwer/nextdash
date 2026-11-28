@@ -17,9 +17,11 @@ RUN go run scripts/gen-asset-hashes.go
 # QEMU emulation, which is dramatically faster for arm64 builds.
 ARG TARGETOS
 ARG TARGETARCH
+# v7 for linux/arm/v7, empty elsewhere.
+ARG TARGETVARIANT
 ARG VERSION=dev
 ARG COMMIT=unknown
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go build \
     -ldflags "-s -w -X github.com/jordibrouwer/nextDash/internal/app.buildVersion=${VERSION} -X github.com/jordibrouwer/nextDash/internal/app.buildCommit=${COMMIT}" \
     -o main .
 

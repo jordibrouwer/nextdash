@@ -45,14 +45,13 @@ jobs:
           commit="$(git rev-parse --short HEAD)"
           ldflags="-s -w -X github.com/jordibrouwer/nextDash/internal/app.buildVersion=${TAG} -X github.com/jordibrouwer/nextDash/internal/app.buildCommit=${commit}"
           mkdir -p dist
-          for platform in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-            os="${platform%/*}"
-            arch="${platform#*/}"
-            name="nextdash_${TAG}_${os}_${arch}"
+          for platform in linux/amd64 linux/arm64 linux/arm/v7 darwin/amd64 darwin/arm64 windows/amd64; do
+            IFS=/ read -r os arch variant <<<"$platform"
+            name="nextdash_${TAG}_${os}_${arch}${variant}"
             bin=nextdash
             if [ "$os" = windows ]; then bin=nextdash.exe; fi
             mkdir -p "build/$name"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ldflags" -o "build/$name/$bin" .
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" GOARM="${variant#v}" go build -trimpath -ldflags "$ldflags" -o "build/$name/$bin" .
             cp LICENSE README.md "build/$name/"
             if [ "$os" = windows ]; then
               (cd build && zip -qr "../dist/$name.zip" "$name")

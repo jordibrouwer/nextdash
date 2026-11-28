@@ -236,7 +236,7 @@ From a git checkout, use `docker compose -f docker-compose.prod.yml up -d --buil
 
 ### Without Docker: release binaries
 
-Releases after v1.34.0 carry a ready-made binary on the [releases page](https://github.com/jordibrouwer/nextDash/releases/latest): Linux (`amd64`, `arm64`), macOS (`amd64` for Intel, `arm64` for Apple silicon) and Windows (`amd64`). Download the archive for your system, and check it against `SHA256SUMS.txt` from the same page if you like (`shasum -a 256 <file>`).
+Releases after v1.34.0 carry a ready-made binary on the [releases page](https://github.com/jordibrouwer/nextDash/releases/latest): Linux (`amd64`, `arm64`, `armv7` for 32-bit Raspberry Pi systems), macOS (`amd64` for Intel, `arm64` for Apple silicon) and Windows (`amd64`). Download the archive for your system, and check it against `SHA256SUMS.txt` from the same page if you like (`shasum -a 256 <file>`).
 
 Linux and macOS:
 

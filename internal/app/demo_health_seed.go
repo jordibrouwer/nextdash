@@ -90,7 +90,7 @@ var demoNetChecks = []demoNetCheck{
 // demoNoise is a small deterministic jitter, so the charts are not rulers and
 // every reset draws the same picture.
 func demoNoise(i, seed int) int {
-	x := uint32(i*2654435761) ^ uint32(seed*40503)
+	x := uint32(i)*2654435761 ^ uint32(seed*40503)
 	x ^= x >> 13
 	x *= 0x5bd1e995
 	return int(x>>16) % 1000

@@ -58,7 +58,7 @@ func TestBatchInboxReadUnreadSnoozeDelete(t *testing.T) {
 	}
 
 	batchInbox(t, h, map[string]any{"op": "unread", "ids": ids[:1]})
-	batchInbox(t, h, map[string]any{"op": "snooze", "ids": ids[2:], "snoozedUntil": 1 << 62})
+	batchInbox(t, h, map[string]any{"op": "snooze", "ids": ids[2:], "snoozedUntil": int64(1) << 62})
 	for _, item := range store.GetInboxItems() {
 		switch item.ID {
 		case ids[0]:

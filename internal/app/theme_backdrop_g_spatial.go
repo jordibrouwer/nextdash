@@ -11,7 +11,7 @@ import (
 // spatialJag is a repeatable pseudo-random number in 0..n-1 for the torn edges: the same sheet is
 // cut the same way on every load, and no two edges of one backdrop share a pattern.
 func spatialJag(i, salt, n int) int {
-	h := uint32(i*2654435761) ^ uint32(salt*40503+17)
+	h := uint32(i)*2654435761 ^ uint32(salt*40503+17)
 	h ^= h >> 13
 	h *= 1274126177
 	h ^= h >> 16
