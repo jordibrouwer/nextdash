@@ -14,26 +14,48 @@ import (
 func layoutRouter(h *Handlers) *mux.Router {
 	r := mux.NewRouter()
 	r.HandleFunc("/api/pages/{id:[0-9]+}/blocks", h.SavePageBlocksHandler).Methods(http.MethodPut)
-	r.HandleFunc("/api/pages/{id:[0-9]+}/layout-history", h.LayoutHistoryHandler).Methods(http.MethodGet)
-	r.HandleFunc("/api/pages/{id:[0-9]+}/layout-history/{snapshot}/restore", h.RestoreLayoutHandler).Methods(http.MethodPost)
+	r.HandleFunc("/api/pages/{id:[0-9]+}/history", h.PageHistoryHandler).Methods(http.MethodGet)
+	r.HandleFunc("/api/pages/{id:[0-9]+}/history/{entry}/restore", h.RestorePageHistoryHandler).Methods(http.MethodPost)
 	return r
 }
 
-func layoutList(t *testing.T, h *Handlers) []layoutHistoryEntry {
+// layoutRow is a layout entry of the page history, names unsampled.
+type layoutRow struct {
+	ID      string
+	Widgets int
+	Brings  []string
+	Removes []string
+}
+
+func layoutList(t *testing.T, h *Handlers) []layoutRow {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/api/pages/1/layout-history", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/pages/1/history", nil)
 	rec := httptest.NewRecorder()
 	layoutRouter(h).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list = %d: %s", rec.Code, rec.Body.String())
 	}
 	var out struct {
-		Entries []layoutHistoryEntry `json:"entries"`
+		Entries []pageTimelineEntry `json:"entries"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
-	return out.Entries
+	rows := []layoutRow{}
+	for _, e := range out.Entries {
+		if e.Kind != "layout" {
+			continue
+		}
+		row := layoutRow{ID: e.ID, Widgets: e.Widgets}
+		if e.Brings != nil {
+			row.Brings = e.Brings.Names
+		}
+		if e.Removes != nil {
+			row.Removes = e.Removes.Names
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 // Edits that follow each other closely are one step, and the step is the layout
@@ -92,7 +114,7 @@ func TestLayoutHistoryRestoreBringsBackAndCanBeUndone(t *testing.T) {
 	}
 
 	post := func(id string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/pages/1/layout-history/"+id+"/restore", strings.NewReader(""))
+		req := httptest.NewRequest(http.MethodPost, "/api/pages/1/history/"+id+"/restore", strings.NewReader(""))
 		rec := httptest.NewRecorder()
 		layoutRouter(h).ServeHTTP(rec, req)
 		return rec
@@ -115,7 +137,7 @@ func TestLayoutHistoryRestoreBringsBackAndCanBeUndone(t *testing.T) {
 
 func TestLayoutHistoryRestoreRefusesAnUnknownEntry(t *testing.T) {
 	h := newTestHandlers(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/pages/1/layout-history/nope/restore", strings.NewReader(""))
+	req := httptest.NewRequest(http.MethodPost, "/api/pages/1/history/nope/restore", strings.NewReader(""))
 	rec := httptest.NewRecorder()
 	layoutRouter(h).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {

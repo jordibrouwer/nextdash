@@ -13,6 +13,8 @@ class DashboardPersistence {
         window.addEventListener('nextdash:page-stale', (event) => {
             const pageId = Number(event?.detail?.pageId);
             if (!Number.isFinite(pageId)) return;
+            // The page the toast's "Show history" opens (pageStaleToastAction).
+            this._lastStalePageId = pageId;
             this.dash.data?.invalidatePageDataCache?.(pageId);
             this.reloadStalePage(pageId);
         });
@@ -50,6 +52,36 @@ class DashboardPersistence {
             {},
             'This page was changed somewhere else and has been loaded again. Make your change once more.'
         );
+    }
+
+    /*
+     * The toast that says a save was refused offers the page's history: what
+     * the other device changed, and the state from before it, are both there.
+     * Asked by showNotification for every error toast; only the one that
+     * carries pageChangedElsewhereMessage() gets the action.
+     */
+    pageStaleToastAction(message) {
+        if (typeof message !== 'string' || !message.includes(this.pageChangedElsewhereMessage())) return null;
+        const pageId = Number(this._lastStalePageId) || Number(this.dash.currentPageId);
+        if (!Number.isFinite(pageId) || pageId <= 0 || pageId === 999999) return null;
+        const key = 'dashboard.pageHistoryShow';
+        const label = this.dash.language?.t?.(key);
+        return {
+            label: label && label !== key ? label : 'Show history',
+            run: () => { void this.openPageHistory(pageId); },
+        };
+    }
+
+    /** The history of a page (dashboard-page-history.js, loaded on first use). */
+    async openPageHistory(pageId = Number(this.dash.currentPageId)) {
+        // Its rows are drawn with the Config list styles, in the views bundle.
+        await Promise.resolve(window.ViewStyles?.ensureViewStyles?.()).catch(() => {});
+        if (typeof window.DashboardPageHistory !== 'function') {
+            await window.LazyScript.loadScriptOnce('js/dashboard/dashboard-page-history.js', 'dashboardPageHistory',
+                () => typeof window.DashboardPageHistory === 'function');
+        }
+        if (!this._pageHistory) this._pageHistory = new window.DashboardPageHistory(this.dash);
+        return this._pageHistory.open(pageId);
     }
 
     async flushPendingDashboardSaves() {

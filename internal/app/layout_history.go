@@ -4,13 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"time"
-
-	"github.com/gorilla/mux"
 )
 
 /*
@@ -34,6 +31,11 @@ The file holds widget settings, an address with a key in it among them; it is
 under the same write token as the page, and it is a cache for backup purposes:
 not carried, and removed on restore, because it describes the data that was
 replaced.
+
+The list and the restore are the page history's routes (page_history_handlers.go),
+which show these entries and the links entries of page_history.go as one
+timeline. The routes of their own (/layout-history) are gone: the dashboard
+was their one caller.
 */
 
 const (
@@ -184,78 +186,6 @@ func sameStrings(a, b []string) bool {
 		}
 	}
 	return true
-}
-
-// LayoutHistoryHandler answers GET /api/pages/{id}/layout-history.
-func (h *Handlers) LayoutHistoryHandler(w http.ResponseWriter, r *http.Request) {
-	h.setCORSHeaders(w, r)
-	if r.Method == http.MethodOptions {
-		return
-	}
-	if !h.requireWriteAccess(w, r) {
-		return
-	}
-	pageID, ok := pageIDFromRequest(r)
-	if !ok || !h.pageExists(pageID) {
-		http.Error(w, "No such page", http.StatusNotFound)
-		return
-	}
-	nowWidgets, nowOrder := h.store.GetPageBlocks(pageID)
-	entries := []layoutHistoryEntry{}
-	for _, snapshot := range h.store.LayoutHistory(pageID) {
-		entries = append(entries, describeLayout(snapshot, nowWidgets, nowOrder))
-	}
-	writeJSON(w, map[string]any{"pageId": pageID, "entries": entries})
-}
-
-// RestoreLayoutHandler answers POST /api/pages/{id}/layout-history/{snapshot}/restore.
-func (h *Handlers) RestoreLayoutHandler(w http.ResponseWriter, r *http.Request) {
-	h.setCORSHeaders(w, r)
-	if r.Method == http.MethodOptions {
-		return
-	}
-	if !h.requireWriteAccess(w, r) {
-		return
-	}
-	pageID, ok := pageIDFromRequest(r)
-	if !ok || !h.pageExists(pageID) {
-		http.Error(w, "No such page", http.StatusNotFound)
-		return
-	}
-	id := mux.Vars(r)["snapshot"]
-	var found *LayoutSnapshot
-	for _, snapshot := range h.store.LayoutHistory(pageID) {
-		if snapshot.ID == id {
-			s := snapshot
-			found = &s
-			break
-		}
-	}
-	if found == nil {
-		http.Error(w, "No such layout", http.StatusNotFound)
-		return
-	}
-	widgets := found.Widgets
-	if widgets == nil {
-		widgets = []Widget{}
-	}
-	// The tiles answer from a cache keyed by widget; a custom one restored with
-	// another address would otherwise show the old address's answer until it ran out.
-	for _, widget := range widgets {
-		if widget.Type == WidgetTypeCustom {
-			customWidgetForget(strconv.Itoa(pageID) + ":" + widget.ID)
-		}
-	}
-	// A save like any other: the layout it replaces is kept as the newest entry.
-	if err := h.store.RestoreLayout(pageID, widgets, found.Order); err != nil {
-		respondStorePersistError(w, err)
-		return
-	}
-	savedWidgets, savedOrder := h.store.GetPageBlocks(pageID)
-	if savedWidgets == nil {
-		savedWidgets = []Widget{}
-	}
-	writeJSON(w, PageBlocksResponse{PageID: pageID, Widgets: savedWidgets, Order: savedOrder})
 }
 
 // RestoreLayout saves an earlier layout back, and keeps the one it replaces.

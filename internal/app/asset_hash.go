@@ -159,6 +159,8 @@ func assetURL(rel string) string {
 var lazyLoadedAssets = []string{
 	"js/whats-new-modal.js",
 	"js/dashboard/dashboard-config.js",
+	// The history of a page, behind DashboardPersistence.openPageHistory.
+	"js/dashboard/dashboard-page-history.js",
 	// The tag view, behind dashboard-tag-view-loader.js.
 	"js/dashboard/dashboard-tag-view.js",
 	// The Service overview, behind dashboard-service-loader.js.

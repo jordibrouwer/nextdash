@@ -1278,6 +1278,9 @@ class DashboardPageNav {
         if (d.isBookmarksView() && Number.isFinite(sharedPageId) && sharedPageId > 0 && sharedPageId !== 999999) {
             templateRow('page-switcher-share', 'pageSwitcherSharePage', 'Share this page…',
                 () => d.config?.openPageTemplate?.('export', sharedPageId));
+            // Earlier states of this page, its links and its layout.
+            templateRow('page-switcher-history', 'pageSwitcherHistory', 'History…',
+                () => d.persistence?.openPageHistory?.(sharedPageId));
         }
         templateRow('page-switcher-import', 'pageSwitcherImportPage', 'Import a page…',
             () => d.config?.openPageTemplate?.('import'));

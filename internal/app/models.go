@@ -1762,6 +1762,10 @@ type Store interface {
 	// saves one back and always keeps the layout it replaces (see layout_history.go).
 	LayoutHistory(pageID int) []LayoutSnapshot
 	RestoreLayout(pageID int, widgets []Widget, order []string) error
+	// PageHistory is a page's earlier link states (page_history.go);
+	// RestorePageHistory puts one back, checked against expectRev.
+	PageHistory(pageID int) PageHistoryView
+	RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string) (PageHistoryRestore, error)
 	SavePage(page Page) error
 	// EnsureUnsortedPage returns the reserved hidden "Unsorted" page, creating it on first use.
 	EnsureUnsortedPage() (Page, error)
@@ -1869,6 +1873,14 @@ type FileStore struct {
 	// the lock: each page file it writes, with the revision from before
 	// (page_rev.go, lockReportingRevs).
 	revTrace map[int]string
+	// Page history (page_history.go), all under the store lock: when each
+	// page last had a snapshot filed; a write that files one whatever the
+	// burst rule says (a restore); the group id a write across pages files
+	// under; and a write that files none at all (delete-all).
+	historyLast  map[int]time.Time
+	historyForce bool
+	historyGroup string
+	historyOff   bool
 }
 
 func NewStore() Store {
@@ -3094,6 +3106,13 @@ func (fs *FileStore) DeleteAllBookmarks() error {
 		return err
 	}
 
+	// Asked for in so many words, and confirmed: the history of what was
+	// deleted goes with it rather than keeping every link for 30 days.
+	fs.historyOff = true
+	defer func() {
+		fs.historyOff = false
+		fs.forgetAllPageHistoryLocked()
+	}()
 	for _, file := range files {
 		if file.IsDir() || !strings.HasPrefix(file.Name(), "bookmarks-") || !strings.HasSuffix(file.Name(), ".json") {
 			continue
@@ -4569,6 +4588,10 @@ func (fs *FileStore) resetAllDataLocked() error {
 	// A factory reset that left deleted bookmarks behind would hand the next
 	// user the previous one's data through the trash.
 	os.Remove(trashFilePath(fs.dataDir))
+	// The same for the earlier states of the pages: both histories.
+	fs.forgetAllPageHistoryLocked()
+	fs.layoutLast = nil
+	os.Remove(layoutHistoryPath(fs.dataDir))
 
 	fs.noteDataMutation(0)
 	return nil
@@ -4680,6 +4703,7 @@ func (fs *FileStore) DeletePage(pageID int) error {
 		return err
 	}
 	fs.forgetLayoutHistory(pageID)
+	fs.forgetPageHistoryLocked(pageID)
 	fs.forgetEverywhereSkipLocked(pageID)
 	// Removing bookmarks-N.json changes what GetPages() reports — see the same
 	// note in saveBookmarksByPageLocked.

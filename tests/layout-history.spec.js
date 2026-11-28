@@ -5,6 +5,7 @@ const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays, w
 /**
  * Earlier arrangements of a page, restored from Find settings. Driven through
  * the entry the reader uses: the action in the finder, then the Restore button.
+ * They share the page's history with its earlier links (page-history.spec.js).
  */
 
 async function openDashboard(page) {
@@ -43,11 +44,11 @@ test.describe('layout history', () => {
         await page.waitForSelector('.config-view', { timeout: 15_000 });
         await page.evaluate(() => {
             const c = window.dashboardInstance.config._module || window.dashboardInstance.config;
-            return c.activateSettingsJumpEntry(c.getSettingsJumpEntries().find((e) => e.action === 'layout-history'));
+            return c.activateSettingsJumpEntry(c.getSettingsJumpEntries().find((e) => e.action === 'page-history'));
         });
-        const restore = page.locator('[data-layout-restore]').first();
+        const restore = page.locator('.page-history-row[data-history-kind="layout"] [data-history-restore]').first();
         await expect(restore).toBeVisible({ timeout: 10_000 });
-        await expect(page.locator('.config-layout-history-box')).toContainText('brings back Gone');
+        await expect(page.locator('.page-history-row[data-history-kind="layout"]').first()).toContainText('brings back Gone');
         await restore.click();
 
         await expect(page.locator('#app-modal.show')).toHaveCount(0, { timeout: 10_000 });
@@ -56,19 +57,20 @@ test.describe('layout history', () => {
         const stored = await api(page, 'GET', '/api/pages/1/blocks');
         expect(stored.widgets.map((w) => w.title)).toEqual(['Keep', 'Gone']);
         // The layout the restore replaced is now the newest entry.
-        const history = await api(page, 'GET', '/api/pages/1/layout-history');
-        expect(history.entries[0].removes).toEqual(['Gone']);
+        const history = await api(page, 'GET', '/api/pages/1/history');
+        const layouts = history.entries.filter((e) => e.kind === 'layout');
+        expect(layouts[0].removes).toEqual({ names: ['Gone'], count: 1 });
     });
 
-    test('an install with no earlier layout says so', async ({ page }) => {
+    test('a page with no earlier state says so', async ({ page }) => {
         await openDashboard(page);
-        await page.route('**/api/pages/*/layout-history', (route) => route.fulfill({
+        await page.route('**/api/pages/*/history', (route) => route.fulfill({
             status: 200, contentType: 'application/json', body: JSON.stringify({ entries: [] }),
         }));
         await waitForConfigReady(page);
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('overview'));
         await page.waitForSelector('.config-view', { timeout: 15_000 });
-        await page.evaluate(() => (window.dashboardInstance.config._module || window.dashboardInstance.config).openLayoutHistory());
-        await expect(page.locator('.config-layout-history-box')).toContainText('No earlier layouts yet');
+        await page.evaluate(() => (window.dashboardInstance.config._module || window.dashboardInstance.config).openPageHistory());
+        await expect(page.locator('.page-history-box')).toContainText('No earlier states yet');
     });
 });

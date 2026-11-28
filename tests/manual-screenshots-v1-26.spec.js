@@ -227,9 +227,9 @@ test.describe('v1.25 pictures', () => {
         await page.waitForFunction(() => window.dashboardInstance?.config, null, { timeout: 15_000 });
         await page.evaluate(() => {
             const c = window.dashboardInstance.config._module || window.dashboardInstance.config;
-            return c.activateSettingsJumpEntry(c.getSettingsJumpEntries().find((e) => e.action === 'layout-history'));
+            return c.activateSettingsJumpEntry(c.getSettingsJumpEntries().find((e) => e.action === 'page-history'));
         });
-        const box = page.locator('.config-layout-history-box');
+        const box = page.locator('.page-history-box');
         await box.waitFor({ state: 'visible', timeout: 10_000 });
         await page.waitForTimeout(800);
         await shot(page, 'v125-layout-history.jpg');

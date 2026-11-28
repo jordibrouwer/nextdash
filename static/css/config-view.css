@@ -6295,6 +6295,85 @@ body.no-animations .config-new-features-panel-star {
     color: var(--text-muted, #777);
 }
 
+/* ── Page history (dashboard-page-history.js) ─────────────────────────────── */
+
+/* A row: the kind and the time, what it would change, and Restore at the side. */
+.page-history-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: center;
+    cursor: default;
+}
+
+.page-history-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.page-history-summary {
+    grid-column: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.page-history-restore {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.page-history-kind {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.74em;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: 1px solid var(--border-color, rgba(128, 128, 128, 0.35));
+    color: var(--text-muted, inherit);
+}
+
+.page-history-kind--links {
+    color: var(--accent-color, inherit);
+    border-color: color-mix(in srgb, var(--accent-color, #888) 45%, transparent);
+}
+
+/* Over the history, which is #app-modal at the same 2000 every overlay has. */
+#page-history-confirm-modal.modal-overlay {
+    z-index: 2100;
+}
+
+.page-history-confirm {
+    max-width: min(32rem, calc(100vw - 32px));
+}
+
+.page-history-confirm-list {
+    margin: 0 0 10px;
+    padding-left: 1.1em;
+    overflow-wrap: anywhere;
+}
+
+.page-history-confirm-list li + li {
+    margin-top: 4px;
+}
+
+.page-history-confirm-also {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 4px;
+    cursor: pointer;
+}
+
+.page-history-confirm-other.is-off {
+    opacity: 0.45;
+}
+
 .modal.config-settings-jump-modal .modal-body {
     padding-top: 8px;
 }

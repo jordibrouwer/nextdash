@@ -1836,6 +1836,7 @@ With that setting on (it is by default), a search that matches nothing lists you
 - **Delete** — the × in the pages panel (asks twice) or Structure → Pages. The page goes to the trash with its categories and bookmarks.
 - **Duplicate** — on the page row in Structure → Pages; asks whether the bookmarks come too.
 - **Share or import** — **Share this page…** and **Import a page…** in the page switcher, **Save as template…** on the page row in Structure → Pages, or the palette ([§9.8](#98-page-templates)).
+- **Go back to an earlier state** — **History…** in the page switcher lists the earlier links and layouts of the page and restores one ([§18.3](#page-history)).
 
 Page names are unique. Each row in Structure → Pages shows how many bookmarks the page holds.
 
@@ -4954,7 +4955,7 @@ Before you type, the list starts with **Recent**: the last eight settings you op
 | **Check for an update** | The Overview, running the update check |
 | **Make or restore a backup** | Data & backups → Backups & data |
 | **Import bookmarks** | Data & backups → Backups & data, where the import cards stand |
-| **Restore an earlier layout of this page** | The layout history of the page in view |
+| **Restore an earlier state of this page** | The history of the page in view |
 | **Show what I changed from the defaults** | The list of changed settings |
 
 <a id="what-you-changed"></a>
@@ -4966,10 +4967,21 @@ Before you type, the list starts with **Recent**: the last eight settings you op
 
 <a id="layout-history"></a>
 
-**Layout history.** nextDash keeps earlier arrangements of each page: its widgets, their settings and the order of its blocks, not the links. They are kept when widgets are added, moved, closed or changed. **Restore an earlier layout of this page** lists them, newest first, under *Earlier layouts of “…”*, and each line says what restoring it would change (*brings back …*, *takes away …*, *puts the blocks in another order* or *changes widget settings*). **Restore** saves that layout back. The layout it replaces is kept too, so a restore can be undone the same way. The history travels in the backup.
+<a id="page-history"></a>
 
-<p align="center"><img src="screenshots/manual.md/18-layout-history.jpg" alt="The Earlier layouts dialog of a page: layouts newest first, each with a line saying what restoring it would change and a Restore button" width="560"></p>
-<p align="center"><sub>Earlier layouts of a page.</sub></p>
+**Page history.** nextDash keeps earlier states of each page, in one list titled *History of “…”*, newest first. Each row has a tag:
+
+- **Links** — the page's bookmarks and categories, kept together as one state. A state is kept when a save changes them: an edit, an add from the extension or a phone, a move, a delete. Edits made within a minute of each other are one step. Taking a bookmark or a category away is always kept, even inside that minute. Opening a bookmark, a health check or a fetched preview keeps nothing.
+- **Layout** — its widgets, their settings and the order of its blocks, kept when widgets are added, moved, closed or changed.
+
+Three ways open it: **Restore an earlier state of this page** in Find settings, **History…** in the page switcher's menu, and **Show history** on the message *This page was changed somewhere else*. Each row says what restoring it would change against the page as it is now: *brings back …*, *takes away …* (the first five names, then *+N more*), *names … as before*, *undoes N edits*, *puts the bookmarks (or the blocks) in another order*. A row that would change nothing is left out.
+
+**Restore** puts that state back. When it only brings things back, it happens at once and a message says so. When it would take something away, a dialog first lists what comes back and what goes. A bookmark that was moved to another page has a row on both pages; its dialog has **Also restore “…”**, on by default, so the bookmark leaves the other page again instead of standing on two. The state a restore replaces is kept as the newest row, so a restore can be undone the same way. Opens, check results and previews are not part of a state: a restore keeps the ones the bookmarks have now. A bookmark that comes back from the history also leaves the trash, and a login it used is dropped when that login was deleted since. Other open tabs of the page are asked to load it again before they save.
+
+Each page keeps up to 20 link states for 30 days, and about 5 MB; the oldest go first. The Unsorted page has no history. Deleting a page, **Delete all bookmarks** and a reset take its history with them. The history is not in a backup, and restoring a backup removes it, because it describes the data the backup replaces.
+
+<p align="center"><img src="screenshots/manual.md/18-layout-history.jpg" alt="The history dialog of a page: earlier states newest first, each tagged Links or Layout, with a line saying what restoring it would change and a Restore button" width="560"></p>
+<p align="center"><sub>The history of a page.</sub></p>
 
 **Settings per device.** Settings live on the server, so every browser shows the same dashboard. **Keep settings on this device only** (Behavior → Privacy & sync) keeps appearance and layout in this browser instead. The few settings that stay shared — such as the custom favicon and font, collections, the action bar position, web search and container icons — carry an **all devices** mark.
 
@@ -6353,7 +6365,7 @@ Docker: the mounted volume (for example `./data`, mounted at `/app/data`). Binar
 
 | Term | Meaning | Explained in |
 |---|---|---|
-| Layout history | The earlier arrangements nextDash keeps of a page's widgets and block order, which Find settings can restore. | [§18.3](#layout-history) |
+| Page history | The earlier states nextDash keeps of a page: its links (bookmarks and categories) and its layout (widgets and block order), in one list you can restore from. | [§18.3](#page-history) |
 | Link preview card | The card that opens when you hover a bookmark or press `v`: what the page is, what it says, your note and tags. | [§4](#the-link-preview-card) |
 | Logs window | A window that follows a container's log as it is written, with search and filter. | [§15.8](#158-the-logs-window) |
 | Look | A ready-made combination of backdrop, surface, headers and type that leaves the theme's colours alone. | [§17.1](#looks) |

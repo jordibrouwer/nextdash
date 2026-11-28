@@ -28,6 +28,15 @@ func (fs *FileStore) MutateBookmarkPagesRevs(pageIDs []int, mutate func(map[int]
 func (fs *FileStore) mutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error), moves PageRevMoves) (err error) {
 	defer fs.lockReportingRevs(moves, &err)()
 
+	// A write across pages files each page's history under one group, so a
+	// move can be put back on both (page_history.go).
+	if distinctPages(pageIDs) > 1 {
+		if group, idErr := newPageHistoryID(); idErr == nil {
+			fs.historyGroup = group
+			defer func() { fs.historyGroup = "" }()
+		}
+	}
+
 	pages := make(map[int]PageWithBookmarks, len(pageIDs))
 	lists := make(map[int][]Bookmark, len(pageIDs))
 	for _, id := range pageIDs {
@@ -59,6 +68,14 @@ func (fs *FileStore) mutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bo
 		}
 	}
 	return nil
+}
+
+func distinctPages(pageIDs []int) int {
+	seen := map[int]bool{}
+	for _, id := range pageIDs {
+		seen[id] = true
+	}
+	return len(seen)
 }
 
 // pageWriteOrder puts the pages that gained rows first. The writes stop at the

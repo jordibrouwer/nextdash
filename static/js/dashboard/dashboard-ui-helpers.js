@@ -943,6 +943,8 @@ class DashboardUiHelpers {
             <div class="page-overview-modal-files">
                 ${d.isBookmarksView?.() ? `<button type="button" class="page-overview-modal-file" id="page-overview-share">${d.escapeHtml(
                     this.formatDashboardLabel('pageSwitcherSharePage', {}, 'Share this page…'))}</button>` : ''}
+                ${d.isBookmarksView?.() && Number(d.currentPageId) !== 999999 ? `<button type="button" class="page-overview-modal-file" id="page-overview-history">${d.escapeHtml(
+                    this.formatDashboardLabel('pageSwitcherHistory', {}, 'History…'))}</button>` : ''}
                 <button type="button" class="page-overview-modal-file" id="page-overview-import">${d.escapeHtml(
                     this.formatDashboardLabel('pageSwitcherImportPage', {}, 'Import a page…'))}</button>
             </div>
@@ -1150,6 +1152,8 @@ class DashboardUiHelpers {
         });
         fileAction('page-overview-share', () => d.config?.openPageTemplate?.('export', Number(d.currentPageId)));
         fileAction('page-overview-import', () => d.config?.openPageTemplate?.('import'));
+        // Earlier states of the page in view (dashboard-page-history.js).
+        fileAction('page-overview-history', () => d.persistence?.openPageHistory?.(Number(d.currentPageId)));
 
         listRoot.querySelectorAll('.page-overview-modal-delete').forEach((btn) => {
             btn.setAttribute('aria-pressed', 'false');

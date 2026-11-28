@@ -164,6 +164,9 @@ var dataFiles = map[string]dataFilePolicy{
 	"health-history.json": dataKeep,
 	// Earlier arrangements of each page: they describe the pages a restore replaces.
 	"layout-history.json": dataCache,
+	// The same for the earlier states of their links, a folder of snapshots
+	// (page_history.go): never carried, removed whole on restore.
+	pageHistoryDirName: dataCache,
 	// Deleted bookmarks still inside their 30 days; dropping them would empty
 	// the one place they still existed.
 	"trash.json": dataKeep,
@@ -491,7 +494,8 @@ func removeImportOrphans(dataDir string, prepared []preparedImportFile) error {
 				_ = os.Remove(filepath.Join(dataDir, name))
 			}
 		case dataCache:
-			_ = os.Remove(filepath.Join(dataDir, name))
+			// RemoveAll: one of them is a folder (page-history).
+			_ = os.RemoveAll(filepath.Join(dataDir, name))
 		}
 	}
 
@@ -1029,6 +1033,10 @@ func (h *Handlers) buildBackupZip() ([]byte, error) {
 			// The app-icon set mirrors and their cached icons: all of it comes
 			// back from the CDN, the same as cached previews.
 			if info.Name() == iconSetsDirName && filepath.Dir(path) == dataDir {
+				return filepath.SkipDir
+			}
+			// The page history: a cache of states the restore would replace.
+			if info.Name() == pageHistoryDirName && filepath.Dir(path) == dataDir {
 				return filepath.SkipDir
 			}
 			return nil
