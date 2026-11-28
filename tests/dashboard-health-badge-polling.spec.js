@@ -63,9 +63,16 @@ const armedFor = (page) =>
 
 const requestCount = (page) => page.evaluate(() => window.__healthRequests);
 
-/** Fire one poll and wait for it to re-arm. */
+/**
+ * Fire one poll and wait for it to re-arm. A real poll is minutes after the last
+ * read; fired at once it would be handed the answer still shared for a few
+ * seconds (write-api.js), so that is dropped first.
+ */
 const pollOnce = (page) =>
-    page.evaluate(() => window.dashboardInstance.visual._healthBadgePollNow());
+    page.evaluate(() => {
+        window.nextDashFetchShared?.invalidate?.();
+        return window.dashboardInstance.visual._healthBadgePollNow();
+    });
 
 const constants = (page) => page.evaluate(() => ({
     base: DashboardVisual.HEALTH_POLL_BASE_MS,
