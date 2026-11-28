@@ -316,11 +316,19 @@ func TestTrashLimitsFollowTheSettings(t *testing.T) {
 		"default":      {Settings{}, "new,week"},
 		"a week":       {Settings{TrashRetentionDays: 7}, "new"},
 		"a year":       {Settings{TrashRetentionDays: 365}, "new,week,old"},
+		"for ever":     {Settings{TrashRetentionDays: -1}, "new,week,old"},
 		"out of range": {Settings{TrashRetentionDays: -5, TrashMaxItems: 1}, "new"},
 	} {
 		if got := strings.Join(ids(tc.settings), ","); got != tc.want {
 			t.Errorf("%s: kept %q, want %q", name, got, tc.want)
 		}
+	}
+	many := make([]TrashedBookmark, trashDefaultMaxItems+5)
+	for i := range many {
+		many[i] = TrashedBookmark{ID: "m", DeletedAt: now.UnixMilli()}
+	}
+	if got := len(pruneTrashItems(many, now, trashLimitsFor(Settings{TrashMaxItems: -1}))); got != len(many) {
+		t.Errorf("no item limit kept %d of %d", got, len(many))
 	}
 	if got := trashLimitsFor(Settings{TrashMaxItems: 1}).maxItems; got != trashMinItems {
 		t.Errorf("max items 1 became %d, want %d", got, trashMinItems)

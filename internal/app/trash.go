@@ -19,7 +19,7 @@ const trashDataVersion = 1
 
 /*
 How long a deleted item waits, and how many of them. Settings
-(trashRetentionDays, trashMaxItems); 0 is the default.
+(trashRetentionDays, trashMaxItems); 0 is the default and -1 no limit.
 
 30 days matches health history: long enough that "I noticed a week later" is
 still recoverable, short enough that the file stays small. The count caps the
@@ -32,6 +32,8 @@ const (
 	trashMaxRetentionDays     = 365
 	trashMinItems             = 50
 	trashMaxItemsCeiling      = 10000
+	// trashNoLimit as a setting: keep for ever, or any number of items.
+	trashNoLimit = -1
 )
 
 type trashLimits struct {
@@ -39,14 +41,16 @@ type trashLimits struct {
 	maxItems int
 }
 
+// retention is only asked when days is not trashNoLimit.
 func (l trashLimits) retention() time.Duration { return time.Duration(l.days) * 24 * time.Hour }
 
-// normalizeTrashSettings keeps 0 as "the default" and holds the rest in range.
+// normalizeTrashSettings keeps 0 as "the default" and -1 as "no limit", and
+// holds the rest in range.
 func normalizeTrashSettings(s *Settings) {
-	if s.TrashRetentionDays != 0 {
+	if s.TrashRetentionDays != 0 && s.TrashRetentionDays != trashNoLimit {
 		s.TrashRetentionDays = max(1, min(s.TrashRetentionDays, trashMaxRetentionDays))
 	}
-	if s.TrashMaxItems != 0 {
+	if s.TrashMaxItems != 0 && s.TrashMaxItems != trashNoLimit {
 		s.TrashMaxItems = max(trashMinItems, min(s.TrashMaxItems, trashMaxItemsCeiling))
 	}
 }
@@ -255,12 +259,12 @@ func pruneTrashItems(items []TrashedBookmark, now time.Time, limits trashLimits)
 	cutoff := now.Add(-limits.retention()).UnixMilli()
 	kept := make([]TrashedBookmark, 0, len(items))
 	for _, item := range items {
-		if item.DeletedAt >= cutoff {
+		if limits.days == trashNoLimit || item.DeletedAt >= cutoff {
 			kept = append(kept, item)
 		}
 	}
 	sortTrashNewestFirst(kept)
-	if len(kept) > limits.maxItems {
+	if limits.maxItems != trashNoLimit && len(kept) > limits.maxItems {
 		kept = kept[:limits.maxItems]
 	}
 	return kept

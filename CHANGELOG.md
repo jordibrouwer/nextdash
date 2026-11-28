@@ -160,7 +160,7 @@ A backup that no longer has to fit in memory and a `settings.json` only nextDash
 ### Security, storage and platforms
 
 - **fix — `settings.json` is readable only by nextDash's own user.** The file holds the alert address (a Telegram one carries the bot token), the Pushover keys, the archive key and the calendar feed address, and was written world-readable. It is now `0600`; an existing file is changed at start, and a restored one is written that way.
-- **new — The trash's limits are settings.** Config → Data & backups → Trash: keep deleted items 7, 30, 90 or 365 days, and at most 100 to 5,000 of them. The defaults stay 30 days and 500.
+- **new — The trash's limits are settings.** Config → Data & backups → Trash: keep deleted items 7, 30, 90 or 365 days or for ever, and at most 100, 500, 1,000, 2,500, 5,000 of them or any number. The defaults stay 30 days and 500.
 - **new — 32-bit ARM.** The images and release binaries are also built for `linux/arm/v7`, for a Raspberry Pi on a 32-bit system.
 
 ### When the server is down

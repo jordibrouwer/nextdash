@@ -2024,9 +2024,11 @@
     renderTrashKeep() {
         const esc = (v) => this.dash.escapeHtml(v);
         const s = this.dash.settings || {};
+        // -1 is no limit and stands last, whatever its number says.
         const select = (name, label, current, choices, text) => {
+            const rank = (n) => (n < 0 ? Infinity : n);
             // A value set by hand or through the API is still shown as chosen.
-            const values = choices.includes(current) ? choices : [...choices, current].sort((a, b) => a - b);
+            const values = choices.includes(current) ? choices : [...choices, current].sort((x, y) => rank(x) - rank(y));
             const options = values
                 .map((n) => `<option value="${n}" ${n === current ? 'selected' : ''}>${esc(text(n))}</option>`)
                 .join('');
@@ -2040,11 +2042,13 @@
             <div class="config-panel">
                 <h3 class="config-panel-title">${esc(this.t('config.trashKeepTitle', 'How long it waits'))}</h3>
                 ${select('trashRetentionDays', this.t('config.trashKeepDaysLabel', 'Keep deleted items'),
-                    Number(s.trashRetentionDays) || 30, [7, 30, 90, 365],
-                    (n) => this.t('config.trashKeepDays', '{n} days').replace('{n}', String(n)))}
+                    Number(s.trashRetentionDays) || 30, [7, 30, 90, 365, -1],
+                    (n) => (n < 0 ? this.t('config.trashKeepForever', 'Forever')
+                        : this.t('config.trashKeepDays', '{n} days').replace('{n}', String(n))))}
                 ${select('trashMaxItems', this.t('config.trashKeepItemsLabel', 'Keep at most'),
-                    Number(s.trashMaxItems) || 500, [100, 500, 1000, 5000],
-                    (n) => this.t('config.trashKeepItems', '{n} items').replace('{n}', String(n)))}
+                    Number(s.trashMaxItems) || 500, [100, 500, 1000, 2500, 5000, -1],
+                    (n) => (n < 0 ? this.t('config.trashKeepUnlimited', 'Unlimited')
+                        : this.t('config.trashKeepItems', '{n} items').replace('{n}', String(n))))}
                 <p class="config-panel-note">${esc(this.t('config.trashKeepHint',
                     'Past either limit the oldest go for good. A lower number applies from the next deletion.'))}</p>
             </div>`;
@@ -2059,10 +2063,10 @@
         }
 
         const days = Number(data.retentionDays) || 30;
-        const intro = this.t(
-            'config.trashIntro',
-            'Deleted bookmarks stay here for {days} days, then go for good.'
-        ).replace('{days}', String(days));
+        const intro = days < 0
+            ? this.t('config.trashIntroForever', 'Deleted bookmarks stay here until you delete them for good.')
+            : this.t('config.trashIntro', 'Deleted bookmarks stay here for {days} days, then go for good.')
+                .replace('{days}', String(days));
 
         // A failed load is not an empty trash. Saying "the trash is empty" when
         // the server could not be reached is the one message that stops someone
