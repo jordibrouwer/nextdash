@@ -986,6 +986,16 @@
         }
     },
 
+    async downloadEmergencyPage() {
+        try {
+            const res = await this.writeFetch('/api/emergency-page');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            this.triggerDownload(await res.blob(), 'nextdash-emergency.html');
+        } catch {
+            this.notify(this.t('config.emergencyPageError', 'Could not make the emergency page.'), 'error');
+        }
+    },
+
     async exportSettings() {
         const endWait = this.beginWait(this.t('config.waitExportSettingsTitle', 'Preparing the export…'), this.t('config.waitExportSettingsStatus', 'Collecting your settings'));
         try {
@@ -1119,6 +1129,7 @@
             case 'run': void this.runBackupNow(); break;
             case 'import': document.getElementById('config-import-input')?.click(); break;
             case 'html-export': void this.exportBookmarksHTML(); break;
+            case 'emergency-export': void this.downloadEmergencyPage(); break;
             case 'csv-export': void this.exportBookmarksCSV(); break;
             case 'browser-import': document.getElementById('config-browser-import-input')?.click(); break;
             case 'csv-import': document.getElementById('config-csv-import-input')?.click(); break;
@@ -1809,6 +1820,9 @@
                     this.t('config.dbMoveBookmarksNote', 'Take them out as a browser file or a spreadsheet. Bringing them in is above.'),
                     btn('html-export', this.t('config.htmlExportBtn', 'Export bookmarks (HTML)'))
                     + btn('csv-export', this.t('config.csvExportBtn', 'Export bookmarks (CSV)')))}
+                ${row(this.t('config.emergencyPageTitle', 'Emergency page'), 'emergency',
+                    this.t('config.emergencyPageNote', 'One HTML file with every link, address and note, searchable without the server. A fresh copy is also kept beside the stored backups. It holds no passwords nextDash stored, but your notes go in as written.'),
+                    btn('emergency-export', this.t('config.emergencyPageBtn', 'Download emergency page')))}
                 ${row(this.t('config.settingsSection', 'Settings'), 'settings',
                     this.t('config.settingsExportDescription', 'Move just your settings between instances as a JSON file.'),
                     btn('settings-export', this.t('config.settingsExportBtn', 'Export settings (JSON)')))}

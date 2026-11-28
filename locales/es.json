@@ -11066,6 +11066,10 @@
     "dbRestoreFile": "Desde un archivo",
     "dbGroupMove": "Mover",
     "dbMoveBookmarks": "Marcadores",
+    "emergencyPageTitle": "Página de emergencia",
+    "emergencyPageNote": "Un archivo HTML con cada enlace, dirección y nota, que se puede buscar sin el servidor. También se guarda una copia reciente junto a las copias de seguridad. No incluye contraseñas guardadas por nextDash, pero sí tus notas tal cual.",
+    "emergencyPageBtn": "Descargar la página de emergencia",
+    "emergencyPageError": "No se pudo crear la página de emergencia.",
     "dbMoveBookmarksNote": "Hacia o desde un navegador, o una hoja de cálculo.",
     "columnSpacingLabel": "Espacio entre columnas",
     "columnSpacingSnug": "Ajustado",
@@ -12635,6 +12639,14 @@
     "unraidTitle": "¿Usas Unraid? nextDash está en Community Apps.",
     "unraidText": "Abre la pestaña Apps de tu servidor y busca \"nextDash\" para instalarlo. El servidor de abajo es el de la propia demo, que responde con datos de ejemplo.",
     "unraidLink": "Abrir en Community Apps"
+  },
+  "emergencyPage": {
+    "title": "Página de emergencia de nextDash",
+    "meta": "Creada {date} · {count} enlaces · funciona sin el servidor",
+    "search": "Buscar nombre, dirección, etiqueta o nota",
+    "private": "Este archivo contiene tus direcciones y notas. Guárdalo con la misma privacidad.",
+    "noMatches": "Sin resultados.",
+    "uncategorised": "Sin categoría"
   },
   "statusPage": {
     "defaultTitle": "Estado de los servicios",

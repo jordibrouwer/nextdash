@@ -11094,6 +11094,10 @@
     "dbRestoreFile": "从文件",
     "dbGroupMove": "迁移",
     "dbMoveBookmarks": "书签",
+    "emergencyPageTitle": "应急页面",
+    "emergencyPageNote": "包含所有链接、地址和备注的单个 HTML 文件，无需服务器即可搜索。备份旁也会保留一份最新副本。其中不含 nextDash 保存的密码，但备注原样写入。",
+    "emergencyPageBtn": "下载应急页面",
+    "emergencyPageError": "无法生成应急页面。",
     "dbMoveBookmarksNote": "导入或导出到浏览器或电子表格。",
     "columnSpacingLabel": "列间距",
     "columnSpacingSnug": "紧凑",
@@ -12635,6 +12639,14 @@
     "unraidTitle": "在用 Unraid？nextDash 已上架 Community Apps。",
     "unraidText": "在服务器上打开 Apps 标签页，搜索 \"nextDash\" 即可安装。下面的服务器是演示版自带的，返回的是示例数据。",
     "unraidLink": "在 Community Apps 中打开"
+  },
+  "emergencyPage": {
+    "title": "nextDash 应急页面",
+    "meta": "生成于 {date} · {count} 个链接 · 无需服务器",
+    "search": "搜索名称、地址、标签或备注",
+    "private": "此文件包含你的地址和备注，请同样妥善保管。",
+    "noMatches": "没有匹配项。",
+    "uncategorised": "未分类"
   },
   "statusPage": {
     "defaultTitle": "服务状态",

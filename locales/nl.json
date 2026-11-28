@@ -11096,6 +11096,10 @@
     "dbRestoreFile": "Uit een bestand",
     "dbGroupMove": "Verplaatsen",
     "dbMoveBookmarks": "Bookmarks",
+    "emergencyPageTitle": "Noodpagina",
+    "emergencyPageNote": "Eén HTML-bestand met elke link, elk adres en elke notitie, doorzoekbaar zonder server. Naast de opgeslagen back-ups staat ook altijd een verse kopie. Wachtwoorden die nextDash bewaart zitten er niet in, je notities wel zoals je ze schreef.",
+    "emergencyPageBtn": "Noodpagina downloaden",
+    "emergencyPageError": "De noodpagina kon niet gemaakt worden.",
     "dbMoveBookmarksNote": "Naar of van een browser, of een spreadsheet.",
     "columnSpacingLabel": "Ruimte tussen kolommen",
     "columnSpacingSnug": "Krap",
@@ -12635,6 +12639,14 @@
     "unraidTitle": "Op Unraid? nextDash staat in Community Apps.",
     "unraidText": "Open het tabblad Apps op je server en zoek naar \"nextDash\" om het te installeren. De server hieronder is die van de demo zelf, met voorbeeldgegevens.",
     "unraidLink": "Openen in Community Apps"
+  },
+  "emergencyPage": {
+    "title": "nextDash noodpagina",
+    "meta": "Gemaakt {date} · {count} links · werkt zonder server",
+    "search": "Zoek op naam, adres, tag of notitie",
+    "private": "Dit bestand bevat je adressen en notities. Bewaar het net zo privé.",
+    "noMatches": "Niets gevonden.",
+    "uncategorised": "Zonder categorie"
   },
   "statusPage": {
     "defaultTitle": "Status van de diensten",

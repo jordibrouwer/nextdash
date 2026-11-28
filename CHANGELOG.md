@@ -160,6 +160,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **new — The trash's limits are settings.** Config → Data & backups → Trash: keep deleted items 7, 30, 90 or 365 days, and at most 100 to 5,000 of them. The defaults stay 30 days and 500.
 - **new — 32-bit ARM.** The images and release binaries are also built for `linux/arm/v7`, for a Raspberry Pi on a 32-bit system.
 
+### When the server is down
+
+- **new — Emergency page.** One HTML file with every link, address and note, grouped by page and category, with a search box, that opens without nextDash. A fresh copy is written beside the stored backups after each of them (not after one that holds far fewer bookmarks), and **Config → Data & backups** has *Download emergency page*. Passwords and tokens written into an address are taken out; notes go in as written, so keep the file private.
+
 ### Speed and pointing
 
 - **new — The Inbox's code loads when you open it.** The page reads the list for the unread count and search; the 370 KB of Inbox scripts are fetched on the first open, paste or action.

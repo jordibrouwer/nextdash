@@ -238,6 +238,7 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/push/unsubscribe", handlers.UnsubscribePush).Methods("POST")
 	r.HandleFunc("/api/push/test", handlers.TestPushNotification).Methods("POST")
 	r.HandleFunc("/api/backup", handlers.Backup).Methods("GET")
+	r.HandleFunc("/api/emergency-page", handlers.DownloadEmergencyPage).Methods("GET")
 	r.HandleFunc("/api/auto-backups", handlers.ListAutoBackups).Methods("GET")
 	r.HandleFunc("/api/auto-backups/download", handlers.DownloadAutoBackup).Methods("GET")
 	r.HandleFunc("/api/auto-backups", handlers.DeleteAutoBackup).Methods("DELETE")
