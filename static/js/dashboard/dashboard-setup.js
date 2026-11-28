@@ -228,7 +228,6 @@ class DashboardSetup {
     // Helper to find the header container used across different templates/layouts
 
     getHeaderContainer() {
-        const d = this.dash;
         // Prefer an explicit .header if present, fall back to known header-top / header-actions
         const header = document.querySelector('.header') || document.querySelector('.header-top') || document.querySelector('.header-actions') || document.querySelector('.dashboard-section.section-controls .container');
         // Final fallback to body so insert/append operations don't throw

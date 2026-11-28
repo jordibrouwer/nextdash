@@ -137,7 +137,6 @@
         </g>`;
     }
 
-    const typeName = (type, fallback) => t(`dashboard.widgetType.${type}`, fallback);
 
     /** A switch the way the Settings tab draws one. */
     function toggle(x, y, on, { delay = null } = {}) {

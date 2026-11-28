@@ -19,7 +19,6 @@
  * in the aggregate at all.
  */
 (function () {
-    const VIEW = 'service';
     const POLL_MS = 30_000;
     const LIVE_COALESCE_MS = 1000;
     const STATS_MS = 10_000;

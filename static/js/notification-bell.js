@@ -66,9 +66,6 @@
     let greyEl = null;
     let panel = null;
     let isOpen = false;
-    let timer = null;
-    let lastUnread = null;     // unread after the previous refresh; null until the first one
-    let looked = true;         // the panel was opened since the last shake
     let audioCtx = null;
     let lastSoundAt = 0;
     let urgentRung = {};   // row key -> time of its tone, when storage is not there
@@ -193,7 +190,6 @@
         // a small paper sliding in, in place of the alarm swing.
         button.classList.toggle('is-news', style === 'news');
         restart(button, 'is-shaking');
-        looked = false;
     }
 
     function pulse() {
@@ -330,7 +326,6 @@
     }
 
     function noticeUnread(unread) {
-        lastUnread = unread;
         const shown = rows().filter((r) => r.visible && r.unread && (r.kind === 'urgent' || r.kind === 'quiet' || r.kind === 'tip'));
         const keys = shown.map(rowKey);
         if (announced === null) {
@@ -608,7 +603,6 @@
     function open() {
         if (!panel || isOpen) return;
         isOpen = true;
-        looked = true;
         global.CoachNote?.dismiss(INTRO_ID, 'open');
         const { red, grey } = counts();
         const recent = lastAnim.kind !== 'none' && Date.now() - lastAnim.at <= 60 * 1000;
@@ -890,7 +884,7 @@
             }
             tick();
         };
-        timer = setInterval(slowTick, REFRESH_EVERY_MS);
+        setInterval(slowTick, REFRESH_EVERY_MS);
         document.addEventListener('visibilitychange', tick);
         setInterval(remind, REMINDER_EVERY_MS);
         setInterval(nag, NAG_EVERY_MS);

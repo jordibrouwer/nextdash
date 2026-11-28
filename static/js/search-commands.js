@@ -1766,7 +1766,6 @@ class SearchCommandsComponent {
         const q = this._normalizeTagQuery(tagQuery);
         const matches = this._getTagBookmarkPool().filter((bookmark) => this._bookmarkMatchesTagQuery(bookmark, q));
         const cap = 45;
-        const dash = window.dashboardInstance;
 
         if (!matches.length) {
             return [{

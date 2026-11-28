@@ -531,7 +531,6 @@
         const b = this.findBookmarkByKey(key);
         const facts = global.HealthFacts?.get?.(b.url) || null;
         const state = this.bookmarkHealthState(b);
-        const fmt = (ts) => global.formatLastOpened?.(ts, { t: this.lastOpenedTranslator() }) || { label: '—' };
         /*
          * A kept bookmark's own page is not in d.pages -- it is hidden, and
          * nothing on the dashboard routes to it -- so without an entry of its

@@ -4743,12 +4743,6 @@ func themeBackdropRecipeRule(name string, seed int) string {
 `
 }
 
-func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-}
-
 func findURLDuplicateGroups(pages []Page, getBookmarks func(pageID int) []Bookmark) []DuplicateGroup {
 	duplicates := make(map[string][]BookmarkRef)
 	for _, page := range pages {

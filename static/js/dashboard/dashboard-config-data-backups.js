@@ -1726,32 +1726,6 @@
 
     renderDataBackups() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const loading = this._backupData == null;
-        const tiles = loading
-            ? `<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>`
-            : `<div class="config-tiles" role="list">${this.dataBackupsTiles().map((t) => this.renderTile(t)).join('')}</div>`;
-
-        const s = this.dash.settings || {};
-        const recheckHours = Number(s.healthAutoRecheckIntervalHours) || 24;
-        const intervalOptions = [6, 12, 24, 48, 168].map((h) => {
-            const label = h < 24
-                ? this.t('config.recheckEveryHours', 'Every {n}h').replace('{n}', String(h))
-                : (h === 24
-                    ? this.t('config.recheckDaily', 'Daily')
-                    : (h === 168
-                        ? this.t('config.recheckWeekly', 'Weekly')
-                        : this.t('config.recheckEveryDays', 'Every {n} days').replace('{n}', String(h / 24))));
-            return `<option value="${h}" ${h === recheckHours ? 'selected' : ''}>${esc(label)}</option>`;
-        }).join('');
-
-        const faviconPolicy = s.faviconRefreshPolicy || 'monthly';
-        const faviconPolicyOptions = [
-            ['never', this.t('config.faviconPolicyNever', 'Never')],
-            ['monthly', this.t('config.faviconPolicyMonthly', 'Monthly')],
-            ['weekly', this.t('config.faviconPolicyWeekly', 'Weekly')],
-            ['always', this.t('config.faviconPolicyAlways', 'Every load')],
-        ].map(([v, label]) => `<option value="${esc(v)}" ${v === faviconPolicy ? 'selected' : ''}>${esc(label)}</option>`).join('');
-
         const tabs = DashboardConfig.DB_TABS.map((tab) => {
             const active = tab === this.dbTab;
             return `<button type="button" class="config-subtab${active ? ' is-active' : ''}" role="tab" aria-selected="${active}" tabindex="${active ? 0 : -1}" aria-controls="config-db-body" data-db-tab="${esc(tab)}">${esc(this.dbTabLabel(tab))}</button>`;

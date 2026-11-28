@@ -46,7 +46,6 @@
         tint: ['--bd-tint', (v) => String(v)],
     };
 
-    const HEAD_PREVIEW_CLASS = 'config-pv-cat';
 
     function esc(config, value) {
         return config.dash.escapeHtml(String(value));

@@ -17,6 +17,7 @@ Set `PORT` and `NEXTDASH_DATA_DIR` to keep a test copy away from your own data.
 
     go test ./...
     npm ci
+    npm run lint
     npx playwright install
     npx playwright test tests/<the-spec-you-touched>.spec.js
 

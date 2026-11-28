@@ -49,7 +49,6 @@ class DashboardNotifications {
 
 
     showErrorNotification(message, options = {}) {
-        const d = this.dash;
         if (options.reload && window.AppNotification?.showErrorWithReload) {
             window.AppNotification.showErrorWithReload(message, options);
             return;

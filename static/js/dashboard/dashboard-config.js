@@ -2660,12 +2660,6 @@ class DashboardConfig {
                 else this.handleLibraryHeaderClick?.(e);
             });
         }
-        const bar = null;
-        // Only swapped when the body actually rendered one: this runs again on
-        // every repaint, and clearing the band unconditionally threw away the
-        // bar it had just been given -- leaving neither. On a new section the
-        // old bar goes either way: Bookmarks has no filter, and Appearance's
-        // was still sitting there.
         // Nothing in the body draws one any more; a stale copy from an older
         // render would be a second count disagreeing about the same tab.
         body.querySelectorAll('.config-changed-bar').forEach((el) => el.remove());
@@ -6174,7 +6168,6 @@ class DashboardConfig {
     renderOverviewFeaturesWidget() {
         const esc = (v) => this.dash.escapeHtml(v);
         const features = this.overviewNewFeatures().filter((f) => f.since).slice(0, 3);
-        const current = this._updateStatus?.current;
         const rows = features.map((f) => {
             const title = esc(this.t(f.titleKey, f.titleFallback || ''));
             const go = f.go
@@ -8143,8 +8136,6 @@ class DashboardConfig {
     }
 
     renderAppearanceLayoutBody() {
-        const esc = (v) => this.dash.escapeHtml(v);
-        const s = this.dash.settings || {};
         // The button bar has a tab of its own; what is left here is the grid.
         return `
             ${this.renderControlPanels(this.panelsFor('appearance', 'layout'), 'behavior')}
@@ -8154,7 +8145,6 @@ class DashboardConfig {
 
     renderAppearanceDisplayBody() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const s = this.dash.settings || {};
         return `
             <div class="config-panel">
                 <h3 class="config-panel-title">${esc(this.t('config.appearanceFaviconsTitle', 'Favicons'))}</h3>
@@ -18987,7 +18977,6 @@ class DashboardConfig {
      * settings the way Behavior draws them, with the way to the view itself.
      */
     renderBookmarksViewTab() {
-        const esc = (v) => this.dash.escapeHtml(v);
         return `
             <div class="config-bm-view-tab">
                 ${this.renderBookmarksViewPreview()}

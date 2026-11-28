@@ -210,12 +210,15 @@ publish_github_release() {
 # Files that must exist on main regardless of PRUNE_DIRS — the Dockerfile
 # needs the two scripts/ entries to build at all, docker-publish.yml is the
 # workflow that builds and publishes that same image on every release, and
-# docker-stable.yml moves :stable on a schedule, which GitHub runs from main.
+# docker-stable.yml moves :stable on a schedule, which GitHub runs from main,
+# and release-binaries.yml attaches the binaries to the release, run from the
+# tagged commit like docker-publish.yml.
 KEEP_FILES=(
   scripts/docker-entrypoint.sh
   scripts/gen-asset-hashes.go
   .github/workflows/docker-publish.yml
   .github/workflows/docker-stable.yml
+  .github/workflows/release-binaries.yml
 )
 
 is_kept() {
@@ -265,6 +268,7 @@ git rm -f --ignore-unmatch \
   package.json \
   package-lock.json \
   playwright.config.js \
+  eslint.config.js \
   ca_profile.xml \
   favicon.ico \
   favicon.png \
@@ -276,7 +280,7 @@ done < <(git ls-files '*_test.go')
 
 # The rm calls above swallow their errors, so check the result: nothing of the
 # dev-only paths may reach main, history aside, and a refusal must not pass.
-leftover="$(git ls-files tests site docs test-results playwright-report node_modules Makefile package.json '*_test.go' | head -n 5)"
+leftover="$(git ls-files tests site docs test-results playwright-report node_modules Makefile package.json eslint.config.js '*_test.go' | head -n 5)"
 if [[ -n "$leftover" ]]; then
   echo "The prune left dev-only files in the release; stopping before the commit:" >&2
   echo "$leftover" >&2

@@ -241,9 +241,6 @@
 
     function steps() {
         const f = (key, fallback) => t(key, fallback);
-        const running = f('dockerFilterRunning', 'Running');
-        const stopped = f('dockerFilterStopped', 'Stopped');
-        const updates = f('dockerFilterUpdates', 'Updates');
         return [
             // 1 — the view and its states
             {

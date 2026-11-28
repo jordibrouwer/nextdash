@@ -234,6 +234,22 @@ Open `http://localhost:8080`.
 
 From a git checkout, use `docker compose -f docker-compose.prod.yml up -d --build` for production. `docker-compose.yml` is for development. Put your own changes in `docker-compose.override.yml`.
 
+### Without Docker: release binaries
+
+Releases after v1.34.0 carry a ready-made binary on the [releases page](https://github.com/jordibrouwer/nextDash/releases/latest): Linux (`amd64`, `arm64`), macOS (`amd64` for Intel, `arm64` for Apple silicon) and Windows (`amd64`). Download the archive for your system, and check it against `SHA256SUMS.txt` from the same page if you like (`shasum -a 256 <file>`).
+
+Linux and macOS:
+
+```sh
+tar -xzf nextdash_<version>_<os>_<arch>.tar.gz
+cd nextdash_<version>_<os>_<arch>
+./nextdash
+```
+
+Windows: unzip, then run `nextdash.exe`.
+
+Open `http://localhost:8080` (`PORT` changes the port). The pages, scripts and translations are inside the binary. Your data goes into a `data` folder in the directory you start it from; set `NEXTDASH_DATA_DIR` to keep it somewhere fixed, and keep that folder when you replace the binary with a newer one. The binaries are not signed, so macOS may refuse a downloaded one until you run `xattr -d com.apple.quarantine nextdash`.
+
 ### Build from source
 
 ```sh
@@ -241,6 +257,10 @@ go build -o nextDash && ./nextDash
 ```
 
 Data is stored in `./data`. `NEXTDASH_DATA_DIR` moves it.
+
+### Health check
+
+`GET /api/health` says the server answers; the Docker healthcheck uses it. For a monitor, `GET /api/health?deep=1` also checks that the data folder takes a write and has at least 100 MB free, and answers `503` with a `reason` (`data-dir-not-writable` or `low-disk-space`) when not.
 
 ### System widgets
 

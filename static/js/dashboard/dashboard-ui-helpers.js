@@ -327,7 +327,6 @@ class DashboardUiHelpers {
         if (pageHelp?.settings && pageHelp.settings !== 'help') learnItems.push({ id: 'settings', group: 'more', label: tr('cheatsheetLearnSettings', 'Settings for this page'), run: { config: pageHelp.settings } });
         const learnById = new Map(learnItems.map((item) => [item.id, item]));
         const cards = window.KeyboardPageHelp?.helpCards?.(context, d) || [];
-        const moreButton = (n, label) => `<button type="button" class="cs-more-link" data-help-hash="${esc(cards[n]?.hash || '')}" title="${esc(cards[n]?.title || '')}">${esc(label)}</button>`;
         const stepsHtml = (pageHelp?.steps || []).map((step, i) => `
                         <div class="cs-step">${itemButton(`s-${i}`, step, chips(step.keys))}${step.moreHash ? `<button type="button" class="cs-more-link" data-help-hash="${esc(step.moreHash)}">${esc(tr('cheatsheetMore', 'More'))}</button>` : ''}${step.try && !foreign ? tryButton('step', i, tryLabel) : ''}</div>`).join('');
         const cardsHtml = cards.length ? `<p class="cs-lbl">${esc(tr('cheatsheetInHelp', 'In the help'))}</p>${cards.slice(0, 2).map((card) => `

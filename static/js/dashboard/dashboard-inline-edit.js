@@ -856,7 +856,6 @@ class DashboardInlineEdit {
         iconActions.className = 'bookmark-inline-icon-actions';
 
         let inlineAutoFetchTimer = null;
-        let inlineAutoFetchInFlight = false;
 
         const uploadIconBtn = document.createElement('button');
         uploadIconBtn.type = 'button';
@@ -1084,7 +1083,6 @@ class DashboardInlineEdit {
             if (!force && urlValue === lastFetchedUrl) return;
             lastFetchedUrl = urlValue;
             const seq = ++fetchSeq;
-            inlineAutoFetchInFlight = true;
             card.setLoading(urlValue);
             title.fetching(urlValue);
             draftKeywords = [];
@@ -1096,7 +1094,6 @@ class DashboardInlineEdit {
             if (iconIsFetched) card.setIcon('');
             const { sources, preview } = await this.fetchPreviewAndIcon(urlValue, { withIcon: replaceIcon });
             if (seq !== fetchSeq || !document.contains(form)) return;
-            inlineAutoFetchInFlight = false;
             if (replaceIcon) {
                 if (sources.length) {
                     pendingIcon = '';
@@ -2331,7 +2328,6 @@ class DashboardInlineEdit {
                 clearTimeout(inlineAutoFetchTimer);
                 inlineAutoFetchTimer = null;
             }
-            inlineAutoFetchInFlight = false;
         };
 
         d._inlineEditAutoFetchClear = clearInlineAutoFetchTimer;

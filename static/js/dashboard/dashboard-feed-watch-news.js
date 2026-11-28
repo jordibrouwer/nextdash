@@ -25,7 +25,6 @@
     'use strict';
 
     const VIEWS = ['single', 'wide', 'paper'];
-    const WIDE_QUERY = '(min-width: 721px)';
     // When the paper was last opened by hand, so coming back to the tab does
     // not open it again for news already read in this window.
     const BY_HAND_KEY = 'nextdash.feedWatchPaperByHand';
@@ -53,10 +52,6 @@
     }
 
     const esc = (value) => global.NextDashHtml.escapeHtml(String(value ?? ''));
-
-    function canBeWide() {
-        return global.matchMedia ? global.matchMedia(WIDE_QUERY).matches : true;
-    }
 
     /**
      * How an article is laid out: one column, two columns in the app's style, or

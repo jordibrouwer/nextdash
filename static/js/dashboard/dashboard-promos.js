@@ -49,7 +49,6 @@ class DashboardPromos {
 
 
     shouldShowWhatsNewPrompt() {
-        const d = this.dash;
         if (typeof window.openWhatsNewModal !== 'function') return false;
         try {
             const release = window.NEXTDASH_WHATS_NEW_RELEASE;
@@ -153,7 +152,6 @@ class DashboardPromos {
 
 
     maybeShowWhatsNew() {
-        const d = this.dash;
         // Every demo visitor is new; release notes for a version they never
         // ran would be the first thing they read.
         if (window.DemoLock?.on) return;

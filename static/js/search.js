@@ -220,7 +220,6 @@ class SearchComponent {
                 // itself is the badge, and stays in currentQuery.
                 const raw = e.target.value;
                 const prefix = this._hiddenModePrefix();
-                const inCommandMode = this.currentQuery.startsWith(':');
                 const inFinderMode = this.currentQuery.startsWith('!');
                 const inGlobalMode = this.currentQuery.startsWith('@');
                 // Past the space a finder query is search text, so it keeps
@@ -5211,7 +5210,6 @@ class SearchComponent {
         const t = (key, fallback, vars) => this.dashboardLabel(key, fallback, vars);
         const result = [];
         const historyMatches = this.getSearchHistoryMatches();
-        const recentCommandMatches = this.getRecentCommandMatches();
         const commandBadgeMatches = this.getCommandBadgeMatches();
         const savedMatches = this.getSavedSearchMatches();
 

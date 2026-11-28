@@ -119,6 +119,24 @@ jobs:
       - name: Run the model unit tests
         run: npm run test:workbench-model && npm run test:config-split
 
+  # The two checks that need the dev dependencies: ESLint (an undefined name or
+  # an unread variable, see eslint.config.js) and the check that every key
+  # asked for with a fallback is in locales/en.json, which parses with it.
+  lint-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Lint the JavaScript
+        run: npm run lint
+      - name: Validate that referenced locale keys exist
+        run: npm run validate:locale-referenced
+
   go-test:
     runs-on: ubuntu-latest
     steps:
@@ -132,6 +150,23 @@ jobs:
         run: go vet ./...
       - name: Run Go tests
         run: go test ./...
+
+  # The Go tests again with the race detector: much of the server works in the
+  # background (checks, caches, backups, feeds), and a plain run does not see
+  # two of those writing the same thing. A job of its own, so it does not slow
+  # the quick answer of go-test. The app package alone took nine and a half
+  # minutes with -race on a fast laptop, past go test's default ten-minute
+  # limit on a slower runner, hence -timeout.
+  go-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Run Go tests with the race detector
+        run: go test -race -timeout 40m ./...
 
   # Known vulnerabilities in the Go code and the standard library it is built
   # with. govulncheck reports only what the code really calls, so a finding

@@ -362,10 +362,10 @@ func composeWriteRefuse(w http.ResponseWriter, err error) {
 // composeWritableCheck is the cheap look before staging: the kernel says whether
 // a write would be let through, and why not.
 func composeWritableCheck(f composeFile) error {
-	if err := syscall.Access(filepath.Dir(f.Local), 2); err != nil {
+	if err := writeAccess(filepath.Dir(f.Local)); err != nil {
 		return err
 	}
-	return syscall.Access(f.Local, 2)
+	return writeAccess(f.Local)
 }
 
 func composeLogWrite(r *http.Request, event string, p composeProject, f composeFile, err error) {

@@ -168,7 +168,6 @@
             const relevant = mutations.some((mutation) => {
                 if (mutation.type === 'attributes') {
                     const id = mutation.target.id || '';
-                    const cls = mutation.target.classList;
                     return id === 'shortcut-search' || id === 'app-modal' || id === 'tag-cloud-modal'
                         || id === 'bookmark-form-modal'
                         || id === 'move-popover' || id === 'delete-popover' || id === 'tag-popover'

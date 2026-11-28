@@ -5,6 +5,7 @@
     "build:extension": "node scripts/build-extension.mjs",
     "lint:extension-firefox": "node scripts/build-extension.mjs firefox && npx --yes web-ext lint --source-dir dist/extension/firefox",
     "validate:json": "bash scripts/validate-json.sh",
+    "lint": "eslint static/js static/status extension",
     "test:e2e": "playwright test",
     "test:e2e:reuse": "PLAYWRIGHT_REUSE_SERVER=true playwright test",
     "test:mobile": "PW_MOBILE=1 playwright test",
@@ -46,6 +47,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.61.0",
+    "eslint": "10.15.0",
+    "espree": "11.2.0",
+    "globals": "17.14.0",
     "playwright": "^1.60.0"
   }
 }

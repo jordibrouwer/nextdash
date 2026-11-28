@@ -83,7 +83,6 @@ class DashboardConfigSync {
 
 
     setupConfigReturnRefreshListener() {
-        const d = this.dash;
         window.addEventListener('pageshow', (event) => {
             if (event.persisted) {
                 this.restoreDashboardInteractionAfterBfcache();
@@ -156,7 +155,6 @@ class DashboardConfigSync {
     }
 
     readPendingConfigSync(key) {
-        const d = this.dash;
         try {
             const raw = sessionStorage.getItem(key);
             if (!raw) return null;

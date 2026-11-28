@@ -158,6 +158,12 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **new — Image tags that move.** Besides the exact version and `latest`, a release now also gets `1` and `1.34`, and `stable` points at the newest release that has been out for a week. A patch for an older line no longer takes `latest`.
 - **new — How to report and contribute.** The repository has a security policy with private reporting, a contributing guide and issue forms.
+- **new — Binaries on every release.** A release now carries nextDash for Linux (amd64, arm64), macOS (Intel, Apple silicon) and Windows, with SHA-256 sums, for running without Docker. Nothing is changed for the images.
+- **new — A deeper health check.** `/api/health?deep=1` also checks that the data folder takes a write and has at least 100 MB free, and answers 503 with a reason when not. The plain `/api/health` is unchanged.
+- **fix — Texts that stayed English.** About 130 texts, among them the panel explanations under Config → Appearance, the action bar tour, the demo's notices, the preview card's rows and the pager under Recent, are now translated in Dutch, German, French, Spanish and Chinese. CI checks that every such text has its translation key.
+- **new — The dashboard's size is watched.** A test fails when the main script bundle or stylesheet grows past its limit.
+- **new — JavaScript is linted.** CI fails on an undefined name or an unread variable; the unread ones found were removed.
+- **new — Race detector in CI.** The Go tests also run with `-race`.
 
 ### Fetched icons
 

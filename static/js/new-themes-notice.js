@@ -58,7 +58,6 @@
     let gaveUp = false;
     let group = 0;
     let mode = 'dark';
-    let applied = '';
 
     function dash() {
         return global.dashboardInstance || null;
@@ -175,7 +174,6 @@
             await config.applyThemeChoice(id);
             await config.applyThemeLookAndSave?.(id, previous);
         } catch { /* the page keeps what it had */ }
-        applied = id;
         redraw();
     }
 
@@ -276,7 +274,6 @@
         shown = true;
         group = 0;
         mode = currentMode();
-        applied = '';
         bind();
         // Answered now, whichever way the popover is closed.
         markAnswered();

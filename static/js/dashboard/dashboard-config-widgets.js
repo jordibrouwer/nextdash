@@ -3109,7 +3109,6 @@
     },
 
     renderWidgetSettings(stored, index) {
-        const esc = (v) => this.dash.escapeHtml(v);
         // Its own settings, then the ones every widget has (when it is shown).
         const fields = [...(DashboardConfig.WIDGET_SETTINGS[stored.type] || []), ...DashboardConfig.WIDGET_SCHEDULE_FIELDS];
         // No early return for a type with no fields of its own: width applies to
