@@ -338,7 +338,7 @@ func mcpCoreToolDefinitions() []map[string]any {
 				"type": "object",
 				"properties": map[string]any{
 					"query": map[string]any{
-						"type":        "string",
+						"type": "string",
 						"description": "Words to look for. Every word must appear somewhere in the bookmark. " +
 							"Also takes the search bar's filters: host:github.com (site: is the same; the host contains it), " +
 							"added: and opened: with today, week, month or year, opened:never, or a range such as added:<30d or opened:>90d " +
