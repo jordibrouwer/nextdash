@@ -781,7 +781,7 @@ class DashboardRenderCore {
         const timer = setInterval(() => {
             void this.tickWidget(widget);
         }, window.NextdashPace?.every(`widget:${widget.id}`, this.widgetPollSeconds(widget) * 1000,
-            widget.title || widget.config?.title || widget.type) ?? this.widgetPollSeconds(widget) * 1000);
+            widget.title || widget.config?.title || this.widgetTypeLabel(widget.type)) ?? this.widgetPollSeconds(widget) * 1000);
         this._widgetTimers.set(widget.id, timer);
     }
 
