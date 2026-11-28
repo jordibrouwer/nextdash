@@ -6444,6 +6444,8 @@
     "finderUrlMissingPlaceholderHint": "Add %s where the search query should go.",
     "generalGroupDateTime": "Date & time",
     "generalGroupWeather": "Weather",
+    "generalGroupWeatherWidget": "Weather widget",
+    "generalGroupWeatherWidgetNote": "The widget can show more than one place. The date line keeps the location above.",
     "generalGroupWeatherNote": "Whether the temperature joins the date line, where it is measured, and how often it is fetched.",
     "generalGroupCalendar": "Calendar",
     "generalGroupCalendarNote": "A feed to read your next appointments from. Two addresses because the widget and the date line ask for different things.",

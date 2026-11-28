@@ -6422,6 +6422,8 @@
     "finderUrlMissingPlaceholderHint": "请在搜索词该出现的位置加上 %s。",
     "generalGroupDateTime": "日期与时间",
     "generalGroupWeather": "天气",
+    "generalGroupWeatherWidget": "天气组件",
+    "generalGroupWeatherWidgetNote": "组件可显示多个地点。日期行仍使用上面的地点。",
     "generalGroupWeatherNote": "温度是否显示在日期行上、在哪里测量，以及多久获取一次。",
     "generalGroupCalendar": "日历",
     "generalGroupCalendarNote": "用于读取下次日程的订阅源。两个地址，因为小组件和日期行要求的内容不同。",

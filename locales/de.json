@@ -6422,6 +6422,8 @@
     "finderUrlMissingPlaceholderHint": "%s einfügen, wo die Suchanfrage hingehört.",
     "generalGroupDateTime": "Datum & Uhrzeit",
     "generalGroupWeather": "Wetter",
+    "generalGroupWeatherWidget": "Wetter-Widget",
+    "generalGroupWeatherWidgetNote": "Das Widget kann mehr als einen Ort zeigen. Die Datumszeile behält den Ort oben.",
     "generalGroupWeatherNote": "Ob die Temperatur in der Datumszeile steht, wo sie gemessen und wie oft sie geholt wird.",
     "generalGroupCalendar": "Kalender",
     "generalGroupCalendarNote": "Ein Feed, aus dem deine nächsten Termine gelesen werden. Zwei Adressen, weil Widget und Datumszeile Unterschiedliches verlangen.",

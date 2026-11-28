@@ -6451,6 +6451,8 @@
     "finderUrlMissingPlaceholderHint": "Voeg %s toe waar de zoektekst moet komen.",
     "generalGroupDateTime": "Datum & tijd",
     "generalGroupWeather": "Weer",
+    "generalGroupWeatherWidget": "Weerwidget",
+    "generalGroupWeatherWidgetNote": "De widget kan meer dan één plaats tonen. De datumregel houdt de locatie hierboven.",
     "generalGroupWeatherNote": "Of de temperatuur bij de datumregel komt, waar hij gemeten wordt en hoe vaak hij opgehaald wordt.",
     "generalGroupCalendar": "Agenda",
     "generalGroupCalendarNote": "Een feed om je volgende afspraken uit te lezen. Twee adressen, omdat de widget en de datumregel om verschillende dingen vragen.",

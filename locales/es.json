@@ -6421,6 +6421,8 @@
     "finderUrlMissingPlaceholderHint": "Añade %s donde deba ir la consulta de búsqueda.",
     "generalGroupDateTime": "Fecha y hora",
     "generalGroupWeather": "Tiempo",
+    "generalGroupWeatherWidget": "Widget del tiempo",
+    "generalGroupWeatherWidgetNote": "El widget puede mostrar más de un lugar. La línea de la fecha mantiene el lugar de arriba.",
     "generalGroupWeatherNote": "Si la temperatura acompaña a la línea de fecha, dónde se mide y con qué frecuencia se obtiene.",
     "generalGroupCalendar": "Calendario",
     "generalGroupCalendarNote": "Un feed del que leer tus próximas citas. Dos direcciones, porque el widget y la línea de fecha piden cosas distintas.",

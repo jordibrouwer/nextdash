@@ -10651,10 +10651,18 @@ class DashboardConfig {
                     ] },
                     { field: 'weatherLocation', type: 'text', label: t('config.weatherLocationLabel', 'Weather location'),
                       placeholder: t('config.weatherLocationPlaceholder', 'Leiden'), special: 'datetime' },
+                    { field: 'weatherRefreshMinutes', type: 'number', label: t('config.weatherRefreshLabel', 'Refresh weather every (minutes)'), min: 5, max: 1440, special: 'datetime' },
+                ],
+            },
+            {
+                section: 'appearance',
+                tab: 'datetime',
+                title: t('config.generalGroupWeatherWidget', 'Weather widget'),
+                note: t('config.generalGroupWeatherWidgetNote', 'The widget can show more than one place. The date line keeps the location above.'),
+                controls: [
                     // The widget's buttons; the header keeps the place above.
                     { field: 'weatherMorePlaces', type: 'text', label: t('config.weatherMorePlacesLabel', 'More places for the weather widget'),
                       placeholder: t('config.weatherMorePlacesPlaceholder', 'Amsterdam; Berlin'), special: 'datetime' },
-                    { field: 'weatherRefreshMinutes', type: 'number', label: t('config.weatherRefreshLabel', 'Refresh weather every (minutes)'), min: 5, max: 1440, special: 'datetime' },
                 ],
             },
             {

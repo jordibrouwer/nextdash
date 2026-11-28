@@ -6422,6 +6422,8 @@
     "finderUrlMissingPlaceholderHint": "Ajoutez %s à l’emplacement de la requête.",
     "generalGroupDateTime": "Date & heure",
     "generalGroupWeather": "Météo",
+    "generalGroupWeatherWidget": "Widget météo",
+    "generalGroupWeatherWidgetNote": "Le widget peut afficher plusieurs lieux. La ligne de date garde le lieu ci-dessus.",
     "generalGroupWeatherNote": "Si la température rejoint la ligne de date, où elle est mesurée et à quelle fréquence.",
     "generalGroupCalendar": "Calendrier",
     "generalGroupCalendarNote": "Un flux d’où lire vos prochains rendez-vous. Deux adresses, car le widget et la ligne de date demandent des choses différentes.",
