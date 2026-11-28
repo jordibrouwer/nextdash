@@ -71,6 +71,35 @@ test.describe('the bookmarklet route', () => {
     });
 });
 
+test.describe('Never mind on the /add page', () => {
+    test('links back to the address and takes the save back, once', async ({ page, request }) => {
+        const url = `https://nevermind-${Date.now()}.example.com/c`;
+        await page.goto(`/add?url=${encodeURIComponent(url)}&title=Oops${auth}`);
+        await expect(page.locator('h1')).toHaveText(/saved to the inbox/i);
+        await expect(page.locator(`a[href="${url}"]`)).toBeVisible();
+
+        const inInbox = async () => {
+            const res = await request.get('/api/inbox', { headers: { 'X-NextDash-Token': TOKEN } });
+            const body = await res.json();
+            const items = Array.isArray(body) ? body : (body.items || []);
+            return items.some((i) => i.url === url);
+        };
+        expect(await inInbox()).toBe(true);
+
+        const key = await page.locator('input[name="undo"]').inputValue();
+        await page.getByRole('button', { name: 'Never mind' }).click();
+        await expect(page.locator('h1')).toHaveText(/removed again/i);
+        await expect(page.locator('body')).toContainText('Oops');
+        expect(await inInbox()).toBe(false);
+
+        // The same key a second time: spent. (Going back would load /add
+        // again, which is a new save with a new key.)
+        const again = await page.request.post('/add/undo', { form: { undo: key } });
+        expect(again.status()).toBe(410);
+        expect(await again.text()).toMatch(/not undone/i);
+    });
+});
+
 test.describe('a locked install refuses politely', () => {
     test('/add without a token says which one it wants', async ({ page }) => {
         await page.goto('/add?url=https://denied.example.com/x');

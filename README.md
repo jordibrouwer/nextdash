@@ -289,6 +289,8 @@ The Processor, Memory, Disks and Containers widgets need no setup with the binar
 3. **Write token:** set `NEXTDASH_WRITE_TOKEN`.
 4. **Only if the log says `is owned by gid 0`:** set `NEXTDASH_RUN_AS_ROOT=1`.
 
+**Podman** has a Docker-compatible socket that nextDash can be pointed at, but it is **not tested**. Read against Podman's source, the list, details, start/stop, logs and update checks should work; health in the list and health alerts, removal and out-of-memory events, and the Disk tab are known to differ, and updating, recreating and Compose actions are unverified. See [MANUAL §15.6](MANUAL.md#156-what-it-needs) before turning actions on.
+
 ```yaml
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

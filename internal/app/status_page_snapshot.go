@@ -47,6 +47,9 @@ type statusServiceView struct {
 	Spark     []int           `json:"spark,omitempty"` // only with ShowSpeed: last 14 successful pings
 	Uptime    *float64        `json:"uptime,omitempty"`
 	Days      []statusDayView `json:"days"`
+	// id is the service's id in the layout, for the badge lookup only: it is
+	// never written to the page.
+	id string
 }
 
 const (
@@ -148,7 +151,7 @@ func (h *Handlers) buildStatusSnapshot(ctx context.Context, cfg StatusPageConfig
 			if s.MonitorURL == "" && s.Container == "" && len(s.NetChecks) == 0 {
 				continue
 			}
-			sv := statusServiceView{Name: s.Name}
+			sv := statusServiceView{Name: s.Name, id: s.ID}
 			// A name that is only the monitor's address (no bookmark to name it
 			// after) would put an internal host on the page: the page shows a
 			// generic word instead, unless the owner chose to show the link.

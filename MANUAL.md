@@ -1675,11 +1675,18 @@ If an answer cannot be put on the clipboard, a message says so and shows the tex
 | `category:` | `category:dev` |
 | `page:` | `page:2`, `page:current`, `page:all` |
 | `status:` | `online`, `offline`, `broken`, `ok`, `checked`, `unchecked`, `pinned`, `unpinned`, `tagged`, `untagged`, `noted`, `unnoted`, `feed` |
-| `opened:` | `today`, `week`, `month`, `year`, `never` |
-| `added:` | `today`, `week`, `month`, `year` |
-| `-` before any filter | `-tag:archive`, `-status:pinned` |
+| `opened:` | `today`, `week`, `month`, `year`, `never`, or a range: `opened:>90d` |
+| `added:` | `today`, `week`, `month`, `year`, or a range: `added:<30d` |
+| `host:` or `site:` | `host:github.com` (also finds `gist.github.com`), `site:nas.lan` |
+| `-` before any filter | `-tag:archive`, `-status:pinned`, `-host:github.com` |
 
 Filters combine with each other and with plain words: `tag:dev -status:pinned api`. They are offered as you type.
+
+**Ranges.** Instead of a word, `opened:` and `added:` take `<` (newer than) or `>` (older than) and a number of days, weeks, months or years: `d`, `w`, `m` (30 days) or `y` (365 days), and a bare number is days. `added:<30d` is what you added in the last 30 days; `opened:>90d` is what you have not opened in 90 days, and like `:stale` it includes what you never opened at all: add `-opened:never` to leave those out. A bookmark without an added date falls in no `added:` range.
+
+**Addresses.** `host:` and `site:` are the same filter: the bookmark's host contains what you typed, so `host:github.com` also finds `gist.github.com` and `host:github` finds both. A scheme, path or `www.` typed along is ignored.
+
+The MCP search tool and the assistant read the same `host:`, `site:`, `added:` and `opened:` filters in their search words ([§24.6](#246-the-mcp-endpoint)).
 
 **Tags as a mode.** `#` on the dashboard opens the panel on your tags, and inside the panel `#` at the start does the same; `#docker` and `tag:docker` mean the same. Join tags with `AND` and `OR`, written the same in every language: `docker AND linux OR network` finds what carries both docker and linux, or network (AND binds tighter, and a space between two tags counts as AND). While you type a word that is not yet a whole tag, the panel offers the tags that complete it, and once a tag is done it offers AND and OR. A `#` inside a finder's search or a question to the assistant stays text.
 
@@ -2764,6 +2771,15 @@ Everything saves as you go.
 
 **Who can open it.** Anyone with the link. **New link…** makes a fresh one and the old link stops working at once — use it when the link went further than you meant. **Only from the home network** refuses visitors from outside your own network. A wrong, old or stopped link gets a plain *not found*. A backup keeps the page's layout but never its link, so after a restore the old link is gone: open **Config → Status page** and it makes a new one. Share that.
 
+**Badges.** The page is also a small picture to put in a README, a wiki or another dashboard. Add `/badge.svg` to the page's link for the whole page, and `?service=` with a public name for one service:
+
+```
+https://your-server/s/<link>/badge.svg                   status | up 99.9%
+https://your-server/s/<link>/badge.svg?service=Jellyfin  Jellyfin | up 100%
+```
+
+A badge says what the page says and no more: the public name (or *Service* where the page shows no name), the state, and while the service is up its 30-day uptime, never rounded up. The whole-page badge takes your title as its label, the worst state of all services, and the average of their uptimes. The name is matched without regard to capitals; with two services of the same name the first one on the page counts. It follows the page's rules: with the page off, a wrong or old link, a service the page leaves out, or **Only from the home network** and a visitor from outside, it is the same *not found*. A badge may be cached for a minute, as long as the page takes to refresh; with **Only from the home network** only by the visitor's own browser. Its words are English, like other badges.
+
 **Sharing it over the internet.** nextDash has no login, so let your reverse proxy pass only `/s/` and `/static/status/`, never the whole app, and name the proxy in `NEXTDASH_TRUSTED_PROXIES`. The examples and the rest are in [§24.10](#2410-sharing-the-status-page-over-the-internet).
 
 <sub>[↑ Contents](#table-of-contents)</sub>
@@ -3229,6 +3245,15 @@ services:
 All five are in the template. **Docker actions** starts at `0`, so the view only reads until you set it to `1`. Unraid's socket belongs to the `docker` group, so **Run as root** stays at `0` there.
 
 **Synology and QNAP** use the same `/var/run/docker.sock` path. If the log names gid 0, add `NEXTDASH_RUN_AS_ROOT=1`.
+
+**Podman.** Not tested: there is no Podman on the machines nextDash is built and tested on. Podman serves a Docker-compatible socket (`systemctl enable --now podman.socket`; rootful at `/run/podman/podman.sock`, rootless at `$XDG_RUNTIME_DIR/podman/podman.sock`). Mount it and point `NEXTDASH_DOCKER_SOCKET` at the path inside the container; `DOCKER_HOST` is not read. Comparing the calls nextDash makes with Podman's source for that API (not with a running Podman) gives this picture:
+
+- **Expected to work:** the container list and details, start, stop, restart, pause, rename and remove, logs, resource figures, and the update check for images.
+- **Known to differ:** health. Podman's list does not put *(healthy)* in a container's status text, which is where nextDash reads it, and its health event is named differently, so health badges in the list and health alerts stay empty. A removed container and an out-of-memory kill are reported under other names, so the view does not refresh by itself after a removal and *out of memory* is not shown. **Disk** is likely wrong: Podman names images and untagged images differently there, so images can all read as unused and dangling as none. There is no build cache.
+- **Not verified, so try it on a container you can lose first:** updating, recreating and rolling back a container (they rebuild it from Podman's own description, networks included), and the Compose actions, which run the Docker Compose client against the socket and need the `com.docker.compose.*` labels Podman Compose may not set.
+- A rootless socket usually shows up as owned by gid 0 inside the container: set `NEXTDASH_RUN_AS_ROOT=1`. With SELinux the mount may need `--security-opt label=disable`.
+
+Keep `NEXTDASH_DOCKER_CONTROL` off until you have tried the actions you need.
 
 **Checking it.** Config → Containers shows the connection as the server sees it: whether the socket answers, whether actions are on, whether a write token is set, and whether nextDash recognises the container it runs in. [§16.4](#164-system-widgets-and-what-they-need) covers the same socket for the Containers widget and the other system widgets.
 
@@ -5555,6 +5580,8 @@ GET /add?url=<address>&title=<optional title>[&token=<capture token>]
 
 It saves to the inbox with the usual duplicate check and answers with a readable page.
 
+After a save the page has **Back to the page**, a link to the address you saved, and **Never mind**, which takes that one save back out of the inbox (or off the page it went to). It works once and for two minutes; after that, or when the link was changed or removed in the meantime, the page says *Not undone* and nothing is touched. The button sends a form with a one-time key only that page was given, so a link or another site cannot remove anything.
+
 ```sh
 curl -s --get --data-urlencode "url=https://example.com/article" \
      --data-urlencode "title=An article" \
@@ -5563,7 +5590,7 @@ curl -s --get --data-urlencode "url=https://example.com/article" \
 
 Use `--data-urlencode`: an address with its own `?a=1&b=2` breaks a hand-built query.
 
-[`integrations/`](integrations/) holds a shell script (`nextdash-add <url> [title]`), two Raycast commands, a Dropzone action, a Ulauncher extension, and recipes for Alfred and Apple Shortcuts. They read `NEXTDASH_URL` (default `http://localhost:8080`) and `NEXTDASH_TOKEN`. See [`integrations/README.md`](integrations/README.md).
+[`integrations/`](integrations/) holds a shell script (`nextdash-add <url> [title]`), two Raycast commands, a Dropzone action, a Ulauncher extension, an Alfred workflow to import (`nd <url>`, `ndtab` for the front tab), and the steps for an Apple Shortcut. They read `NEXTDASH_URL` (default `http://localhost:8080`) and `NEXTDASH_TOKEN`. See [`integrations/README.md`](integrations/README.md).
 
 **Tokens.** With no write token set, capture is open like everything else. With one set, `/add` and the share route need a token in the address: the write token, or better `NEXTDASH_CAPTURE_TOKEN`, which opens capture and nothing else.
 

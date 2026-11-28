@@ -216,10 +216,19 @@ var captureResultPage = template.Must(template.New("capture").Parse(`<!doctype h
  h1 { font-size: 1.15rem; margin: 0 0 .35rem; }
  p { margin: 0 0 1rem; opacity: .8; word-break: break-word; }
  a { color: inherit; }
+ form { margin: 0 0 1rem; }
+ button { font: inherit; padding: .35rem .9rem; border-radius: 6px; border: 1px solid currentColor;
+          background: transparent; color: inherit; cursor: pointer; }
 </style></head>
 <body><main>
  <h1>{{.Heading}}</h1>
  <p>{{.Detail}}</p>
+ {{- if .SavedURL}}
+ <p><a href="{{.SavedURL}}" rel="noopener noreferrer">{{.SavedLabel}}</a></p>
+ {{- end}}
+ {{- if .UndoToken}}
+ <form method="post" action="/add/undo"><input type="hidden" name="undo" value="{{.UndoToken}}"><button type="submit">{{.UndoLabel}}</button></form>
+ {{- end}}
  <p><a href="/#inbox">{{.InboxLink}}</a></p>
 </main></body></html>`))
 
@@ -231,6 +240,14 @@ type captureResult struct {
 	// InboxLink is the way back, and the only string on this page that is the
 	// same whatever happened.
 	InboxLink string
+	// SavedURL is the address that was just saved, as a link back to it; set
+	// only after a save.
+	SavedURL   string
+	SavedLabel string
+	// UndoToken arms "Never mind": a one-time key for removing what was just
+	// saved, for a short while (share_capture_undo.go).
+	UndoToken string
+	UndoLabel string
 }
 
 /*
@@ -244,6 +261,12 @@ only place a capture failure is explained.
 */
 func (h *Handlers) writeCaptureResult(w http.ResponseWriter, status int, result captureResult) {
 	result.InboxLink = h.text("others.captureOpenInbox", "Open the inbox")
+	if result.SavedURL != "" {
+		result.SavedLabel = h.text("others.captureBackToPage", "Back to the page")
+	}
+	if result.UndoToken != "" {
+		result.UndoLabel = h.text("others.captureUndo", "Never mind")
+	}
 	result.Lang = strings.TrimSpace(h.store.GetSettings().Language)
 	if result.Lang == "" {
 		result.Lang = "en"
@@ -300,8 +323,10 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 			name = created.URL
 		}
 		h.writeCaptureResult(w, http.StatusOK, captureResult{
-			Heading: h.text("others.captureSavedHeading", "Saved to the inbox"),
-			Detail:  strings.TrimSpace(name + " " + pageRefusal),
+			Heading:   h.text("others.captureSavedHeading", "Saved to the inbox"),
+			Detail:    strings.TrimSpace(name + " " + pageRefusal),
+			SavedURL:  created.URL,
+			UndoToken: captureUndos.armInbox(created.ID, name),
 		})
 	case errors.Is(err, ErrInboxDuplicateURL):
 		h.writeCaptureResult(w, http.StatusOK, captureResult{
@@ -412,7 +437,9 @@ func (h *Handlers) captureToPage(w http.ResponseWriter, r *http.Request, pageID 
 	logBookmarkAdd(bookmark, r)
 	h.archiveNewBookmark(bookmark.URL)
 	h.writeCaptureResult(w, http.StatusOK, captureResult{
-		Heading: h.text("others.captureSavedPageHeading", "Saved as a bookmark"),
-		Detail:  bookmark.Name + " · " + pageNameForID(h.store, pageID),
+		Heading:   h.text("others.captureSavedPageHeading", "Saved as a bookmark"),
+		Detail:    bookmark.Name + " · " + pageNameForID(h.store, pageID),
+		SavedURL:  bookmark.URL,
+		UndoToken: captureUndos.armBookmark(pageID, bookmark.URL, bookmark.CreatedAt, bookmark.Name),
 	})
 }

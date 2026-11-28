@@ -125,3 +125,71 @@ test.describe('the age filters are offered like every other filter', () => {
         });
     });
 });
+
+/**
+ * host: / site: and age ranges (added:<30d, opened:>90d). The server's MCP
+ * search reads the same words; search_filters_test.go pins that side.
+ */
+test.describe('host:, site: and age ranges', () => {
+    test('typing site: in the panel keeps only that host', async ({ page }) => {
+        await openDashboard(page);
+        // A host from this install's own bookmarks, so the test needs no seed.
+        const host = await page.evaluate(() => {
+            const all = window.dashboardInstance.searchComponent._collectFilterBookmarkPool();
+            const hosts = all.map((b) => { try { return new URL(b.url).hostname; } catch { return ''; } }).filter(Boolean);
+            return hosts[0] || '';
+        });
+        expect(host, 'the dashboard has a bookmark with a host').not.toBe('');
+        const bare = host.replace(/^www\./, '');
+
+        await page.evaluate(() => document.body.focus());
+        await page.keyboard.type(`site:${bare}`);
+        await expect.poll(() => page.evaluate(() => window.dashboardInstance.searchComponent.currentQuery)).toBe(`site:${bare}`);
+        await expect.poll(() => page.evaluate(() => (window.dashboardInstance.searchComponent.searchMatches || [])
+            .filter((m) => m.type === 'bookmark').length)).toBeGreaterThan(0);
+        const hosts = await page.evaluate(() => (window.dashboardInstance.searchComponent.searchMatches || [])
+            .filter((m) => m.type === 'bookmark')
+            .map((m) => new URL(m.bookmark.url).hostname));
+        for (const h of hosts) expect(h).toContain(bare);
+        expect(await search(page, (s) => s._isCompleteFilterQuery('site:example.com'))).toBe(true);
+    });
+
+    test('the filters parse and match like the server', async ({ page }) => {
+        await openDashboard(page);
+        const result = await page.evaluate(() => {
+            const s = window.dashboardInstance.searchComponent;
+            const day = (n) => Date.now() - n * 86400000;
+            const repo = { url: 'https://github.com/a/b', name: 'repo', createdAt: day(5), lastOpened: day(1) };
+            const gist = { url: 'https://gist.github.com/x', name: 'gist', createdAt: day(200), lastOpened: day(120) };
+            const docs = { url: 'https://docs.example.com/', name: 'docs', createdAt: day(200), lastOpened: 0 };
+            const run = (q) => {
+                const { filters } = s.parseSearchFilters(q);
+                return [repo, gist, docs].filter((b) => s.matchesAdvancedFilters(b, filters)).map((b) => b.name);
+            };
+            return {
+                site: run('site:github.com'),
+                hostUrl: run('host:https://www.gist.github.com/whatever'),
+                notHost: run('-host:github.com'),
+                added: run('added:<30d'),
+                opened: run('opened:>90d'),
+                openedNotNever: run('opened:>90d -opened:never'),
+                weeks: run('added:>3w'),
+                complete: [s._isCompleteFilterQuery('added:<30d'), s._isCompleteFilterQuery('opened:>90d'), s._isCompleteFilterQuery('added:<x')],
+                // "si" is a word, not a half-typed site:.
+                siIsAWord: s._isIncompleteFilterQuery('si'),
+                hints: s.getFilterHintItems().map((i) => i.completion.trim()),
+            };
+        });
+        expect(result.site).toEqual(['repo', 'gist']);
+        expect(result.hostUrl).toEqual(['gist']);
+        expect(result.notHost).toEqual(['docs']);
+        expect(result.added).toEqual(['repo']);
+        expect(result.opened).toEqual(['gist', 'docs']);
+        expect(result.openedNotNever).toEqual(['gist']);
+        expect(result.weeks).toEqual(['gist', 'docs']);
+        expect(result.complete).toEqual([true, true, false]);
+        expect(result.siIsAWord).toBe(false);
+        expect(result.hints).toContain('host:');
+        expect(result.hints).not.toContain('site:');
+    });
+});

@@ -138,6 +138,8 @@ func Run(files assetFS) {
 	// link is the key, and every failure looks like any unknown address.
 	r.HandleFunc("/s/{token}", handlers.StatusPageView).Methods("GET")
 	r.HandleFunc("/s/{token}/data.json", handlers.StatusPageData).Methods("GET")
+	// The page as a badge, whole or per service (status_page_badge.go).
+	r.HandleFunc("/s/{token}/badge.svg", handlers.StatusPageBadge).Methods("GET")
 	r.HandleFunc("/config", handlers.Config).Methods("GET")
 	r.HandleFunc("/colors", handlers.Colors).Methods("GET")
 	r.HandleFunc("/api/bookmarks", handlers.GetBookmarks).Methods("GET")
@@ -492,6 +494,8 @@ func Run(files assetFS) {
 	// share_capture.go.
 	r.HandleFunc("/share", handlers.ShareTargetCapture).Methods("GET")
 	r.HandleFunc("/add", handlers.AddCapture).Methods("GET")
+	// "Never mind" on the /add page: a POST with a one-time key, never a GET.
+	r.HandleFunc("/add/undo", handlers.AddCaptureUndo).Methods("POST")
 	r.HandleFunc("/api/inbox", handlers.GetInbox).Methods("GET")
 	r.HandleFunc("/api/inbox", handlers.AddInboxItem).Methods("POST")
 	r.HandleFunc("/api/inbox", handlers.DeleteInboxItem).Methods("DELETE")

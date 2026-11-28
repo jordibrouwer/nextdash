@@ -134,6 +134,8 @@ var demoAllowedWrites = []string{
 	// Discovery is off in the demo (discovery.go); these only change its own data.
 	"/api/discovery/add", "/api/discovery/ack", "/api/discovery/close", "/api/discovery/host-seen",
 	"/api/discovery/ignore", "/api/discovery/unignore", "/api/discovery/link", "/api/discovery/undo-add", "/api/discovery/accept", "/api/discovery/run", "/api/discovery/undo",
+	// "Never mind" after /add: takes back the demo's own save.
+	"/add/undo",
 	"/api/inbox", "/api/inbox/batch", "/api/logs", "/api/onboarding/template", "/api/onboarding/start-empty", "/api/onboarding/choice", "/api/onboarding/own-link",
 	"/api/pages", "/api/pages/template", "/api/pages/{id:[0-9]+}", "/api/pages/{id:[0-9]+}/blocks", "/api/pages/{id:[0-9]+}/widgets/{widget}/duplicate", "/api/pages/{id:[0-9]+}/history/{entry}/restore",
 	"/api/pages/{id:[0-9]+}/template", "/api/previews/clear", "/api/previews/images/clear",
@@ -196,7 +198,7 @@ func demoWriteRefused(r *http.Request) bool {
 // API's write methods, and the two capture routes, which write the inbox on
 // a GET (share_capture.go).
 func demoCountsAsWrite(r *http.Request) bool {
-	if r.URL.Path == "/share" || r.URL.Path == "/add" {
+	if r.URL.Path == "/share" || r.URL.Path == "/add" || r.URL.Path == "/add/undo" {
 		return true
 	}
 	return isWriteMethod(r.Method) && strings.HasPrefix(r.URL.Path, "/api/")
