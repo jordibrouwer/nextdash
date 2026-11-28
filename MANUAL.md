@@ -8,12 +8,12 @@
 
 | | Resource | Where to look |
 |---|----------|---------------|
-| 🚀 | **Install & security** | [README.md](README.md) — Docker, environment variables, production setup |
-| 📋 | **Release history** | [CHANGELOG.md](CHANGELOG.md) — every version, new and fix |
-| 🗂️ | **Shortcut cheat sheet** | Press **?** or **F1** on the dashboard (live, searchable). Printable: [PDF](nextDash-cheatsheet.pdf?raw=true) / [HTML](nextDash-cheatsheet.html?raw=true) — regenerate with `npm run generate:cheatsheet`. |
+| 🚀 | **Install & security** | [README.md](README.md): Docker, environment variables, production setup |
+| 📋 | **Release history** | [CHANGELOG.md](CHANGELOG.md): every version, new and fix |
+| 🗂️ | **Shortcut cheat sheet** | Press **?** or **F1** on the dashboard (live, searchable). Printable: [PDF](nextDash-cheatsheet.pdf?raw=true) / [HTML](nextDash-cheatsheet.html?raw=true). Regenerate with `npm run generate:cheatsheet`. |
 | 💬 | **In-app help** | **Config → Help**, in English, Dutch, German, French, Spanish and Chinese |
-| 🎨 | **A new look, and more than 400 themes** | Every material draws a surface of its own and a fresh install starts on **Tarnished Brass**; 223 theme families in light and dark, twelve characters, more than 280 backdrops and twelve ready-made looks — tried live on your own page with **`Shift + A`**, saved only on Apply. See [§17A The new look](#17a-the-new-look), [§17 Appearance](#17-appearance) and [the theme studio](#the-theme-studio) |
-| 🏠 | **Self-hosting?** | The [Self-hosted guide](#self-hosted-guide) right below the contents — containers, bookmarks, health and push notifications working as one |
+| 🎨 | **A new look, and more than 400 themes** | Every material draws a surface of its own and a fresh install starts on **Tarnished Brass**; 223 theme families in light and dark, twelve characters, more than 280 backdrops and twelve ready-made looks, tried live on your own page with **`Shift + A`** and saved only on Apply. See [§17A The new look](#17a-the-new-look), [§17 Appearance](#17-appearance) and [the theme studio](#the-theme-studio) |
+| 🏠 | **Self-hosting?** | The [Self-hosted guide](#self-hosted-guide) right below the contents: containers, bookmarks, health and push notifications working as one |
 | 🔤 | **Glossary** | [100 key terms](#glossary), each linked to where it is explained |
 
 This manual describes nextDash as it is now. It follows the same topics as Config → Help and goes into more detail. What changed in which release is in the [changelog](CHANGELOG.md).
@@ -433,8 +433,8 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
 
 </details>
 
-🔤 **[Glossary](#glossary)** — 100 key terms, one line each, linked to where it is explained.
-📌 **[Quick reference](#26-quick-reference)** — the keys, config sections and addresses on one screen.
+🔤 **[Glossary](#glossary)**: 100 key terms, one line each, linked to where it is explained.
+📌 **[Quick reference](#26-quick-reference)**: the keys, config sections and addresses on one screen.
 
 ---
 
@@ -442,7 +442,7 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
 
 ## 🏠 Self-hosted guide: containers, bookmarks and health
 
-Most people who self-host keep three things apart: a dashboard with links to their services, something that tells them when a service is down, and something to look at their Docker containers. nextDash does all three on one screen, and — more useful than that — it knows they are about the same services. The bookmark for Sonarr, the Sonarr container and the check that watches it are linked, so a problem shows up wherever you happen to look, and the fix is one key away.
+Most people who self-host keep three things apart: a dashboard with links to their services, something that tells them when a service is down, and something to look at their Docker containers. nextDash does all three on one screen, and it knows they are about the same services. The bookmark for Sonarr, the Sonarr container and the check that watches it are linked, so a problem shows up wherever you happen to look, and the fix is one key away.
 
 This guide shows how the pieces fit together. Each part links to the chapter with every detail.
 
@@ -455,14 +455,14 @@ This guide shows how the pieces fit together. Each part links to the chapter wit
 | *Is everything running?* | The **Containers view** (`Shift + C`): every container with a status glow, CPU, RAM, healthcheck, restarts and an orange **↑** for an update waiting ([§15](#15-containers)) |
 | *How is a machine doing over time?* | The **Glances page** (`Shift + G`): processor, memory, disks, processes and containers of a Glances 4 host, with a record of thirty days, graphs, incidents and a forecast for filling disks ([§16A](#16a-glances)) |
 | *Can I actually reach it?* | The bookmark of its web UI, set to **Monitor**: checked by the server, with uptime, response time and certificate ([§12](#12-checks-health)) |
-| *Which link belongs to which container?* | The bookmark mark on a container's row, in the colour of that bookmark's checks — and the cube after the bookmark's name in the Bookmarks view, in the container's state, with **Runs in** on its side panel ([§15.2](#152-the-list)) |
+| *Which link belongs to which container?* | The bookmark mark on a container's row, in the colour of that bookmark's checks. The Bookmarks view also has a cube after the bookmark's name, in the container's state, with **Runs in** on its side panel ([§15.2](#152-the-list)) |
 | *What went wrong, and when?* | The container's **Timeline** (crashes with exit code, out-of-memory kills, health changes, updates, rollbacks) and the bookmark's **Health in large** (every check, every outage) |
 | *Will I hear about it?* | One set of alert channels and push notifications for sites going down, certificates running out and containers stopping, restarting, turning unhealthy or running hot ([§12.4](#124-alerts), [§15.9](#159-notices)) |
 | *Is it up to date?* | Image update checks with release notes, skip and hold, a history, a rollback, and optional nightly updates that roll themselves back on failure ([§15.5](#155-actions-and-updates)) |
 | *Where did my disk go?* | The **Disk** tab: images, volumes, build cache and bind mounts, biggest first, with clean-ups that say what they free ([§15.7](#157-disk)) |
-| *How is the machine?* | The **Processor**, **Memory**, **Disks**, **Containers** and **Container list** widgets on the dashboard ([§16.4](#164-system-widgets-and-what-they-need)) — and, for your other machines, the four **Beszel** widgets ([§16.1](#161-the-kinds)) and the **Glances** widget |
+| *How is the machine?* | The **Processor**, **Memory**, **Disks**, **Containers** and **Container list** widgets on the dashboard ([§16.4](#164-system-widgets-and-what-they-need)). For your other machines there are also the four **Beszel** widgets ([§16.1](#161-the-kinds)) and the **Glances** widget |
 
-The difference with separate tools is in the links between those rows. A container that keeps restarting is a red glow in the Containers view, a problem on its Container list row, a notice on your phone — and, because its web UI stops answering, a red mark on its bookmark, an outage in that bookmark's history and a downtime alert. Each place leads to the others with a click.
+The difference with separate tools is in the links between those rows. A container that keeps restarting is a red glow in the Containers view, a problem on its Container list row, a notice on your phone and, because its web UI stops answering, a red mark on its bookmark, an outage in that bookmark's history and a downtime alert. Each place leads to the others with a click.
 
 <a id="sh-set-it-up"></a>
 
@@ -471,9 +471,9 @@ The difference with separate tools is in the links between those rows. A contain
 nextDash runs fine without any of this; the steps below add the self-hosting half. [§15.6](#156-what-it-needs) has every detail, including Unraid, Synology and QNAP.
 
 1. **Give it the Docker socket.** Mount `/var/run/docker.sock` and set `NEXTDASH_DOCKER_SOCKET=/var/run/docker.sock`. The Containers view, the Containers widgets and the header icon appear. Read-only (`:ro`) is enough to look.
-2. **Decide whether it may act.** `NEXTDASH_DOCKER_CONTROL=1` allows start, stop, pause, restart, update, remove, rollback, automatic updates and Disk clean-ups. Without it the view only reads — a sensible first week.
+2. **Decide whether it may act.** `NEXTDASH_DOCKER_CONTROL=1` allows start, stop, pause, restart, update, remove, rollback, automatic updates and Disk clean-ups. Without it the view only reads, which is sensible for a first week.
 3. **Set a write token.** `NEXTDASH_WRITE_TOKEN` with a long random string (`openssl rand -hex 32`). Access to the Docker socket is root on the host, so other websites and scripts must not be able to send requests in your name.
-4. **Put a gate in front.** The token is not a login: the dashboard hands it to every browser that opens the page. Keep nextDash behind Tailscale or a reverse proxy with authentication ([§24](#24-security-and-self-hosting)) — with actions on, anyone who can open the dashboard can stop your containers.
+4. **Put a gate in front.** The token is not a login: the dashboard hands it to every browser that opens the page. Keep nextDash behind Tailscale or a reverse proxy with authentication ([§24](#24-security-and-self-hosting)). With actions on, anyone who can open the dashboard can stop your containers.
 
 ```yaml
 services:
@@ -494,7 +494,7 @@ services:
     restart: unless-stopped
 ```
 
-Then open **Config → Containers**. **Connection** shows what the server sees — socket, actions, write token, its own container. Fill in **Docker host address** (the server's LAN address or name, such as `192.168.1.10` or `tower.local`) so port links open on the server rather than on the machine you are browsing from, and switch **Check for image updates** to every 6, 12 or 24 hours.
+Then open **Config → Containers**. **Connection** shows what the server sees: socket, actions, write token, its own container. Fill in **Docker host address** (the server's LAN address or name, such as `192.168.1.10` or `tower.local`) so port links open on the server rather than on the machine you are browsing from, and switch **Check for image updates** to every 6, 12 or 24 hours.
 
 <a id="sh-link-bookmarks"></a>
 
@@ -505,8 +505,8 @@ No bookmarks for your services yet? With the socket mounted, nextDash offers the
 You probably have bookmarks for your services already. nextDash finds the one that belongs to each container on its own, in this order, and stops at the first step that finds exactly one:
 
 1. the bookmark you chose in the container's side panel, under **Bookmark**;
-2. a bookmark on the same port of this server — `http://192.168.1.10:8989` for a container publishing 8989;
-3. a bookmark whose subdomain is the container's name — `sonarr.example.com`, as a reverse proxy gives it;
+2. a bookmark on the same port of this server: `http://192.168.1.10:8989` for a container publishing 8989;
+3. a bookmark whose subdomain is the container's name (`sonarr.example.com`), as a reverse proxy gives it;
 4. a bookmark titled after the container.
 
 Once linked, the container's row shows a small bookmark mark: green when its checks pass, red when it is broken or down, an outline when nothing checks it. A click opens the bookmark in the Bookmarks view. The other way round, the bookmark's row in the Bookmarks view carries a cube in the container's state ([§11.2](#112-the-toolbar-and-the-list)), and its side panel shows **Details → Address → Runs in**, a link to the container.
@@ -522,23 +522,23 @@ flowchart LR
     H -->|down · up · certificate| A
 ```
 
-**When the guess is wrong** — two bookmarks on one port, a service behind a path rather than a subdomain — choose the bookmark by hand under the container's **Bookmark → Linked bookmark**, or *No bookmark*. A container without a bookmark at all is a hint: add one, so it shows on your dashboard and can be monitored.
+**When the guess is wrong** (two bookmarks on one port, a service behind a path rather than a subdomain), choose the bookmark by hand under the container's **Bookmark → Linked bookmark**, or *No bookmark*. A container without a bookmark at all is a hint: add one, so it shows on your dashboard and can be monitored.
 
-**When the web UI is somewhere else** — behind your reverse proxy, on another port — set it in the side panel's **Custom → Web UI address**. `[IP]` stands for this server. The list, the Container list widget, search and `:docker <name> open` all use it.
+**When the web UI is somewhere else** (behind your reverse proxy, on another port), set it in the side panel's **Custom → Web UI address**. `[IP]` stands for this server. The list, the Container list widget, search and `:docker <name> open` all use it.
 
 <a id="sh-monitor"></a>
 
 ### Monitor it
 
-A running container is not the same as a working service. A container can be *up* while its web UI shows an error page, its database is gone or its certificate has expired. The bookmark checks the service the way you use it — from the outside.
+A running container may not be a working service: it can be *up* while its web UI shows an error page, its database is gone or its certificate has expired. The bookmark checks the service the way you use it, from the outside.
 
-1. Open the bookmark (from the container's row, or the Bookmarks view) and set its availability to **Monitor** — `c` on the dashboard, `c` in the Bookmarks view.
+1. Open the bookmark (from the container's row, or the Bookmarks view) and set its availability to **Monitor**: `c` on the dashboard, `c` in the Bookmarks view.
 2. Choose how often: 5 minutes to 24 hours, 15 minutes by default.
 3. For a service that answers *200* while it is broken, open **Expected response** and give it a phrase that only shows when it works, or the status codes that count as healthy.
-4. For a service behind a sign-in, give it an **Address to check instead** — a `/health` or `/api/status` endpoint — and, if needed, a stored sign-in from a Custom widget.
+4. For a service behind a sign-in, give it an **Address to check instead** (a `/health` or `/api/status` endpoint) and, if needed, a stored sign-in from a Custom widget.
 5. A self-signed certificate on your LAN? Tick **Accept a certificate this machine does not trust**.
 
-Local addresses are checked once **Allow local bookmarks** is on ([§24.3](#243-local-addresses-and-outgoing-requests)). Planned downtime — the nightly backup that stops a database — goes in a **maintenance window** ([§12.5](#125-maintenance-windows)), so it opens no incident and sends no alert.
+Local addresses are checked once **Allow local bookmarks** is on ([§24.3](#243-local-addresses-and-outgoing-requests)). Planned downtime (the nightly backup that stops a database) goes in a **maintenance window** ([§12.5](#125-maintenance-windows)), so it opens no incident and sends no alert.
 
 **Collection health** shows uptime and certificates for every monitor at once; the **Uptime**, **Certificates** and **Domains** widgets put the same on a dashboard page.
 
@@ -546,12 +546,12 @@ Local addresses are checked once **Allow local bookmarks** is on ([§24.3](#243-
 
 ### Get told: alerts, push and notices
 
-There is one place where bad news goes, and both halves use it.
+Containers and bookmark checks send bad news to the same place.
 
 **Where it goes.** Set it up once under **Monitoring → Notifications**:
 
-- **Downtime alerts** — Slack, Discord, Telegram, Gotify, **ntfy**, **Pushover**, **Apprise** (which passes an alert on to mail, Matrix, Signal and more — [§12.4](#124-alerts)) or your own JSON receiver. **Send test alert** proves the route. ntfy alerts carry **Open link** and **Health** buttons, and failures go out at a higher priority than recoveries.
-- **Browser notifications** — push to your phone, tablet or desktop, even with nextDash closed. Press **Enable on this device** on each device. On iPhone and iPad, add nextDash to the home screen first, and serve it over HTTPS ([§23](#23-phones-tablets-and-the-installed-app)).
+- **Downtime alerts**: Slack, Discord, Telegram, Gotify, **ntfy**, **Pushover**, **Apprise** (which passes an alert on to mail, Matrix, Signal and more; [§12.4](#124-alerts)) or your own JSON receiver. **Send test alert** proves the route. ntfy alerts carry **Open link** and **Health** buttons, and failures go out at a higher priority than recoveries.
+- **Browser notifications**: push to your phone, tablet or desktop, even with nextDash closed. Press **Enable on this device** on each device. On iPhone and iPad, add nextDash to the home screen first, and serve it over HTTPS ([§23](#23-phones-tablets-and-the-installed-app)).
 
 **What arrives there:**
 
@@ -559,15 +559,15 @@ There is one place where bad news goes, and both halves use it.
 |---|---|
 | A monitored bookmark | Down, after the failures in a row you chose (3 by default), and up again with how long it was down |
 | A certificate | 30, 7 and 3 days before it expires |
-| A container | Stopped unexpectedly, keeps restarting (three crashes in ten minutes), turned unhealthy — and recovered |
+| A container | Stopped unexpectedly, keeps restarting (three crashes in ten minutes), turned unhealthy, and recovered |
 | A container running hot | Above the CPU or memory line for longer than you allow (90 % for 10 minutes until you change it), and back under it |
 | An automatic update | Done, rolled back and why, or not possible |
 
 For containers on your phone, also switch on **Notify when a container stops, keeps restarting or turns unhealthy** under the browser notifications.
 
-**Keeping it quiet.** nextDash leaves out what you did yourself: a stop you asked for is not a notice, nor is a crash the restart policy fixes within 30 seconds. One incident is one notice; four or more at once become one message, and a host that takes many bookmarks down together sends one downtime alert. Mute what you do not care about — a container with `m` or its row menu, a bookmark with **Do not alert me about this bookmark** — and it still shows its state on screen. **Config → Containers → Muted containers** says where container notices go, and **Hidden containers** keeps test containers out of the view and the widget count altogether. To hold notices overnight, or to be reminded of an outage that goes on, use **Quiet hours** and **Reminders** ([§12.5](#125-maintenance-windows)). Once a week the **Weekly digest** sums it all up — what broke, what can be updated, what nobody opens ([§12.4](#weekly-digest)).
+**Keeping it quiet.** nextDash leaves out what you did yourself: a stop you asked for is not a notice, nor is a crash the restart policy fixes within 30 seconds. One incident is one notice; four or more at once become one message, and a host that takes many bookmarks down together sends one downtime alert. Mute what you do not care about (a container with `m` or its row menu, a bookmark with **Do not alert me about this bookmark**) and it still shows its state on screen. **Config → Containers → Muted containers** says where container notices go, and **Hidden containers** keeps test containers out of the view and the widget count altogether. To hold notices overnight, or to be reminded of an outage that goes on, use **Quiet hours** and **Reminders** ([§12.5](#125-maintenance-windows)). Once a week the **Weekly digest** sums it all up: what broke, what can be updated, what nobody opens ([§12.4](#weekly-digest)).
 
-**For other programs.** Outgoing webhooks send `health.down`, `health.up`, `health.cert-expiring` and `health.domain-expiring`, signed, to anything that listens — Home Assistant, n8n, a script ([§20.3](#203-webhooks)).
+**For other programs.** Outgoing webhooks send `health.down`, `health.up`, `health.cert-expiring` and `health.domain-expiring`, signed, to anything that listens, such as Home Assistant, n8n or a script ([§20.3](#203-webhooks)).
 
 <a id="sh-keep-current"></a>
 
@@ -575,14 +575,14 @@ For containers on your phone, also switch on **Notify when a container stops, ke
 
 With **Check for image updates** on, nextDash asks each image's registry for a newer version on the interval you chose. A container with one waiting gets an orange **↑**, the header icon a count, and the **Updates** filter lists them all. The side panel's **What's new** tab shows the release notes behind the update before you take it.
 
-- **Update one** — `u` on the row, or `:docker sonarr update`. Update and remove always ask first.
-- **Update a stack** — **Group by project**, then **Update (n)** on the compose project's row.
-- **Update a selection** — tick rows with `x`, then **Update** in the bar.
-- **Skip this version** — when a release is known to be bad. A newer one counts again.
-- **Hold updates** — for a container you pin on purpose, such as a database.
-- **Roll back** — while the old image is still on the host, **Roll back to …** puts the container back on it, without a download, and skips the version it leaves.
+- **Update one**: `u` on the row, or `:docker sonarr update`. Update and remove always ask first.
+- **Update a stack**: **Group by project**, then **Update (n)** on the compose project's row.
+- **Update a selection**: tick rows with `x`, then **Update** in the bar.
+- **Skip this version**: when a release is known to be bad. A newer one counts again.
+- **Hold updates**: for a container you pin on purpose, such as a database.
+- **Roll back**: while the old image is still on the host, **Roll back to …** puts the container back on it, without a download, and skips the version it leaves.
 
-**Update automatically** lets nextDash do it for you, in a nightly window (03:00 to 05:00 until you change it). Each container is updated one at a time and then watched for five minutes. If it stops, starts again on its own or turns unhealthy, it is rolled back to the image it had and that version is skipped — and you get a notice either way. Good candidates are stateless apps with a healthcheck; keep databases and anything with a migration on **Hold** and update those by hand.
+**Update automatically** lets nextDash do it for you, in a nightly window (03:00 to 05:00 until you change it). Each container is updated one at a time and then watched for five minutes. If it stops, starts again on its own or turns unhealthy, it is rolled back to the image it had and that version is skipped. You get a notice either way. Good candidates are stateless apps with a healthcheck; keep databases and anything with a migration on **Hold** and update those by hand.
 
 Because the bookmark is monitored too, an update that leaves the container running but breaks the web UI still raises a downtime alert in the morning.
 
@@ -592,14 +592,14 @@ Because the bookmark is monitored too, an update that leaves the container runni
 
 - **Disk** (`]` in the Containers view) shows what images, volumes and the build cache take up, and what can be reclaimed. Clear unused or dangling images, the build cache and stopped containers in bulk; volumes go one at a time, after typing **delete**. A dangling image that is still a container's way back says *rollback for …* before you remove it. On Unraid, **Bind mounts** lists the appdata folders each container uses, with **Measure** to size one.
 - **The logs window** (`l`, or `:docker <name> logs` from anywhere) follows a container's log live, with search, a filter, stdout and stderr apart, and download.
-- **The timeline** keeps thirty days of what happened to each container — useful after a night of automatic updates, or when a container *seemed* fine.
+- **The timeline** keeps thirty days of what happened to each container, which is useful after a night of automatic updates, or when a container *seemed* fine.
 - The **Containers** widget can show **reclaimable** space, so a filling disk shows up on the dashboard before it becomes a problem.
 
 <a id="sh-unraid"></a>
 
 ### Unraid
 
-nextDash reads an Unraid server through its own API — Unraid 7.2, or an older Unraid with the Unraid Connect plugin. Set it up once under **Config → Unraid**: the address, an API key with the role **Viewer** (Settings → Management Access → API Keys in Unraid), and a test. From then on:
+nextDash reads an Unraid server through its own API. It needs Unraid 7.2, or an older Unraid with the Unraid Connect plugin. Set it up once under **Config → Unraid**: the address, an API key with the role **Viewer** (Settings → Management Access → API Keys in Unraid), and a test. From then on:
 
 - **Seven widgets** show the server on a page: an overview, the array with every disk, parity, shares by where they live, VMs, the UPS and Unraid's notifications ([§16.6](#166-unraid-widgets)).
 - **Alerts** reach you through the channels downtime and container alerts use: Unraid's own ALERT notifications, the array stopping, a parity check that finished with errors, a disk whose error count went up.
@@ -611,7 +611,7 @@ More is on the way: further Unraid integration is being worked on for future ver
 
 ### A homelab page
 
-Give your services their own page — *Homelab*, *Server* — and put the bookmarks for every web UI on it, grouped the way you think of them: *Media*, *Network*, *Home*, *Tools*. Then add widgets beside them ([§16](#16-widgets)):
+Give your services their own page (*Homelab*, *Server*) and put the bookmarks for every web UI on it, grouped the way you think of them: *Media*, *Network*, *Home*, *Tools*. Then add widgets beside them ([§16](#16-widgets)):
 
 | Widget | Why on this page |
 |---|---|
@@ -622,16 +622,16 @@ Give your services their own page — *Homelab*, *Server* — and put the bookma
 | **Network tests** | The TCP, Ping, DNS, TLS and JSON checks you put on your services, with their state and a heartbeat |
 | **Domains** | The domain names that run out soon, by registered domain |
 | **Health** | Broken, down and changed bookmarks on this page; each figure opens its filter |
-| **Processor**, **Memory**, **Disks** | The machine itself — name `/mnt/user` and `/mnt/cache` on Unraid |
+| **Processor**, **Memory**, **Disks** | The machine itself; name `/mnt/user` and `/mnt/cache` on Unraid |
 | **Beszel systems**, **Beszel attention** | Your other machines, through a Beszel hub: whether each is up and how busy and full it is, or only the ones that need a look |
-| **Custom** | Figures from the services themselves — the queue in Sonarr, blocked queries in Pi-hole, a sensor in Home Assistant, CPU and memory in Proxmox — 41 services filled in ([§16.5](#165-the-custom-widget)) |
+| **Custom** | Figures from the services themselves: the queue in Sonarr, blocked queries in Pi-hole, a sensor in Home Assistant, CPU and memory in Proxmox, with 41 services filled in ([§16.5](#165-the-custom-widget)) |
 
 <p align="center">
   <img src="screenshots/manual.md/sh-homelab.jpg" alt="A Homelab page: bookmarks for each web UI with their response times, beside the Containers, Container list, Uptime, Memory and Certificates widgets" width="860">
 </p>
 <p align="center"><sub>A homelab page: web UI bookmarks with response times, beside the Containers, Container list, Uptime, Memory and Certificates widgets.</sub></p>
 
-Set a widget to two columns and it says more, not the same thing larger: the container failing by name, the expiry date of a certificate, the load behind the processor's percentage.
+Set a widget to two columns and it shows more detail: the container failing by name, the expiry date of a certificate, the load behind the processor's percentage.
 
 <a id="sh-morning-routine"></a>
 
@@ -645,7 +645,7 @@ What a check of your setup can look like, all from the keyboard:
 4. `l` opens the logs window; search for `error` to see why the new version failed.
 5. The version stays skipped until a newer one arrives. **Hold updates** if you would rather wait for a fix before nextDash tries again.
 6. Click its bookmark mark: the bookmark's **Health** tab shows the minutes of downtime that matched the crashes.
-7. `]` for Disk: the new image that failed is still on the host, used by nothing. Clear **Unused images** once you are sure — a later update downloads what it needs.
+7. `]` for Disk: the new image that failed is still on the host, used by nothing. Clear **Unused images** once you are sure; a later update downloads what it needs.
 8. Elsewhere, an orange **↑**: `#docker?filter=updates`, read **What's new** for each, and update what you trust.
 
 <a id="sh-keys"></a>
@@ -673,11 +673,11 @@ The full list is in [§15.4](#154-keys) and on `?`.
 
 ## 1. ✨ What is nextDash?
 
-nextDash is a **self-hosted dashboard** you open in your browser. It keeps your links, shows how your services and machines are doing, and puts both on one screen.
+nextDash is a self-hosted dashboard you open in your browser. It keeps your links, shows how your services and machines are doing, and puts both on one screen.
 
-- **No accounts.** One installation, one set of data on disk.
-- **No cloud.** Your data lives as plain JSON files in a directory you control.
-- **Keyboard first.** Search, switch pages, add, edit and run commands without the mouse.
+- There are no accounts: one installation, one set of data on disk.
+- There is no cloud: your data lives as plain JSON files in a directory you control.
+- It is keyboard first: you can search, switch pages, add, edit and run commands without the mouse.
 
 It began as a place for bookmarks, and bookmarks are still the core: grouped by **page** (Work, Home) and **category** (Dev, News), with search, a command palette, an inbox for links you have not filed yet and a Bookmarks view. Around them sit more tools:
 
@@ -704,7 +704,7 @@ It began as a place for bookmarks, and bookmarks are still the core: grouped by 
 
 ### 🚫 What nextDash is not
 
-- Not a multi-user service. Anyone who can reach the address can read and change the data — see [Security and self-hosting](#24-security-and-self-hosting).
+- Not a multi-user service. Anyone who can reach the address can read and change the data. See [Security and self-hosting](#24-security-and-self-hosting).
 - Not a feed reader. Watch feeds and the RSS widget tell you what is new; they keep only the newest entries of the feeds you follow.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
@@ -798,8 +798,8 @@ Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it els
 
 | Branch | Use it for |
 |--------|------------|
-| **`main`** (default) | Self-hosting and Docker builds — the released code |
-| **`dev`** | Contributing — tests, scripts and work in progress |
+| **`main`** (default) | Self-hosting and Docker builds: the released code |
+| **`dev`** | Contributing: tests, scripts and work in progress |
 
 <a id="first-launch"></a>
 
@@ -808,14 +808,14 @@ Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it els
 1. **One question first** (**v1.35.0**). A new install opens on a single window: *Welcome*, the language (taken from your browser when it is one of the six), and *How do you want to start?* **Keep these example links**, **Start with an empty page**, a ready-made page (Homelab, Media server, Developer; [§9.8](#98-page-templates)) or **Import my bookmarks**. Closing the window keeps the example links. A ready-made page takes the place of the examples, the inbox's included. On a phone it is three short steps instead: keep the example links or start empty (with the language beside it), one first link (you can skip it), then **Go to the dashboard**.
 2. **The Quick start bar.** It sits at the bottom of the screen and opens when you click it; it no longer opens by itself. It holds the language, *About you* (weather and your name), *Your bookmarks* (**Import a CSV file** needs a `url` column; name, category, tags and notes are optional, and a link points to the other ways in under [§20](#20-data-backups-and-import)), *Look & learn* and the **Next steps**: ten, in the order a reader would take them: take the 1-minute tour, open the Bookmarks view, browse by tag, open the Inbox view, add a widget, turn on status checks, set up notifications, open the Config settings, learn the shortcuts and add a second page. On an Unraid server an eleventh, *Connect your Unraid server*, opens Config → Unraid. Three show at a time; **Show … more** lists the rest, and each step ticks itself off when you do it.
 3. **Quiet first days.** Until you add a link of your own (the form, a paste, the extension, an import, the inbox, any way), or for three days, a new install offers nothing by itself: no tips or suggestions in the bell, no coach notes, no corner cards, no *new* labels, no What's new, no apps card, no Quick launch corner button and no intros. A link that is down, an update and a reminder you set still come. **Show quick start again** (Behavior → Privacy & sync → Onboarding) brings the bar back after **Close for good**.
-4. **Example bookmarks.** Kept the example links? A new install starts with 98 links on two pages, so there is something to try search, tags and the keys on. **main** has Development, Docker, Unraid, Self-hosted, Tools and Daily, the **Today** collection and three widgets: Notes at the top right, and Health and Health trend at the bottom; **news** has Tech news, Dev & blogs, Security, Communities, Videos and News. With the Docker socket mounted, a card in the middle of the screen then offers the apps running on this server as bookmarks — once the guide, the tour and any corner card are out of the way ([§15.10](#1510-apps-it-finds-on-its-own)). The inbox starts with ten example links, none of them on the pages, to read, keep, promote or throw away ([§13](#13-inbox)).
+4. **Example bookmarks.** Kept the example links? A new install starts with 98 links on two pages, so there is something to try search, tags and the keys on. **main** has Development, Docker, Unraid, Self-hosted, Tools and Daily, the **Today** collection and three widgets: Notes at the top right, and Health and Health trend at the bottom; **news** has Tech news, Dev & blogs, Security, Communities, Videos and News. With the Docker socket mounted, a card in the middle of the screen then offers the apps running on this server as bookmarks, once the guide, the tour and any corner card are out of the way ([§15.10](#1510-apps-it-finds-on-its-own)). The inbox starts with ten example links, none of them on the pages, to read, keep, promote or throw away ([§13](#13-inbox)).
 5. **Your own bookmarks.** Import your browser's bookmark file under **Config → Data & backups** ([§20](#20-data-backups-and-import)), or add them with **+** and **&** ([§5](#5-adding-bookmarks)).
 6. **Config.** Press **`,`** or click the gear. Config is a view inside the dashboard; **`Escape`** takes you back.
 
 **The first hour.** Split your bookmarks across a few pages, give the ten you open daily a shortcut, and switch on link checking under Config → Monitoring → Checks. Everything else can wait until you know what you want.
 
 <details>
-<summary>📷 Screenshot — a new install on its first launch, full page</summary>
+<summary>📷 Screenshot: a new install on its first launch, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/02-first-launch.jpg" alt="The dashboard of a new install after the first question: the example links in Today, Development and Docker, Notes at the top right, and the Quick start bar at the bottom of the screen" width="860"></p>
 
@@ -839,7 +839,7 @@ Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it els
 
 ### 3.1 Pages
 
-A **page** is a separate set of categories and bookmarks — Work, Home, a project. Each page has a name, an optional emoji and an optional colour dot. Switch with **`1`–`9`** (and **`0`** for a tenth page), **`Shift + ←/→`**, the page switcher in the header, or the pages panel (**`Shift + P`**). A page remembers where you were scrolled.
+A **page** is a separate set of categories and bookmarks, such as Work, Home or a project. Each page has a name, an optional emoji and an optional colour dot. Switch with **`1`–`9`** (and **`0`** for a tenth page), **`Shift + ←/→`**, the page switcher in the header, or the pages panel (**`Shift + P`**). A page remembers where you were scrolled.
 
 <a id="32-categories"></a>
 
@@ -861,7 +861,7 @@ A **category** is a section on a page. It has a name, an optional icon, a sort (
 | **Note** | Plain text, searchable |
 | **Pinned** | Keeps it at the top of its category |
 | **Icon** | Fetched automatically, or set by hand |
-| **Availability checking** | **Off**, **Periodic** or **Monitor** — see [§12](#12-checks-health) |
+| **Availability checking** | **Off**, **Periodic** or **Monitor**; see [§12](#12-checks-health) |
 
 nextDash also records when a bookmark was added and last changed, how often it was opened and when last, and its preview (title, description, image) and health.
 
@@ -875,9 +875,9 @@ The **inbox** holds links you want to keep before you know where they belong. It
 
 ### 3.5 Views
 
-The dashboard has up to six views: the **dashboard grid**, the **Bookmarks view**, the **inbox**, the **Containers view**, the **Glances page** (once it is set up) and **config**. They are all part of one page — switching never reloads. **`Escape`** backs out to the dashboard grid, and the browser's **Back** button returns to the view you came from. Changing a filter inside a view is not a history step.
+The dashboard has up to six views: the **dashboard grid**, the **Bookmarks view**, the **inbox**, the **Containers view**, the **Glances page** (once it is set up) and **config**. They are all part of one page, so switching never reloads. **`Escape`** backs out to the dashboard grid, and the browser's **Back** button returns to the view you came from. Changing a filter inside a view is not a history step.
 
-This manual calls the page of categories and widgets the **dashboard grid**, to keep it apart from the **Bookmarks view** — the library of every bookmark, with its own rail, list and side panel ([§11](#11-the-bookmarks-view)).
+This manual calls the page of categories and widgets the **dashboard grid**, to keep it apart from the **Bookmarks view**, the library of every bookmark, with its own rail, list and side panel ([§11](#11-the-bookmarks-view)).
 
 <p align="center"><img src="screenshots/manual.md/03-concepts-diagram.svg" alt="A page holds categories and each category holds bookmarks. Beside it, the inbox is a list of its own: triage files a link on a page, and Keep sends it to Bookmarks, Unsorted. Under both, six views (dashboard grid, Bookmarks view, inbox, Containers, Glances and config) share one browser tab, and the dashboard grid and the Bookmarks view show the same bookmarks in two ways" width="720"></p>
 <p align="center"><sub>How the parts fit: pages hold categories, categories hold bookmarks, the inbox waits beside them, and the views are ways to look.</sub></p>
@@ -922,9 +922,9 @@ This manual calls the page of categories and widgets the **dashboard grid**, to 
 
 The header has three zones.
 
-- **Left — clock, weather and name.** The time and date, the weather line, and the name of the page or view (*main*, *config*). Click the date for a week overview; a **Calendar URL** (Appearance → Date & weather) adds an *Open calendar* link. **Clock and weather** chooses where they stand: beside the view name (the default), in a column of their own, or on their own line with the name underneath. A fourth placement, **Large clock, greeting beside it**, draws the time large with a greeting that follows the hour (*Good evening, Jordi*); **Your name**, in the *Greeting* group under Appearance → Date & time, is the name in it, and empty means a greeting without one. The quick start asks for the name once. In that placement the weather is large too: beside the rule stand the weather icon and the temperature in big type, with the day and *place · condition* in two small lines next to them. In a narrower header the place and condition go first (under 1300 px), then the greeting and the day (under 1050 px); the icon and the temperature stay.
-- **Middle — the page switcher.** See [below](#the-page-switcher).
-- **Right — the destinations.** **Dashboard** (⌂), **Bookmarks** (a badge for a broken link or another problem), **Inbox** (an unread count), **Containers** (a badge for updates waiting) and **config** (the gear). Each destination can be switched off; its key keeps working. There is no Health icon — its badge and its list live on the Bookmarks icon now. At the far right stands the **notifications bell** ([below](#the-notifications-bell)).
+- **Left: clock, weather and name.** The time and date, the weather line, and the name of the page or view (*main*, *config*). Click the date for a week overview; a **Calendar URL** (Appearance → Date & weather) adds an *Open calendar* link. **Clock and weather** chooses where they stand: beside the view name (the default), in a column of their own, or on their own line with the name underneath. A fourth placement, **Large clock, greeting beside it**, draws the time large with a greeting that follows the hour (*Good evening, Jordi*); **Your name**, in the *Greeting* group under Appearance → Date & time, is the name in it, and empty means a greeting without one. The quick start asks for the name once. In that placement the weather is large too: beside the rule stand the weather icon and the temperature in big type, with the day and *place · condition* in two small lines next to them. In a narrower header the place and condition go first (under 1300 px), then the greeting and the day (under 1050 px); the icon and the temperature stay.
+- **Middle: the page switcher.** See [below](#the-page-switcher).
+- **Right: the destinations.** **Dashboard** (⌂), **Bookmarks** (a badge for a broken link or another problem), **Inbox** (an unread count), **Containers** (a badge for updates waiting) and **config** (the gear). Each destination can be switched off; its key keeps working. There is no Health icon: its badge and its list live on the Bookmarks icon now. At the far right stands the **notifications bell** ([below](#the-notifications-bell)).
 
 **Button style** draws the header controls plain (underlined when current) or each in its own box. As the window narrows, the header folds its parts away in a fixed order, so the switcher and the destinations stay reachable. On a phone (under 768 px) the notifications bell is not drawn; a tablet and a desktop keep it.
 
@@ -974,7 +974,7 @@ An outage reaches the bell as soon as a check finishes, without waiting for the 
 | Commands | `:` | The command palette |
 | Finders | `!` | Finders |
 | Tag cloud | `/` | The tag cloud; pick a tag to open its tag view |
-| Recent | `*` | Recent bookmarks — from every view |
+| Recent | `*` | Recent bookmarks, from every view |
 | Pages | `Shift + P` | The pages panel |
 | Fold all | `.` | Folds or unfolds every category and widget |
 | Cheat sheet | `?` | The cheat sheet |
@@ -996,13 +996,13 @@ Every button is on to begin with. Switch the ones you do not want off under **Co
 
 **How it is drawn.** In the new look the bar is a handle on the screen edge, drawn in the surface of the theme's material, with the mark of its head and a hairline between its groups ([§17A](#17a-the-new-look)). A docked bar stands apart from the cards it slides over: a layer of the surface colour goes over the material's paint, with an edge that leans to the accent. A button that is on is filled with the accent, as the lit view in the header is.
 
-**A bar that slides away.** **Slide a docked bar away after loading** takes *always in view*, 2 (default), 5, 10 or 30 seconds, and applies to the three docked positions. The delay counts after a load and after you used the keyboard. The bar comes back when the pointer rests for a moment anywhere along that edge (or on its handle), or when focus moves into it; a quick pass on the way to the Dock or the scrollbar leaves it away. Called back with the mouse, it slides away shortly after the pointer leaves it, whatever the delay is. Brought back with **`'`** or **`Shift + O`** it stays until you press the key again, or until the pointer has passed over it and left — from then on the delay runs as usual. Switching page or view leaves it where it is. A bar in use — the pointer over it, the keyboard in it, or a menu of its own open — never leaves while you are using it.
+**A bar that slides away.** **Slide a docked bar away after loading** takes *always in view*, 2 (default), 5, 10 or 30 seconds, and applies to the three docked positions. The delay counts after a load and after you used the keyboard. The bar comes back when the pointer rests for a moment anywhere along that edge (or on its handle), or when focus moves into it; a quick pass on the way to the Dock or the scrollbar leaves it away. Called back with the mouse, it slides away shortly after the pointer leaves it, whatever the delay is. Brought back with **`'`** or **`Shift + O`** it stays until you press the key again, or until the pointer has passed over it and left. From then on the delay runs as usual. Switching page or view leaves it where it is. A bar in use (the pointer over it, the keyboard in it, or a menu of its own open) never leaves while you are using it.
 
 While it is away, a small **handle** stands on that edge, so the place it came from stays visible. It grows and brightens as the pointer comes near, and a click on it brings the bar back. There is no handle for a bar in the header or behind the menu, and none on a touch screen, where nothing hovers.
 
-**The keys.** **Show the key on each button** adds a key chip to every button. It starts **on** for a new install and **off** on a dashboard that already existed — a bar of eleven chips is a lot to meet on upgrade. With the chips off, resting on a button for a moment shows that button's key beside it, so the key is still there to find.
+**The keys.** **Show the key on each button** adds a key chip to every button. It starts **on** for a new install and **off** on a dashboard that already existed, because a bar of eleven chips is a lot to meet on upgrade. With the chips off, resting on a button for a moment shows that button's key beside it, so the key is still there to find.
 
-**Buttons that come into view.** **Animate the buttons as the bar appears** is off to begin with. Its cards offer five styles: **Swell** (each button grows past its size and settles back, left to right), **Swell from the middle**, **Swell together**, **Unfold** (the bar opens and the buttons pop in) and **Accordion** (the bar opens from the middle and the buttons pop out to both ends). Point at a card, or move the focus to it, and its small bar plays that style; pick one and the real bar plays it at once. From then on it plays each time the bar comes into view: after a load — once no window, card or tour covers the screen — and each time it comes back from the edge it slid into. With reduced motion set in your system, the buttons simply appear.
+**Buttons that come into view.** **Animate the buttons as the bar appears** is off to begin with. Its cards offer five styles: **Swell** (each button grows past its size and settles back, left to right), **Swell from the middle**, **Swell together**, **Unfold** (the bar opens and the buttons pop in) and **Accordion** (the bar opens from the middle and the buttons pop out to both ends). Point at a card, or move the focus to it, and its small bar plays that style; pick one and the real bar plays it at once. From then on it plays each time the bar comes into view: after a load (once no window, card or tour covers the screen) and each time it comes back from the edge it slid into. With reduced motion set in your system, the buttons simply appear.
 
 `:buttons` and `:maxactions` change these from the command palette; `:buttons theme` switches the theme studio button.
 
@@ -1044,7 +1044,7 @@ The buttons do what the right-click menu of the block does, with the same questi
 
 <img src="screenshots/manual.md/04-category-header.jpg" alt="A category header: the // mark, an icon and the name, then the ⋯ sort menu, the count of 3 bookmarks, the fold arrow and a + for a new category" width="364" align="left">
 
-Categories and widgets stand in columns — as many as **Columns per row** allows and the window has room for, and one on a phone held upright. Each category header shows `//`, its name with an icon if you gave it one, a count, and chips for sorting (manual, **A–Z**, **Recent**), a **+** to add a category and a **⋯** menu. Click the header to fold the category. A spread category shows **↔ N** with the number of columns it takes. Smart collections (*Today*, *Recently opened*, …) and custom collections appear as groups among your categories. A widget's header is told apart from a category's: its title sits on a lighter strip with a line under it, and its handle is a small panel where a category has `//` ([§16.3](#163-on-the-dashboard)).
+Categories and widgets stand in columns: as many as **Columns per row** allows and the window has room for, and one on a phone held upright. Each category header shows `//`, its name with an icon if you gave it one, a count, and chips for sorting (manual, **A–Z**, **Recent**), a **+** to add a category and a **⋯** menu. Click the header to fold the category. A spread category shows **↔ N** with the number of columns it takes. Smart collections (*Today*, *Recently opened*, …) and custom collections appear as groups among your categories. A widget's header is told apart from a category's: its title sits on a lighter strip with a line under it, and its handle is a small panel where a category has `//` ([§16.3](#163-on-the-dashboard)).
 
 <img src="screenshots/manual.md/04-bookmark-row.jpg" alt="A bookmark row: the site icon, the name Encyclopedia and its shortcut WIKI on a chip" width="360" align="right">
 
@@ -1064,31 +1064,31 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 
 **Notices.** What nextDash wants to offer or tell you waits as a row in the notifications bell ([§4](#the-notifications-bell)) rather than appearing over your work. In the bell, **No** answers an offer (it comes back only when there is more to show) and **Mark read** clears a tip. The few offers that need an answer on the spot, such as the apps found on your Docker host, also appear as a card in the bottom-left corner, one at a time, which can be dismissed with the **×**. The theme studio hint, *Updated from … to …*, the Inbox extension invitation and the image-update invitation wait in the bell as well; the switches in Config still turn them off.
 
-- **Link review** — *10 links to review* once five or more bookmarks need a decision. **Start** runs a session over the worst ten ([§11.7](#117-work-through-and-the-header-band)); **No** puts it away until more links need a decision.
-- **Kept links** — ten or more links you kept have waited over a month in **Unsorted**. **Open Unsorted** shows them; the card never files or deletes anything.
-- **Tag suggestions** — a round of tag review when there is something worth accepting ([§10.4](#104-tag-suggestions)).
-- **Clock and weather** — asks for a town, a clock and a unit when no location is set.
-- **Install count** — says once that the daily count of installs is on, what leaves the server, and offers **Turn it off** ([§24.7](#247-what-nextdash-contacts)). It waits two days after the analytics question, so the two privacy cards never arrive in one visit.
-- **Moving blocks** — once, a see-through copy of the first category glides to its next place to show that blocks can be moved, and a card under its `//` offers **Try it**. The first time you pick a block up, a card beside the landing box lists the keys until **Got it**.
-- **Theme studio** — a row in the bell, *Not happy with how it looks? Press Shift+A to open the theme studio.* Shown once; a new install is shown it after its first day.
-- **Image updates** — a row in the bell, from the third visit to the Containers view: *Check images for updates?* names where to switch on the daily check (Config → Containers → Updates), which sends requests to the image registries. It comes back in 30 days until you do. Nothing updates by itself ([§15.5](#155-actions-and-updates)).
-- **Re-check links** — *Last link check was 9 days ago* when the newest check is a week old or more and re-checking in the background is off. **Re-check now** runs the checks, **Every day** switches the background re-check on at 24 hours, and **Not now** brings it back tomorrow and **Remind me in 30 days** puts it away.
-- **Browser extension** — a row in the bell, after a few visits and while nothing has ever arrived from the extension, saying the extension saves the page you are on straight to the Inbox. It comes back in two weeks ([§22](#22-browser-extension-and-capture)).
-- **Updated** — a row in the bell after an upgrade, once the release notes are closed: *Updated from v1.21.0 to v1.22.0. The notes are under the ★ button.* It reports what happened and never asks anything; it comes once per version and not on a new install.
-- **Others** — browser notifications, the theme studio and the tour of what moved.
+- **Link review**: *10 links to review* once five or more bookmarks need a decision. **Start** runs a session over the worst ten ([§11.7](#117-work-through-and-the-header-band)); **No** puts it away until more links need a decision.
+- **Kept links**: ten or more links you kept have waited over a month in **Unsorted**. **Open Unsorted** shows them; the card never files or deletes anything.
+- **Tag suggestions**: a round of tag review when there is something worth accepting ([§10.4](#104-tag-suggestions)).
+- **Clock and weather**: asks for a town, a clock and a unit when no location is set.
+- **Install count**: says once that the daily count of installs is on, what leaves the server, and offers **Turn it off** ([§24.7](#247-what-nextdash-contacts)). It waits two days after the analytics question, so the two privacy cards never arrive in one visit.
+- **Moving blocks**: once, a see-through copy of the first category glides to its next place to show that blocks can be moved, and a card under its `//` offers **Try it**. The first time you pick a block up, a card beside the landing box lists the keys until **Got it**.
+- **Theme studio**: a row in the bell, *Not happy with how it looks? Press Shift+A to open the theme studio.* Shown once; a new install is shown it after its first day.
+- **Image updates**: a row in the bell, from the third visit to the Containers view: *Check images for updates?* names where to switch on the daily check (Config → Containers → Updates), which sends requests to the image registries. It comes back in 30 days until you do. Nothing updates by itself ([§15.5](#155-actions-and-updates)).
+- **Re-check links**: *Last link check was 9 days ago* when the newest check is a week old or more and re-checking in the background is off. **Re-check now** runs the checks, **Every day** switches the background re-check on at 24 hours, and **Not now** brings it back tomorrow and **Remind me in 30 days** puts it away.
+- **Browser extension**: a row in the bell, after a few visits and while nothing has ever arrived from the extension, saying the extension saves the page you are on straight to the Inbox. It comes back in two weeks ([§22](#22-browser-extension-and-capture)).
+- **Updated**: a row in the bell after an upgrade, once the release notes are closed: *Updated from v1.21.0 to v1.22.0. The notes are under the ★ button.* It reports what happened and never asks anything; it comes once per version and not on a new install.
+- **Others**: browser notifications, the theme studio and the tour of what moved.
 
-Each review card has a switch under Behavior → Privacy & sync → Onboarding, the four above included (*Offer image update checks*, *Offer to re-check links*, *Offer the browser extension*, *Show what changed after an update*) and *Offer to review tag suggestions*. The same place lists the cards — kept links, the theme studio, tag suggestions, health review, the install count, the weekly digest and analytics — each with **Answered** or **Not shown yet**, and **Show again** brings an answered one back the next time its moment arrives.
+Each review card has a switch under Behavior → Privacy & sync → Onboarding, the four above included (*Offer image update checks*, *Offer to re-check links*, *Offer the browser extension*, *Show what changed after an update*) and *Offer to review tag suggestions*. The same place lists the cards (kept links, the theme studio, tag suggestions, health review, the install count, the weekly digest and analytics), each with **Answered** or **Not shown yet**, and **Show again** brings an answered one back the next time its moment arrives.
 
 <a id="the-link-preview-card"></a>
 
 ### 🃏 The link preview card
 
-Hovering a bookmark — or pressing **`v`** on the selected row — opens a card in a fixed order:
+Hovering a bookmark (or pressing **`v`** on the selected row) opens a card in a fixed order:
 
-1. **What the page is** — icon, title, one address and a status pill.
-2. **What it says** — image, description, publisher, author and date where the page declares them, your note and tags. A bookmark that is a video — YouTube, Vimeo, Dailymotion, or a file that ends in `.mp4` — carries a small **▶** on the corner of its icon (beside the name when icons are off), and the card opens on the thumbnail with a play button over it.
-3. **What you know about it** — last check and ping, uptime, certificate expiry, opens and last opened, shortcut and location.
-4. **What belongs with it** — up to three of your other bookmarks that go with this one, each with the reason on hover ([Related links](#related-links)).
+1. **What the page is**: icon, title, one address and a status pill.
+2. **What it says**: image, description, publisher, author and date where the page declares them, your note and tags. A bookmark that is a video (YouTube, Vimeo, Dailymotion, or a file that ends in `.mp4`) carries a small **▶** on the corner of its icon (beside the name when icons are off), and the card opens on the thumbnail with a play button over it.
+3. **What you know about it**: last check and ping, uptime, certificate expiry, opens and last opened, shortcut and location.
+4. **What belongs with it**: up to three of your other bookmarks that go with this one, each with the reason on hover ([Related links](#related-links)).
 
 The card is not shown in the phone layout (a window narrower than 768 px); it comes back when the window widens.
 
@@ -1096,13 +1096,13 @@ The page's picture stands on the left of the card, beside the text.
 
 <img src="screenshots/manual.md/04-preview-card-news.jpg" alt="The preview card of a bookmark with news: a photo, the meta line 3 new, 22 min ago with a pager 1 / 3, the headline, a short lead, two equal buttons Open reader and Open page, and the site and its tag on one line" width="360" align="right">
 
-**A bookmark with news** ([§14](#14-watch-feeds)) gets a different card: it leads with the newest item — its photo, its headline and a short lead — with two equal buttons, **Open reader** and **Open page** (the item's own page). When the site has more than one new item, a pager (`‹ 1 / 3 ›`) pages through up to three. The site's own picture and description do not sit beside it, and the card is about 420 px high instead of 770.
+**A bookmark with news** ([§14](#14-watch-feeds)) gets a different card: it leads with the newest item (its photo, its headline and a short lead), with two equal buttons, **Open reader** and **Open page** (the item's own page). When the site has more than one new item, a pager (`‹ 1 / 3 ›`) pages through up to three. The site's own picture and description do not sit beside it, and the card is about 420 px high instead of 770.
 
 <img src="screenshots/manual.md/04-preview-card.jpg" alt="The link preview card of a bookmark: picture, description, a tag, when it was last opened, its shortcut and where it lives" width="408" align="left">
 
-A row with nothing to say is left out. **Config → Appearance → Previews** offers **Off**, **On hover** (default) and **Keyboard only**, a hover delay, and a checklist of rows — the player is the **Video player** row in that list. `v` works in every mode and keeps the card open with **Copy**, **Refresh** and **Edit**.
+A row with nothing to say is left out. **Config → Appearance → Previews** offers **Off**, **On hover** (default) and **Keyboard only**, a hover delay, and a checklist of rows. The player is the **Video player** row in that list. `v` works in every mode and keeps the card open with **Copy**, **Refresh** and **Edit**.
 
-**Playing a video.** Nothing reaches YouTube or Vimeo while you hover: the poster is the picture your own server already fetched, and the player is built when you press it. From the keyboard, `v` puts the cursor on the play button and `Enter` starts it. `Esc` closes the card and ends the video, and so do the **✕** over the player and a click anywhere else — a click inside the player hands the keyboard to the provider, so `Esc` only works again once your pointer leaves the card.
+**Playing a video.** Nothing reaches YouTube or Vimeo while you hover: the poster is the picture your own server already fetched, and the player is built when you press it. From the keyboard, `v` puts the cursor on the play button and `Enter` starts it. `Esc` closes the card and ends the video, and so do the **✕** over the player and a click anywhere else. A click inside the player hands the keyboard to the provider, so `Esc` only works again once your pointer leaves the card.
 
 The picture and the site icon are fetched **by your server** and stored under `data/preview-images/`, so hovering never tells the site you looked. The first hover shows the text at once and the picture a moment later. Untick **Image** and no picture is fetched or stored; set the cards to **Off** and nothing is fetched for them at all. **Data & backups → Icons & previews** caps the stored pictures at 50, 200 or 500 MB and can remove them all. Pictures are left out of backups; they are fetched again when needed.
 
@@ -1121,14 +1121,14 @@ The picture and the site icon are fetched **by your server** and stored under `d
 
 ### 5.1 Quick add (`&`)
 
-Press **`&`**, type one line — `name | url | shortcut` (shortcut optional) — and press **Enter**.
+Press **`&`**, type one line, `name | url | shortcut` (shortcut optional), and press **Enter**.
 
 ```
 GitHub | https://github.com | gh
 ```
 
 <details>
-<summary>📷 Screenshot — quick add with a line typed</summary>
+<summary>📷 Screenshot: quick add with a line typed</summary>
 
 <p align="center"><img src="screenshots/manual.md/05-quick-add.jpg" alt="The quick add line with a name, an address and a shortcut typed, separated by bars" width="860"></p>
 
@@ -1143,14 +1143,14 @@ One bookmark form is used everywhere: the dashboard, the Bookmarks view, the inb
 - **`+`** on the dashboard, or the add button.
 - **`Ctrl + Shift + A`** from anywhere.
 
-On a screen with a mouse or trackpad the form has two columns. On the left are the fields in the order you fill them in: **address**, **name**, **tags**, **page › category** and the **note**. On the right is the **preview card** — the bookmark as the dashboard will show it — with the **shortcut**, **availability checking** and **pin** under it. `Tab` runs down one column and then the other. On a phone or in a narrow window it is one column, in the same order. It opens with the cursor in the address field, adding and editing alike.
+On a screen with a mouse or trackpad the form has two columns. On the left are the fields in the order you fill them in: **address**, **name**, **tags**, **page › category** and the **note**. On the right is the **preview card** (the bookmark as the dashboard will show it), with the **shortcut**, **availability checking** and **pin** under it. `Tab` runs down one column and then the other. On a phone or in a narrow window it is one column, in the same order. It opens with the cursor in the address field, adding and editing alike.
 
 **One read of the page.** When you leave the address field, the page is read once, and that one read fills in the rest:
 
-- **The icon** — with a **✎** on it. **Choose app icon…** heads its menu and opens a search over the app icon sets ([§20.4](#204-icons-previews)), in the page itself so the form no longer clips it; under it come **Upload…**, **Fetch again** and **Clear**. When the sets know the app, up to three suggested icons also show under the address — one click chooses one. An icon you chose or uploaded, or one the bookmark already had, is kept when the address changes; a fetched one is replaced.
-- **A name** — left empty, the name field shows the page's own title, *Suggested from the page · Clear*; a name you typed stays, with *Page: … · Use* under it to take the page's title instead. When the page's title starts with a login word (*Login -*, *Sign in |*) or ends with the site's own name (*- YouTube*), nextDash takes that off before it suggests the title; a small turned arrow at the end of the field brings the page's own title back, and another press the cleaned one. The arrow shows only for a name nextDash chose and you have not touched.
-- **The card** — the page's host, its own line and its picture. It says **Reading the page…** while a slow site answers, and **No preview** with **Try again** when the page could not be read; the bookmark saves fine without one.
-- **Suggested tags** — chips under the tags field, from the same sources as Tag suggestions ([§10.4](#104-tag-suggestions)). **+** adds one, **✕** turns it down for that site everywhere, and **↻** asks again. Editing a bookmark shows its suggestions straight away, from the words stored for it.
+- **The icon**, with a **✎** on it. **Choose app icon…** heads its menu and opens a search over the app icon sets ([§20.4](#204-icons-previews)), in the page itself so the form no longer clips it; under it come **Upload…**, **Fetch again** and **Clear**. When the sets know the app, up to three suggested icons also show under the address, and one click chooses one. An icon you chose or uploaded, or one the bookmark already had, is kept when the address changes; a fetched one is replaced.
+- **A name**: left empty, the name field shows the page's own title, *Suggested from the page · Clear*; a name you typed stays, with *Page: … · Use* under it to take the page's title instead. When the page's title starts with a login word (*Login -*, *Sign in |*) or ends with the site's own name (*- YouTube*), nextDash takes that off before it suggests the title; a small turned arrow at the end of the field brings the page's own title back, and another press the cleaned one. The arrow shows only for a name nextDash chose and you have not touched.
+- **The card**: the page's host, its own line and its picture. It says **Reading the page…** while a slow site answers, and **No preview** with **Try again** when the page could not be read; the bookmark saves fine without one.
+- **Suggested tags**: chips under the tags field, from the same sources as Tag suggestions ([§10.4](#104-tag-suggestions)). **+** adds one, **✕** turns it down for that site everywhere, and **↻** asks again. Editing a bookmark shows its suggestions straight away, from the words stored for it.
 
 Change the address and the whole read starts again; only the latest one counts.
 
@@ -1160,13 +1160,13 @@ Change the address and the whole read starts again; only the latest one counts.
 - The **shortcut** field warns when a shortcut is taken, and says which letters the grid itself uses.
 - **Save** or **`Ctrl + Enter`** saves. **Create + New** saves and clears the form for the next one, keeping page and category.
 - **Before it saves**, the form asks: with no page it says a bookmark needs one; with no category it asks **Save without** or **Choose a category**; a link already on another page is named, with **Save anyway**; a link already on the same page is refused, naming the bookmark that has it.
-- **The keyboard alone** fills in the whole form: `Tab` walks the fields in order and wraps round inside the form, and `Escape` closes the innermost thing first — the tag list, the icon menu, the page list — and the form last. The dashboard behind it does not scroll.
+- **The keyboard alone** fills in the whole form: `Tab` walks the fields in order and wraps round inside the form, and `Escape` closes the innermost thing first (the tag list, the icon menu, the page list) and the form last. The dashboard behind it does not scroll.
 - On a phone the form leaves out the icon and note fields (existing values are kept), has **Cancel** and **Create** only, and offers no *New page…* or *New category…* ([§23](#23-phones-tablets-and-the-installed-app)).
 
 This same form, titled **Promote bookmark**, is how an Unsorted bookmark from the inbox or the Bookmarks view gets a page ([§11.11](#1111-unsorted-and-promote)).
 
 <details>
-<summary>📷 Screenshot — the full bookmark form</summary>
+<summary>📷 Screenshot: the full bookmark form</summary>
 
 <p align="center"><img src="screenshots/manual.md/05-full-form.jpg" alt="The full bookmark form with an address filled in: name, preview card, tags, page and category, shortcut, availability checking, pinned and note" width="668"></p>
 
@@ -1179,7 +1179,7 @@ This same form, titled **Promote bookmark**, is how an Unsorted bookmark from th
 
 ### 5.3 Paste a URL (`Ctrl + V`)
 
-With no field active, paste a URL on the dashboard. A dialog offers **Add bookmark** (`1` or `b`) or **Save to Inbox** (`2` or `i`). While you choose, a card shows what the link is — the site's icon and domain, its title, a line of description and its picture — from the same preview the hover card uses; it stays hidden when the site gives nothing to show. Set a fixed answer under **Config → Inbox → Collecting → Paste destination** — *Ask each time*, *Always add bookmark* or *Always save to Inbox*.
+With no field active, paste a URL on the dashboard. A dialog offers **Add bookmark** (`1` or `b`) or **Save to Inbox** (`2` or `i`). While you choose, a card shows what the link is (the site's icon and domain, its title, a line of description and its picture), taken from the same preview the hover card uses; it stays hidden when the site gives nothing to show. Set a fixed answer under **Config → Inbox → Collecting → Paste destination**: *Ask each time*, *Always add bookmark* or *Always save to Inbox*.
 
 <p align="center"><img src="screenshots/manual.md/05-paste-prompt.jpg" alt="The Save this link dialog after pasting an address: the address, the choices Add bookmark and Save to Inbox with their number keys, Remember my choice and Cancel" width="408"></p>
 <p align="center"><sub>Pasting an address on the dashboard asks where it goes: the full form, or the inbox.</sub></p>
@@ -1190,11 +1190,11 @@ With no field active, paste a URL on the dashboard. A dialog offers **Add bookma
 
 ### 5.4 Other routes
 
-- **Drag and drop** — a link dragged from another window onto a category ([§5.3](#53-paste-a-url-ctrl-v)).
-- **Browser extension** — saves the current tab ([§22](#22-browser-extension-and-capture)).
-- **Share sheet and bookmarklet** — save to the inbox from a phone or any browser ([§22](#22-browser-extension-and-capture)).
-- **Import** — a browser bookmark file, a CSV file, or a source such as GitHub stars ([§20](#20-data-backups-and-import)).
-- **Add bookmark** in the Bookmarks view's toolbar — the same form, on the page the list is filtered to ([§11](#11-the-bookmarks-view)).
+- **Drag and drop**: a link dragged from another window onto a category ([§5.3](#53-paste-a-url-ctrl-v)).
+- **Browser extension**: saves the current tab ([§22](#22-browser-extension-and-capture)).
+- **Share sheet and bookmarklet**: save to the inbox from a phone or any browser ([§22](#22-browser-extension-and-capture)).
+- **Import**: a browser bookmark file, a CSV file, or a source such as GitHub stars ([§20](#20-data-backups-and-import)).
+- **Add bookmark** in the Bookmarks view's toolbar: the same form, on the page the list is filtered to ([§11](#11-the-bookmarks-view)).
 - **`:new`** and **`:add`** in the command palette.
 
 <p align="center"><img src="screenshots/manual.md/05-ways-in.svg" alt="Six ways in on one row: quick add, the full form, pasting a URL, the browser extension, the share sheet and bookmarklet, and an import. Arrows lead from each to the same bookmark, which sits on a page and category or waits in the inbox until it is promoted with the same form. The form reads the page once for icon, name, preview card and suggested tags, a duplicate on the same page is refused and one on another page is asked about, and imports skip duplicates. Small dots travel down the arrows" width="720"></p>
@@ -1206,8 +1206,8 @@ With no field active, paste a URL on the dashboard. A dialog offers **Add bookma
 
 nextDash compares addresses loosely: a trailing slash, a `#fragment`, the case of the host and a default port do not make a link different.
 
-- **Same page** — refused. Two identical rows on one page are never intended.
-- **Another page** — you are asked, and told where it is: *"You already saved this on Work · Docs"*, with a link. **Save anyway** keeps the second copy.
+- **Same page**: refused. Two identical rows on one page are never intended.
+- **Another page**: you are asked, and told where it is: *"You already saved this on Work · Docs"*, with a link. **Save anyway** keeps the second copy.
 
 The form, quick add and the extension all ask. Imports skip duplicates and say how many.
 
@@ -1295,7 +1295,7 @@ A small clock on the row shows that a reminder is waiting.
 <p align="center"><img src="screenshots/manual.md/06-reminder-menu.jpg" alt="The reminder menu under a bookmark row: In 3 hours, Tomorrow, This weekend, Next week, and a Pick a date and time field with a Set reminder button" width="360"></p>
 <p align="center"><sub>Choosing when to be reminded (<kbd>z</kbd>).</sub></p>
 
-When the time comes, the bell ([§4](#the-notifications-bell)) gets one quiet row — *Reminder: Hack The Box* — naming the oldest due reminder and counting the rest (*and 2 more*). Its buttons are **Done** (clears the reminder), **Later** (picks a new time) and **Open** (opens the link); **No**, as on every bell row, puts the row away without touching the reminder. Answering one brings the next into view. The row stays until you answer it; the bell shakes once when it first appears.
+When the time comes, the bell ([§4](#the-notifications-bell)) gets one quiet row, *Reminder: Hack The Box*, naming the oldest due reminder and counting the rest (*and 2 more*). Its buttons are **Done** (clears the reminder), **Later** (picks a new time) and **Open** (opens the link); **No**, as on every bell row, puts the row away without touching the reminder. Answering one brings the next into view. The row stays until you answer it; the bell shakes once when it first appears.
 
 <p align="center"><img src="screenshots/manual.md/06-reminder-bell.jpg" alt="The notifications bell open on a reminder row for Hack The Box, with Done, Later and Open" width="392"></p>
 <p align="center"><sub>A reminder that has come due.</sub></p>
@@ -1309,7 +1309,7 @@ When the time comes, the bell ([§4](#the-notifications-bell)) gets one quiet ro
 
 ### 🔗 Related links
 
-Hover a bookmark and its preview card ([§4](#the-link-preview-card)) shows a **Related** row of up to three of your other bookmarks that go with it. Hovering one tells why: *shared tags*, *same site* or *often opened together*. Nothing is asked of you; it reads your tags, your addresses and the times you opened things.
+Hover a bookmark and its preview card ([§4](#the-link-preview-card)) shows a **Related** row of up to three of your other bookmarks that go with it. Hovering one tells why: *shared tags*, *same site* or *often opened together*. It needs nothing from you; it reads your tags, your addresses and the times you opened things.
 
 <p align="center"><img src="screenshots/manual.md/04-related-links.jpg" alt="The preview card of ArchWiki with its tags and, under Related, three bookmarks that go with it: Linux From Scratch, Proxmox VE docs and Docker docs" width="408"></p>
 <p align="center"><sub>The related row on a preview card.</sub></p>
@@ -1335,7 +1335,7 @@ The row is one of the checklist rows under **Config → Appearance → Previews*
 
 ### 📈 Usage
 
-Every open — from the grid, search, the recent panel or the Bookmarks view — adds one to the bookmark's open count and records the time. This feeds *Recently opened*, *Most used*, *Stale*, statistics and the Bookmarks view's Health tab. Opening the same site from the browser's address bar does not count. The counts are in your data files and travel with backups.
+Every open (from the grid, search, the recent panel or the Bookmarks view) adds one to the bookmark's open count and records the time. This feeds *Recently opened*, *Most used*, *Stale*, statistics and the Bookmarks view's Health tab. Opening the same site from the browser's address bar does not count. The counts are in your data files and travel with backups.
 
 <a id="recent-bookmarks"></a>
 
@@ -1373,7 +1373,7 @@ The panel holds eight bookmarks (2, 4, 6, 8, 9 or 12, set in **Config → Appear
 The panel has a search field (*Find a bookmark*). The first time the corner button is on screen, a note at the bottom of the window shows the circle gesture; **More** says the rest. **Customize** opens its settings, **Got it** puts the note away. Where the button is switched off or not drawn, the note never shows; the key and the circles are in the dashboard tour.
 
 <details>
-<summary>📷 Screenshot — Quick launch</summary>
+<summary>📷 Screenshot: Quick launch</summary>
 
 <p align="center"><img src="screenshots/manual.md/06-quick-launch.jpg" alt="The Quick launch panel: three bookmarks put in by hand under Yours, six under Pinned and three under Most opened with their number of opens, an Add a bookmark button and the line 1 to 9 opens, Esc closes" width="560"></p>
 <p align="center"><sub>Quick launch (<kbd>Shift + Q</kbd>): the bookmarks you added, pinned and open most.</sub></p>
@@ -1418,11 +1418,11 @@ With the cursor on a bookmark, its actions are **plain letters**, as in the Inbo
 | `,` or `<` | Config (`Esc` leaves) |
 | `Shift + A` | The theme studio |
 | `Shift + E` | Edit mode ([§4](#edit-mode)) |
-| `>` `:` `!` | Search, commands, finders — from every view |
+| `>` `:` `!` | Search, commands, finders, from every view |
 | `+` · `Ctrl + Shift + A` · `&` | Full bookmark form · from anywhere · quick add |
 | `/` | Tag cloud (type to find a tag, `Enter` opens its tag view, `Shift + Enter` stacks) |
 | `Shift + T` | The tag view of every bookmark ([§10.2](#102-filtering-by-tag)) |
-| `*` | Recent bookmarks — from every view |
+| `*` | Recent bookmarks, from every view |
 | `Shift + P` | The Pages panel (`n` there makes a new page) |
 | `?` or `F1` | Cheat sheet |
 | `.` | Fold or unfold every category and widget |
@@ -1439,7 +1439,7 @@ With the cursor on a bookmark, its actions are **plain letters**, as in the Inbo
 
 The Containers view opens with `Shift + C`, its header icon or `:docker`. The Glances page opens with `Shift + G`, its header icon or `:glances`; its own keys are in [§16A.11](#16a11-keys).
 
-`>` `:` `!` and `*` work in every view — the Bookmarks view, the inbox, Containers and config too — not only on the dashboard. A view that uses one of these keys for itself keeps it. Quick add (`&`) and the full form (`+`) stay with the bookmark grid.
+`>` `:` `!` and `*` work in every view (the Bookmarks view, the inbox, Containers and config too), not only on the dashboard. A view that uses one of these keys for itself keeps it. Quick add (`&`) and the full form (`+`) stay with the bookmark grid.
 
 <a id="72-moving-on-the-grid"></a>
 
@@ -1460,7 +1460,7 @@ The Containers view opens with `Shift + C`, its header icon or `:docker`. The Gl
 | `Enter` on **+ N more** | Show or hide the rest of a long category |
 | `Esc` | Clear the cursor; undo a drag that has not saved yet |
 
-With the cursor on a row, a bookmark's own **shortcut** opens it. The letters the grid uses — `g`, `j`, `k`, `t`, `x` — keep their grid meaning; reach a bookmark with such a shortcut through search.
+With the cursor on a row, a bookmark's own **shortcut** opens it. The letters the grid uses (`g`, `j`, `k`, `t`, `x`) keep their grid meaning; reach a bookmark with such a shortcut through search.
 
 <p align="center"><img src="screenshots/manual.md/07-focus.jpg" alt="The Today collection with the keyboard cursor on its second row, which is lit and outlined" width="384"></p>
 <p align="center"><sub>The keyboard cursor on a row; the first arrow key puts it there.</sub></p>
@@ -1477,7 +1477,7 @@ With the cursor on a row, a bookmark's own **shortcut** opens it. The letters th
 | `t` | Tags |
 | `d` or `Delete` | Delete (asks first; undo in the toast) |
 | `p` | Pin or unpin |
-| `c` | Availability checking — `o` off, `p` periodic, `m` monitor |
+| `c` | Availability checking: `o` off, `p` periodic, `m` monitor |
 | `s` | Share, or copy name and URL |
 | `q` | The bookmark as a QR code, to open it on a phone |
 | `z` | Remind me of it: choose a time ([§6](#bookmark-reminders)) |
@@ -1498,7 +1498,7 @@ With the cursor on a row, a bookmark's own **shortcut** opens it. The letters th
 
 ### 7.4 Acting on a category or widget
 
-`Shift + Home` — or `↑` on the block's top row, for a keyboard without Home — steps from the rows up to the header. `↓` goes back to the row, `↑` again goes on to the block above. There:
+`Shift + Home` (or `↑` on the block's top row, for a keyboard without Home) steps from the rows up to the header. `↓` goes back to the row, `↑` again goes on to the block above. There:
 
 | Keys | Action |
 |------|--------|
@@ -1547,12 +1547,12 @@ A toolbar appears with **Move**, **Tags**, **Pin**, **Checking**, **Open**, **Co
 
 **`?`** or **`F1`** opens **Keys and help**, with a search field at the top and four tabs. **This page** says where you are, what the page is for, which mode your keys are in and the first steps, each with its key; a step that only moves, opens a view, opens a mode of the search panel or switches an aid on or off has a **Try it** button that closes the sheet and does it. Below the steps it quotes the Help panel for the page, with **Read more →** to Config → Help, the keys of the page with the ones you have not used yet first, and a tip. **All keys** is the cheat sheet itself; **Search modes** explains `>` `:` `!` `#` `*` `=` and `@`; **Learn** lists every tour, the one for this page first. The filter searches all four at once, the Help text included, and jumps to **All keys**. A Help panel's **Keys for this page** opens the sheet on that page, and the **?** in the notifications bell opens it on the bell. While the list runs on below the fold, a small round arrow in its lower right corner bobs; a click scrolls one screen down.
 
-**All keys** opens on the section for the view you are in, and lists more than 250 keys and commands by topic — Navigation, Bookmarks, Widgets, Selecting several, the **Bookmarks view**, the **Tag view**, the **Inbox view** and **Inbox triage**, the **Containers view**, the **Glances view**, the Config view, search modes and every command. The topics stand side by side in columns, and each row names an action. Pick a row — with the arrows or a click — and the **dock** under the list shows the keys that do it; the keys are also read out with the row by a screen reader. The search field finds an action, a key or a section name and ignores spaces, so `shift + c` finds Shift+C. A printable version is linked at the top of Config → Help and at the top of this manual. Keys cannot be rebound.
+**All keys** opens on the section for the view you are in, and lists more than 250 keys and commands by topic: Navigation, Bookmarks, Widgets, Selecting several, the **Bookmarks view**, the **Tag view**, the **Inbox view** and **Inbox triage**, the **Containers view**, the **Glances view**, the Config view, search modes and every command. The topics stand side by side in columns, and each row names an action. Pick a row (with the arrows or a click) and the **dock** under the list shows the keys that do it; the keys are also read out with the row by a screen reader. The search field finds an action, a key or a section name and ignores spaces, so `shift + c` finds Shift+C. A printable version is linked at the top of Config → Help and at the top of this manual. Keys cannot be rebound.
 
 While a panel is open, the grid behind it does not react. `Tab` stays inside the panel, and `Escape` closes it and puts focus back where it was.
 
 <details>
-<summary>📷 Screenshot — the cheat sheet (<kbd>?</kbd>)</summary>
+<summary>📷 Screenshot: the cheat sheet (<kbd>?</kbd>)</summary>
 
 <p align="center"><img src="screenshots/manual.md/07-cheat-sheet.jpg" alt="Keys and help on the dashboard: a filter box, the tabs This page, All keys, Search modes and Learn, where you are, and the first steps, each with its key and a Try it button" width="860"></p>
 
@@ -1587,7 +1587,7 @@ Search, commands and finders are three modes of one panel, which opens in the mi
 
 The dashboard's search line is always listening. Letters narrow the list; **`Enter`** opens the top result, **`↑`/`↓`** pick another, **`Ctrl/Cmd + Enter`** opens in a new tab, **`Esc`** closes. Results are ranked by match and by how often you open them. The panel also searches notes and the description nextDash fetched from each page.
 
-Results are grouped by why they matched. **Best matches** — a name, or a word in it, that starts with what you typed — stays open. **Contains “…”** (the letters sit in the middle of a word in the name) and **In tags, note or url** (the address, a tag, the note or the fetched description) fold behind a heading and a count; click a heading to open it. If only one kind matched there is no heading, and if every group is shut the strongest opens itself. An open group shows twelve rows and a *N more* row for the rest. The ranking also remembers which result you picked for the letters you typed, so a word you always type for one bookmark soon puts it first.
+Results are grouped by why they matched. **Best matches** (a name, or a word in it, that starts with what you typed) stays open. **Contains “…”** (the letters sit in the middle of a word in the name) and **In tags, note or url** (the address, a tag, the note or the fetched description) fold behind a heading and a count; click a heading to open it. If only one kind matched there is no heading, and if every group is shut the strongest opens itself. An open group shows twelve rows and a *N more* row for the rest. The ranking also remembers which result you picked for the letters you typed, so a word you always type for one bookmark soon puts it first.
 
 <p align="center">
   <img src="screenshots/manual.md/08-search.jpg" alt="The search panel after typing lib and then /: a name search that lists two bookmarks" width="860">
@@ -1606,7 +1606,7 @@ With the panel empty, the first group is **Usually now**: up to three bookmarks 
 <p align="center"><img src="screenshots/manual.md/08-search-actions.jpg" alt="A bookmark result in the search panel with its actions unfolded: Open, Open in new tab, Copy URL, Edit, Show in list and Move to" width="860"></p>
 <p align="center"><sub>Right arrow on a result unfolds its actions under the row.</sub></p>
 
-**The keyboard tour.** Until you have seen it, the empty panel also lists *Take the keyboard tour* under a **Keyboard** heading (open from the start in Hypr mode, a closed group otherwise). It never opens by itself. Four steps: just start typing, commands start with a colon, finders search the web for you, and three more single keys — `/`, `*` and `?`. `:tour keyboard` plays it any time, and so does the Tour list in Behavior → Privacy & sync → Onboarding.
+**The keyboard tour.** Until you have seen it, the empty panel also lists *Take the keyboard tour* under a **Keyboard** heading (open from the start in Hypr mode, a closed group otherwise). It never opens by itself. Four steps: just start typing, commands start with a colon, finders search the web for you, and three more single keys: `/`, `*` and `?`. `:tour keyboard` plays it any time, and so does the Tour list in Behavior → Privacy & sync → Onboarding.
 
 <p align="center"><img src="screenshots/manual.md/08-keyboard-tour.jpg" alt="The keyboard tour on its second step, Commands start with a colon: a drawing of the command line with :new and :tag, and the Next and Back buttons" width="520"></p>
 
@@ -1696,13 +1696,13 @@ With an engine set, the search panel also searches the web. Nothing leaves the s
 <p align="center"><img src="screenshots/manual.md/08-web-search.jpg" alt="The search panel after typing maps and pressing Shift + Enter: the bookmark matches on top, then From the web with the Web, News, Videos and IT categories and three results, the first marked In your bookmarks: Maps" width="840"></p>
 <p align="center"><sub><kbd>Shift</kbd> + <kbd>Enter</kbd> asks the engine; its results come under your own bookmarks.</sub></p>
 
-- **The engine** — Behavior → Keyboard & search → **Web search**: **Off** (the default), **SearXNG** with the address of your own instance, or the **Brave Search API** with a key from api.search.brave.com. SearXNG must have `json` under `search.formats` in its `settings.yml`. **Test connection** runs a search for *test* and says how many results came back, or why not.
-- **Private by design** — the server asks the engine, so the engine sees your server and never your browser. A result loads nothing until you open it: no favicons, no thumbnails. Web searches are not written to the activity log, and the server keeps no record of them.
-- **Categories** — Web, News, Video, and IT with SearXNG. **`Shift + ←`/`→`** steps between them.
-- **A site you already keep** — a result from a host you have a bookmark for shows *In your bookmarks: ‹name›*. **`Alt + Enter`** opens your bookmark instead of the result.
-- **Reading before opening** — **`→`** on a result shows its title, address, date and text in a column beside the list; **`←`** closes it. Not on a phone.
-- **Nothing found** — the panel says why (no results, an engine that did not answer, a rejected key, SearXNG refusing JSON) and offers **Open in ‹engine›** to search on the engine's own page.
-- **Recent on the web** — the last eight web searches, in this browser only, as a folded group in the empty panel, with a row to clear them.
+- **The engine**: Behavior → Keyboard & search → **Web search**: **Off** (the default), **SearXNG** with the address of your own instance, or the **Brave Search API** with a key from api.search.brave.com. SearXNG must have `json` under `search.formats` in its `settings.yml`. **Test connection** runs a search for *test* and says how many results came back, or why not.
+- **Private by design**: the server asks the engine, so the engine sees your server and never your browser. A result loads nothing until you open it: no favicons, no thumbnails. Web searches are not written to the activity log, and the server keeps no record of them.
+- **Categories**: Web, News, Video, and IT with SearXNG. **`Shift + ←`/`→`** steps between them.
+- **A site you already keep**: a result from a host you have a bookmark for shows *In your bookmarks: ‹name›*. **`Alt + Enter`** opens your bookmark instead of the result.
+- **Reading before opening**: **`→`** on a result shows its title, address, date and text in a column beside the list; **`←`** closes it. Not on a phone.
+- **Nothing found**: the panel says why (no results, an engine that did not answer, a rejected key, SearXNG refusing JSON) and offers **Open in ‹engine›** to search on the engine's own page.
+- **Recent on the web**: the last eight web searches, in this browser only, as a folded group in the empty panel, with a row to clear them.
 - An answer is kept for a minute, so the same search again is instant; the engine has five seconds to answer. At most 20 results per search.
 
 <a id="84-from-the-browsers-address-bar"></a>
@@ -1711,9 +1711,9 @@ With an engine set, the search panel also searches the web. Nothing leaves the s
 
 nextDash describes itself to your browser as a search engine (`/opensearch.xml`).
 
-- **Firefox** — Settings → Search → Search shortcuts; give it a keyword.
-- **Chrome, Edge, Brave** — Settings → Search engine → Manage search engines → Site search; shorten the keyword, for example to `nd`.
-- **Safari** — not supported.
+- **Firefox**: Settings → Search → Search shortcuts; give it a keyword.
+- **Chrome, Edge, Brave**: Settings → Search engine → Manage search engines → Site search; shorten the keyword, for example to `nd`.
+- **Safari**: not supported.
 
 Then type the keyword, `Tab`, a term and `Enter`. A search also has an address of its own, `#search?q=your+terms`, which can be bookmarked or opened from a script. Behind a reverse proxy, `X-Forwarded-Proto` and `X-Forwarded-Host` are honoured.
 
@@ -1723,12 +1723,12 @@ With web search on ([§8.3](#83-beyond-the-current-page)), nextDash offers a sec
 
 ### 8.5 Commands (`:`)
 
-A lone **`:`** lists every command in five groups — Bookmarks, Search & navigate, Look & layout, Smart collections, Settings & tools — with your recent commands on top. Commands with an argument complete as you type. A toggle keeps the palette open and shows its new state; a setting command such as `:density`, `:columns` or `:theme` lists its choices with the one in force tinted and marked *current*.
+A lone **`:`** lists every command in five groups (Bookmarks, Search & navigate, Look & layout, Smart collections, Settings & tools), with your recent commands on top. Commands with an argument complete as you type. A toggle keeps the palette open and shows its new state; a setting command such as `:density`, `:columns` or `:theme` lists its choices with the one in force tinted and marked *current*.
 
 A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker` as *Did you mean*. One swapped, missing, extra or wrong letter counts as a single slip, two for names longer than four letters. Anything that already matches a command by its first letters is answered as before.
 
 <details>
-<summary>📷 Screenshot — A typo in a command</summary>
+<summary>📷 Screenshot: A typo in a command</summary>
 
 <p align="center"><img src="screenshots/manual.md/08-command-typo.jpg" alt="The search panel in command mode with dokcer typed: one row, :DOCKER, marked Did you mean" width="860"></p>
 <p align="center"><sub>A swapped letter still finds the command.</sub></p>
@@ -1789,7 +1789,7 @@ A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker`
 | `:edit mode` | Switches edit mode on or off ([§4](#edit-mode)) |
 
 <details>
-<summary>📷 Screenshot — the command palette (<kbd>:</kbd>)</summary>
+<summary>📷 Screenshot: the command palette (<kbd>:</kbd>)</summary>
 
 <p align="center"><img src="screenshots/manual.md/08-commands.jpg" alt="The command palette opened with a lone colon, listing five command groups with their counts" width="860"></p>
 
@@ -1808,7 +1808,7 @@ The palette is drawn like the dashboard: its fill follows how solid the categori
 
 **Config → Finders** manages them: a name, a shortcut and a URL with `%s` where the query goes (for example `https://github.com/search?q=%s`). Names and shortcuts must be unique. Rows can be dragged or moved with `↑`/`↓`, carry tags, and show how often each finder was used; the ones you use most are suggested first. **Include finders in search** (Behavior → Keyboard & search) shows them among ordinary results.
 
-With that setting on (it is by default), a search that matches nothing lists your three most-used finders under the *no matches* line — **Search on …**, with what you typed already filled in. Click one, or reach it with `↓`, to ask that site instead.
+With that setting on (it is by default), a search that matches nothing lists your three most-used finders under the *no matches* line (**Search on …**), with what you typed already filled in. Click one, or reach it with `↓`, to ask that site instead.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -1825,19 +1825,19 @@ With that setting on (it is by default), a search that matches nothing lists you
 
 ### 9.1 Pages
 
-- **Create** — **New page** in the pages panel (`Shift + P`, then `n`), `:page new`, **Structure → Pages**, or **New page…** in the bookmark form.
-- **Add a bookmark** — right-click the header → **Add new bookmark** opens the add-bookmark form ([§5.2](#52-the-full-form-ctrl-shift-a)) with this category already chosen. It is not offered on a smart collection or the list of unfiled bookmarks.
-- **Rename, emoji, colour** — double-click the page tab, or use Structure → Pages.
-- **Reorder** — drag a row in Structure → Pages, or `↑`/`↓` on a focused row.
-- **Delete** — the × in the pages panel (asks twice) or Structure → Pages. The page goes to the trash with its categories and bookmarks.
-- **Duplicate** — on the page row in Structure → Pages; asks whether the bookmarks come too.
-- **Share or import** — **Share this page…** and **Import a page…** in the page switcher, **Save as template…** on the page row in Structure → Pages, or the palette ([§9.8](#98-page-templates)).
-- **Go back to an earlier state** — **History…** in the page switcher lists the earlier links and layouts of the page and restores one ([§18.3](#page-history)).
+- **Create**: **New page** in the pages panel (`Shift + P`, then `n`), `:page new`, **Structure → Pages**, or **New page…** in the bookmark form.
+- **Add a bookmark**: right-click the header → **Add new bookmark** opens the add-bookmark form ([§5.2](#52-the-full-form-ctrl-shift-a)) with this category already chosen. It is not offered on a smart collection or the list of unfiled bookmarks.
+- **Rename, emoji, colour**: double-click the page tab, or use Structure → Pages.
+- **Reorder**: drag a row in Structure → Pages, or `↑`/`↓` on a focused row.
+- **Delete**: the × in the pages panel (asks twice) or Structure → Pages. The page goes to the trash with its categories and bookmarks.
+- **Duplicate**: on the page row in Structure → Pages; asks whether the bookmarks come too.
+- **Share or import**: **Share this page…** and **Import a page…** in the page switcher, **Save as template…** on the page row in Structure → Pages, or the palette ([§9.8](#98-page-templates)).
+- **Go back to an earlier state**: **History…** in the page switcher lists the earlier links and layouts of the page and restores one ([§18.3](#page-history)).
 
 Page names are unique. Each row in Structure → Pages shows how many bookmarks the page holds.
 
 <details>
-<summary>📷 Screenshot — another page, full page</summary>
+<summary>📷 Screenshot: another page, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/09-second-page.jpg" alt="The Reading page chosen in the page switcher: its own Articles and Tutorials categories beside Today, Fresh and an Unsorted widget" width="860"></p>
 
@@ -1849,15 +1849,15 @@ Page names are unique. Each row in Structure → Pages shows how many bookmarks 
 
 <img src="screenshots/manual.md/09-category-menu.jpg" alt="The right-click menu on a category header: Add new bookmark, Rename, Show as tiles, Spread across columns, Insert icon, Move to page, Add category and Delete, with their keys" width="281" align="right">
 
-- **Create** — the **+** in a category header or the button under the last category (on the page you are on), `:category new`, **New category…** in the bookmark form, or **Structure → Categories**.
-- **Rename** — `F2`, a long press or double-click on the header, the right-click menu, or Structure → Categories.
-- **Icon** — an icon is part of the title. Type an emoji in the name, or right-click the header → **Insert icon…** to put an app icon in it (written `:file.svg:` in the name). Widgets are titled the same way.
-- **Tiles** — right-click the header → **Show as tiles** draws the category's bookmarks as a grid: a large icon, the name under it, the status as a dot on the corner. **Show as rows** goes back. The choice belongs to that category; Terminal and Launcher keep their own designs.
-- **Move** — drag the `//` in the title. The page holds still and a dashed box shows where the category lands; drop it on the line between two columns to make it wide. On the header, `Alt + ←/→` moves it one place and `Shift + Alt + ←/→` to the previous or next page. Without a mouse: `↑` on the block's top row (or `Shift + Home`) steps onto the title, `Tab` goes to the `//`, and `Space` picks the block up — the arrows move the box, `W` switches one column and wide, `Enter` drops, `Esc` cancels. **Move to page** in the right-click menu sends it to any page, where it lands last. Widgets and collections move the same way, except a tag collection, which shows wherever its tag is. Undo is on the notice, or `Ctrl/Cmd + Z` while it shows.
-- **Overview** — Structure → Categories is one table for every page, grouped by page; a page's row folds its categories away. Chips narrow it to some pages or to a view (*Spread*, *With broken links*, *Empty*), and columns show each category's bookmarks, broken links and whether it spreads. The order of categories is set on the dashboard, not here.
-- **Delete** — `Delete` on the header, the right-click menu, or Structure → Categories. The bookmarks are kept and lose their category; the category goes to the trash.
-- **Duplicate** — on the row in Structure → Categories, with its width, icon and sort, and optionally its bookmarks.
-- **Labels** — a long category can be split without making a new one. A label is a small name with a hairline to the right edge, between two bookmarks. Right-click the header and choose **Add label** (it lands at the end), or right-click a bookmark and choose **Add label above**. Type the name where it appears: click it or press `F2`, `Enter` keeps it, `Esc` cancels, and an empty new label goes away again. Move a label with `Alt + ↑/↓` or its menu, and delete it from its menu; **Undo** brings it back. A bookmark dragged across a label joins that group. A sorted category hides its labels and keeps them, and the tiles view shows each one across the whole row. A label is not a bookmark, so no count, search, check or export sees it. A category holds at most 50, and page templates keep their names and positions.
+- **Create**: the **+** in a category header or the button under the last category (on the page you are on), `:category new`, **New category…** in the bookmark form, or **Structure → Categories**.
+- **Rename**: `F2`, a long press or double-click on the header, the right-click menu, or Structure → Categories.
+- **Icon**: an icon is part of the title. Type an emoji in the name, or right-click the header → **Insert icon…** to put an app icon in it (written `:file.svg:` in the name). Widgets are titled the same way.
+- **Tiles**: right-click the header → **Show as tiles** draws the category's bookmarks as a grid: a large icon, the name under it, the status as a dot on the corner. **Show as rows** goes back. The choice belongs to that category; Terminal and Launcher keep their own designs.
+- **Move**: drag the `//` in the title. The page holds still and a dashed box shows where the category lands; drop it on the line between two columns to make it wide. On the header, `Alt + ←/→` moves it one place and `Shift + Alt + ←/→` to the previous or next page. Without a mouse: `↑` on the block's top row (or `Shift + Home`) steps onto the title, `Tab` goes to the `//`, and `Space` picks the block up. The arrows move the box, `W` switches one column and wide, `Enter` drops, `Esc` cancels. **Move to page** in the right-click menu sends it to any page, where it lands last. Widgets and collections move the same way, except a tag collection, which shows wherever its tag is. Undo is on the notice, or `Ctrl/Cmd + Z` while it shows.
+- **Overview**: Structure → Categories is one table for every page, grouped by page; a page's row folds its categories away. Chips narrow it to some pages or to a view (*Spread*, *With broken links*, *Empty*), and columns show each category's bookmarks, broken links and whether it spreads. The order of categories is set on the dashboard, not here.
+- **Delete**: `Delete` on the header, the right-click menu, or Structure → Categories. The bookmarks are kept and lose their category; the category goes to the trash.
+- **Duplicate**: on the row in Structure → Categories, with its width, icon and sort, and optionally its bookmarks.
+- **Labels**: a long category can be split without making a new one. A label is a small name with a hairline to the right edge, between two bookmarks. Right-click the header and choose **Add label** (it lands at the end), or right-click a bookmark and choose **Add label above**. Type the name where it appears: click it or press `F2`, `Enter` keeps it, `Esc` cancels, and an empty new label goes away again. Move a label with `Alt + ↑/↓` or its menu, and delete it from its menu; **Undo** brings it back. A bookmark dragged across a label joins that group. A sorted category hides its labels and keeps them, and the tiles view shows each one across the whole row. A label is not a bookmark, so no count, search, check or export sees it. A category holds at most 50, and page templates keep their names and positions.
 
 <p align="center"><img src="screenshots/manual.md/09-category-tiles.jpg" alt="A category shown as tiles: a grid of large icons with the bookmark names under them" width="290"></p>
 <p align="center"><sub>Show as tiles: the same bookmarks as a grid.</sub></p>
@@ -1873,7 +1873,7 @@ A category you just created stays visible even with *hide empty categories* on, 
 
 ### 9.3 Sorting and folding
 
-Each category header has a **⋯** menu with **Manual**, **A–Z**, **Last opened**, **Newest** and **Most opened**. The chosen sort shows as a short chip in front of the ⋯ (*A–Z*, *Rec*, *New*, *Top*); click it to go back to manual order. **Last opened** and **Most opened** put bookmarks never opened last. Pinned bookmarks always stay on top. A sorted category cannot be dragged — the cursor and a short note say so. Sorting is only a view; the stored order changes when you drag.
+Each category header has a **⋯** menu with **Manual**, **A–Z**, **Last opened**, **Newest** and **Most opened**. The chosen sort shows as a short chip in front of the ⋯ (*A–Z*, *Rec*, *New*, *Top*); click it to go back to manual order. **Last opened** and **Most opened** put bookmarks never opened last. Pinned bookmarks always stay on top. A sorted category cannot be dragged, and the cursor and a short note say so. Sorting is only a view; the stored order changes when you drag.
 
 Click a header, or press `Enter` on it, to fold the category. **`.`** folds or unfolds everything on the page, widgets included; the state is kept per page. **Start with categories collapsed** (Appearance → Layout) starts every category folded.
 
@@ -1951,10 +1951,10 @@ For example, *Has no tags* AND *Not opened in 90 days* gathers what you saved an
 
 ### 9.8 Page templates
 
-A page can be saved as a **template file** and imported on another install, or kept as a starting point. The file holds the layout, the categories, the widgets and the links; it never holds when a link was opened, how it checked, stored sign-ins or other settings.
+A page can be saved as a template file and imported on another install, or kept as a starting point. The file holds the layout, the categories, the widgets and the links; it never holds when a link was opened, how it checked, stored sign-ins or other settings.
 
-- **Share.** **Share this page…** in the page switcher (or **Save as template…** in Structure → Pages, or `Share “name” as a template file` in the palette) lists the addresses on your own network — `192.168.1.10`, `nas.lan` — and turns each into a name you can change, such as `jellyfin`. The importer fills in their own address for each service once. Public addresses go as they are, and **Include the text of notes** is off until you tick it. **Download** saves the file, or copy it to paste into a post. Icons travel inside the file.
-- **Import.** **Import a page…** (or `Import a page from a template file` in the palette) takes a file or pasted text and shows what is in it — categories, widgets, links — and asks for one address per service. A link whose service is left empty is skipped, as are links with an address that is not allowed and widgets this version does not know; the result says how many. Importing always makes a **new page**; nothing on your other pages changes.
+- **Share.** **Share this page…** in the page switcher (or **Save as template…** in Structure → Pages, or `Share “name” as a template file` in the palette) lists the addresses on your own network (`192.168.1.10`, `nas.lan`) and turns each into a name you can change, such as `jellyfin`. The importer fills in their own address for each service once. Public addresses go as they are, and **Include the text of notes** is off until you tick it. **Download** saves the file, or copy it to paste into a post. Icons travel inside the file.
+- **Import.** **Import a page…** (or `Import a page from a template file` in the palette) takes a file or pasted text and shows what is in it (categories, widgets, links) and asks for one address per service. A link whose service is left empty is skipped, as are links with an address that is not allowed and widgets this version does not know; the result says how many. Importing always makes a **new page**; nothing on your other pages changes.
 - **Start from a template.** An empty page offers **Start from a template…**: the template fills that page instead of making another.
 - **The three that come with nextDash.** The import dialog also offers **Homelab**, **Media server** and **Developer** under *Or start from:*, and the Quick start guide offers them too ([§2](#first-launch)). For these, **Where do these run?** takes one server address and fills in every service's address with its usual port; an address you change by hand stops following it. In the guide the page goes where your answer about the example links says: a new page beside them when you kept them, the emptied first page when you started empty.
 
@@ -1977,7 +1977,7 @@ A file is at most 2 MB.
 
 - Set them in the bookmark form, the side panel in the Bookmarks view, with `t`, or with `:tag +name`. The form, the side panel, `t` and the selection's tag picker each show the tags this bookmark is likely to want, under **Suggested**; `Shift + T` opens at the top of its list, with those first.
 - Stored in lower case, trimmed, without duplicates. Autocomplete offers the tags you already use.
-- **Tags on rows** (Appearance → Rows → Bookmark display) shows them as chips on the dashboard — the first few, then a count. The chips are labels only; to see everything with a tag, use the tag cloud (`/`) or select the bookmark and press `t`.
+- **Tags on rows** (Appearance → Rows → Bookmark display) shows them as chips on the dashboard: the first few, then a count. The chips are labels only; to see everything with a tag, use the tag cloud (`/`) or select the bookmark and press `t`.
 
 <a id="102-filtering-by-tag"></a>
 
@@ -1993,7 +1993,7 @@ A file is at most 2 MB.
 
 <p align="center"><img src="screenshots/manual.md/08-tag-cloud-example.jpg" alt="The example tag cloud: ten words such as docs, homelab, dev and media with their counts, the note These are example tags, and the button Open the Tags view" width="512"></p>
 
-**The tag view.** It lists the bookmarks that carry the tag, from **all pages**, in one table. A tag you stacked shows as pills, each with a **×** to take it out, and **+ tag** adds another, with suggestions. With two or more tags the word between the pills is a switch: **or** shows the bookmarks with any of them, **and** only those with every one. An **and** view that finds nothing offers **Show any of them**.
+**The tag view.** It lists the bookmarks that carry the tag, from all pages, in one table. A tag you stacked shows as pills, each with a **×** to take it out, and **+ tag** adds another, with suggestions. With two or more tags the word between the pills is a switch: **or** shows the bookmarks with any of them, **and** only those with every one. An **and** view that finds nothing offers **Show any of them**.
 
 - The **header** shows where you came from, the tag (or tags), and a line of figures: how many bookmarks, on how many pages, what was opened last and most, and how many are broken. **Open all** opens every bookmark shown, **Copy links** copies their addresses, and **Manage tag** can **Rename** the tag, **Merge into another tag**, or **Remove from all bookmarks**. Each of these can be undone.
 - The **rail** on the side lists **Related tags** (click one to switch to it, `Shift`+click to add it), the **Pages** the bookmarks live on, and a **Health** filter for broken or never opened bookmarks.
@@ -2029,25 +2029,25 @@ Each tag row has a colour menu: **No colour**, Red, Orange, Yellow, Green, Teal,
 
 ### 10.4 Tag suggestions
 
-nextDash proposes tags for bookmarks that lack them. It never tags anything behind your back: every suggestion waits for a click, unless you switch on **Add what it finds straight away**. This section explains where suggestions come from, where you see them, and how to steer them.
+nextDash proposes tags for bookmarks that lack them. It never tags anything without asking: every suggestion waits for a click, unless you switch on **Add what it finds straight away**.
 
 **Where suggestions come from.** For each bookmark the app weighs these sources, strongest first. A bookmark is offered at most two tags, and a stronger source wins over a weaker one.
 
-1. **Your rules** — written on the **Your rules** tab of Config → Bookmarks → Tag suggestions: `github.com → #code`, a site or a site plus one section (`youtube.com/@veritasium`). A rule needs no evidence and beats everything else.
-2. **Your own tags** — when at least three bookmarks on a site are tagged and most of them (60%) share a tag, the rest of that site is offered it.
-3. **Self-hosted apps, by name** — an app on your own network sits at an address no list can know (`192.168.1.20:8989`, `sonarr.home.lan`, a Tailscale name), so it is recognised by what it is called: the first part of the host name, a word in the bookmark's name or page title, or its default port. Some 1,900 apps are known, from Sonarr to phpMyAdmin; each gives `#self-hosted` plus what it does (`#media-server`, `#networking` …). The long tail is only trusted on a private address, so a public page called *Ghost* is not taken for the blog engine. A domain where two or more of your apps live (`jellyfin.example.cc`, `radarr.example.cc`) counts as home too.
-4. **Anything else at home** — a bookmark on a private address that matches no app still gets one row offering `#self-hosted`, labelled *On your home network*.
-5. **The catalogue** — a list shipped with the app of 645 subjects and some 81,000 sites that belong to them, from `#news` and `#banking` to `#3d-printing` and `#adult`. Subjects have broader parents (`#kotlin` under `#dev`), and a subdomain is known by its parent domain. A section of a site can have its own subject: a science channel on YouTube is `#science`, YouTube itself `#video`.
-6. **Wikidata** (on by default) — for a public site the catalogue does not know, the server asks Wikidata once what it is. Only the host name leaves the server; an address on your network never goes out. Answers are kept for 90 days, and for 30 when Wikidata does not know the site.
-7. **The page itself** (only after **Read their pages**) — the page's own keywords. At least two of them have to point at the same subject before it is offered.
+1. **Your rules**: written on the **Your rules** tab of Config → Bookmarks → Tag suggestions: `github.com → #code`, a site or a site plus one section (`youtube.com/@veritasium`). A rule needs no evidence and beats everything else.
+2. **Your own tags**: when at least three bookmarks on a site are tagged and most of them (60%) share a tag, the rest of that site is offered it.
+3. **Self-hosted apps, by name**: an app on your own network sits at an address no list can know (`192.168.1.20:8989`, `sonarr.home.lan`, a Tailscale name), so it is recognised by what it is called: the first part of the host name, a word in the bookmark's name or page title, or its default port. Some 1,900 apps are known, from Sonarr to phpMyAdmin; each gives `#self-hosted` plus what it does (`#media-server`, `#networking` …). The long tail is only trusted on a private address, so a public page called *Ghost* is not taken for the blog engine. A domain where two or more of your apps live (`jellyfin.example.cc`, `radarr.example.cc`) counts as home too.
+4. **Anything else at home**: a bookmark on a private address that matches no app still gets one row offering `#self-hosted`, labelled *On your home network*.
+5. **The catalogue**: a list shipped with the app of 645 subjects and some 81,000 sites that belong to them, from `#news` and `#banking` to `#3d-printing` and `#adult`. Subjects have broader parents (`#kotlin` under `#dev`), and a subdomain is known by its parent domain. A section of a site can have its own subject: a science channel on YouTube is `#science`, YouTube itself `#video`.
+6. **Wikidata** (on by default): for a public site the catalogue does not know, the server asks Wikidata once what it is. Only the host name leaves the server; an address on your network never goes out. Answers are kept for 90 days, and for 30 when Wikidata does not know the site.
+7. **The page itself** (only after **Read their pages**): the page's own keywords. At least two of them have to point at the same subject before it is offered.
 
 **In your words.** The catalogue's subject is renamed to the tag you already use for it. If every GitHub link here is tagged `#code`, a new one is offered `#code`, not `#dev`, so a tidy collection is not split in two.
 
 **Where you see them.**
 
 - **In the rows** of the Bookmarks view, the inbox and the tag view: a dashed chip after a row's tags. Click it to add the tag, **×** to turn it down. A suggestion comes first in the row; when there is no room, the row's own tags fold into **+n**, and further suggestions into **+N**. **+N** opens a list of every suggestion for that row, each to add or turn down; **+n** lists the tags the row already carries. A line over the list counts them, *7 tag suggestions in this list · Add all*.
-- **One bookmark at a time** — in the bookmark form, the Bookmarks view's side panel, `t` and the selection's tag picker, under **Suggested** ([§10.1](#101-tags-on-a-bookmark)). In the form and the tag popover, **Read page** reads that one page when nothing else turns up.
-- **Grouped** — Config → Bookmarks → Tag suggestions proposes one tag for a whole group: every bookmark on a site, or every bookmark an app or rule covers. Each row names its source and its count; click the row or its count to open the group and leave single bookmarks out. **Apply** tags the rest (undo in the toast). At most 25 rows show at a time.
+- **One bookmark at a time**: in the bookmark form, the Bookmarks view's side panel, `t` and the selection's tag picker, under **Suggested** ([§10.1](#101-tags-on-a-bookmark)). In the form and the tag popover, **Read page** reads that one page when nothing else turns up.
+- **Grouped**: Config → Bookmarks → Tag suggestions proposes one tag for a whole group, meaning every bookmark on a site, or every bookmark an app or rule covers. Each row names its source and its count; click the row or its count to open the group and leave single bookmarks out. **Apply** tags the rest (undo in the toast). At most 25 rows show at a time.
 - **A row in the notifications bell** offers a look when ten suggestions are waiting; switch it off with **Offer to review tag suggestions** under Behavior → Privacy & sync → Onboarding.
 
 Opening a view never goes online by itself: the rows show what the catalogue, your rules, your own tags and pages already read can say.
@@ -2062,7 +2062,7 @@ Opening a view never goes online by itself: the rows show what the catalogue, yo
 
 What it finds lands in the rows as suggestions, and a toast offers **Show**. With **Add what it finds straight away** ticked, the tags go on at once instead. That choice is a setting: it is kept on the server with your other settings, or in the browser if you keep settings per device, and it is off until you switch it on.
 
-**Quietly, for new links.** A link that arrives in the inbox or your bookmarks after this browser first looked is looked up on its own, quietly: nothing is shown, no tag is written, and what turns up waits as a chip like any other suggestion.
+**Quietly, for new links.** A link that arrives in the inbox or your bookmarks after this browser first looked is looked up on its own: nothing is shown, no tag is written, and what turns up waits as a chip like any other suggestion.
 
 **Turning suggestions down.** **×** on a chip, or **No thanks** on a group, stops that tag from being offered for that site again, wherever you turned it down. A tag you take off a bookmark by hand is not offered back to it either. **N turned down** above the rows, and the list at the foot of the Tag suggestions tab, show what you refused, with a search box and a way to offer any of it again.
 
@@ -2091,7 +2091,7 @@ Notes are plain text. Edit them in the form, the side panel or with `:note`. Sea
 > [!NOTE]
 > **In short:** the Bookmarks view is the library of every bookmark on every page: a rail of filters, a list and a side panel. It is also where health, uptime and drift are watched.
 
-The **Bookmarks view** is the library: every bookmark on every page, in one workbench with a rail of filters, a list and a side panel. It replaced Config → Bookmarks → List, and it is where availability checking, uptime and drift are watched.
+The **Bookmarks view** is the library: every bookmark on every page, with a rail of filters, a list and a side panel. It replaced Config → Bookmarks → List, and it is where availability checking, uptime and drift are watched.
 
 <p align="center">
   <img src="screenshots/manual.md/11-bookmarks-view.jpg" alt="The Bookmarks view: the rail of filters on the left, the list in the middle and the side panel of the focused bookmark on the right" width="860">
@@ -2104,11 +2104,11 @@ Open it with **`Shift + B`** or the Bookmarks icon (the whole list), **`Shift + 
 
 ### 11.1 The rail
 
-A summary at the top shows the score, the trend, the broken count and uptime over 24 hours — the same readouts the old health view carried, plus how many bookmarks nothing checks at all. Below it, filter groups (each block can be switched off under Config → Bookmarks → View → Rail):
+A summary at the top shows the score, the trend, the broken count and uptime over 24 hours (the same readouts the old health view carried), plus how many bookmarks nothing checks at all. Below it, filter groups (each block can be switched off under Config → Bookmarks → View → Rail):
 
 | Group | Shows |
 |---|---|
-| **Views** | **All**, and questions about the filed library: never opened, not checked, opened once, untagged, not on HTTPS, no icon, duplicates, changed recently — plus **Unsorted** (✻), always shown, which swaps the pool for links kept from the inbox with no page yet |
+| **Views** | **All**, and questions about the filed library: never opened, not checked, opened once, untagged, not on HTTPS, no icon, duplicates, changed recently, plus **Unsorted** (✻), always shown, which swaps the pool for links kept from the inbox with no page yet |
 | **Health** | Broken, Content, Duplicates, Stale, Unused, Unchecked, Monitored, Certificates, Healthy |
 | **Check type** | **Has checks**, one entry for each kind of network check this install can run (TCP, Ping, DNS, TLS, HTTP detail, JSON) and **Check down**, each with a count ([§11.14](#1114-the-tests-tab-network-checks)). It sits between Health and Pages, and stays away until a check exists |
 | **Pages** | Every page, with a **Manage** link to the pages & categories modal |
@@ -2135,7 +2135,7 @@ Rows show icon, name, host, tags, open count and last opened, plus a score colum
 
 A bookmark that is a container's web UI carries a small **cube** after its title, in the container's state: green running, amber paused or restarting, grey stopped. A click opens that container in the Containers view ([§15.2](#152-the-list)). The match is the Containers view's own, and the cubes stay away when the Docker socket is not set up or the Containers view is switched off.
 
-**Column headings** name the columns View shows and stay in place while the list scrolls (not at phone width). Every heading with a value under it sorts: a click sorts by that column in its natural order — Name and Tags A to Z (by the first tag, untagged last), Shortcut the keyed ones first, Usage the most opens in the sparkline's window first, Opens, Last opened and Added highest or newest first, Pinned the pinned ones first, Score the worst first — and a second click turns it round. An arrow on the heading shows which way the list runs; **Sort** follows, and picking from **Sort** starts afresh in the natural order. `Enter` or `Space` on a focused heading does the same.
+**Column headings** name the columns View shows and stay in place while the list scrolls (not at phone width). Every heading with a value under it sorts: a click sorts by that column in its natural order. That is Name and Tags A to Z (by the first tag, untagged last), Shortcut the keyed ones first, Usage the most opens in the sparkline's window first, Opens, Last opened and Added highest or newest first, Pinned the pinned ones first, Score the worst first. A second click turns it round. An arrow on the heading shows which way the list runs; **Sort** follows, and picking from **Sort** starts afresh in the natural order. `Enter` or `Space` on a focused heading does the same.
 
 **Column widths.** Drag the left border of a column heading to widen that column, or narrow it; the name column gives way, so the row never outgrows its box. Double-click the border, or press `Delete` on it, to put the column back; the arrow keys move a focused border. Tag chips refit as the width changes: more chips when it is wider, folded into *+n* when it is narrower. The same borders are in the Tags view, the Inbox and the Containers view. Widths are kept per view on the device, not on the server, and a click on a border never sorts.
 
@@ -2147,17 +2147,17 @@ A bookmark that is a container's web UI carries a small **cube** after its title
 
 Focusing a row opens the side panel: **Details**, **Health**, **Usage** and **Tests**, switched with **`1`/`2`/`3`/`4`** or **`[`/`]`**, or **`i`** to open or close the panel itself.
 
-- **Details** edits the bookmark in place — name, URL, page, category, tags (with autocomplete and suggestions), shortcut, note, pin, availability checking and interval. Lists and checkboxes save on change, text fields when you leave them; `Escape` puts the old value back. It also offers **Open** and **Edit in dialog** (`Shift + E`). An **Unsorted** bookmark shows a primary **Promote** button here instead of a page and category ([§11.11](#1111-unsorted-and-promote)).
+- **Details** edits the bookmark in place: name, URL, page, category, tags (with autocomplete and suggestions), shortcut, note, pin, availability checking and interval. Lists and checkboxes save on change, text fields when you leave them; `Escape` puts the old value back. It also offers **Open** and **Edit in dialog** (`Shift + E`). An **Unsorted** bookmark shows a primary **Promote** button here instead of a page and category ([§11.11](#1111-unsorted-and-promote)).
 - **Health** shows the availability mode and interval, **Expected response** ([§12.2](#122-expected-response)), and the reasons a bookmark is flagged, each with the score it costs.
 - **Usage** shows opens, last opened and the same activity the dashboard counts.
 - **Tests** holds the bookmark's network checks and the one-off tests ([§11.14](#1114-the-tests-tab-network-checks)). The tab carries a dot while a scheduled check is down, and the Health tab says *n checks · m down* with a link to it.
 
 The panel's head carries two menus:
 
-- **✎ on the icon** — **Choose app icon…**, **Use letter** and **Automatic**, the same three a container has, with the one in force ticked. **Automatic** is no icon of the bookmark's own: the app's icon where the icon sets know the address, else the favicon. **Use letter** keeps the letter tile on the dashboard and stops nextDash fetching an icon for it — the background fill and **Refresh all favicons** pass it by. Choosing or uploading an icon later ends it ([§20.4](#204-icons--previews)).
-- **⋯ beside the score** — the rest, under headings: **Checks** (detect redirect, reporting, snooze 30 days, merge a duplicate group — while the bookmark has a finding), **Refresh** (title, favicon), **Copies** (open the archived copy, save a local one), **Elsewhere** (share link, show on dashboard), and **Delete** at the foot.
+- **✎ on the icon**: **Choose app icon…**, **Use letter** and **Automatic**, the same three a container has, with the one in force ticked. **Automatic** is no icon of the bookmark's own: the app's icon where the icon sets know the address, else the favicon. **Use letter** keeps the letter tile on the dashboard and stops nextDash fetching an icon for it: the background fill and **Refresh all favicons** pass it by. Choosing or uploading an icon later ends it ([§20.4](#204-icons--previews)).
+- **⋯ beside the score**: the rest, under headings: **Checks** (detect redirect, reporting, snooze 30 days, merge a duplicate group, while the bookmark has a finding), **Refresh** (title, favicon), **Copies** (open the archived copy, save a local one), **Elsewhere** (share link, show on dashboard), and **Delete** at the foot.
 
-Closed with the mouse — **×** or a click beside it — the row lets go as well, so the arrow keys and `Space` scroll the page again; closed with `Esc` or `i`, the row stays the cursor for the keys. **Details → Address** also offers **Open in new tab**, **Copy URL**, **Share** and **QR code** (`q` on the dashboard opens the same). A bookmark that is a container's web UI says so under **Details → Address → Runs in**, with a link to that container ([§15.2](#152-the-list)).
+Closed with the mouse (**×** or a click beside it), the row lets go as well, so the arrow keys and `Space` scroll the page again; closed with `Esc` or `i`, the row stays the cursor for the keys. **Details → Address** also offers **Open in new tab**, **Copy URL**, **Share** and **QR code** (`q` on the dashboard opens the same). A bookmark that is a container's web UI says so under **Details → Address → Runs in**, with a link to that container ([§15.2](#152-the-list)).
 
 On a narrow window the rail becomes a drawer and the side panel a sheet. What you filtered to is kept in the address, so a filtered list is a link.
 
@@ -2165,7 +2165,7 @@ On a narrow window the rail becomes a drawer and the side panel a sheet. What yo
 
 ### 11.4 Selecting several
 
-Tick rows (`x` ticks the row under the cursor, `Shift + X` a range from the last one you ticked; `Ctrl/Cmd + A` or the **Select all** button in the toolbar ticks every bookmark the filter and search show, drawn or not, and a second press clears them again) and the selection bar appears above the list — ticking does not open the side panel, as in Inbox and Containers. The bar counts what is ticked and offers **Edit…**, **Re-check**, **Mute alerts**, **Export CSV**, **Delete** and **Clear selection**. **Edit…** opens the form for the selection in the side panel (one ticked row opens its own panel): page, category, tags (add, replace, remove), pin all / unpin all, checking and interval, **Mute alerts** / **Unmute**, **Re-check**, **Follow redirects**, **Accept drift**, **Rebuild previews**, **Refresh favicons**, **Save a copy on this disk**, **Export CSV**, and **Delete**. Fields that differ read *mixed*. The slow ones run one page at a time behind a progress bar, wait out a rate limit, and can be stopped. A selection survives a filter change; bulk changes and moves can be undone from the toast.
+Tick rows (`x` ticks the row under the cursor, `Shift + X` a range from the last one you ticked; `Ctrl/Cmd + A` or the **Select all** button in the toolbar ticks every bookmark the filter and search show, drawn or not, and a second press clears them again) and the selection bar appears above the list. Ticking does not open the side panel, as in Inbox and Containers. The bar counts what is ticked and offers **Edit…**, **Re-check**, **Mute alerts**, **Export CSV**, **Delete** and **Clear selection**. **Edit…** opens the form for the selection in the side panel (one ticked row opens its own panel): page, category, tags (add, replace, remove), pin all / unpin all, checking and interval, **Mute alerts** / **Unmute**, **Re-check**, **Follow redirects**, **Accept drift**, **Rebuild previews**, **Refresh favicons**, **Save a copy on this disk**, **Export CSV**, and **Delete**. Fields that differ read *mixed*. The slow ones run one page at a time behind a progress bar, wait out a rate limit, and can be stopped. A selection survives a filter change; bulk changes and moves can be undone from the toast.
 
 <a id="115-the-row-menu"></a>
 
@@ -2218,11 +2218,11 @@ Above the list, **Work through** (**`f`**) takes you through the bookmarks that 
 
 | Pile | Holds |
 |---|---|
-| **Broken links** | Down, refused or not found — fix the address or let them go |
+| **Broken links** | Down, refused or not found: fix the address or let them go |
 | **Changed or wrong content** | Moved, retitled, or no longer the page you saved |
-| **Stale** | Not opened within **count as neglected after** — still worth keeping? |
+| **Stale** | Not opened within **count as neglected after**: still worth keeping? |
 | **Never opened** | Saved and never used |
-| **This list, as it is filtered now** | Every bookmark the list shows, in its order — always last |
+| **This list, as it is filtered now** | Every bookmark the list shows, in its order (always last) |
 
 `↑`/`↓` choose, `Enter` starts, `Esc` leaves. Empty piles are left out.
 
@@ -2241,17 +2241,17 @@ Above the list, **Work through** (**`f`**) takes you through the bookmarks that 
 
 Re-check stays in the row beside the main button when that button is Open. Keep and Ignore appear only when there is a reason to silence.
 
-**3. The end of a pile.** Work through counts what the run did — fixed, deleted, kept, snoozed — and offers the next pile that still has bookmarks (**Start: …**), or **Back to the list**.
+**3. The end of a pile.** Work through counts what the run did (fixed, deleted, kept, snoozed) and offers the next pile that still has bookmarks (**Start: …**), or **Back to the list**.
 
-**Ten links, two minutes.** When five or more bookmarks need a decision, a row in the notifications bell says *10 links to review* and names what is waiting — for instance how many are broken or never opened. **Start** runs a session over the worst ten in this same view. It ends with a count of what you dealt with — skipping is not handling — and offers **Another ten** while more are waiting. **Done for today** puts the offer away until tomorrow; **No** on the row puts it away until more links need a decision. Neither touches any bookmark. **Offer to review links** under Behavior → Privacy & sync → Onboarding switches the offer off; link checking itself stays on.
+**Ten links, two minutes.** When five or more bookmarks need a decision, a row in the notifications bell says *10 links to review* and names what is waiting, for instance how many are broken or never opened. **Start** runs a session over the worst ten in this same view. It ends with a count of what you dealt with (skipping is not handling) and offers **Another ten** while more are waiting. **Done for today** puts the offer away until tomorrow; **No** on the row puts it away until more links need a decision. Neither touches any bookmark. **Offer to review links** under Behavior → Privacy & sync → Onboarding switches the offer off; link checking itself stays on.
 
 When the row has a preview nextDash could fetch but the bookmark does not store, its reason reads *"Preview fetched, not saved yet"* and a **Save preview** button (**`s`**) writes it onto the bookmark.
 
 Beside it, the **Collection ▾** menu gathers what a whole-collection toolbar used to hold, in groups:
 
-- **Look at** — **Collection health** (`h`, [§11.8](#118-collection-health)) and **Rot report**.
-- **Organise** — **Pages & categories**, **Merge duplicate group…** when exactly one group exists, **Turn on checking…** for everything still Off.
-- **Checks** — **Retest all**, **Open broken links…**, **Fetch previews…**, **Checking off…**.
+- **Look at**: **Collection health** (`h`, [§11.8](#118-collection-health)) and **Rot report**.
+- **Organise**: **Pages & categories**, **Merge duplicate group…** when exactly one group exists, **Turn on checking…** for everything still Off.
+- **Checks**: **Retest all**, **Open broken links…**, **Fetch previews…**, **Checking off…**.
 - **Export CSV**, **Refresh report**, and **Health settings**.
 
 The menu opens with its first item focused; `↑`/`↓`, `Home` and `End` move through it. When the duplicate groups have shrunk to one bookmark each, **Merge duplicate group…** says *No duplicates left to merge.*
@@ -2264,37 +2264,37 @@ An **ⓘ** beside the menu explains the view, and **Tour** next to it plays a fi
 
 **`h`**, or **Collection health** in the menu, opens a modal over the list with three tabs:
 
-- **Overview** — a row of key figures (bookmarks, healthy, need attention, average score, never opened, pinned, with a shortcut, with a local copy), the score over time, where bookmarks stand, what is wrong by kind, the score distribution, health by page, checking coverage, monitors and certificates. Cards add **Fix first** (the lowest-scoring bookmarks and why), **When last checked**, **How often opened** and **Why they fail** (the broken ones, by error).
-- **Monitors** — a row of figures (down now, average response over 24 hours, outages and total downtime over 30 days, the longest outage, the monitor with the most outages), then fleet cards: uptime across all monitors, the least available over 7 days, what got slower than last week, and outages — which monitors went down, how often and for how long, drawn as a 30-day lane per monitor (the full list behind **Show list**).
-- **Trend** — a trend chart over 90 days with series pills (healthy %, score, broken, monitors down, stale, unchecked) and its figures beside it: now, change over the period, lowest, highest, average, spread, days up and down, the biggest rise and fall in a day. Under it, **Every monitor, per day**: a bar a day for the uptime of all monitors together and the day's mean response as a line, with its own figures (checks, days without a miss, lowest and slowest day, uptime over 30 days), and **Uptime by weekday**.
+- **Overview**: a row of key figures (bookmarks, healthy, need attention, average score, never opened, pinned, with a shortcut, with a local copy), the score over time, where bookmarks stand, what is wrong by kind, the score distribution, health by page, checking coverage, monitors and certificates. Cards add **Fix first** (the lowest-scoring bookmarks and why), **When last checked**, **How often opened** and **Why they fail** (the broken ones, by error).
+- **Monitors**: a row of figures (down now, average response over 24 hours, outages and total downtime over 30 days, the longest outage, the monitor with the most outages), then fleet cards: uptime across all monitors, the least available over 7 days, what got slower than last week, and outages: which monitors went down, how often and for how long, drawn as a 30-day lane per monitor (the full list behind **Show list**).
+- **Trend**: a trend chart over 90 days with series pills (healthy %, score, broken, monitors down, stale, unchecked) and its figures beside it: now, change over the period, lowest, highest, average, spread, days up and down, the biggest rise and fall in a day. Under it, **Every monitor, per day**: a bar a day for the uptime of all monitors together and the day's mean response as a line, with its own figures (checks, days without a miss, lowest and slowest day, uptime over 30 days), and **Uptime by weekday**.
 
 The charts here, in Statistics and in a bookmark's health in large have a time axis and a value axis, a tooltip, a drag to zoom, and the arrow keys with the point read out under the chart (`Shift` steps ten readings); a screen reader gets each chart as a table. On a focused chart, `+` and `-` zoom in and out around the reading and `0` shows the whole range.
 
 It fits one screen, and steps its cards down on a small window.
 
 <details>
-<summary>📷 Screenshot — Collection health, Overview tab</summary>
+<summary>📷 Screenshot: Collection health, Overview tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/11-collection-health.jpg" alt="The Collection health modal on its Overview tab: key figures, score over time, what is wrong by kind and monitor uptime" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — Collection health, Monitors tab</summary>
+<summary>📷 Screenshot: Collection health, Monitors tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/11-collection-health-monitors.jpg" alt="The Collection health modal on its Monitors tab: down now, average response, outages and downtime over 30 days, then uptime across every monitor, the least available bookmarks, what got slower and the outages" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — Collection health, Trend tab</summary>
+<summary>📷 Screenshot: Collection health, Trend tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/11-collection-health-trend.jpg" alt="The Collection health modal on its Trend tab: the 90-day trend chart with a pill for each series, its figures beside it, and every monitor per day" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — the Bookmarks view filtered on Broken, full page</summary>
+<summary>📷 Screenshot: the Bookmarks view filtered on Broken, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/11-broken.jpg" alt="The Bookmarks view filtered on Broken: three bookmarks with their errors (DNS lookup failed, HTTP 502, HTTP 404), Broken chosen in the rail, and the side panel of one of them" width="860"></p>
 
@@ -2306,13 +2306,13 @@ It fits one screen, and steps its cards down on a small window.
 
 **`Shift + H`** on a row, or **Health charts…** from the row menu, opens that bookmark's own health in large, with two tabs:
 
-- **Overview** — uptime, response time, days, status codes, outages and the score.
-- **Checks** — checks by hour as a heatmap, the certificate, **Kept copies** (how long checks are retained), checks in the last 24 hours, and **Every check**: every check in the period with a search, **Only failures**, and **Export CSV**.
+- **Overview**: uptime, response time, days, status codes, outages and the score.
+- **Checks**: checks by hour as a heatmap, the certificate, **Kept copies** (how long checks are retained), checks in the last 24 hours, and **Every check**: every check in the period with a search, **Only failures**, and **Export CSV**.
 
 A period select (today, 7, 14, 30 or 90 days) applies across the panel.
 
 <details>
-<summary>📷 Screenshot — one bookmark's health in large, Overview tab</summary>
+<summary>📷 Screenshot: one bookmark's health in large, Overview tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/11-health-large.jpg" alt="Health in large for one monitored bookmark: its score, the period select, uptime, response time over 30 days, HTTP answers, uptime per day, incidents and the score breakdown" width="860"></p>
 
@@ -2331,7 +2331,7 @@ A period select (today, 7, 14, 30 or 90 days) applies across the panel.
 **Unsorted** holds bookmarks kept from the inbox with no page yet ([§13.5](#135-keeping-a-link-unsorted-and-promote)). They stay off the dashboard, the tag cloud, smart collections and the health summary, but the **Views** block in the rail always shows the Unsorted count, and search reaches them while *Search unsorted bookmarks* is on.
 
 - Opening the Unsorted view swaps the pool: the filters, the search box and the bulk actions work on it exactly as they do on the filed library.
-- An Unsorted bookmark's side panel shows a primary **Promote** button in place of a page and category; the row menu has the same entry. Both open the bookmark form, titled **Promote bookmark**, on the last page of the dashboard — pick a page and category and **Save** files it there.
+- An Unsorted bookmark's side panel shows a primary **Promote** button in place of a page and category; the row menu has the same entry. Both open the bookmark form, titled **Promote bookmark**, on the last page of the dashboard. Pick a page and category and **Save** files it there.
 - The **Unsorted widget** ([§16.1](#161-the-kinds)) also opens the Bookmarks view on Unsorted, with that bookmark's side panel already open.
 
 <a id="1112-pages-categories-modal"></a>
@@ -2362,7 +2362,7 @@ A period select (today, 7, 14, 30 or 90 days) applies across the panel.
 > [!NOTE]
 > **In short:** the **Tests** tab (`4`) of a bookmark's side panel tests the bookmark's own host: is the port open, does it answer a ping, what do its DNS records say, how long is its certificate good for, what does it answer to an HTTP request or a JSON value. Add a **check** and it runs on a schedule with a history and alerts; use **Run once** to look right now and save nothing.
 
-A **check** watches one thing about one bookmark. A bookmark can carry up to **six**. Six kinds exist:
+A **check** watches one thing about one bookmark. A bookmark can carry up to six. Six kinds exist:
 
 | Kind | Asks | Up when |
 |---|---|---|
@@ -2482,7 +2482,7 @@ Under them a status block says whether **Ping (ICMP)** *works*, is *blocked* (wi
 
 #### Safety
 
-Network checks send real traffic from the server, so they stay on a short leash:
+Network checks send real traffic from the server, so they are restricted:
 
 - **The address guard.** Every connection, ping and lookup goes through the same guard as previews and favicons, with the resolved address pinned. With **Allow localhost & private-network bookmarks** off ([§24.3](#243-local-addresses-and-outgoing-requests)) a host that points at a private address is refused, and that includes the carrier-grade NAT range (so Tailscale addresses), `0.0.0.0/8`, `198.18.0.0/15`, `240.0.0.0/4` and IPv6 forms that embed a non-public IPv4 address. A refusal reads *Host blocked by the address guard*; your own Tests tab adds where the host points (*Resolves to 192.168.1.20*), a notice, webhook or MCP answer never does, and the check shows **Not measured**, not Down.
 - **Host and port come from the bookmark** or from a check stored on it, never from a free field. No traceroute, no port scan, and no way to name another host through the API or the MCP tools.
@@ -2547,17 +2547,17 @@ Set the mode in the bookmark form, the Bookmarks view's side panel, the right-cl
 
 <img src="screenshots/manual.md/12-health-tab.jpg" alt="The Health tab of a monitored bookmark: the score, the checking mode and interval, a bar for each of the last checks at 100 % with the response time, and the sections Why, Score breakdown, Checking, Monitor & history and Expectations" width="384" align="right">
 
-**What a check records.** A failure stores its cause — DNS, timeout, refused, TLS, redirect, content or an HTTP status. A failed check is tried again five seconds later and only counts if that fails too. A page that asks *are you a robot*, a rate limit or anything else unclear reads as **unknown**, not broken. Certificates are read from every HTTPS check.
+**What a check records.** A failure stores its cause: DNS, timeout, refused, TLS, redirect, content or an HTTP status. A failed check is tried again five seconds later and only counts if that fails too. A page that asks *are you a robot*, a rate limit or anything else unclear reads as **unknown**, not broken. Certificates are read from every HTTPS check.
 
 **How long it has been failing.** The first failure of a run is kept, and the next check that passes clears it. A failing row says *failing for 3 weeks*, and hovering shows the day it first failed; a monitored bookmark says how long it has been down instead. When the site only refused our checks (a 403, a bot check), the row says *not answering us for…* rather than calling the page dead. The side panel's Health tab (*Broken · 3w*), the link preview card, the **Rot report** ([§11.10](#1110-rot-report)) and the Statistics figure *longest-standing break* ([§19](#19-statistics)) draw on the same date.
 
 **Services behind a sign-in.** On a bookmark's Health tab, **Expected response** offers:
 
-- **Address to check instead** — for example a status endpoint, while the bookmark keeps its own address.
-- **Sign in with** — a stored sign-in. Sign-ins are created in a Custom widget's settings and kept in their own file, outside backups unless you include stored tokens. A sign-in is never sent when a check is redirected to another host.
+- **Address to check instead**: for example a status endpoint, while the bookmark keeps its own address.
+- **Sign in with**: a stored sign-in. Sign-ins are created in a Custom widget's settings and kept in their own file, outside backups unless you include stored tokens. A sign-in is never sent when a check is redirected to another host.
 - **Accept a certificate this machine does not trust.**
 
-**When this server has no connection.** If a round of checks reaches at least ten different sites and nearly all of them fail with a lookup, timeout or refused-connection error at once, the problem is the server's own connection, not ten dead sites: it happens when nextDash starts before the machine is online. nextDash then holds those failures back: nothing is marked broken, no sample is added, no alert or incident is opened, every bookmark keeps its earlier status, and the Bookmarks view says *No connection from this server since …*. The round is tried again a minute later. Addresses on your own network (IP addresses, `.lan`, `.local`, single-label names) are never held back, and anything that answers is recorded as usual. If the outage lasts more than half an hour, failures are recorded normally.
+**When this server has no connection.** If a round of checks reaches at least ten different sites and nearly all of them fail with a lookup, timeout or refused-connection error at once, the problem is the server's own connection rather than ten dead sites. This happens when nextDash starts before the machine is online. nextDash then holds those failures back: nothing is marked broken, no sample is added, no alert or incident is opened, every bookmark keeps its earlier status, and the Bookmarks view says *No connection from this server since …*. The round is tried again a minute later. Addresses on your own network (IP addresses, `.lan`, `.local`, single-label names) are never held back, and anything that answers is recorded as usual. If the outage lasts more than half an hour, failures are recorded normally.
 
 **The first 15 minutes after a start.** When nextDash has just started, your own services may not be up yet. During the first 15 minutes a bookmark's first failed check, whatever the address, is not recorded: it gets no broken status, sample, alert or incident, and keeps its earlier status. If the same bookmark fails again at least 45 seconds later it is recorded; if it answers, nothing was ever marked. Only unattended checks wait (the monitors, the scheduled recheck and the checks the dashboard asks for); **Retest all** records at once. A service that is really dead is recorded a minute or two later than usual, in that window only. `NEXTDASH_HEALTH_STARTUP_GRACE` sets the window (for example `5m`), and `0` switches it off. Docker, Glances and Unraid are not affected.
 
@@ -2570,10 +2570,10 @@ Set the mode in the bookmark form, the Bookmarks view's side panel, the right-cl
 
 On a monitored bookmark, **Expected response** opens a panel:
 
-- **Text the page must contain** — a phrase that only appears when the page works. **Fail if present instead** reverses it.
-- **Status codes that count as healthy** — `200`, `200-299`, `200,301,401`. By default anything below 500 counts. A code that cannot be read is ignored.
-- **Watch for redirects, retitling and rewrites** — drift ([§12.3](#123-drift)).
-- **Do not alert me about this bookmark** — muting ([§12.4](#124-alerts)).
+- **Text the page must contain**: a phrase that only appears when the page works. **Fail if present instead** reverses it.
+- **Status codes that count as healthy**: `200`, `200-299`, `200,301,401`. By default anything below 500 counts. A code that cannot be read is ignored.
+- **Watch for redirects, retitling and rewrites**: drift ([§12.3](#123-drift)).
+- **Do not alert me about this bookmark**: muting ([§12.4](#124-alerts)).
 
 <p align="center"><img src="screenshots/manual.md/12-expected-response.jpg" alt="The Expectations section open: address to check instead, sign in with, accept a certificate, text the page must contain, status codes that count as healthy, watch for redirects and do not alert me, with Save and Cancel" width="358"></p>
 <p align="center"><sub>Expected response, in the Expectations section of the Health tab.</sub></p>
@@ -2593,9 +2593,9 @@ Failures of these tests go to the **Content** filter, not Broken. Clearing both 
 
 **Drift** notices a page that still answers but is no longer the page you saved. Tick **Watch for redirects, retitling and rewrites** on a monitored bookmark. The next check becomes the **baseline**; every later check is compared with it.
 
-- **Redirect drift** — the link lands somewhere else. http→https, `www.`, trailing slashes and tracking parameters are ignored.
-- **Title drift** — the title changed. Titles like *Domain for sale* or *404* are named outright.
-- **Content drift** — the text became a different page.
+- **Redirect drift**: the link lands somewhere else. http→https, `www.`, trailing slashes and tracking parameters are ignored.
+- **Title drift**: the title changed. Titles like *Domain for sale* or *404* are named outright.
+- **Content drift**: the text became a different page.
 
 One finding per check, in that order. The row badge reads *Moved*, *Retitled* or *Changed*; the **Drift** filter (reached from Collection health → what is wrong, by kind, or `#bookmarks?health=drift`) lists them. A page that returns to its baseline clears itself. **Accept drift** on selected rows clears the finding and drops the baseline, so the next check records the page as it is now. Drift reads the page body, so it is opt-in and for monitored bookmarks only.
 
@@ -2617,14 +2617,14 @@ One finding per check, in that order. The row badge reads *Moved*, *Retitled* or
 | **Apprise** | The notify URL of a configuration key on your apprise-api (`http://apprise:8000/notify/<key>`), and optionally a **Tag** |
 | **Raw JSON** | Your own receiver's URL |
 
-- **Apprise** passes an alert on to everything it reaches — mail, Matrix, Signal, Teams and a hundred more — and keeps those services' passwords itself. A **Tag** sends only to the destinations that carry it. **Send test alert** explains Apprise's refusals: 424, it could not deliver or no destination had the tag; 404, there is no configuration under that key.
-- **Alert after** — failures in a row before a bookmark counts as down (default 3, 1–10).
-- **Send test alert** — sends one made-up failure the same way a real one goes.
+- **Apprise** passes an alert on to everything it reaches (mail, Matrix, Signal, Teams and a hundred more) and keeps those services' passwords itself. A **Tag** sends only to the destinations that carry it. **Send test alert** explains Apprise's refusals: 424, it could not deliver or no destination had the tag; 404, there is no configuration under that key.
+- **Alert after**: failures in a row before a bookmark counts as down (default 3, 1–10).
+- **Send test alert**: sends one made-up failure the same way a real one goes.
 - **ntfy** alerts carry **Open link** and **Health** buttons, and a failure is sent at a higher priority than a recovery. Fill in **Address of this dashboard** for the Health button; it links to `/#health`, which redirects into the Bookmarks view.
 - Local addresses are refused unless *Allow local bookmarks* is on.
-- **Many at once** — when a host takes many bookmarks down together, the alerts are collapsed into one message. Certificate warnings are always separate.
-- **Certificates** — by default warnings at 30, 7 and 3 days before expiry; **Warn about certificates** (Monitoring → Checks) offers *Default (30 days ahead)*, *n days ahead* (3 to 120) or *Only when expired*, and the two later warnings follow in the same proportion. Short-lived certificates, such as Let's Encrypt's six-day ones, renew themselves and sit inside every warning window, so for them choose *Only when expired*. One host can have its own rule: in a bookmark's **Expectations** panel, **Certificate warning for {host}** takes *Follow the global setting* or any of the choices above, applies to every bookmark on that host and beats the global setting. Pick *Never warn* there to leave a host out altogether: it is not listed and sends no alert, even once its certificate has expired; the global setting has no such choice. The field shows for any bookmark whose check found a certificate, also one saved as `http://`. **Certificate rules** in the rail of the Bookmarks view lists the hosts that have one. They go through the same channels, and to any webhook subscribed to `health.cert-expiring` ([§20.3](#203-webhooks)).
-- **Domains** — the registration behind your bookmarks, looked up through the registries' public RDAP service. On by default; **Monitoring → Checks → Look up when my domains expire** switches it off. Only the domain names of checked and monitored bookmarks are looked up, one request per domain a day, and each name goes to the registry of its extension (Verisign for `.com`, for example). Warnings come at 60, 7 and 3 days (**Warn about domains** moves the first), by the same channels, and to any webhook subscribed to `health.domain-expiring`. Not every registry publishes a date: `.nl` answers without one, and `.de`, `.io`, `.be`, `.eu` and a few others have no RDAP service. Those domains are listed as having no date, and nextDash cannot warn about them by itself. If you know the date, type it in: open the bookmark in the Bookmarks view, its Health tab and **Expectations**, and fill in **Registration of {domain} expires on** with the date from your registrar. The date belongs to the registered domain, so every bookmark on it shares it, and nextDash then warns at the same marks as for any other domain. Empty the field to remove it. The field only shows for a domain whose registry gives no date: when a registry does, its date is used and there is nothing to type. In the Bookmarks view a bookmark whose domain is close gets a **Domain** badge, and the **Domains** filter lists them.
+- **Many at once**: when a host takes many bookmarks down together, the alerts are collapsed into one message. Certificate warnings are always separate.
+- **Certificates**: by default warnings at 30, 7 and 3 days before expiry; **Warn about certificates** (Monitoring → Checks) offers *Default (30 days ahead)*, *n days ahead* (3 to 120) or *Only when expired*, and the two later warnings follow in the same proportion. Short-lived certificates, such as Let's Encrypt's six-day ones, renew themselves and sit inside every warning window, so for them choose *Only when expired*. One host can have its own rule: in a bookmark's **Expectations** panel, **Certificate warning for {host}** takes *Follow the global setting* or any of the choices above, applies to every bookmark on that host and beats the global setting. Pick *Never warn* there to leave a host out altogether: it is not listed and sends no alert, even once its certificate has expired; the global setting has no such choice. The field shows for any bookmark whose check found a certificate, also one saved as `http://`. **Certificate rules** in the rail of the Bookmarks view lists the hosts that have one. They go through the same channels, and to any webhook subscribed to `health.cert-expiring` ([§20.3](#203-webhooks)).
+- **Domains**: the registration behind your bookmarks, looked up through the registries' public RDAP service. On by default; **Monitoring → Checks → Look up when my domains expire** switches it off. Only the domain names of checked and monitored bookmarks are looked up, one request per domain a day, and each name goes to the registry of its extension (Verisign for `.com`, for example). Warnings come at 60, 7 and 3 days (**Warn about domains** moves the first), by the same channels, and to any webhook subscribed to `health.domain-expiring`. Not every registry publishes a date: `.nl` answers without one, and `.de`, `.io`, `.be`, `.eu` and a few others have no RDAP service. Those domains are listed as having no date, and nextDash cannot warn about them by itself. If you know the date, type it in: open the bookmark in the Bookmarks view, its Health tab and **Expectations**, and fill in **Registration of {domain} expires on** with the date from your registrar. The date belongs to the registered domain, so every bookmark on it shares it, and nextDash then warns at the same marks as for any other domain. Empty the field to remove it. The field only shows for a domain whose registry gives no date: when a registry does, its date is used and there is nothing to type. In the Bookmarks view a bookmark whose domain is close gets a **Domain** badge, and the **Domains** filter lists them.
 
 <a id="muting-one-bookmark"></a>
 
@@ -2643,7 +2643,7 @@ One finding per check, in that order. The row badge reads *Moved*, *Retitled* or
 They need a secure context: Safari and every browser on iPhone and iPad require HTTPS (not `http://localhost`); desktop Chrome, Edge and Firefox also accept `http://localhost`. On iPhone and iPad, add nextDash to the home screen first. Subscriptions live in `data/push-subscriptions.json`; deleting it unsubscribes every device. **Show the invitation again** brings the card back.
 
 <details>
-<summary>📷 Screenshot — the downtime alert settings</summary>
+<summary>📷 Screenshot: the downtime alert settings</summary>
 
 <p align="center"><img src="screenshots/manual.md/12-alerts.jpg" alt="Config, Behavior tab: the Downtime alerts card with service, webhook, Alert after and Send test alert, above the Maintenance windows card" width="860"></p>
 
@@ -2653,15 +2653,15 @@ They need a secure context: Safari and every browser on iPhone and iPad require 
 
 **Weekly digest.** Once a week nextDash sums up what needs you: links that broke, certificates that run out soon, container updates, what is worth tidying up, bookmarks nobody opens, links waiting in the Inbox, and what you opened most. It goes out on **Monday at 08:00** by default, in the time zone of the quiet hours, and cannot be switched off. A fresh install gets its first digest after at least a week: a digest is only sent when its slot falls seven or more days after the install.
 
-- **Where it arrives** — every week as a card, *Your week in nextDash*, that waits in the notifications bell once per digest and names the one or two things that matter most; and as a browser notification when those are on, through the service under **Downtime alerts**. A digest that falls in quiet hours waits until they end; one that came due while the server was off goes out once, when it starts. A week with nothing to say sends nothing.
-- **The card** — **Read the digest** opens the window. **Snooze 1 day** hides the card until tomorrow. **Got it** marks it seen; unless you opened the window, the card returns once the next day and once the day after, and then stays away until the next digest. Progress, snooze and reminders are kept per browser.
-- **Reading it** — the window opens with **the week in a few plain sentences**: what is broken or running out first, then how long your checks were up and how often you opened bookmarks, each against the week before; the notification starts with the same sentences. A week with nothing to say leaves them out. Along the top is **the week in figures**: bookmarks opened, bookmarks added, uptime with the number of outages, and the links in the Inbox with how many are new, each next to the week before (▲ and ▼, green when it went the better way). A figure with nothing behind it is left out, so a new install shows a short row. The Overview carries two charts: **Bookmarks opened per day** as seven bars, and **Uptime per day** as a line. Lines that show a number of days spell them out (*3 days left*, *down for 2 days*). The window opens on an **Overview**, one line per part saying where it stands, and lists the parts on the left in three groups: **Needs you** (broken links, certificates, domains, container updates), **Tidy up** (the checkup, never opened, not opened in 30 days) and **Good to know** (the Inbox, most opened, what is new in nextDash), with a sentence on top that names what matters most. The part you pick is shown in full on the right: what it means, the names behind the count with what matters about each — a broken link with its page, since when it is down and what the last check said; the most opened with how often; never opened with their page; not opened lately with how long ago; the Inbox with how long its oldest link has waited — certificates and domains as bars of days left, and a button to the view where you deal with it — **Open in Bookmarks** (with **Work through** for the broken links), **Open Containers**, **Start the checkup**, **Review**, **Open Inbox**, **Open What's new**. The close button at the top and **Close** at the bottom are always in view; only the middle scrolls. After a part's button the digest shrinks to a bar in the bottom-left corner: *Weekly digest · 1 of 4 done*, and **Next** for the one after; it closes itself once every part is opened. Its **×** asks first, because the digest may still hold something important: **Keep it** or **Close until Monday**. Clicking the push notification opens the same window.
-- **Setting it up** — Monitoring → Notifications → **Weekly digest**: **On** (the day), **At** (the hour), and which parts go in — **Include container updates**, **Include most opened, unused and Inbox**, **Include what is new in nextDash this week**, **Include what the watched feeds published**; broken links and certificates always stay. The figures along the top follow the parts: uptime and outages stay with the broken links, while the opens, the added bookmarks and the Inbox go with **Include most opened, unused and Inbox**. **The latest digest → Show** opens the last one again, as does the digest panel in Config → Overview; **Send a proof digest now → Send** builds one from today's data and sends it, without moving the week's own digest.
+- **Where it arrives**: every week as a card, *Your week in nextDash*, that waits in the notifications bell once per digest and names the one or two things that matter most; and as a browser notification when those are on, through the service under **Downtime alerts**. A digest that falls in quiet hours waits until they end; one that came due while the server was off goes out once, when it starts. A week with nothing to say sends nothing.
+- **The card**: **Read the digest** opens the window. **Snooze 1 day** hides the card until tomorrow. **Got it** marks it seen; unless you opened the window, the card returns once the next day and once the day after, and then stays away until the next digest. Progress, snooze and reminders are kept per browser.
+- **Reading it**: the window opens with the week in a few plain sentences. They give what is broken or running out first, then how long your checks were up and how often you opened bookmarks, each against the week before; the notification starts with the same sentences. A week with nothing to say leaves them out. Along the top is the week in figures: bookmarks opened, bookmarks added, uptime with the number of outages, and the links in the Inbox with how many are new, each next to the week before (▲ and ▼, green when it went the better way). A figure with nothing behind it is left out, so a new install shows a short row. The Overview carries two charts: **Bookmarks opened per day** as seven bars, and **Uptime per day** as a line. Lines that show a number of days spell them out (*3 days left*, *down for 2 days*). The window opens on an **Overview**, one line per part saying where it stands, and lists the parts on the left in three groups: **Needs you** (broken links, certificates, domains, container updates), **Tidy up** (the checkup, never opened, not opened in 30 days) and **Good to know** (the Inbox, most opened, what is new in nextDash), with a sentence on top that names what matters most. The part you pick is shown in full on the right: what it means, the names behind the count with what matters about each: a broken link with its page, since when it is down and what the last check said; the most opened with how often; never opened with their page; not opened lately with how long ago; the Inbox with how long its oldest link has waited; certificates and domains as bars of days left; and a button to the view where you deal with it: **Open in Bookmarks** (with **Work through** for the broken links), **Open Containers**, **Start the checkup**, **Review**, **Open Inbox**, **Open What's new**. The close button at the top and **Close** at the bottom are always in view; only the middle scrolls. After a part's button the digest shrinks to a bar in the bottom-left corner: *Weekly digest · 1 of 4 done*, and **Next** for the one after; it closes itself once every part is opened. Its **×** asks first, because the digest may still hold something important: **Keep it** or **Close until Monday**. Clicking the push notification opens the same window.
+- **Setting it up**: Monitoring → Notifications → **Weekly digest**: **On** (the day), **At** (the hour), and which parts go in (**Include container updates**, **Include most opened, unused and Inbox**, **Include what is new in nextDash this week**, **Include what the watched feeds published**); broken links and certificates always stay. The figures along the top follow the parts: uptime and outages stay with the broken links, while the opens, the added bookmarks and the Inbox go with **Include most opened, unused and Inbox**. **The latest digest → Show** opens the last one again, as does the digest panel in Config → Overview; **Send a proof digest now → Send** builds one from today's data and sends it, without moving the week's own digest.
 
 <p align="center"><img src="screenshots/manual.md/12-weekly-digest.jpg" alt="The weekly digest window: the week in figures along the top, the Overview chosen on the left above three groups of parts (Needs you, Tidy up, Good to know), and on the right one line per part saying where it stands" width="860"></p>
 <p align="center"><sub>The weekly digest: the week in figures on top, the Overview on the right.</sub></p>
 
-On the day the digest comes out it goes first, and the daily review card ([§4](#corner-cards)) waits — both offer the same broken and unopened links.
+On the day the digest comes out it goes first, and the daily review card ([§4](#corner-cards)) waits, because both offer the same broken and unopened links.
 
 <a id="the-checkup"></a>
 
@@ -2671,7 +2671,7 @@ On the day the digest comes out it goes first, and the daily review card ([§4](
 <p align="center"><sub>The checkup lists the steps that have something to do.</sub></p>
 
 <details>
-<summary>📷 Screenshot — A certificate warning set to never</summary>
+<summary>📷 Screenshot: A certificate warning set to never</summary>
 
 <p align="center"><img src="screenshots/manual.md/12-cert-never.jpg" alt="The field Certificate warning for jwt.io in a bookmark's Expectations part, set to Never warn, with a note that it applies to every bookmark on this host" width="860"></p>
 <p align="center"><sub>A host can be left out of certificate warnings altogether.</sub></p>
@@ -2679,7 +2679,7 @@ On the day the digest comes out it goes first, and the daily review card ([§4](
 </details>
 
 <details>
-<summary>📷 Screenshot — A domain date typed by hand</summary>
+<summary>📷 Screenshot: A domain date typed by hand</summary>
 
 <p align="center"><img src="screenshots/manual.md/12-domain-date.jpg" alt="The Expectations part of a bookmark's Health tab with the field Registration of jwt.io expires on, filled with 14 March 2027, and a note that the registry does not publish this date" width="860"></p>
 <p align="center"><sub>For a registry that publishes no date, you type it in yourself.</sub></p>
@@ -2695,7 +2695,7 @@ On the day the digest comes out it goes first, and the daily review card ([§4](
 - In the Bookmarks view the **Health** filter **Ignored** lists these bookmarks. Their panel shows a line for each ignore (*Ignoring "broken" · for good*) with **Report again**, and their state reads **Ignored**, not Healthy.
 
 <details>
-<summary>📷 Screenshot — an ignored error</summary>
+<summary>📷 Screenshot: an ignored error</summary>
 
 <p align="center"><img src="screenshots/manual.md/12-ignored-error.jpg" alt="The Health tab of the GitLab bookmark panel, with the line Ignoring Broken, for good, and a Report again button beside it" width="340"></p>
 <p align="center"><sub>A bookmark told to stop reporting an error says so, and <b>Report again</b> takes it back.</sub></p>
@@ -2706,7 +2706,7 @@ On the day the digest comes out it goes first, and the daily review card ([§4](
 
 ### 12.5 Maintenance windows
 
-A window is a recurring period when downtime is expected — days, a start and an end. Set windows under **Monitoring → Schedules**. An end before the start runs past midnight. The times are in **your** time zone: the browser's zone is saved with the windows when you change them, so a window you set for 02:00 is 02:00 where you are, even when the container itself runs on UTC. Windows apply to every monitor. Quiet hours use the same clock.
+A window is a recurring period when downtime is expected: days, a start and an end. Set windows under **Monitoring → Schedules**. An end before the start runs past midnight. The times are in **your** time zone: the browser's zone is saved with the windows when you change them, so a window you set for 02:00 is 02:00 where you are, even when the container itself runs on UTC. Windows apply to every monitor. Quiet hours use the same clock.
 
 <p align="center"><img src="screenshots/manual.md/12-maintenance.jpg" alt="The Maintenance windows panel: the days of the week, a window from 02:00 to 03:00 with room for a note, and Add window" width="860"></p>
 <p align="center"><sub>A maintenance window every night from two to three.</sub></p>
@@ -2715,7 +2715,7 @@ Inside a window, checks still run and the heartbeat still records them, but a fa
 
 <a id="quiet-hours"></a>
 
-**Quiet hours.** Under **Monitoring → Schedules → Quiet hours**, **Hold notices during quiet hours** holds alerts from monitors, containers, Unraid and backups while a window is open — the same editor as maintenance windows. When the hours end, one summary says what is still going on and what recovered by itself. Unlike a maintenance window the downtime still counts. **Always let through** lists the kinds that break the quiet: an expired certificate, a mass outage (several at once) and a failed backup by default, and a container that stops or restarts if you tick it. A line under the list says whether it is quiet now, until when, and how many notices are held. A pause set by hand from the phone's Status screen ([§23](#status-and-pause)) holds notices the same way, for 1 hour or until 07:00 tomorrow, and skips feed news pushes; the line then says when the pause ends, with a **Resume now** button. Outgoing webhooks ([§20.3](#203-webhooks)) are outside it and get every event. A muted bookmark or container never raises a notice, and a maintenance window drops it before the quiet hours would hold it.
+**Quiet hours.** Under **Monitoring → Schedules → Quiet hours**, **Hold notices during quiet hours** holds alerts from monitors, containers, Unraid and backups while a window is open. It uses the same editor as maintenance windows. When the hours end, one summary says what is still going on and what recovered by itself. Unlike a maintenance window the downtime still counts. **Always let through** lists the kinds that break the quiet: an expired certificate, a mass outage (several at once) and a failed backup by default, and a container that stops or restarts if you tick it. A line under the list says whether it is quiet now, until when, and how many notices are held. A pause set by hand from the phone's Status screen ([§23](#status-and-pause)) holds notices the same way, for 1 hour or until 07:00 tomorrow, and skips feed news pushes; the line then says when the pause ends, with a **Resume now** button. Outgoing webhooks ([§20.3](#203-webhooks)) are outside it and get every event. A muted bookmark or container never raises a notice, and a maintenance window drops it before the quiet hours would hold it.
 
 <p align="center"><img src="screenshots/manual.md/12-quiet-hours.jpg" alt="The Quiet hours panel: Hold notices during quiet hours ticked, a window from 02:00 to 03:00 on every day, and Always let through with an expired certificate, a mass outage and a failed backup ticked" width="860"></p>
 <p align="center"><sub>Quiet hours, and the kinds of notice that always get through.</sub></p>
@@ -2734,9 +2734,9 @@ Inside a window, checks still run and the heartbeat still records them, but a fa
 
 Set up under **Data & backups → Sources**.
 
-- **Web Archive** — **Archive new bookmarks** asks the Internet Archive to keep a copy the day you save a link. An archive.org key pair ([archive.org/account/s3.php](https://archive.org/account/s3.php)) raises the daily allowance; **Save a copy…** tests it. The panel says what became of a capture.
-- **Local copies** — saves a whole page (text, styling, images) as one file in your data directory, using [monolith](https://github.com/Y2Z/monolith), which the container includes. Pages up to 52 MB. For a page that is not a bookmark, paste its address in **Page to save** and press **Save a copy…**. **Bookmarks → Local copies** lists copies per bookmark, says why a copy failed or saved an empty page, and can remove them all (it says how much space that frees).
-- **archive.today** — a second archive that keeps what it captured.
+- **Web Archive**: **Archive new bookmarks** asks the Internet Archive to keep a copy the day you save a link. An archive.org key pair ([archive.org/account/s3.php](https://archive.org/account/s3.php)) raises the daily allowance; **Save a copy…** tests it. The panel says what became of a capture.
+- **Local copies**: saves a whole page (text, styling, images) as one file in your data directory, using [monolith](https://github.com/Y2Z/monolith), which the container includes. Pages up to 52 MB. For a page that is not a bookmark, paste its address in **Page to save** and press **Save a copy…**. **Bookmarks → Local copies** lists copies per bookmark, says why a copy failed or saved an empty page, and can remove them all (it says how much space that frees).
+- **archive.today**: a second archive that keeps what it captured.
 
 On a bookmark's Health tab, **Find in Web Archive** reads the archive's index for the last capture that was a real page.
 
@@ -2744,7 +2744,7 @@ On a bookmark's Health tab, **Find in Web Archive** reads the archive's index fo
 
 ### 12.7 The status page
 
-The status page is one page behind a secret link, for your household and friends. It answers "does it work?" before anyone asks: which services work, since when one is down, planned maintenance, and 30 days of history. No accounts and nothing to change: visitors only read. You choose the groups and the names they see. Light or dark and the language follow the visitor's device. Set it up under **Config → Status page**.
+The status page is one page behind a secret link, for your household and friends. It shows which services work, since when one is down, planned maintenance, and 30 days of history. There are no accounts and nothing to change: visitors only read. You choose the groups and the names they see. Light or dark and the language follow the visitor's device. Set it up under **Config → Status page**.
 
 **What a visitor sees.** Your title and notice, one line for the whole page (*All services are working*, or how many have a problem), then your groups. Per service: its public name, its state (Operational, Degraded, Down, Maintenance or Unknown), *Down since 14:03* while it is down, a bar for each of the last 30 days with the uptime percentage, and planned maintenance for the groups you linked. A link to the service and its response time show only when you switch them on. A service can also list network checks of its bookmark ([§11.14](#1114-the-tests-tab-network-checks)): they are ticked per service and count like monitors (the worst one decides, a certificate close to expiry reads as degraded), and visitors see only the service name, a state and the bars, never the host, port, path or error text. A check that is off or deleted, and every check while Network checks are off, drops off the page. A service with no check for a while reads *Unknown* with the time of its last check. The page refreshes itself every minute.
 
@@ -2762,7 +2762,7 @@ The status page is one page behind a secret link, for your household and friends
 
 Everything saves as you go.
 
-**Who can open it.** Anyone with the link. **New link…** makes a fresh one and the old link stops working at once — use it when the link went further than you meant. **Only from the home network** refuses visitors from outside your own network. A wrong, old or stopped link gets a plain *not found*. A backup keeps the page's layout but never its link, so after a restore the old link is gone: open **Config → Status page** and it makes a new one. Share that.
+**Who can open it.** Anyone with the link. **New link…** makes a fresh one and the old link stops working at once. Use it when the link went further than you meant. **Only from the home network** refuses visitors from outside your own network. A wrong, old or stopped link gets a plain *not found*. A backup keeps the page's layout but never its link, so after a restore the old link is gone: open **Config → Status page** and it makes a new one. Share that.
 
 **Badges.** The page is also a small picture to put in a README, a wiki or another dashboard. Add `/badge.svg` to the page's link for the whole page, and `?service=` with a public name for one service:
 
@@ -2802,7 +2802,7 @@ The last two read *Possible cause*, and only when that machine is the Docker hos
 - The Unraid watcher writes what it finds (array stopped, disk errors, parity errors, alerts) to `unraid-events.json`: thirty days, at most 500 entries. It does this even when its alert switch is off, and the file is part of a backup.
 
 <details>
-<summary>📷 Screenshot — Config → Timeline</summary>
+<summary>📷 Screenshot: Config → Timeline</summary>
 
 <p align="center"><img src="screenshots/manual.md/18-timeline.jpg" alt="Config, Timeline: the filters for sources, what to show and the period, and a stream grouped by day, each day with a strip of 24 hours and a tick for every event, where Sonarr down for 14 minutes is joined by a small chain to the automatic update to 4.0.10 that came one minute before it" width="860"></p>
 <p align="center"><sub>An outage with its likely cause: the update that came a minute before it.</sub></p>
@@ -2816,7 +2816,7 @@ The last two read *Possible cause*, and only when that machine is the Docker hos
 > [!NOTE]
 > **In short:** the inbox holds links you saved but have not filed. Triage them one key at a time, or keep them in Unsorted until they earn a category.
 
-The inbox holds links you want to keep before you decide where they go. Items live in `data/inbox.json`. A new install starts with ten example links in it — Caddy, Healthchecks, restic, Syncthing, Paperless-ngx, Immich, the Twelve-Factor App, SQLite, systemd and Julia Evans — none of them on the starter pages. *Start with an empty page* in the Quick start guide removes the ones you have not touched; *Reset all data* puts them back.
+The inbox holds links you want to keep before you decide where they go. Items live in `data/inbox.json`. A new install starts with ten example links in it (Caddy, Healthchecks, restic, Syncthing, Paperless-ngx, Immich, the Twelve-Factor App, SQLite, systemd and Julia Evans), none of them on the starter pages. *Start with an empty page* in the Quick start guide removes the ones you have not touched; *Reset all data* puts them back.
 
 A link comes in from several places and leaves in one of three ways:
 
@@ -2836,12 +2836,12 @@ flowchart LR
 
 ### 13.1 Getting links in
 
-- **Paste** a URL on the dashboard and choose **Save to Inbox** — or set **Always save to Inbox** under Config → Inbox → Collecting → Paste destination.
-- **The extension** — **Save to Inbox** in its popup, the right-click entry, or `Ctrl/Cmd + Shift + U`.
-- **The share sheet, the bookmarklet and `/add`** — see [§22](#22-browser-extension-and-capture).
-- **The API** — `POST /api/inbox`.
-- **App discovery** — with **Propose in the Inbox** under Config → Containers → View → New apps, a new container with a web page arrives here instead of on the dashboard: its name, a *found on this server* pill and its kind, with **Promote** (fills in the bookmark form) and **Ignore** (never proposed again) ([§15.10](#1510-apps-it-finds-on-its-own)).
-- **An import** — Config → Data & backups asks where an import goes; **Into the inbox first** sends it here, folders as tags ([§20.1](#201-backups-data)).
+- **Paste** a URL on the dashboard and choose **Save to Inbox**, or set **Always save to Inbox** under Config → Inbox → Collecting → Paste destination.
+- **The extension**: **Save to Inbox** in its popup, the right-click entry, or `Ctrl/Cmd + Shift + U`.
+- **The share sheet, the bookmarklet and `/add`**: see [§22](#22-browser-extension-and-capture).
+- **The API**: `POST /api/inbox`.
+- **App discovery**: with **Propose in the Inbox** under Config → Containers → View → New apps, a new container with a web page arrives here instead of on the dashboard: its name, a *found on this server* pill and its kind, with **Promote** (fills in the bookmark form) and **Ignore** (never proposed again) ([§15.10](#1510-apps-it-finds-on-its-own)).
+- **An import**: Config → Data & backups asks where an import goes; **Into the inbox first** sends it here, folders as tags ([§20.1](#201-backups-data)).
 
 A URL already in the inbox is not added again: a toast says *Already in Inbox* and the view jumps to it.
 
@@ -2858,11 +2858,11 @@ Open it with **`Shift + I`**, the inbox icon or `:inbox`. The icon's tooltip say
 </p>
 <p align="center"><sub>The inbox: links you have not filed yet, with the selected link's details on the right.</sub></p>
 
-- **A rail of filters** on the left, each with its count: **All**, **Unread**, **Snoozed** and **With note** (Unread only when it differs from All, that is when some links are read; Snoozed and With note only when they hold something) — it can fold behind a **Filters** button (Config → Inbox → Panel & clicks). *This week* is a readout above them.
-- **Narrowing** — by site, by tag (click a tag chip) and by search. Every count follows what is shown, and *Mark all read* becomes *Mark shown read*.
-- **Sort** — newest first (default), oldest first, title or site. The column headings sort too: **Title** and **Site** A to Z, a second click Z to A; **Added** switches between newest and oldest first. Under Snoozed, which keeps its wake order, the headings do not sort.
-- **Rows** are one line each and follow the app-wide density; the header stays in place. There are no tabs — a kept link goes straight to Bookmarks → Unsorted, not to a second list here ([§13.5](#135-keeping-a-link-unsorted-and-promote)).
-- **The side panel**, in the same style as the Bookmarks view's, shows the link in focus: Open, Promote, Keep, note, tags — suggested tag chips live in its Tags section — details and delete.
+- **A rail of filters** on the left, each with its count: **All**, **Unread**, **Snoozed** and **With note** (Unread only when it differs from All, that is when some links are read; Snoozed and With note only when they hold something). It can fold behind a **Filters** button (Config → Inbox → Panel & clicks). *This week* is a readout above them.
+- **Narrowing**: by site, by tag (click a tag chip) and by search. Every count follows what is shown, and *Mark all read* becomes *Mark shown read*.
+- **Sort**: newest first (default), oldest first, title or site. The column headings sort too: **Title** and **Site** A to Z, a second click Z to A; **Added** switches between newest and oldest first. Under Snoozed, which keeps its wake order, the headings do not sort.
+- **Rows** are one line each and follow the app-wide density; the header stays in place. There are no tabs: a kept link goes straight to Bookmarks → Unsorted ([§13.5](#135-keeping-a-link-unsorted-and-promote)).
+- **The side panel**, in the same style as the Bookmarks view's, shows the link in focus: Open, Promote, Keep, note, tags (suggested tag chips live in its Tags section), details and delete.
 - **The address** keeps filter, sort, site, tag and search (`ib_filter`, `ib_sort`, `ib_dir`, `ib_domain`, `ib_tag`, `ib_q`); filter, sort and site also return next time.
 - **A key legend** under the list shows the first six keys. **N more keys** opens the rest and **Fewer keys** closes them again; the choice is kept in this browser. The legend is for the mouse: the button is not a tab stop.
 - The **ℹ** explains the inbox; a sentence under the toolbar explains the active filter.
@@ -2880,7 +2880,7 @@ Open it with **`Shift + I`**, the inbox icon or `:inbox`. The icon's tooltip say
 | `p` | Promote to a bookmark |
 | `n` | Note |
 | `r` | Mark read |
-| `m` | Keep — to Bookmarks → Unsorted (undo in the toast) |
+| `m` | Keep: to Bookmarks → Unsorted (undo in the toast) |
 | `z` | Snooze |
 | `x` | Tick and move on |
 | `Shift + ↑/↓`, `Ctrl/Cmd + A` | Extend / select all shown (again to untick) |
@@ -2897,15 +2897,15 @@ Open it with **`Shift + I`**, the inbox icon or `:inbox`. The icon's tooltip say
 <p align="center"><img src="screenshots/manual.md/13-inbox-row.jpg" alt="The first inbox row, outlined, with its right-click menu: open in new tab, copy URL, copy name and URL, QR code, promote, keep, mark read, snooze, note, tags, copy link and delete" width="860"></p>
 <p align="center"><sub>An inbox row carries no buttons of its own: its actions are in its right-click menu, and in its side panel.</sub></p>
 
-- **Read** — a link is unread until opened or marked read. `u`, or the right-click menu, marks it unread again.
-- **Snooze** — three hours, tomorrow, the weekend, next week, or a date (waking at 09:00). A snoozed link is left out of every count; a line under the list says how many are asleep. **Wake now** brings one back.
-- **Notes and tags** — plain-text notes; tags from the capture show as chips in the side panel's Tags section, and can be edited from there or the right-click menu.
-- **Promote** — opens the bookmark form filled in, with every page and category. The inbox entry goes when the bookmark is saved.
-- **Keep** — takes a link out of the queue for good, with its note and tags, and puts it on Bookmarks → Unsorted. A toast says *"Kept — in Bookmarks → Unsorted"*, with **Undo**; the row flies toward the Bookmarks icon.
-- **Several at once** — promote (to one page and category), keep, tags, open, copy links, mark read, snooze, delete — each with undo. **Select all** in the ⋯ menu ticks every link the filters leave, and reads **Deselect all** once they all are.
-- **Mark all read** and **Clear read** — for the whole (shown) list. Clear read leaves snoozed links alone.
-- **Stats** — how many links were added, promoted and deleted, and how long links wait.
-- **Export and import** — CSV and JSON of what is shown; **Import** reads a JSON export back, skips links already there, and stops when the inbox is full rather than pushing older links out.
+- **Read**: a link is unread until opened or marked read. `u`, or the right-click menu, marks it unread again.
+- **Snooze**: three hours, tomorrow, the weekend, next week, or a date (waking at 09:00). A snoozed link is left out of every count; a line under the list says how many are asleep. **Wake now** brings one back.
+- **Notes and tags**: plain-text notes; tags from the capture show as chips in the side panel's Tags section, and can be edited from there or the right-click menu.
+- **Promote**: opens the bookmark form filled in, with every page and category. The inbox entry goes when the bookmark is saved.
+- **Keep**: takes a link out of the queue for good, with its note and tags, and puts it on Bookmarks → Unsorted. A toast says *"Kept — in Bookmarks → Unsorted"*, with **Undo**; the row flies toward the Bookmarks icon.
+- **Several at once**: promote (to one page and category), keep, tags, open, copy links, mark read, snooze and delete, each with undo. **Select all** in the ⋯ menu ticks every link the filters leave, and reads **Deselect all** once they all are.
+- **Mark all read** and **Clear read**: for the whole (shown) list. Clear read leaves snoozed links alone.
+- **Stats**: how many links were added, promoted and deleted, and how long links wait.
+- **Export and import**: CSV and JSON of what is shown; **Import** reads a JSON export back, skips links already there, and stops when the inbox is full rather than pushing older links out.
 
 <a id="134-triage"></a>
 
@@ -2920,7 +2920,7 @@ Open it with **`Shift + I`**, the inbox icon or `:inbox`. The icon's tooltip say
 | **Waiting longest** | Unread for over a week, oldest first |
 | **New this week** | Saved in the last week, newest first |
 | **With a note** | Links you left yourself a reason on |
-| **This list, as filtered now** | Every unread link the list shows, in its order — always last |
+| **This list, as filtered now** | Every unread link the list shows, in its order (always last) |
 
 `↑`/`↓` choose, `Enter` starts, `Esc` leaves. Empty piles are left out; with nothing unread, triage says *Nothing to triage*.
 
@@ -2938,10 +2938,10 @@ Open it with **`Shift + I`**, the inbox icon or `:inbox`. The icon's tooltip say
 | `j` / `k` | **Skip** / back | Next or previous card |
 | `Esc` | | Back to the list |
 
-**3. The end of a pile.** Triage counts what the run did — promoted, kept, deleted, snoozed, read — and offers the next pile that still has links, or **Back to the inbox**.
+**3. The end of a pile.** Triage counts what the run did (promoted, kept, deleted, snoozed, read) and offers the next pile that still has links, or **Back to the inbox**.
 
 <details>
-<summary>📷 Screenshot — a triage card</summary>
+<summary>📷 Screenshot: a triage card</summary>
 
 <p align="center"><img src="screenshots/manual.md/13-triage.jpg" alt="The triage card for one link: where it came from, a Promote to a page button, Keep in Unsorted, Edit note and Delete, and Snooze, Mark read and Skip" width="592"></p>
 
@@ -2951,15 +2951,15 @@ Open it with **`Shift + I`**, the inbox icon or `:inbox`. The icon's tooltip say
 
 ### 13.5 Keeping a link: Unsorted and Promote
 
-There is no Kept tab any more. **Keep** — `m`, the row button, or the right-click menu — takes a link straight to a hidden page called **Unsorted**, in the Bookmarks view, rather than to a second inbox list. **`Shift + U`** or the address `#unsorted` opens the Bookmarks view there directly.
+There is no Kept tab any more. **Keep** (`m`, the row button, or the right-click menu) takes a link straight to a hidden page called **Unsorted**, in the Bookmarks view. There is no second inbox list. **`Shift + U`** or the address `#unsorted` opens the Bookmarks view there directly.
 
-An Unsorted bookmark stays off the dashboard, the tag cloud, smart collections and the health summary. It is promoted onto a real page from its **side panel** (a primary **Promote** button) or its **row menu**, in the Bookmarks view — the same bookmark form Inbox's Promote uses, titled **Promote bookmark**, opening on the last page of the dashboard. Search still reaches Unsorted bookmarks while **Search unsorted bookmarks** (Behavior → Keyboard & search) is on, and the **Unsorted widget** shows them on a dashboard page, newest first, at random or by tag; its overflow row reads **Open Unsorted**. See [§11.11](#1111-unsorted-and-promote) for the full picture from the Bookmarks view's side.
+An Unsorted bookmark stays off the dashboard, the tag cloud, smart collections and the health summary. It is promoted onto a real page from its **side panel** (a primary **Promote** button) or its **row menu**, in the Bookmarks view. This opens the same bookmark form Inbox's Promote uses, titled **Promote bookmark**, opening on the last page of the dashboard. Search still reaches Unsorted bookmarks while **Search unsorted bookmarks** (Behavior → Keyboard & search) is on, and the **Unsorted widget** shows them on a dashboard page, newest first, at random or by tag; its overflow row reads **Open Unsorted**. See [§11.11](#1111-unsorted-and-promote) for the full picture from the Bookmarks view's side.
 
 <a id="136-settings"></a>
 
 ### 13.6 Settings
 
-Inbox settings moved to their own config section — **Config → Inbox** ([§18.6](#186-config-inbox)): showing it in the header, quick-adding a pasted URL, keeping links without filing them, filing a kept link where its neighbours already are, the paste destination, and removing an inbox entry once it is promoted.
+Inbox settings moved to their own config section, **Config → Inbox** ([§18.6](#186-config-inbox)): showing it in the header, quick-adding a pasted URL, keeping links without filing them, filing a kept link where its neighbours already are, the paste destination, and removing an inbox entry once it is promoted.
 
 **Tour**, above the list, plays a four-step tour: the waiting room the inbox is, reading, snoozing and noting a link, the three ways a link leaves (promote, keep, delete) and where a kept link goes (Bookmarks → Unsorted), and triage with its keys. So does Behavior → Privacy & sync → Onboarding.
 
@@ -3030,14 +3030,14 @@ Inbox settings moved to their own config section — **Config → Inbox** ([§18
 
 - **Clean up titles.** In a feed's detail on **Config → Watch feeds → Feeds**, **Title: remove or find** and **Replace with** work as in the RSS widget ([§16.2](#162-adding-and-arranging)): a pattern cut out of every title, with **Suggest** and a before and after, and its own **Save**. The list, the news window, the bell and the push and webhook notices show the cleaned titles; the stored items keep the feed's own, and a word filter still matches the original title. A pattern that does not compile is refused.
 - **What the settings do.** On **Config → Watch feeds → Settings**:
-  - **Keep the news modal open for** — 15 minutes, 30 (the default), 1 hour or 2 hours; see **When it goes away** below.
-  - **Count news as unread for** — 4 hours, 8 hours, 1 day (the default), 2, 3, 7, 14 or 30 days; see **When it goes away** below.
-  - **Show news as** — *Newspaper*, *Two columns* or *One column*.
-  - **Open the news when I come back to the tab** (off) — when you return to the tab and a feed that is not muted has unread news, the news opens by itself, once per return. Never on a phone or tablet.
+  - **Keep the news modal open for**: 15 minutes, 30 (the default), 1 hour or 2 hours; see **When it goes away** below.
+  - **Count news as unread for**: 4 hours, 8 hours, 1 day (the default), 2, 3, 7, 14 or 30 days; see **When it goes away** below.
+  - **Show news as**: *Newspaper*, *Two columns* or *One column*.
+  - **Open the news when I come back to the tab** (off): when you return to the tab and a feed that is not muted has unread news, the news opens by itself, once per return. Never on a phone or tablet.
   - **Show a feed icon on watched bookmarks** (on).
-  - **Keep statistics about watched feeds** (on) — counts what the feeds publish, what you read and how their checks go, for Stats → Watch feeds. Only numbers are kept, never titles or text. **Keep daily numbers for** takes 30 days, 90 days (the default) or 1 year; older days are added up per week and kept for two years, and a feed you stopped watching is forgotten 90 days after it stops. **Reset feed statistics → Reset** forgets every counted number, after asking; counting starts again from now.
-  - **Notify when a watched feed has news** (on) and **Also send news to the alert channel (ntfy, Gotify, Discord…)** (off) — the second sends the same news through the service set under Downtime alerts ([§12.4](#124-alerts)).
-  - **Mute** on a feed (**Bell and push** in its detail, or the **Mute** button on its row) — a muted feed still counts and shows in the news window, but never lights the bell, sends the push or the alert channel message, and never opens the news on return.
+  - **Keep statistics about watched feeds** (on): counts what the feeds publish, what you read and how their checks go, for Stats → Watch feeds. Only numbers are kept, never titles or text. **Keep daily numbers for** takes 30 days, 90 days (the default) or 1 year; older days are added up per week and kept for two years, and a feed you stopped watching is forgotten 90 days after it stops. **Reset feed statistics → Reset** forgets every counted number, after asking; counting starts again from now.
+  - **Notify when a watched feed has news** (on) and **Also send news to the alert channel (ntfy, Gotify, Discord…)** (off). The second sends the same news through the service set under Downtime alerts ([§12.4](#124-alerts)).
+  - **Mute** on a feed (**Bell and push** in its detail, or the **Mute** button on its row): a muted feed still counts and shows in the news window, but never lights the bell, sends the push or the alert channel message, and never opens the news on return.
 - **When it goes away.** Opening the bookmark (or an article's headline) clears its count. The purple mark and the window close by themselves after 15, 30 (default), 60 or 120 minutes, counted from when the tab is in view; the news itself stays until you open the bookmark or until it is older than **Count news as unread for**: older news that nobody opened stops counting in the purple count, the preview card and the bell, and the news window shows it dimmed, as read, until newer news pushes it out (each feed keeps its ten newest). `status:watched` and `status:unwatched` search for followed bookmarks.
 - **What it keeps.** The ten newest new items of each feed, with their text and picture, and 50 recent entries as short copies without pictures; the ids of the last 75 entries are remembered so nothing counts as new twice. A feed that fails five times in a row is paused and tried again once a day. **Check watched feeds now** polls them all at once.
 
@@ -3048,7 +3048,7 @@ Inbox settings moved to their own config section — **Config → Inbox** ([§18
 > [!NOTE]
 > **In short:** the Containers view shows the Docker containers on this machine, with logs, updates and disk use. Looking needs the Docker socket; acting needs `NEXTDASH_DOCKER_CONTROL=1`, and a write token as well if you set one.
 
-The **Containers view** shows the Docker containers on the machine nextDash runs on — the same connection the Containers widget and system widgets use. It needs the Docker socket ([§15.6](#156-what-it-needs)). When a Glances host runs on the same machine, the two views link to each other and the view can read CPU, memory and network from Glances instead of from Docker ([§16A.6](#16a6-the-docker-host)).
+The **Containers view** shows the Docker containers on the machine nextDash runs on, over the same connection the Containers widget and system widgets use. It needs the Docker socket ([§15.6](#156-what-it-needs)). When a Glances host runs on the same machine, the two views link to each other and the view can read CPU, memory and network from Glances instead of from Docker ([§16A.6](#16a6-the-docker-host)).
 
 > [!IMPORTANT]
 > It needs setting up first: the Docker socket, `NEXTDASH_DOCKER_CONTROL=1` for actions, a write token, and on some hosts `NEXTDASH_RUN_AS_ROOT=1`. See [§15.6](#156-what-it-needs).
@@ -3075,9 +3075,9 @@ Open it with **`Shift + C`**, the Containers icon in the header, `:docker`, or `
 </p>
 <p align="center"><sub>The Containers view: every container with its status, load, size and links.</sub></p>
 
-**Group by status** folds the list under Updates, Running, Paused and Stopped, each band with its count (*Updates · 9*); **by network** under the network each container runs in (its network mode, else the first network it joined); **by image** under its image, whatever the tag; **group by project** folds it under each compose project, and a project's row has **Start**, **Stop** and **Restart** for the whole stack, and **Update (n)** for the *n* containers in it with an update waiting — not a skipped or held version, not an image no check has looked at. Stop and Update ask first, naming the containers, and they go one at a time.
+**Group by status** folds the list under Updates, Running, Paused and Stopped, each band with its count (*Updates · 9*); **by network** under the network each container runs in (its network mode, else the first network it joined); **by image** under its image, whatever the tag; **group by project** folds it under each compose project, and a project's row has **Start**, **Stop** and **Restart** for the whole stack, and **Update (n)** for the *n* containers in it with an update waiting (not a skipped or held version, not an image no check has looked at). Stop and Update ask first, naming the containers, and they go one at a time.
 
-Each row shows the container's app icon, its name, image, status, **CPU** and **RAM**, its **Size** — what the container wrote, with the size including its image on hover — a link to its web UI and its ports. The icon comes from the app icon sets, matched by the image and the name ([§20.4](#204-icons-previews)); a container the sets do not know — or an icon that fails to load — shows its first letter, and nextDash's own container shows the nextDash logo. A container with an update waiting has an orange **↑** in front of its name. Name and image stay on one line, cut short with the whole text on hover, and the image drops its registry host and a `:latest` tag (`lscr.io/linuxserver/sonarr:latest` reads `linuxserver/sonarr`). The first three published ports show in the row; more go behind **+N**, which opens a list of all of them with the port inside the container and tcp or udp. A port published for both counts once in the row. Sizes are measured in the background every half hour (the Docker daemon takes a while to work them out) and when Disk is refreshed; a container not measured yet shows —. CPU and RAM are the last reading, taken every 30 seconds; they are there while **Config → Containers → Keep the last hour of CPU and memory** is on. On a narrower screen the Image column goes first (below 1100 pixels), then CPU, RAM and Size (below 900). Click **Name**, **Status**, **CPU**, **RAM**, **Size** or **Restarts** to sort, and again to turn the order round; the sort menu also offers uptime, CPU, memory, size and restarts, highest first. A container without a figure — stopped, or not measured yet — goes last either way.
+Each row shows the container's app icon, its name, image, status, **CPU** and **RAM**, its **Size** (what the container wrote, with the size including its image on hover), a link to its web UI and its ports. The icon comes from the app icon sets, matched by the image and the name ([§20.4](#204-icons-previews)); a container the sets do not know (or an icon that fails to load) shows its first letter, and nextDash's own container shows the nextDash logo. A container with an update waiting has an orange **↑** in front of its name. Name and image stay on one line, cut short with the whole text on hover, and the image drops its registry host and a `:latest` tag (`lscr.io/linuxserver/sonarr:latest` reads `linuxserver/sonarr`). The first three published ports show in the row; more go behind **+N**, which opens a list of all of them with the port inside the container and tcp or udp. A port published for both counts once in the row. Sizes are measured in the background every half hour (the Docker daemon takes a while to work them out) and when Disk is refreshed; a container not measured yet shows —. CPU and RAM are the last reading, taken every 30 seconds; they are there while **Config → Containers → Keep the last hour of CPU and memory** is on. On a narrower screen the Image column goes first (below 1100 pixels), then CPU, RAM and Size (below 900). Click **Name**, **Status**, **CPU**, **RAM**, **Size** or **Restarts** to sort, and again to turn the order round; the sort menu also offers uptime, CPU, memory, size and restarts, highest first. A container without a figure (stopped, or not measured yet) goes last either way.
 
 When **Config → Glances** says the Glances host is this machine, and **Use Glances for the CPU, memory and network in the Containers view** is on (it is by default), CPU, RAM and network come from Glances instead, in one request; containers Glances does not know are still read from Docker.
 
@@ -3088,13 +3088,13 @@ When **Config → Glances** says the Glances host is this machine, and **Use Gla
 
 **Row colours.** The coloured edge of a row is red only when something is wrong: a container that exited with a code other than 0, is dead or restarting, or reports unhealthy. A container that finished its job or was stopped on purpose is grey, so a few idle ones no longer drown the one that failed. A port link or web UI link on a container that is not running is greyed and out of the tab order, with *Not running* in its tooltip; the row itself still opens the side panel.
 
-The web UI link is the address you set in the side panel's **Custom** section, else the one the container's own labels offer (Unraid's template), else its first published TCP port. A local address shows as its port (`:8123`), another as its host. A port link goes to the host you opened nextDash on unless **Config → Containers → Docker host address** names the server — its LAN address or name only, without `http://` or a port, for example `192.168.1.10` or `tower.local`, so port 8080 opens `http://192.168.1.10:8080`. A line under the field checks what you type and cuts a full `http://…:8080` down to its host when it is saved; opened through a domain — a reverse proxy — that is rarely right. While the address is empty the view says where port links point, above the list, with a button to that setting and one to dismiss the note; an address of your own has a dot in front of it, and a long one is cut short, with the whole address on hover.
+The web UI link is the address you set in the side panel's **Custom** section, else the one the container's own labels offer (Unraid's template), else its first published TCP port. A local address shows as its port (`:8123`), another as its host. A port link goes to the host you opened nextDash on unless **Config → Containers → Docker host address** names the server (its LAN address or name only, without `http://` or a port, for example `192.168.1.10` or `tower.local`), so port 8080 opens `http://192.168.1.10:8080`. A line under the field checks what you type and cuts a full `http://…:8080` down to its host when it is saved; opened through a domain (a reverse proxy), that is rarely right. While the address is empty the view says where port links point, above the list, with a button to that setting and one to dismiss the note; an address of your own has a dot in front of it, and a long one is cut short, with the whole address on hover.
 
-**The web UI's bookmark.** When a bookmark is saved for a container's web UI, a small bookmark mark follows the link, in the colour its checks give it: green when they pass, red when it is broken or a monitor finds it down, an outline when nothing checks it. Hover says which bookmark and how it was found; a click opens it in the Bookmarks view, its row in view and in focus, its side panel on Details. nextDash finds it in this order and stops at the first step that finds exactly one address — two at one step is no guess at all:
+**The web UI's bookmark.** When a bookmark is saved for a container's web UI, a small bookmark mark follows the link, in the colour its checks give it: green when they pass, red when it is broken or a monitor finds it down, an outline when nothing checks it. Hover says which bookmark and how it was found; a click opens it in the Bookmarks view, its row in view and in focus, its side panel on Details. nextDash finds it in this order and stops at the first step that finds exactly one address; two at one step is no guess at all:
 
 1. the one you chose in the side panel's **Bookmark** section ([§15.3](#153-the-side-panel)), or none if you chose *No bookmark*;
 2. a bookmark on the same port of this server (the Docker host address, the address you opened nextDash on, or the container's own LAN address);
-3. a bookmark whose subdomain is the container's name — `sonarr.example.com`, as a reverse proxy gives;
+3. a bookmark whose subdomain is the container's name (`sonarr.example.com`, as a reverse proxy gives);
 4. a bookmark titled after the container.
 
 The bookmark's own side panel says it back: **Details → Address → Runs in** names the container, a link to its side panel.
@@ -3114,21 +3114,21 @@ Selecting a container opens its side panel, with four tabs. Its head shows the c
 
 The **✎** on the icon in the panel's head chooses what the container shows: **Choose app icon…** opens the icon search, **Use letter** keeps the plain letter, and **Automatic** goes back to the icon the sets matched. The choice is kept per container name, so it survives an update. nextDash's own container has no pencil.
 
-- **Overview** — an accordion of **Details**, **Health**, **Updates**, **Timeline**, **Network**, **Custom**, **Bookmark**, **Volumes** and **Environment**. **Health**, for a container with a healthcheck, shows its status, how many checks failed in a row, the check it runs, and the last five checks — each a mark and a time, a failed one with its exit code and output. **Volumes** lists each mount by where it appears in the container, with where it comes from under it and a tag for its kind (bind, volume) and for read-only. **Updates** is [§15.5](#155-actions-and-updates). **Timeline** is what happened to the container, newest first: starts and stops (by you or by nextDash), crashes with their exit code, out-of-memory kills, a run of crashes as one *Kept restarting* line, health changes, pauses, updates and rollbacks. nextDash writes these down from Docker's own events, whatever the notices are set to — a hundred per container, for thirty days, from the moment this version runs. **Details** also gives its size (written, and with its image) and says whether its notices are on, muted or off. **Custom** holds the container's **Web UI address**: an `http://` or `https://` address of your own, where `[IP]` stands for this server. Empty uses the container's default. The address is used everywhere the web UI opens: the list, the Container list widget and `:docker <name> open`. **Back to the default** removes it. **Bookmark** shows the bookmark of its web UI — name, address, what its checks say and how it was found — with **Open in Bookmarks**, and **Linked bookmark** to choose: *Automatic* (naming what it found), *No bookmark*, or any bookmark by hand.
-- **Resources** — CPU, memory, size, **Network** (in and out) and **Disk I/O** (read and written), with four charts under them: CPU, memory, network and disk I/O over the last hour — one cursor across the four, a tooltip, a drag to zoom (double-click or `0` back), and the arrow keys to walk the points with the value read out (`Shift` steps ten; `+` and `-` zoom in and out around the reading, `0` shows the whole hour). Network and disk are rates between two samples, so they show a dash until there are two. nextDash samples the running containers every 30 seconds and keeps the samples in memory, so a restart starts the charts again. **Config → Containers → Keep the last hour of CPU and memory** switches the sampling and the charts off.
-- **From Glances** — for a container the linked Glances host knows: what Glances recorded about it, with **Open in Glances ↗**; the moments it restarted are marked on the Glances graphs ([§16A.6](#16a6-the-docker-host)).
-- **Logs** — the last lines, with **Refresh** and **Open logs window** ([§15.8](#158-the-logs-window)).
-- **What’s new** — the release notes behind an available update.
+- **Overview**: an accordion of **Details**, **Health**, **Updates**, **Timeline**, **Network**, **Custom**, **Bookmark**, **Volumes** and **Environment**. **Health**, for a container with a healthcheck, shows its status, how many checks failed in a row, the check it runs, and the last five checks, each a mark and a time, a failed one with its exit code and output. **Volumes** lists each mount by where it appears in the container, with where it comes from under it and a tag for its kind (bind, volume) and for read-only. **Updates** is [§15.5](#155-actions-and-updates). **Timeline** is what happened to the container, newest first: starts and stops (by you or by nextDash), crashes with their exit code, out-of-memory kills, a run of crashes as one *Kept restarting* line, health changes, pauses, updates and rollbacks. nextDash writes these down from Docker's own events, whatever the notices are set to: a hundred per container, for thirty days, from the moment this version runs. **Details** also gives its size (written, and with its image) and says whether its notices are on, muted or off. **Custom** holds the container's **Web UI address**: an `http://` or `https://` address of your own, where `[IP]` stands for this server. Empty uses the container's default. The address is used everywhere the web UI opens: the list, the Container list widget and `:docker <name> open`. **Back to the default** removes it. **Bookmark** shows the bookmark of its web UI (name, address, what its checks say and how it was found), with **Open in Bookmarks**, and **Linked bookmark** to choose: *Automatic* (naming what it found), *No bookmark*, or any bookmark by hand.
+- **Resources**: CPU, memory, size, **Network** (in and out) and **Disk I/O** (read and written), with four charts under them: CPU, memory, network and disk I/O over the last hour, with one cursor across the four, a tooltip, a drag to zoom (double-click or `0` back), and the arrow keys to walk the points with the value read out (`Shift` steps ten; `+` and `-` zoom in and out around the reading, `0` shows the whole hour). Network and disk are rates between two samples, so they show a dash until there are two. nextDash samples the running containers every 30 seconds and keeps the samples in memory, so a restart starts the charts again. **Config → Containers → Keep the last hour of CPU and memory** switches the sampling and the charts off.
+- **From Glances**: for a container the linked Glances host knows: what Glances recorded about it, with **Open in Glances ↗**; the moments it restarted are marked on the Glances graphs ([§16A.6](#16a6-the-docker-host)).
+- **Logs**: the last lines, with **Refresh** and **Open logs window** ([§15.8](#158-the-logs-window)).
+- **What’s new**: the release notes behind an available update.
 
 <details>
-<summary>📷 Screenshot — a container's timeline: a failed health check, a crash and an update</summary>
+<summary>📷 Screenshot: a container's timeline: a failed health check, a crash and an update</summary>
 
 <p align="center"><img src="screenshots/manual.md/14-container-timeline.jpg" alt="A container's side panel with the Timeline section open: it turned unhealthy twice and healthy again, crashed with an out-of-memory exit code and was updated, each with its date and time" width="384"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — the Containers view with the side panel open, full page</summary>
+<summary>📷 Screenshot: the Containers view with the side panel open, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/14-side-panel-full.jpg" alt="The Containers view with one container chosen: the list on the left and its side panel on the right, on Overview with Details open and the other parts folded" width="860"></p>
 
@@ -3165,27 +3165,27 @@ The legend below the list names them; **Config → Containers → The key legend
 
 ### 15.5 Actions and updates
 
-Starting, stopping, pausing, restarting, updating and removing a container are all behind **`NEXTDASH_DOCKER_CONTROL=1`**, on top of the write token if the install has one — read-only access to the socket is not enough by itself. Update and remove always ask first; **Config → Containers → Safety** can add the same confirmation to stop and restart.
+Starting, stopping, pausing, restarting, updating and removing a container are all behind **`NEXTDASH_DOCKER_CONTROL=1`**, on top of the write token if the install has one. Read-only access to the socket is not enough by itself. Update and remove always ask first; **Config → Containers → Safety** can add the same confirmation to stop and restart.
 
 Image update checks run on request and on an interval (Config → Containers → Updates: off, 6, 12 or 24 hours), asking the image's registry whether a newer tag is available. An optional GitHub token (Config → Containers → Updates) raises the rate limit for images hosted there, for release notes and for nextDash's own release check. The container nextDash itself runs in refuses stop, pause, restart, remove and update.
 
 The side panel's **Updates** part says where the image stands and keeps your say over it:
 
-- **Skip this version** — the version on offer stops counting as an update: no badge, no count, and an update of a selection leaves it out. A newer version counts again. **Undo skip** takes it back.
-- **Hold updates** — the image never counts as having one until you choose **Resume updates**; the row shows a quiet *held* label.
-- **History** — what updates did, newest first, with the versions where the image names them.
-- **Roll back to …** — while the image the last update replaced is still on the host, this puts the container back on it after asking: the old image gets its tag back and the container is recreated on it, without a download. The version it leaves is skipped, so it is not offered straight back. Pruning dangling images ([§15.7](#157-disk)) removes the images a rollback needs.
+- **Skip this version**: the version on offer stops counting as an update: no badge, no count, and an update of a selection leaves it out. A newer version counts again. **Undo skip** takes it back.
+- **Hold updates**: the image never counts as having one until you choose **Resume updates**; the row shows a quiet *held* label.
+- **History**: what updates did, newest first, with the versions where the image names them.
+- **Roll back to …**: while the image the last update replaced is still on the host, this puts the container back on it after asking: the old image gets its tag back and the container is recreated on it, without a download. The version it leaves is skipped, so it is not offered straight back. Pruning dangling images ([§15.7](#157-disk)) removes the images a rollback needs.
 
 Updating by hand still works on a skipped or held image.
 
-**While an update runs** the progress window lists each container with its steps — check, pull, compare, stop, rename, create, connect networks, start, remove the old one — ticked off as they happen, and a short log of the pull. A finished container folds up with *Done in 12 s* or *Already current*; one that failed stays open with the step that broke and the reason, and the window waits for **Close**.
+**While an update runs** the progress window lists each container with its steps (check, pull, compare, stop, rename, create, connect networks, start, remove the old one), ticked off as they happen, and a short log of the pull. A finished container folds up with *Done in 12 s* or *Already current*; one that failed stays open with the step that broke and the reason, and the window waits for **Close**.
 
-**Update automatically** — a switch in the same part, or the selection bar for several — lets nextDash update the container on its own, in the nightly window set in **Config → Containers → Updates** (03:00 to 05:00 until you change it; a window past midnight, 22 to 4, works too). Inside it, every five minutes, a container with this switch on and an update waiting — as the last check found it; not skipped, not held, never nextDash's own — is updated as the Update button would, one at a time, and tried once per night for a given image. It is then watched for five minutes: if it stops, starts again on its own or turns unhealthy, it is rolled back to the image it had, started again, and that version is skipped. A stop or restart you make yourself during those five minutes is left alone. A container that was not running is updated and left stopped, without the watch. Each update, rollback or failure sends a notice ([§15.9](#159-notices)). It needs `NEXTDASH_DOCKER_CONTROL=1`, and the update check switched on — that is what finds a newer image.
+**Update automatically** (a switch in the same part, or the selection bar for several) lets nextDash update the container on its own, in the nightly window set in **Config → Containers → Updates** (03:00 to 05:00 until you change it; a window past midnight, 22 to 4, works too). Inside it, every five minutes, a container with this switch on and an update waiting (as the last check found it; not skipped, not held, never nextDash's own) is updated as the Update button would, one at a time, and tried once per night for a given image. It is then watched for five minutes: if it stops, starts again on its own or turns unhealthy, it is rolled back to the image it had, started again, and that version is skipped. A stop or restart you make yourself during those five minutes is left alone. A container that was not running is updated and left stopped, without the watch. Each update, rollback or failure sends a notice ([§15.9](#159-notices)). It needs `NEXTDASH_DOCKER_CONTROL=1`, and the update check switched on, which is what finds a newer image.
 
-**Offered, not assumed.** The check for new images is off until you switch it on, because it asks the registries. After your third visit to the Containers view a toast points to it ([§4](#corner-cards)); **Config → Containers → Updates** has the same switch and the interval.
+The check for new images is off until you switch it on, because it asks the registries. After your third visit to the Containers view a toast points to it ([§4](#corner-cards)); **Config → Containers → Updates** has the same switch and the interval.
 
 <details>
-<summary>📷 Screenshot — the Containers view filtered on Updates, full page</summary>
+<summary>📷 Screenshot: the Containers view filtered on Updates, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/14-updates.jpg" alt="The Containers view filtered on Updates: three containers with an update arrow, and Updates 3 in the rail and the summary" width="860"></p>
 
@@ -3202,13 +3202,13 @@ Updating by hand still works on a skipped or held image.
 > |---|---|---|
 > | Mount `/var/run/docker.sock` and set `NEXTDASH_DOCKER_SOCKET=/var/run/docker.sock` | Seeing anything at all | nextDash talks to Docker through its socket. Without it the view shows a setup card and the Containers widget is hidden. `:ro` is enough to look. |
 > | `NEXTDASH_DOCKER_CONTROL=1` | Start, stop, pause, restart, update, remove | Off by default, so a mounted socket only reads. |
-> | `NEXTDASH_WRITE_TOKEN` | Keeping other sites and scripts out | Access to the socket is root on the host: `:ro` on the mount does not stop the Docker API from accepting writes. The token refuses requests that do not carry it — another website, a script that only knows the address. It is not a login: the dashboard gives it to every browser that opens the page. Keeping the actions yours also needs a gate in front — Tailscale, or a reverse proxy with authentication ([§24](#24-security-and-self-hosting)). |
+> | `NEXTDASH_WRITE_TOKEN` | Keeping other sites and scripts out | Access to the socket is root on the host: `:ro` on the mount does not stop the Docker API from accepting writes. The token refuses requests that do not carry it, such as another website or a script that only knows the address. It is not a login: the dashboard gives it to every browser that opens the page. Keeping the actions yours also needs a gate in front: Tailscale, or a reverse proxy with authentication ([§24](#24-security-and-self-hosting)). |
 > | `NEXTDASH_RUN_AS_ROOT=1` | Only when the socket belongs to gid 0 | See below. |
 
 > [!WARNING]
 > With `NEXTDASH_DOCKER_CONTROL=1`, anyone who can open the dashboard can stop, update or remove your containers, and access to the Docker socket is root on the host. Put nextDash behind a gate first ([§24](#24-security-and-self-hosting)).
 
-**Why root is sometimes needed.** The container starts as root, fixes the ownership of `/app/data`, then drops to its own `nextdash` user. Before it does, it looks at the group that owns the socket and adds `nextdash` to it — the `docker` group, gid 281 on Unraid — so the unprivileged user can read the socket. When the socket is owned by root's own group (gid 0), as on Docker Desktop and some NAS systems, joining that group would amount to root anyway, so the entrypoint does not; the log then says `nextdash: /var/run/docker.sock is owned by gid 0; set NEXTDASH_RUN_AS_ROOT=1 to use it`, and Config → Containers shows **No access to the socket**. `NEXTDASH_RUN_AS_ROOT=1` keeps the whole app running as root. Set it only in that case.
+**Why root is sometimes needed.** The container starts as root, fixes the ownership of `/app/data`, then drops to its own `nextdash` user. Before it does, it looks at the group that owns the socket and adds `nextdash` to it (the `docker` group, gid 281 on Unraid) so the unprivileged user can read the socket. When the socket is owned by root's own group (gid 0), as on Docker Desktop and some NAS systems, joining that group would amount to root anyway, so the entrypoint does not; the log then says `nextdash: /var/run/docker.sock is owned by gid 0; set NEXTDASH_RUN_AS_ROOT=1 to use it`, and Config → Containers shows **No access to the socket**. `NEXTDASH_RUN_AS_ROOT=1` keeps the whole app running as root. Set it only in that case.
 
 **Docker Compose:**
 
@@ -3258,18 +3258,18 @@ Keep `NEXTDASH_DOCKER_CONTROL` off until you have tried the actions you need.
 
 | Tile | Clears |
 |---|---|
-| **Unused images** | Every image no container uses — a container that needs one later downloads it again |
-| **Dangling images** | Untagged images — among them the ones a rollback would go back to; the tile names those containers |
+| **Unused images** | Every image no container uses. A container that needs one later downloads it again |
+| **Dangling images** | Untagged images, among them the ones a rollback would go back to; the tile names those containers |
 | **Build cache** | What `docker build` left behind |
 | **Unused volumes** | Nothing in bulk: volumes hold data, so they go one at a time |
-| **Stopped containers** | Every exited or created container, after naming them — their volumes and images stay; hidden ones and nextDash's own are left |
+| **Stopped containers** | Every exited or created container, after naming them. Their volumes and images stay; hidden ones and nextDash's own are left |
 
-Every clean-up asks first and says how much it frees. Below the tiles, the images and volumes are listed biggest first, with what uses them; an untagged image that is still a container's way back says *rollback for …*. An unused volume has **Remove…** on its row: type **delete** to go on. A volume a container holds — a stopped one included — cannot be removed.
+Every clean-up asks first and says how much it frees. Below the tiles, the images and volumes are listed biggest first, with what uses them; an untagged image that is still a container's way back says *rollback for …*. An unused volume has **Remove…** on its row: type **delete** to go on. A volume a container holds (a stopped one included) cannot be removed.
 
-**Bind mounts** lists the host folders containers mount, with which container mounts each where (`sonarr → /config`). On Unraid that is where container data lives — `/mnt/user/appdata/…` — so the Volumes list is mostly empty there, or holds anonymous volumes (long hex names) that containers left behind. A folder is not a volume: Docker neither measures nor removes it, so there is no **Remove…**. **Measure** counts one on request: a short-lived container (`alpine`, pulled the first time, a few MB) mounts the folder read-only with no network, runs `du`, and is removed. One folder at a time, up to five minutes; the size is kept, with when it was measured on hover, and the button becomes **Measure again**. Only a folder a container mounts can be measured. The Docker socket and host files such as `/etc/localtime` are left out. All of it needs `NEXTDASH_DOCKER_CONTROL=1`; without it, Disk shows the sizes only.
+**Bind mounts** lists the host folders containers mount, with which container mounts each where (`sonarr → /config`). On Unraid that is where container data lives (`/mnt/user/appdata/…`), so the Volumes list is mostly empty there, or holds anonymous volumes (long hex names) that containers left behind. A folder is not a volume: Docker neither measures nor removes it, so there is no **Remove…**. **Measure** counts one on request: a short-lived container (`alpine`, pulled the first time, a few MB) mounts the folder read-only with no network, runs `du`, and is removed. One folder at a time, up to five minutes; the size is kept, with when it was measured on hover, and the button becomes **Measure again**. Only a folder a container mounts can be measured. The Docker socket and host files such as `/etc/localtime` are left out. All of it needs `NEXTDASH_DOCKER_CONTROL=1`; without it, Disk shows the sizes only.
 
 <details>
-<summary>📷 Screenshot — the Disk tab</summary>
+<summary>📷 Screenshot: the Disk tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/14-disk.jpg" alt="The Disk tab of the Containers view: tiles for unused images, dangling images, build cache, unused volumes and stopped containers, with the images, volumes and bind mounts below" width="860"></p>
 
@@ -3281,16 +3281,16 @@ Every clean-up asks first and says how much it frees. Below the tiles, the image
 
 **Show logs** in the row menu, `l` on the selected row, `:docker <name> logs`, or **Open logs window** in the side panel opens a window over most of the page (the whole screen on a phone) that follows the container's log as it is written.
 
-- **Following** — scroll up and it pauses, counting what arrives meanwhile; **Jump to latest** catches up. `f` does the same.
+- **Following**: scroll up and it pauses, counting what arrives meanwhile; **Jump to latest** catches up. `f` does the same.
 - **Search** marks every match; `Enter` and `Shift + Enter` step through them. **Filter** keeps only the matching lines.
-- **All / stdout / stderr**, how many lines to start with (100 to 1000), timestamps and wrapping — remembered in this browser. stderr lines are red.
+- **All / stdout / stderr**, how many lines to start with (100 to 1000), timestamps and wrapping are remembered in this browser. stderr lines are red.
 - **Copy** takes the lines on screen; **Download** saves the loaded lines as a `.log` file.
 - When the container stops the stream ends; **Resume** picks up after the last line.
 
 `/` searches, `Esc` closes. Reading logs sits behind the write token, as the side panel's Logs does.
 
 <details>
-<summary>📷 Screenshot — the logs window</summary>
+<summary>📷 Screenshot: the logs window</summary>
 
 <p align="center"><img src="screenshots/manual.md/14-logs-window.jpg" alt="The logs window of a container with search, a stdout and stderr filter, timestamps, wrap, copy and download, and a warning line in red" width="860"></p>
 
@@ -3300,11 +3300,11 @@ Every clean-up asks first and says how much it frees. Below the tiles, the image
 
 ### 15.9 Notices
 
-When a container **stops unexpectedly**, **keeps restarting** (three crashes in ten minutes) or **turns unhealthy**, nextDash sends a notice — and a second one when it recovers. A stop you or nextDash asked for is not a notice, and neither is a crash the restart policy fixes within 30 seconds. One notice per incident; four or more at once become one message.
+When a container **stops unexpectedly**, **keeps restarting** (three crashes in ten minutes) or **turns unhealthy**, nextDash sends a notice, and a second one when it recovers. A stop you or nextDash asked for is not a notice, and neither is a crash the restart policy fixes within 30 seconds. One notice per incident; four or more at once become one message.
 
 They go where Health's downtime alerts go: the alert webhook under **Monitoring → Notifications → Downtime alerts** (with its presets), and browser notifications with **Notify when a container stops, keeps restarting or turns unhealthy** switched on. **Config → Containers → Notifications** switches them off. Mute a single container from its row menu, its side panel's ⋯ menu, or `m`; **Muted containers** lists them and says where notices go. Hidden containers and nextDash's own raise nothing.
 
-**Running hot.** **Also when one uses too much CPU or memory** (on by default) sends a notice when a container stays above a line for a while — **CPU above** 90 % of every core, **Memory above** 90 % of its limit (the host's memory when it has none), **For at least** 10 minutes, each adjustable — and one when it is back under both. It reads the stats history, so it needs **Keep the last hour of CPU and memory** on. One notice per spell; the same mutes apply.
+**Running hot.** **Also when one uses too much CPU or memory** (on by default) sends a notice when a container stays above a line for a while (**CPU above** 90 % of every core, **Memory above** 90 % of its limit (the host's memory when it has none), **For at least** 10 minutes, each adjustable), and one when it is back under both. It reads the stats history, so it needs **Keep the last hour of CPU and memory** on. One notice per spell; the same mutes apply.
 
 <p align="center"><img src="screenshots/manual.md/14-notice.jpg" alt="Config, Containers, Alerts: Notify about containers and Also when one uses too much CPU or memory ticked, with CPU above 90 %, Memory above 90 % and For at least 10 minutes" width="860"></p>
 <p align="center"><sub>Config → Containers → Alerts: notices on, and the lines for running hot.</sub></p>
@@ -3319,11 +3319,11 @@ With the Docker socket mounted, nextDash notices which containers are web apps a
 
 1. a `nextdash.url` label on the container;
 2. a reverse-proxy label on the container (Traefik's `Host(…)` rule or a Caddy host);
-3. a published port, on the **Docker host address** ([§18.7](#187-config-containers)) — a port link follows the host you opened nextDash on.
+3. a published port, on the **Docker host address** ([§18.7](#187-config-containers)); a port link follows the host you opened nextDash on.
 
-Nothing outside nextDash is asked: only the Docker socket and its own checks, never a proxy's or another container's API. Databases, message brokers, socket proxies, updaters and nextDash itself are never proposed, and neither is a container that already has a bookmark — matched the same way the Containers view links one ([§15.2](#152-the-list)).
+Nothing outside nextDash is asked: only the Docker socket and its own checks, never a proxy's or another container's API. Databases, message brokers, socket proxies, updaters and nextDash itself are never proposed, and neither is a container that already has a bookmark, matched the same way the Containers view links one ([§15.2](#152-the-list)).
 
-**The first time.** Once the Quick start guide, the tour and any card in the corner are out of the way, a card in the middle of the screen says how many apps are running here, grouped by kind — Media, Media management, Downloads, Monitoring, Network, Home, Documents & photos, Development, Tools — and all ticked. **Add** puts the ticked ones on the page: one category per kind, at the top, each bookmark with its icon, a status check and a link to its container. While the page still holds the links nextDash starts with, **Replace the starter links on this page** clears them as well. A notice afterwards offers **Show**, **Undo** and **Done**. **Not now** adds nothing; the apps stay in the Containers view.
+**The first time.** Once the Quick start guide, the tour and any card in the corner are out of the way, a card in the middle of the screen says how many apps are running here, grouped by kind (Media, Media management, Downloads, Monitoring, Network, Home, Documents & photos, Development, Tools), all ticked. **Add** puts the ticked ones on the page: one category per kind, at the top, each bookmark with its icon, a status check and a link to its container. While the page still holds the links nextDash starts with, **Replace the starter links on this page** clears them as well. A notice afterwards offers **Show**, **Undo** and **Done**. **Not now** adds nothing; the apps stay in the Containers view.
 
 <p align="center"><img src="screenshots/manual.md/14-discovery-card.jpg" alt="The apps card in the middle of the screen: Found on this server, 4 apps are running here, with Plex under Media, Jellyseerr under Media management, Grafana under Monitoring and Home Assistant under Home, all ticked, and the buttons Add 4 apps and Not now" width="460"></p>
 <p align="center"><sub>The first card: what is running, grouped by kind.</sub></p>
@@ -3382,7 +3382,7 @@ A host is read-only until you switch on **Allow actions** for it; then start, st
 
 **Check for updates** works on a host's tab too: nextDash asks that host which image each container runs and the registry what the tag is now, and puts an arrow before the name of a container that is behind. The same schedule as the local check (Config → Containers → Updates) covers every host; a host that does not answer is tried again after an hour at the earliest. nextDash only shows the state: updating is done on that host, and skip and hold do not exist there. The header's update count is this host's only.
 
-What stays with this host: updating and rolling back, the Disk tab, the timeline, notices, the statistics, the widgets and the assistant's container tools. Settings kept by container name — hidden, muted, updated automatically, a web address or an icon of your own — are for this host's containers only, so a tab of another host does not offer them. Leaving the view puts the palette and search back on this host. Port links on another host's tab open that host's address.
+What stays with this host: updating and rolling back, the Disk tab, the timeline, notices, the statistics, the widgets and the assistant's container tools. Settings kept by container name (hidden, muted, updated automatically, a web address or an icon of your own) are for this host's containers only, so a tab of another host does not offer them. Leaving the view puts the palette and search back on this host. Port links on another host's tab open that host's address.
 
 <a id="1512-compose-stacks"></a>
 
@@ -3415,10 +3415,10 @@ The paths come from the labels Docker put on the containers, so you name only th
 
 **The tabs.**
 
-- **Services** — every service of the stack with its state, health, ports and image, and round **Up**, **Pull** and **Restart** buttons that act on that service alone. The panel opens here.
-- **Compose** and **.env** — the file as text. Values under keys like `password`, `secret`, `token`, `key`, `cred` or `private`, credentials inside a URL, and every value in a `.env` are shown as `••••••`; each has its own **Reveal**, which asks the server for that one value, never cached. When a file cannot be parsed, it is masked line by line, so nothing slips through.
-- **Logs** — one log for the whole stack, each line tagged with its service. Chips filter by service; search, **Filter**, stdout/stderr, last *N* lines, timestamps, wrap, copy and download work as in a container's log ([§15.8](#158-the-logs-window)). **Pause** (`p`) holds new lines while the connection stays open; **Open logs window** shows the stack in the large window. A stopped or recreated service is picked up again by itself, and a dropped connection retries and then offers **Reconnect**.
-- **Backups** — the last 20 copies of each file, made before every save. **Restore** asks first and copies the current file before it puts the old one back; **Diff** shows what a restore would change.
+- **Services**: every service of the stack with its state, health, ports and image, and round **Up**, **Pull** and **Restart** buttons that act on that service alone. The panel opens here.
+- **Compose** and **.env**: the file as text. Values under keys like `password`, `secret`, `token`, `key`, `cred` or `private`, credentials inside a URL, and every value in a `.env` are shown as `••••••`; each has its own **Reveal**, which asks the server for that one value, never cached. When a file cannot be parsed, it is masked line by line, so nothing slips through.
+- **Logs**: one log for the whole stack, each line tagged with its service. Chips filter by service; search, **Filter**, stdout/stderr, last *N* lines, timestamps, wrap, copy and download work as in a container's log ([§15.8](#158-the-logs-window)). **Pause** (`p`) holds new lines while the connection stays open; **Open logs window** shows the stack in the large window. A stopped or recreated service is picked up again by itself, and a dropped connection retries and then offers **Reconnect**.
+- **Backups**: the last 20 copies of each file, made before every save. **Restore** asks first and copies the current file before it puts the old one back; **Diff** shows what a restore would change.
 
 <p align="center"><img src="screenshots/manual.md/14-stack-services.jpg" alt="The stack panel of the arr stack on its Services tab: Sonarr and Radarr with their state, health, ports and image, each with round Up, Pull and Restart buttons, and Up, Down, Pull and Restart in the heading" width="384"></p>
 <p align="center"><sub>A stack's services, with the stack's own buttons in the heading.</sub></p>
@@ -3444,7 +3444,7 @@ The paths come from the labels Docker put on the containers, so you name only th
 
 ### 15.13 The Service overview
 
-A service usually lives in several places: a bookmark, a monitor, a container and a feed of releases. The Service overview puts them on one screen, so "is Sonarr down, and why?" has a single place to be answered.
+A service usually lives in several places: a bookmark, a monitor, a container and a feed of releases. The Service overview puts them on one screen, so you can answer "is Sonarr down, and why?" in one place.
 
 It opens as a large window over the view you are in, and as a full-screen sheet on a phone. `Esc`, a click beside it, the close button or the browser's Back button take you back to where you were.
 
@@ -3467,7 +3467,7 @@ It opens as a large window over the view you are in, and as a full-screen sheet 
 **For MCP and the assistant.** The read-only tool `service_get` returns what the page shows for a bookmark or a container: status, uptime, network checks, watched feeds, the container and the timeline. It never returns environment variables, labels, mounts, log lines or healthcheck output. With **Containers read** off it leaves the container out and does not ask Docker ([§24.6](#246-the-mcp-endpoint)).
 
 <details>
-<summary>📷 Screenshot — The Service overview</summary>
+<summary>📷 Screenshot: The Service overview</summary>
 
 <p align="center"><img src="screenshots/manual.md/15-service-overview.jpg" alt="The Service overview of Sonarr: a status line that says All good, uptime over 24 hours, 7 days and 30 days, the container with its image and version, and a timeline with an update, an outage of 14 minutes and a new release" width="860"></p>
 <p align="center"><sub>One service on one screen: status, uptime, the container and a timeline of what happened.</sub></p>
@@ -3511,7 +3511,7 @@ A page holds categories and, beside them, **widgets**: blocks that show somethin
 | Kind | Shows |
 |---|---|
 | **Inbox** | How much is waiting, and how old the oldest is. A line under the rows counts the snoozed links (*3 asleep*); a link saved from another tab or the extension shows without a reload, and a snoozed link comes back when it wakes |
-| **Unsorted** | Links kept from the inbox without a page yet — newest first, at random, by one tag or grouped under every tag, with each address under its title. A row opens the Bookmarks view on Unsorted, with that bookmark's side panel; the overflow row reads **Open Unsorted**. |
+| **Unsorted** | Links kept from the inbox without a page yet: newest first, at random, by one tag or grouped under every tag, with each address under its title. A row opens the Bookmarks view on Unsorted, with that bookmark's side panel; the overflow row reads **Open Unsorted**. |
 | **Sources** | What each import source last did |
 
 *What needs tidying?*
@@ -3532,8 +3532,8 @@ A page holds categories and, beside them, **widgets**: blocks that show somethin
 | **Processor** | CPU use and the load average |
 | **Memory** | What is really in use; the file cache counts as free. **Amber from (% used)** and **Red from (% used)** set where the figure changes colour |
 | **Disks** | Used, free and reserved space on the disks you name. **Amber from (% used)** and **Red from (% used)** set where the figure changes colour |
-| **Containers** | Running and total containers, failing healthchecks and recent restarts; opens the Containers view, and its update figure links to `#docker?filter=updates`. The figures you tick can add **updates waiting** (a skipped or held one does not count), **reclaimable** disk space — what the Disk tab last measured, measured again in the background once it is six hours old, a dash before the first — and **incidents** in the last 24 hours (crashes and turns unhealthy, from the timeline). **Name the three busiest by CPU** lists them under the figures. Nothing ticked means every figure. |
-| **Container list** | The containers themselves, one row each: one column on a narrow tile, two on a wide one. Its settings choose **running only** or **all**, the order (**problems first**, name, longest or shortest uptime, CPU or memory — busiest first), what stands on the right of a row (uptime, the image tag, CPU and memory, or nothing) and where a click goes: the container in the Containers view, or its web UI. A problem — unhealthy, stopped, an update — replaces the uptime on its row. |
+| **Containers** | Running and total containers, failing healthchecks and recent restarts; opens the Containers view, and its update figure links to `#docker?filter=updates`. The figures you tick can add **updates waiting** (a skipped or held one does not count), **reclaimable** disk space (what the Disk tab last measured, measured again in the background once it is six hours old, a dash before the first) and **incidents** in the last 24 hours (crashes and turns unhealthy, from the timeline). **Name the three busiest by CPU** lists them under the figures. Nothing ticked means every figure. |
+| **Container list** | The containers themselves, one row each: one column on a narrow tile, two on a wide one. Its settings choose **running only** or **all**, the order (**problems first**, name, longest or shortest uptime, CPU or memory, busiest first), what stands on the right of a row (uptime, the image tag, CPU and memory, or nothing) and where a click goes: the container in the Containers view, or its web UI. A problem (unhealthy, stopped, an update) replaces the uptime on its row. |
 
 <p align="center"><img src="screenshots/manual.md/15-container-list.jpg" alt="The Container list tile: 7 of 7 running, immich-server unhealthy, sonarr with an update, and the rest with their uptime" width="380"></p>
 <p align="center"><sub>The Container list tile; a problem takes the place of the uptime.</sub></p>
@@ -3544,7 +3544,7 @@ Those five report on the machine nextDash runs on. Four more read the other mach
 |---|---|
 | **Beszel systems** | Every system the hub watches, a dot for its state. Narrow, the name and the reading closest to its limit (*disk 88%*); wide, a table with processor, memory and disk as bars, the temperature and the uptime |
 | **Beszel system** | One system: processor, memory and disk as bars, with its temperature and uptime; wide, the processor's last hour beside them, with the load and the network |
-| **Beszel attention** | Only the systems that need a look — down, waiting or paused, or running hot or full — under a count of how many are up and down; wide, with the reason, and since when for a system that is not up. When none do, one line says all are fine |
+| **Beszel attention** | Only the systems that need a look (down, waiting or paused, or running hot or full), under a count of how many are up and down; wide, with the reason, and since when for a system that is not up. When none do, one line says all are fine |
 | **Beszel storage** | The disks of every system, the fullest first: the root disk and every extra disk the agent watches. Wide, grouped per system |
 | **Glances** | One host of the Glances page: *Healthy*, *Warning* or *Critical*, and three meters or the processor's last hour; a host that does not answer says since when, never its old figures |
 
@@ -3564,7 +3564,7 @@ A system that is down shows that it is down and since when, never a figure: the 
 | **Unraid** | The server at a glance, a line each: array, used, parity, disks, alerts, VMs and the UPS, with the worst problem in colour; wide, it adds the newest alert |
 | **Unraid array** | The array's disks by group (parity, array, cache), each with its fill and temperature or its problem; a sleeping disk is grey. A disk is hot at 45 °C when it spins and at 60 °C when it is an SSD or NVMe, and full at the usage warning set for it in Unraid, else at 90 %. Narrow, only the disks with a problem, or *N disks fine* |
 | **Parity** | The last parity check, or the running one with progress, speed and time left; wide, its history |
-| **Shares** | Where the shares live — the array, each cache pool, or both when a share overflows from one to the other — each place with its fill and free space, and the shares on it: their names when wide, how many when narrow. Unraid reports a share's space as that of its place, not its own, so this is the honest view. Its settings choose how many places |
+| **Shares** | Where the shares live (the array, each cache pool, or both when a share overflows from one to the other), each place with its fill and free space, and the shares on it: their names when wide, how many when narrow. Unraid reports a share's space as that of its place, not its own. Its settings choose how many places |
 | **VMs** | How many virtual machines run, and which are paused, stopped or crashed; its settings choose how many rows |
 | **UPS** | Charge, runtime and load; amber when the server runs on battery |
 | **Unraid notifications** | Unraid's unread notifications, newest first, the alerts in red; its settings choose how many rows |
@@ -3598,7 +3598,7 @@ These read one server, set once under Config → Unraid ([§16.6](#166-unraid-wi
 
 | Kind | Shows |
 |---|---|
-| **Jellyfin** | What was added to your Jellyfin server lately, with the posters from your own library: a film or series with its poster, an episode under its series' poster. Four layouts — **list**, **strip** (a tab per library), **hero** (the newest large on its backdrop) and **grid**. See below |
+| **Jellyfin** | What was added to your Jellyfin server lately, with the posters from your own library: a film or series with its poster, an episode under its series' poster. Four layouts: **list**, **strip** (a tab per library), **hero** (the newest large on its backdrop) and **grid**. See below |
 | **Emby**, **Plex** | What was added to your Emby server lately, or to Plex (read through Tautulli), with the same four layouts as Jellyfin. See below |
 | **Jellyfin — now playing**, **Emby — now playing**, **Plex — now playing** | Who is watching what right now, and how far along they are. It refreshes every 10 seconds by default |
 | **Sonarr**, **Radarr** | The episodes and films coming up in the next days (a week unless you choose up to 30), a film released today staying on the list until the day is over, and what is downloading, with posters. The same four layouts; in the strip, *Upcoming* and *Queue* are the tabs |
@@ -3694,7 +3694,7 @@ A tile with a row limit shows what it left out (*5 of 12*). A figure on a tile i
 A run survives a reload, and other tabs on the same device see it. It also ends on time when no page is showing it: you hear a chime (**Play a sound when time is up**, on by default), the tab title gets a ⏰ while the tab is hidden, and a quiet row waits in the bell until you stop the timer. **Also show a system notification** asks the browser for permission the first time you start a timer. A running timer lives in this browser only, so it changes nothing on other devices, and a change of settings applies from the next phase.
 
 <details>
-<summary>📷 Screenshot — The Timer widget</summary>
+<summary>📷 Screenshot: The Timer widget</summary>
 
 <p align="center"><img src="screenshots/manual.md/16-timer-widget.jpg" alt="A Timer tile: a ring around 01:00, four presets (1, 5, 10 and 15 min), a box for your own and a Start button" width="290"></p>
 <p align="center"><sub>A kitchen timer, ready to start.</sub></p>
@@ -3732,15 +3732,15 @@ A widget added from the picker lands on **Your widgets**, with its settings open
 
 The **Tour** button beside the **ℹ** in Config → Widgets plays a short tour (four steps: the list, the picker, Connect and Test, and Custom).
 
-Each widget is a card: a badge with the first letter of its kind, the title (click it to rename) with the kind under it, a small chip for the state of a kind that connects (**Not set up**, **Set up**, and after a Connect or a test **Connected** or **Not reachable**), the **Shown** switch, and — while the list spans all pages — its page. The chip only shows what is already known; it never asks a server by itself. **Settings** opens the card in place, across the whole row, with the three sections below; one card is open at a time, and opening another while the first has unsaved edits asks before it drops them. **Settings** in a widget's own menu on the dashboard opens that widget's card with every other one closed. The width that counts is the section's own, not the window's.
+Each widget is a card: a badge with the first letter of its kind, the title (click it to rename) with the kind under it, a small chip for the state of a kind that connects (**Not set up**, **Set up**, and after a Connect or a test **Connected** or **Not reachable**), the **Shown** switch, and (while the list spans all pages) its page. The chip only shows what is already known; it never asks a server by itself. **Settings** opens the card in place, across the whole row, with the three sections below; one card is open at a time, and opening another while the first has unsaved edits asks before it drops them. **Settings** in a widget's own menu on the dashboard opens that widget's card with every other one closed. The width that counts is the section's own, not the window's.
 
 Each widget has a title, a width (one or two columns), the page it counts, a row count and the settings of its kind. With more than one page, **Page** above the width moves the widget to another page straight away, at the end of that page, with its sign-in and folded state; unsaved changes in the panel ask first. An **ℹ** explains the harder settings and **↺** resets them. The title and **Shown** save at once; the rest waits for **Save**.
 
 Every widget's settings come in the same three folding sections, in this order, and a section with nothing in it is left out:
 
-- **Connection** — how the widget reaches what it shows: an address, a host, the feed addresses, a key or sign-in, and **Connect** or **Test** where there is one. It opens on a widget that has no saved way in yet — and on a media service whose key is missing or whose server did not answer, with the reason in it — and starts folded on one that has; a media service's title adds how it stands, such as *connected*. Saving or connecting while you work in it leaves it open. For the processor, memory, disks and Docker it holds only the note on what the host needs, and starts folded.
-- **Display** — what you see on the tile: the page, the width, what to show, the order, how many rows, the style and, for Custom, the figures. It is open.
-- **Advanced** — how often it refreshes, how long an answer is kept, where a click goes, and when the widget shows. It is folded.
+- **Connection**: how the widget reaches what it shows: an address, a host, the feed addresses, a key or sign-in, and **Connect** or **Test** where there is one. It opens on a widget that has no saved way in yet (and on a media service whose key is missing or whose server did not answer, with the reason in it) and starts folded on one that has; a media service's title adds how it stands, such as *connected*. Saving or connecting while you work in it leaves it open. For the processor, memory, disks and Docker it holds only the note on what the host needs, and starts folded.
+- **Display**: what you see on the tile: the page, the width, what to show, the order, how many rows, the style and, for Custom, the figures. It is open.
+- **Advanced**: how often it refreshes, how long an answer is kept, where a click goes, and when the widget shows. It is folded.
 
 <a id="widget-when-it-shows"></a>
 
@@ -3754,9 +3754,9 @@ A clock that shows only in office hours: **Show from** `08:00`, **Show until** `
 
 Open or shut a section yourself, or work in one, and it stays that way while Config is open, even as the panel redraws; close Config and they go back to these starting states. Save and Discard stay below the sections and cover all three.
 
-Widgets share one order with the categories and are moved on the dashboard: drag the `//` in the title, or use the keys in [§7.4](#74-acting-on-a-category-or-widget). On a one-column dashboard — and on a phone — a wide widget narrows itself and keeps the important half.
+Widgets share one order with the categories and are moved on the dashboard: drag the `//` in the title, or use the keys in [§7.4](#74-acting-on-a-category-or-widget). On a one-column dashboard (and on a phone) a wide widget narrows itself and keeps the important half.
 
-**Two columns say more, not the same thing larger.** A tile drawn wide adds the readings a narrow one leaves out: the load average behind the processor's percentage, the container that is failing by name, used and total beside free space, what the weather feels like, the date a certificate expires, when an import last ran. Lists of rows run in two files instead of one. This follows the width the tile actually got, so narrowing the dashboard takes it back at once.
+A tile drawn wide adds the readings a narrow one leaves out: the load average behind the processor's percentage, the container that is failing by name, used and total beside free space, what the weather feels like, the date a certificate expires, when an import last ran. Lists of rows run in two files instead of one. This follows the width the tile actually got, so narrowing the dashboard takes it back at once.
 
 <a id="163-on-the-dashboard"></a>
 
@@ -3769,18 +3769,18 @@ Widgets share one order with the categories and are moved on the dashboard: drag
 - The arrow keys walk through a widget's rows; `Enter` does what a click does. See [§7.4](#74-acting-on-a-category-or-widget).
 - Widgets that read something outside refresh on their own interval, and not at all while the tab is hidden.
 
-**Calendar** — your server fetches the feed (the private ICS address from your calendar app, not its web page), shares one copy between widgets and refreshes it every 15 minutes. A recurring event shows every occurrence that falls within the widget's look-ahead, at the same local time on both sides of a clock change; skipped, extra, moved and cancelled occurrences show as your calendar app set them. A repeat pattern the widget cannot read (such as *the last weekday of the month*) shows only its first occurrence. Changing the address redraws the widgets at once.
+**Calendar**: your server fetches the feed (the private ICS address from your calendar app, not its web page), shares one copy between widgets and refreshes it every 15 minutes. A recurring event shows every occurrence that falls within the widget's look-ahead, at the same local time on both sides of a clock change; skipped, extra, moved and cancelled occurrences show as your calendar app set them. A repeat pattern the widget cannot read (such as *the last weekday of the month*) shows only its first occurrence. Changing the address redraws the widgets at once.
 
-**RSS** — your server fetches each feed and caches it for 15 minutes. A headline shows the feed's summary on hover or focus; on a touch screen a tap or a press and hold opens a sheet at the bottom with the summary and the buttons **Open article**, **Open in a new tab** and **Close**. Rows past the row count fold into a **more** row. A feed that fails does not empty the tile. Some feeds put the same number or tag in front of every title; **Title: remove or find** cuts a pattern out of every title and **Replace with** says what goes in its place (empty removes it). The pattern is a regular expression of at most 200 characters, checked by the server when you save, in the dialect that Go uses, which has no lookahead. **Suggest** reads the feed's own titles and proposes a pattern for a beginning most of them share (an advisory number, brackets) or a ` | Site name` ending, only when at least four in five agree and no title would be emptied; it never applies one by itself. A line under the fields shows the first title the pattern changes, before and after. A pattern that would leave a title empty keeps that title as it was. The titles are changed when they are shown; the feed's own titles stay as they are.
+**RSS**: your server fetches each feed and caches it for 15 minutes. A headline shows the feed's summary on hover or focus; on a touch screen a tap or a press and hold opens a sheet at the bottom with the summary and the buttons **Open article**, **Open in a new tab** and **Close**. Rows past the row count fold into a **more** row. A feed that fails does not empty the tile. Some feeds put the same number or tag in front of every title; **Title: remove or find** cuts a pattern out of every title and **Replace with** says what goes in its place (empty removes it). The pattern is a regular expression of at most 200 characters, checked by the server when you save, in the dialect that Go uses, which has no lookahead. **Suggest** reads the feed's own titles and proposes a pattern for a beginning most of them share (an advisory number, brackets) or a ` | Site name` ending, only when at least four in five agree and no title would be emptied; it never applies one by itself. A line under the fields shows the first title the pattern changes, before and after. A pattern that would leave a title empty keeps that title as it was. The titles are changed when they are shown; the feed's own titles stay as they are.
 
 <p align="center"><img src="screenshots/manual.md/16-rss-title-cleanup.jpg" alt="The settings of an RSS widget: Title: remove or find holds a suggested pattern that cuts the advisory number and its severity off the front, Replace with is empty, and under them the first title before and after" width="520"></p>
 <p align="center"><sub>A suggested pattern, and what it does to the first title it changes.</sub></p>
 
-**Jellyfin** — fill in the server's address and an API key (Jellyfin: Dashboard → API Keys) and press **Connect**. The server tries both and says *Connected to* the server's name and version, then fills the choices below: **Read as** (a user, or no one for the newest of everything) and the **Libraries** that exist, so nothing is typed by id. Then the **Layout**, what **A click** does (open the item in Jellyfin, or show its details here first), where it opens, **Hide what was watched**, **Items to show** (in the strip, per library) and how often to ask Jellyfin (a minute at least). The key stays on the server: the tile and its posters come through nextDash, which keeps the posters in `data/media-images/`, shared by all the media tiles (up to 200 MB, oldest out first, not in backups; the `data/jellyfin-images/` folder of v1.19.4 is removed the first time a poster is stored). When Jellyfin cannot be reached, the tile keeps the last list and says how old it is. Jellyfin also has a Custom widget preset for its library counts ([§16.5](#165-the-custom-widget)).
+**Jellyfin**: fill in the server's address and an API key (Jellyfin: Dashboard → API Keys) and press **Connect**. The server tries both and says *Connected to* the server's name and version, then fills the choices below: **Read as** (a user, or no one for the newest of everything) and the **Libraries** that exist, so nothing is typed by id. Then the **Layout**, what **A click** does (open the item in Jellyfin, or show its details here first), where it opens, **Hide what was watched**, **Items to show** (in the strip, per library) and how often to ask Jellyfin (a minute at least). The key stays on the server: the tile and its posters come through nextDash, which keeps the posters in `data/media-images/`, shared by all the media tiles (up to 200 MB, oldest out first, not in backups; the `data/jellyfin-images/` folder of v1.19.4 is removed the first time a poster is stored). When Jellyfin cannot be reached, the tile keeps the last list and says how old it is. Jellyfin also has a Custom widget preset for its library counts ([§16.5](#165-the-custom-widget)).
 
-**Emby** — set up exactly like Jellyfin, with the Emby server's address and an API key (Emby: Dashboard → API Keys). **Plex** — the address is **Tautulli's**, not Plex's, and the key is Tautulli's API key (Settings → Web Interface → API key): it only reads, where Plex's own token opens the whole account. After Connect it offers the libraries; Tautulli has no user to read as. Pictures come through the nextDash server, so a key never sits in a page. Each *now playing* tile is set up the same way as the widget it belongs to.
+**Emby**: set up exactly like Jellyfin, with the Emby server's address and an API key (Emby: Dashboard → API Keys). **Plex**: the address is **Tautulli's**, not Plex's, and the key is Tautulli's API key (Settings → Web Interface → API key): it only reads, where Plex's own token opens the whole account. After Connect it offers the libraries; Tautulli has no user to read as. Pictures come through the nextDash server, so a key never sits in a page. Each *now playing* tile is set up the same way as the widget it belongs to.
 
-**Sonarr**, **Radarr**, **Seerr**, **Jellystat**, **Bazarr**, **Prowlarr**, **Immich** (five kinds, one setup), **qBittorrent**, **SABnzbd** — set up the way Jellyfin is: the address, the key and **Connect**, which says *Connected to* with the version. Where to find the key:
+**Sonarr**, **Radarr**, **Seerr**, **Jellystat**, **Bazarr**, **Prowlarr**, **Immich** (five kinds, one setup), **qBittorrent**, **SABnzbd**: set up the way Jellyfin is: the address, the key and **Connect**, which says *Connected to* with the version. Where to find the key:
 
 | Service | Key | Chosen after Connect |
 |---|---|---|
@@ -3793,15 +3793,15 @@ Widgets share one order with the categories and are moved on the dashboard: drag
 | qBittorrent | **Sign in with** **Username and password** (every version), or **API key** (Options → WebUI, 5.2 and later) | **Category**: all, or one |
 | SABnzbd | Config → General → API Key | — |
 
-Then the settings of the kind. Sonarr and Radarr: **Show** (what is coming, what is downloading, or both) and **Look ahead** (1–30 days). Seerr: **Show** (every request, waiting for approval, approved and on its way, or arrived) and **Films or series**. Jellystat, Bazarr and Prowlarr: **Topics to show**, one switch per part, and for Jellystat and Prowlarr a **Period** of 1 to 365 days (30 and 7 by default). A figure a service could not give shows as a dash, never as a zero, and the tile says that part of it could not be read; Bazarr's times are read in the time zone Bazarr reports, and Prowlarr's search history is never read, because it carries the key of every search. qBittorrent and SABnzbd: **Show** (everything, downloading, paused or finished), **Order** (newest, furthest along or fastest first), **Leave out what has finished**, **Leave out the speeds on top**, and a layout of **One list** or **A tab per part**. All of them: **A click** (open the item in the service, or show its details here first), where it opens, **Items to show** and **Refresh every** — a minute at least for the first three, 15 seconds for the download clients, which change while you look. The keys stay on the server, as with Jellyfin. Seerr's posters come from TMDB, which your server fetches without any key. A failure keeps the last answer and says how old it is; a refused key or sign-in says so on the tile.
+Then the settings of the kind. Sonarr and Radarr: **Show** (what is coming, what is downloading, or both) and **Look ahead** (1–30 days). Seerr: **Show** (every request, waiting for approval, approved and on its way, or arrived) and **Films or series**. Jellystat, Bazarr and Prowlarr: **Topics to show**, one switch per part, and for Jellystat and Prowlarr a **Period** of 1 to 365 days (30 and 7 by default). A figure a service could not give shows as a dash, never as a zero, and the tile says that part of it could not be read; Bazarr's times are read in the time zone Bazarr reports, and Prowlarr's search history is never read, because it carries the key of every search. qBittorrent and SABnzbd: **Show** (everything, downloading, paused or finished), **Order** (newest, furthest along or fastest first), **Leave out what has finished**, **Leave out the speeds on top**, and a layout of **One list** or **A tab per part**. All of them: **A click** (open the item in the service, or show its details here first), where it opens, **Items to show** and **Refresh every**, which is a minute at least for the first three, 15 seconds for the download clients, which change while you look. The keys stay on the server, as with Jellyfin. Seerr's posters come from TMDB, which your server fetches without any key. A failure keeps the last answer and says how old it is; a refused key or sign-in says so on the tile.
 
-**Home Assistant** — fill in the address of your Home Assistant (`http://homeassistant.local:8123`) and a **long-lived access token** (Home Assistant: your profile, under Security) and press **Connect**. The server lists your entities in a searchable list you can narrow by kind (lights, switches, sensors, scenes and so on); pick up to 60 and set their order with ↑ and ↓. Then the **Layout** (a **list** of loose items, or a **strip** with a tab per room), **Group by** (room, kind or nothing), **Show since when**, what **A click** does, where it opens, **Items to show** and **Refresh every** (15 seconds at least, 30 by default). Lights, switches, fans and `input_boolean` entities switch with one click and a scene or a script has a **Start** button; switching needs the write token, like the other actions. A lock, a cover or a door is shown and never operated. The token stays on the server.
+**Home Assistant**: fill in the address of your Home Assistant (`http://homeassistant.local:8123`) and a **long-lived access token** (Home Assistant: your profile, under Security) and press **Connect**. The server lists your entities in a searchable list you can narrow by kind (lights, switches, sensors, scenes and so on); pick up to 60 and set their order with ↑ and ↓. Then the **Layout** (a **list** of loose items, or a **strip** with a tab per room), **Group by** (room, kind or nothing), **Show since when**, what **A click** does, where it opens, **Items to show** and **Refresh every** (15 seconds at least, 30 by default). Lights, switches, fans and `input_boolean` entities switch with one click and a scene or a script has a **Start** button; switching needs the write token, like the other actions. A lock, a cover or a door is shown and never operated. The token stays on the server.
 
-**Beszel** — fill in the hub's address (`http://beszel.local:8090`), and the **Email** and **Password** of a Beszel user who can see the systems; a read-only user is enough. Press **Connect**: nextDash signs in itself and says *Connected to Beszel* with how many systems it found, then lists them. **Beszel systems**, **Beszel attention** and **Beszel storage** take **Systems** as boxes to tick — all ticked means every system, including one added to the hub later — and **Beszel system** takes one **System**. Then **Figures to show** (Processor, Memory, Disk and Temperature to start with, plus Graphics card, Network and Load; a figure the agent does not report is left out, never shown as zero), **Order** for Beszel systems (**By name**, **Busiest first** or **Trouble first**), **Leave out paused systems**, what **A click** does (open the system in Beszel, or show its details here first), where it opens, **Items to show** and **Refresh every** (30 seconds at least, a minute by default — Beszel measures once a minute). The four tiles on one page ask the hub once per refresh, not four times. The password stays on the server, and nextDash signs in again when the session runs out. A hub that does not answer says *could not be reached*; a refused password says so on the tile.
+**Beszel**: fill in the hub's address (`http://beszel.local:8090`), and the **Email** and **Password** of a Beszel user who can see the systems; a read-only user is enough. Press **Connect**: nextDash signs in itself and says *Connected to Beszel* with how many systems it found, then lists them. **Beszel systems**, **Beszel attention** and **Beszel storage** take **Systems** as boxes to tick (all ticked means every system, including one added to the hub later), and **Beszel system** takes one **System**. Then **Figures to show** (Processor, Memory, Disk and Temperature to start with, plus Graphics card, Network and Load; a figure the agent does not report is left out, never shown as zero), **Order** for Beszel systems (**By name**, **Busiest first** or **Trouble first**), **Leave out paused systems**, what **A click** does (open the system in Beszel, or show its details here first), where it opens, **Items to show** and **Refresh every** (30 seconds at least, a minute by default, since Beszel measures once a minute). The four tiles on one page ask the hub once per refresh, not four times. The password stays on the server, and nextDash signs in again when the session runs out. A hub that does not answer says *could not be reached*; a refused password says so on the tile.
 
 <img src="screenshots/manual.md/15-notes.jpg" alt="The Notes tile: a short checklist with two items ticked and struck through, and Edit and Open large" width="380" align="left">
 
-**Notes** — headings (`#` to `###`), bullet and numbered lists, quotes, tables, code blocks, **bold**, *italic*, `code` and links are drawn as such; a line that starts with `[ ]` is a checkbox, and ticking it on the tile saves at once. **Edit** opens a plain editor (`Ctrl/Cmd + Enter` saves, `Esc` cancels); typing `/` there offers commands: `/date`, `/time`, `/uuid`, `/upper`, `/lower`, `/title`, `/todo`, `/h1`, `/code` and `/table`. **Open large** shows the text beside a preview with a toolbar (heading, bold, italic, code, link, list, task, quote, table, and `/` for the commands). A tile drawn wide adds the length and how many tasks are done. **Config → Behavior → General → Notes widget → Notes are processed** chooses where the Markdown and the commands are worked out: **On the server** (the default) or **In the browser**, which needs no request while you type. If the server cannot be reached, the tile shows the plain text.
+**Notes**: headings (`#` to `###`), bullet and numbered lists, quotes, tables, code blocks, **bold**, *italic*, `code` and links are drawn as such; a line that starts with `[ ]` is a checkbox, and ticking it on the tile saves at once. **Edit** opens a plain editor (`Ctrl/Cmd + Enter` saves, `Esc` cancels); typing `/` there offers commands: `/date`, `/time`, `/uuid`, `/upper`, `/lower`, `/title`, `/todo`, `/h1`, `/code` and `/table`. **Open large** shows the text beside a preview with a toolbar (heading, bold, italic, code, link, list, task, quote, table, and `/` for the commands). A tile drawn wide adds the length and how many tasks are done. **Config → Behavior → General → Notes widget → Notes are processed** chooses where the Markdown and the commands are worked out: **On the server** (the default) or **In the browser**, which needs no request while you type. If the server cannot be reached, the tile shows the plain text.
 
 <a id="164-system-widgets-and-what-they-need"></a>
 
@@ -3812,7 +3812,7 @@ Processor, Memory, Disks, Containers and Container list report on the machine ne
 <p align="center"><img src="screenshots/manual.md/15-system.jpg" alt="The Processor, Memory and Disks tiles side by side: 14 % in use, 11.4 of 32.0 GiB in use, and 5.1 TiB free of 13.7 TiB over the array and the cache" width="860"></p>
 <p align="center"><sub>Processor, Memory and Disks.</sub></p>
 
-**Processor and Memory** usually work as they are — `/proc` is not namespaced. Mount it only to be explicit:
+**Processor and Memory** usually work as they are, because `/proc` is not namespaced. Mount it only to be explicit:
 
 ```yaml
 volumes:
@@ -3832,9 +3832,9 @@ environment:
   - NEXTDASH_HOST_ROOT=/host/root
 ```
 
-Name the disks in the widget as the machine knows them — `/mnt/user`, `/volume1`. Mounted, readable disks are offered under the field.
+Name the disks in the widget as the machine knows them: `/mnt/user`, `/volume1`. Mounted, readable disks are offered under the field.
 
-**Containers** need the Docker socket, for the widget and the Containers view alike. Read-only still exposes the daemon's whole read API — every container, image, environment and mount. Use a socket proxy if that is too much.
+**Containers** need the Docker socket, for the widget and the Containers view alike. Read-only still exposes the daemon's whole read API: every container, image, environment and mount. Use a socket proxy if that is too much.
 
 ```yaml
 volumes:
@@ -3843,7 +3843,7 @@ environment:
   - NEXTDASH_DOCKER_SOCKET=/var/run/docker.sock
 ```
 
-A read-only mount is enough to look. Starting, stopping, updating and removing containers from the Containers view needs a writable socket and `NEXTDASH_DOCKER_CONTROL=1` — `:ro` on the mount does not stop the daemon's API from accepting writes on a socket that is otherwise reachable, so treat a writable socket as root on the host regardless of the mount flag. On Docker Desktop the socket is `root:root`, so the container may also need `NEXTDASH_RUN_AS_ROOT=1` to reach it.
+A read-only mount is enough to look. Starting, stopping, updating and removing containers from the Containers view needs a writable socket and `NEXTDASH_DOCKER_CONTROL=1`. `:ro` on the mount does not stop the daemon's API from accepting writes on a socket that is otherwise reachable, so treat a writable socket as root on the host regardless of the mount flag. On Docker Desktop the socket is `root:root`, so the container may also need `NEXTDASH_RUN_AS_ROOT=1` to reach it.
 
 | Variable | Needed for |
 |---|---|
@@ -3872,29 +3872,29 @@ Then name `/mnt/user` and `/mnt/cache` in the Disks widget. A user share reports
 
 ### 16.5 The Custom widget
 
-The Custom widget reads figures from any service that answers with JSON — the queue in Sonarr, blocked queries in Pi-hole, a sensor in Home Assistant, or something you run yourself. It only reads. Your server makes the request, so a key never reaches the browser, and a machine on your network is reachable as long as **Allow localhost & private-network bookmarks** is on ([§24.3](#243-local-addresses-and-outgoing-requests)), which it is by default.
+The Custom widget reads figures from any service that answers with JSON: the queue in Sonarr, blocked queries in Pi-hole, a sensor in Home Assistant, or something you run yourself. It only reads. Your server makes the request, so a key never reaches the browser, and a machine on your network is reachable as long as **Allow localhost & private-network bookmarks** is on ([§24.3](#243-local-addresses-and-outgoing-requests)), which it is by default.
 
 Start from one of the 42 presets ([Presets](#custom-widget-presets)) or from an empty widget. The parts, in the order you meet them:
 
-- [Step by step](#custom-widget-step-by-step) — from an empty widget to a working tile.
-- [Sign-in](#custom-widget-sign-in) — the ways to prove who you are to a service.
-- [Paths and shapes](#custom-widget-paths) — how a figure is found in the answer and how it is written.
-- [Presets](#custom-widget-presets) — every service that comes filled in.
-- [When it shows nothing](#custom-widget-troubleshooting) — what each message means.
+- [Step by step](#custom-widget-step-by-step): from an empty widget to a working tile.
+- [Sign-in](#custom-widget-sign-in): the ways to prove who you are to a service.
+- [Paths and shapes](#custom-widget-paths): how a figure is found in the answer and how it is written.
+- [Presets](#custom-widget-presets): every service that comes filled in.
+- [When it shows nothing](#custom-widget-troubleshooting): what each message means.
 
 <a id="custom-widget-step-by-step"></a>
 
 #### 🪜 Step by step
 
 1. Open **Config → Widgets** and press **Add widget**. Choose **Custom**, under *And anything else: the Custom widget*. The widget lands at the end of the page with its settings open.
-2. Under **Start from a service**, pick one in **Service** — or leave it empty for a service that is not in the list. A preset fills in the address, the figures, the sign-in type and the refresh interval, and a notice says what is still left to do. See [Presets](#custom-widget-presets).
+2. Under **Start from a service**, pick one in **Service**, or leave it empty for a service that is not in the list. A preset fills in the address, the figures, the sign-in type and the refresh interval, and a notice says what is still left to do. See [Presets](#custom-widget-presets).
 3. Under **Where to read from**, type the **Address to read**. If a preset put a sample address there (`*.local`), replace the host and leave the path. A word such as `YOUR_NODE` in the address or the figures is a placeholder for something of your own; the panel says which. **How to ask** is `GET`, or `POST` for the few services that only answer that. Nothing is sent with either.
 4. Still there, **Refresh every (seconds)** takes 30 seconds to 24 hours; empty means five minutes. **List from (path, optional)** points at an array to show as rows instead of figures, up to twenty.
 5. **Sign in with** picks how nextDash proves itself: nothing, an API key, a username and password, or a sign-in nextDash keeps. Paste the key or type the password; a saved one shows as *Set*, and the eye button reveals it. See [Sign-in](#custom-widget-sign-in).
 6. Under **Figures to read**, press **Add a figure** for each reading, up to eight. Each row has a **Path**, a **Label**, **Show as**, **Decimals** and a **Size**. A preset has already filled these in. See [Paths and shapes](#custom-widget-paths).
-7. Under **Try it**, press **Ask now**. nextDash makes the request with what is in the panel right now — including a key you only just typed — and shows three things: **What came back** (with a **Find a key…** search box), **What the tile would show**, and the request's method, host, status, time, size and whether a sign-in was sent. Nothing is saved by asking.
+7. Under **Try it**, press **Ask now**. nextDash makes the request with what is in the panel right now (including a key you only just typed) and shows three things: **What came back** (with a **Find a key…** search box), **What the tile would show**, and the request's method, host, status, time, size and whether a sign-in was sent. Nothing is saved by asking.
 8. Read the **Found** column. Each row shows what its path read, or *not found*. Fix a path, press **Ask now** again, and repeat until every row reads what you expect. **Keep watching** repeats the request every 5, 10, 30 or 60 seconds for up to five minutes, which helps when you are watching a figure move.
-9. Under **On the dashboard**, choose the **Width** — one column or two. Press **Save changes**. Until you do, the tile does not change.
+9. Under **On the dashboard**, choose the **Width** (one column or two). Press **Save changes**. Until you do, the tile does not change.
 
 <p align="center">
   <img src="screenshots/manual.md/15-custom-widget.jpg" alt="The Custom widget editor after Ask now: the figures to read with the Found column filled in, and below it what the tile would show and the answer that came back" width="860">
@@ -3911,12 +3911,12 @@ Start from one of the 42 presets ([Presets](#custom-widget-presets)) or from an 
 
 **Sign in with** offers up to six choices, depending on the widget:
 
-- **Nothing — ask anonymously** — for a service that answers without a credential.
-- **An API key** — a **Header** name and the **API key**. When the header is `Authorization`, most services want a word before the token (`Bearer `, `Token `); a preset starts the box with that word, and you paste the token after it.
-- **A key in the address** — for services that take their key as a parameter (SABnzbd, Plex, LazyLibrarian, Mylar3). The stored address keeps a `YOUR_KEY` placeholder, and nextDash puts the key in on each request, so it stays out of the widget's file. It is offered once a preset has chosen it.
-- **A sign-in that nextDash keeps** — you give the username and password (a service that signs in with a password alone, such as Pi-hole v6 or Duplicati, asks for no username) and nextDash signs in itself, keeps the session or token, and signs in again when it expires. This is how qBittorrent (login), Nginx Proxy Manager, Pi-hole v6, Duplicati and Beszel work. It is offered once a preset has chosen it.
-- **A username and password** — plain basic sign-in, sent with every request.
-- **A sign-in saved elsewhere** — appears once a sign-in is already stored, by another widget for instance, so you pick it instead of typing it again. Health checks can use the same stored sign-ins ([§12.1](#121-availability-modes)).
+- **Nothing — ask anonymously**: for a service that answers without a credential.
+- **An API key**: a **Header** name and the **API key**. When the header is `Authorization`, most services want a word before the token (`Bearer `, `Token `); a preset starts the box with that word, and you paste the token after it.
+- **A key in the address**: for services that take their key as a parameter (SABnzbd, Plex, LazyLibrarian, Mylar3). The stored address keeps a `YOUR_KEY` placeholder, and nextDash puts the key in on each request, so it stays out of the widget's file. It is offered once a preset has chosen it.
+- **A sign-in that nextDash keeps**: you give the username and password (a service that signs in with a password alone, such as Pi-hole v6 or Duplicati, asks for no username) and nextDash signs in itself, keeps the session or token, and signs in again when it expires. This is how qBittorrent (login), Nginx Proxy Manager, Pi-hole v6, Duplicati and Beszel work. It is offered once a preset has chosen it.
+- **A username and password**: plain basic sign-in, sent with every request.
+- **A sign-in saved elsewhere**: appears once a sign-in is already stored, by another widget for instance, so you pick it instead of typing it again. Health checks can use the same stored sign-ins ([§12.1](#121-availability-modes)).
 
 Secrets are stored in their own file, readable only by the account nextDash runs as, and left out of backups unless you include stored tokens ([§20.1](#201-backups-data)); the widget itself keeps only a reference. A sign-in is not sent along when the service redirects the request to a different host.
 
@@ -3948,7 +3948,7 @@ Take this answer, from a made-up service:
 | `server.name` | `nas` | Walks into objects. |
 | `server.disk[0].used` | `412000000000` | `[0]` is the first entry of a list. |
 | `server.disk[-1].used` | `98000000000` | A negative position counts from the end: `[-1]` is the last. |
-| `jobs[-1].name` | `scrub` | The last entry — where a growing list keeps the newest. |
+| `jobs[-1].name` | `scrub` | The last entry, which is where a growing list keeps the newest. |
 | `jobs#` | `3` | A `#` at the end counts: the length of a list (or the number of keys of an object). |
 | `jobs[state=failed]#` | `2` | A `[key=value]` filter followed by `#` counts the entries that match. |
 | `jobs[state=failed].name` | `sync` | Without `#`, a filter picks the first entry that matches. |
@@ -3975,7 +3975,7 @@ Some services answer with a list at the top, and Home Assistant answers with eve
 | `[1].state` | `58.2` | A position at the top of the answer. It moves when a device is added, so a name is safer. |
 | `#` | `2` | The number of entries in the answer. |
 
-A path names exactly one value: the first match wins, nothing fans out, and there is no arithmetic — no adding, no dividing, no "free space as a share". A path is at most 200 characters, a label at most 60.
+A path names exactly one value: the first match wins, nothing fans out, and there is no arithmetic: no adding, no dividing, no "free space as a share". A path is at most 200 characters, a label at most 60.
 
 **Show as** chooses how the value is written:
 
@@ -3983,28 +3983,28 @@ A path names exactly one value: the first match wins, nothing fans out, and ther
 |---|---|---|
 | Count | A number, rounded to whole, thousands apart | `1 049 808` |
 | Size | Bytes | `130.8 MB` |
-| Data size | A number counted in the unit you pick under **Counted in** (Bytes, KB, MB, GB, TB) — for services that already did the arithmetic | `3342.67` counted in GB shows `3.3 TB` |
+| Data size | A number counted in the unit you pick under **Counted in** (Bytes, KB, MB, GB, TB), for services that already did the arithmetic | `3342.67` counted in GB shows `3.3 TB` |
 | Speed | Bits per second | `1.046 Gbps` |
 | Power | Watts | `4.5 kW`, `-1.1 kW` |
 | Temperature | A number, with the weather unit's suffix; it is not converted | `21.5 °C` |
 | Percentage (0–100) | A number already on a 0–100 scale | `43.7%` |
 | Percentage from a share (0–1) | A number on a 0–1 scale | `0.43` shows `43%` |
-| Duration | Seconds | `3h`, `5d` — the largest whole unit |
+| Duration | Seconds | `3h`, `5d`: the largest whole unit |
 | Milliseconds | **Seconds**, written as milliseconds | `0.0052` shows `5` |
 | Time ago | A date or a Unix time | `3h` |
 | Text | Whatever is there, cut at 120 characters | `ok` |
 
 Sizes step by 1024, speeds and power by 1000. A field saved before the two percentage choices existed may still say *Percentage (guessed)*, which reads 0 to 1 as a share; it stays until you change it. A value that is not a number is shown as text.
 
-**Decimals** is *Auto* or 0 to 3, and works on every number — also on one a service sends as text, such as `"0.00"`. For *Data size* the box turns into **Counted in**; *Duration* and *Time ago* have no decimals.
+**Decimals** is *Auto* or 0 to 3, and works on every number, also on one a service sends as text, such as `"0.00"`. For *Data size* the box turns into **Counted in**; *Duration* and *Time ago* have no decimals.
 
-**Size** is how the figure is drawn: *Normal*, *Large* (the one that matters), *Small* (context), or *Bar* — a filled bar, offered only for a percentage. Presets choose the sizes for you, including whether a full bar is good news or bad.
+**Size** is how the figure is drawn: *Normal*, *Large* (the one that matters), *Small* (context), or *Bar*, a filled bar, offered only for a percentage. Presets choose the sizes for you, including whether a full bar is good news or bad.
 
 <a id="custom-widget-presets"></a>
 
 #### 📚 Presets
 
-**42 presets come filled in** — 41 services, because qBittorrent has two: one for its sign-in, one for the API key of version 5.2 and later. They are in five groups, in the order the **Service** list offers them. Every preset puts in:
+**42 presets come filled in**, for 41 services, because qBittorrent has two: one for its sign-in, one for the API key of version 5.2 and later. They are in five groups, in the order the **Service** list offers them. Every preset puts in:
 
 - a sample address and the path the service answers on;
 - the figures worth reading, with labels and sizes;
@@ -4017,7 +4017,7 @@ If the widget already has an address, the host you typed is kept and only the pa
 Under **Reads** are the figures' labels, in order; **Sign-in** is what to choose under **Sign in with**.
 
 <details>
-<summary><b>Media &amp; downloads</b> — 21 presets</summary>
+<summary><b>Media &amp; downloads</b> (21 presets)</summary>
 
 | Service | Sample address | Reads | Sign-in | Where the key is |
 |---|---|---|---|---|
@@ -4046,7 +4046,7 @@ Under **Reads** are the figures' labels, in order; **Sign-in** is what to choose
 </details>
 
 <details>
-<summary><b>Network</b> — 6 presets</summary>
+<summary><b>Network</b> (6 presets)</summary>
 
 | Service | Sample address | Reads | Sign-in | Where the key is |
 |---|---|---|---|---|
@@ -4060,11 +4060,11 @@ Under **Reads** are the figures' labels, in order; **Sign-in** is what to choose
 </details>
 
 <details>
-<summary><b>System</b> — 4 presets</summary>
+<summary><b>System</b> (4 presets)</summary>
 
 | Service | Sample address | Reads | Sign-in | Where the key is |
 |---|---|---|---|---|
-| Proxmox VE | `https://proxmox.local:8006` + `/api2/json/nodes/YOUR_NODE/status` | uptime · cpu · ram used | API key, header `Authorization` (`PVEAPIToken=<key>`) | An API token. Replace `YOUR_NODE` in the address with your node's name — it is in the left-hand tree of the Proxmox web interface. |
+| Proxmox VE | `https://proxmox.local:8006` + `/api2/json/nodes/YOUR_NODE/status` | uptime · cpu · ram used | API key, header `Authorization` (`PVEAPIToken=<key>`) | An API token. Replace `YOUR_NODE` in the address with your node's name. It is in the left-hand tree of the Proxmox web interface. |
 | Glances | `http://glances.local:61208` + `/api/4/quicklook` | cpu · memory · swap · load | None | No credential unless the web server was started with a password; then choose basic auth under Sign-in. Or use the dedicated **Glances** widget ([§16A.7](#16a7-the-widget)), which reads nextDash's own record. |
 | Syncthing | `http://syncthing.local:8384` + `/rest/db/completion` | in sync · to sync · to transfer | API key, header `X-API-Key` | Actions → Settings → API Key. |
 | Duplicati | `http://duplicati.local:8200` + `/api/v1/serverstate` | state · status · error | Session: password only, signed in by nextDash | The password of the Duplicati web interface. |
@@ -4072,7 +4072,7 @@ Under **Reads** are the figures' labels, in order; **Sign-in** is what to choose
 </details>
 
 <details>
-<summary><b>Monitoring</b> — 6 presets</summary>
+<summary><b>Monitoring</b> (6 presets)</summary>
 
 | Service | Sample address | Reads | Sign-in | Where the key is |
 |---|---|---|---|---|
@@ -4086,13 +4086,13 @@ Under **Reads** are the figures' labels, in order; **Sign-in** is what to choose
 </details>
 
 <details>
-<summary><b>Apps</b> — 5 presets</summary>
+<summary><b>Apps</b> (5 presets)</summary>
 
 | Service | Sample address | Reads | Sign-in | Where the key is |
 |---|---|---|---|---|
 | Nextcloud | `https://nextcloud.local` + `/ocs/v2.php/apps/serverinfo/api/v1/info?format=json` | files · users · active today · free | API key, header `NC-Token`, plus `OCS-APIRequest` that nextDash adds | The token from Administration settings → System (Monitoring). |
 | Paperless-ngx | `http://paperless.local:8000` + `/api/statistics/` | documents · in the inbox · characters · tags | API key, header `Authorization` (`Token <key>`) | An API token. |
-| Home Assistant | `http://homeassistant.local:8123` + `/api/states` | now · sensor · updated | API key, header `Authorization` (`Bearer <key>`) | A long-lived access token from your profile page. Then replace `YOUR_SENSOR` in each figure with an entity of your own — Developer tools → States lists them. |
+| Home Assistant | `http://homeassistant.local:8123` + `/api/states` | now · sensor · updated | API key, header `Authorization` (`Bearer <key>`) | A long-lived access token from your profile page. Then replace `YOUR_SENSOR` in each figure with an entity of your own (Developer tools → States lists them). |
 | Grafana | `http://grafana.local:3000` + `/api/health` | database · version | None | The health route answers without a credential. |
 | ntfy | `http://ntfy.local:8080` + `/v1/stats` | messages · per second | None | The stats route answers without a credential. |
 
@@ -4100,10 +4100,10 @@ Under **Reads** are the figures' labels, in order; **Sign-in** is what to choose
 
 **Retired.** Three presets are no longer offered because the service or its API is gone: Readarr, Pi-hole v5 and TrueNAS. A widget that was started from one keeps working and still shows its choice, but a new widget cannot pick it, and they are not part of the 42.
 
-Every preset above is tested against a recorded answer of its service, through the same request, sign-in, path and formatting that **Ask now** uses: a figure that reads nothing fails the test. A service that changes its API is one line in the preset, so a figure that suddenly reads a dash is worth a look at **What came back** before anything else.
+Every preset above is tested against a recorded answer of its service, through the same request, sign-in, path and formatting that **Ask now** uses: a figure that reads nothing fails the test. A service that changes its API is one line in the preset, so when a figure suddenly reads a dash, look at **What came back** first.
 
 <details>
-<summary>📷 Screenshot — Start from a service, after choosing Sonarr</summary>
+<summary>📷 Screenshot: Start from a service, after choosing Sonarr</summary>
 
 <p align="center"><img src="screenshots/manual.md/15-custom-widget-presets.jpg" alt="The Start from a service section of the Custom widget after choosing Sonarr: the address, figures and sign-in are filled in" width="860"></p>
 
@@ -4113,7 +4113,7 @@ Every preset above is tested against a recorded answer of its service, through t
 
 #### 🩺 When it shows nothing
 
-Press **Ask now** first. It shows the status and the answer, which is usually the whole explanation.
+Press **Ask now** first. It shows the status and the answer, which usually explain the problem.
 
 - **The figure reads a dash and *Found* says *not found*.** The path does not match the answer. Paths are case-sensitive. Search **What came back** for the value you want and copy its path; a service that renamed a field after an update shows up this way. A path that stops matching is marked, never shown as zero.
 - **The status is 401 or 403, or the tile says the service answered with an error.** The sign-in was refused. Check the key, the header name and the word before the token (`Bearer `, `Token `). **Ask now** says whether a sign-in was sent at all; if it did not, nothing is chosen under **Sign in with**. A few services answer a wrong key differently: NZBHydra2 with 404, PhotoPrism with its public settings, so every figure reads 0.
@@ -4131,29 +4131,29 @@ Press **Ask now** first. It shows the status and the answer, which is usually th
 
 ### 16.6 Unraid widgets
 
-Seven widgets read an Unraid server through its API: **Unraid**, **Unraid array**, **Parity**, **Shares**, **VMs**, **UPS** and **Unraid notifications**. They are read-only — nextDash never starts or stops anything on the server.
+Seven widgets read an Unraid server through its API: **Unraid**, **Unraid array**, **Parity**, **Shares**, **VMs**, **UPS** and **Unraid notifications**. They are read-only: nextDash never starts or stops anything on the server.
 
 **A tour and a step.** The **Tour** button above the tabs of Config → Unraid plays a five-step tour ([§18.8](#config-tours)). On an Unraid server the Quick start guide adds a step, *Connect your Unraid server*, that opens this section.
 
 **What they need.** Unraid 7.2, or an older Unraid with the Unraid Connect plugin, and an API key with the role **Viewer** (in Unraid: Settings → Management Access → API Keys). A key that can do more than read is accepted, but Config says Viewer is enough.
 
-**One connection for all seven.** Config → Unraid holds it: the **Address**, the **API key** (a saved key shows as *Set*; the eye button reveals what you type), **Accept a self-signed certificate**, **Read this server** and **Send Unraid alerts through the alert channels**. When nextDash runs in a container, the Docker bridge gateway is suggested as the address. The address starts with `http://` or `https://`; one without is refused. **Test connection** names the server, its Unraid and API versions and what the key may read — *yes*, *not allowed* or *not in this version* per area. When the server answers but the key may not read its info, or its Unraid lacks what nextDash reads, the test says that rather than *The server did not answer*. A new address needs the key again: change the address without typing a key and the saved key is dropped. The key is stored apart in `data/unraid-secrets.json`, is never sent back to the browser, and travels in a backup only with **Tokens and passwords**.
+**One connection for all seven.** Config → Unraid holds it: the **Address**, the **API key** (a saved key shows as *Set*; the eye button reveals what you type), **Accept a self-signed certificate**, **Read this server** and **Send Unraid alerts through the alert channels**. When nextDash runs in a container, the Docker bridge gateway is suggested as the address. The address starts with `http://` or `https://`; one without is refused. **Test connection** names the server, its Unraid and API versions and what the key may read (*yes*, *not allowed* or *not in this version* per area). When the server answers but the key may not read its info, or its Unraid lacks what nextDash reads, the test says that rather than *The server did not answer*. A new address needs the key again: change the address without typing a key and the saved key is dropped. The key is stored apart in `data/unraid-secrets.json`, is never sent back to the browser, and travels in a backup only with **Tokens and passwords**.
 
-**On the tile.** A widget has only how it draws: **Refresh every (seconds)** (30 at the least; one answer per area is shared by everyone viewing the dashboard), **Rows to show** where it lists (Shares, VMs, Unraid notifications), and **A click** — *Opens the page in Unraid* or *Does nothing*. An area the key may not read, or an Unraid version that lacks it, is named on the tile instead of showing zero; a server that stops answering keeps the last reading, with its age. Nothing is shown until the connection is saved.
+**On the tile.** A widget has only how it draws: **Refresh every (seconds)** (30 at the least; one answer per area is shared by everyone viewing the dashboard), **Rows to show** where it lists (Shares, VMs, Unraid notifications), and **A click**: *Opens the page in Unraid* or *Does nothing*. An area the key may not read, or an Unraid version that lacks it, is named on the tile instead of showing zero; a server that stops answering keeps the last reading, with its age. Nothing is shown until the connection is saved.
 
 **Alerts.** With **Send Unraid alerts through the alert channels** ticked, four things go through the channels that carry downtime and container alerts ([§12.4](#124-alerts)): Unraid's own ALERT notifications, the array stopping, a parity check that finished with errors, and a disk whose error count went up. The first look after a start only remembers what is there, and so does the first look after the address changes or **Read this server** or the alert switch is turned off and on again. Four or more at once become one message, *N Unraid alerts*.
 
-**Local addresses.** The server is asked from nextDash, so a LAN address needs **Allow localhost & private-network bookmarks** (Behavior → General, on by default) — the same rule as other outgoing requests ([§24.3](#243-local-addresses-and-outgoing-requests)). Unraid usually answers with a certificate of its own; tick **Accept a self-signed certificate** for that, or use an address with a certificate nextDash trusts.
+**Local addresses.** The server is asked from nextDash, so a LAN address needs **Allow localhost & private-network bookmarks** (Behavior → General, on by default), the same rule as other outgoing requests ([§24.3](#243-local-addresses-and-outgoing-requests)). Unraid usually answers with a certificate of its own; tick **Accept a self-signed certificate** for that, or use an address with a certificate nextDash trusts.
 
 <details>
-<summary>📷 Screenshot — the Unraid widgets</summary>
+<summary>📷 Screenshot: the Unraid widgets</summary>
 
 <p align="center"><img src="screenshots/manual.md/15-unraid-widgets.jpg" alt="A page with Unraid widgets: Unraid, Unraid array, Parity, UPS, Shares and Unraid notifications" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — Config → Unraid after Test connection</summary>
+<summary>📷 Screenshot: Config → Unraid after Test connection</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-unraid.jpg" alt="Config, Unraid on its Connection tab: the connection panel with the address, a saved API key, its three switches and the answer to Test connection naming the server, its Unraid and API versions and yes for every area, then a Widgets panel with the seven kinds as chips, each with an Add button" width="860"></p>
 
@@ -4167,12 +4167,12 @@ Seven widgets read an Unraid server through its API: **Unraid**, **Unraid array*
 ## 16A. 📈 Glances
 
 > [!NOTE]
-> **In short:** the Glances page shows a machine as a Glances 4 server sees it — processor, memory, disks, processes, containers — and keeps a record of its own, with graphs, incidents and a forecast for filling disks. nextDash only reads. Set it up in Config → Glances.
+> **In short:** the Glances page shows a machine as a Glances 4 server sees it (processor, memory, disks, processes, containers) and keeps a record of its own, with graphs, incidents and a forecast for filling disks. nextDash only reads. Set it up in Config → Glances.
 
 The **Glances page** shows one machine at a time: how busy it is right now, what runs on it, and how it looked an hour, a day or a month ago. The figures come from a [Glances](https://nicolargo.github.io/glances/) server that runs on that machine; nextDash reads from it and never changes anything there. Because Glances itself forgets quickly, nextDash writes down what it reads and keeps thirty days of it, on the server, whether or not the page is open.
 
 > [!IMPORTANT]
-> It needs a Glances server that is already running — nextDash does not install or start one. See [§16A.2](#16a2-what-it-needs).
+> It needs a Glances server that is already running. nextDash does not install or start one. See [§16A.2](#16a2-what-it-needs).
 
 <p align="center">
   <img src="screenshots/manual.md/15a-glances-overview.jpg" alt="The Glances page on Overview: a status card with CPU, RAM and the fullest disk, a strip of three hosts, the machine and its uptime, four big figures for processor, memory, swap and load, and the load of each of eight cores" width="860">
@@ -4213,7 +4213,7 @@ The menu on the left has one section per screen. Each has a key:
 | **Overview** | `o` | The whole machine at a glance: **Machine** and uptime, **Right now** (processor, memory, swap, load), the load of each core, temperatures, network, disk activity, disks, disk health (SMART), the busiest processes, containers and alerts |
 | **Processes** | `p` | Every process, with search and sort |
 | **Containers** | `c` | The containers Glances sees: status, uptime, CPU, RAM, disk and network |
-| **Disks** | `d` | Usage by role — array, cache and pools, system — with when each is full, disk I/O, SMART and RAID |
+| **Disks** | `d` | Usage by role (array, cache and pools, system) with when each is full, disk I/O, SMART and RAID |
 | **Network** | `n` | Speed in and out per interface, connections and Wi-Fi |
 | **Insights** | `i` | What nextDash works out itself, from its record |
 | **History** | `h` | The graphs |
@@ -4224,8 +4224,8 @@ Which blocks the Overview draws is a choice in Config → Glances → Page (**Ov
 
 **Processes** has a search bar (`/`), and a click on a heading sorts by it. A row opens a side panel with two tabs:
 
-- **Overview** — its details (PID, user, status, threads, CPU, memory, resident and virtual size, CPU time), and its **Command line**. The command line is read on request and behind the write token, since it can hold a secret.
-- **History** — its graph, recorded only when you switch **Record history** on: reading every process and container costs the host some processor. At most **fifteen** at a time. All processes with one name are recorded together. **Stop recording history** turns it off.
+- **Overview**: its details (PID, user, status, threads, CPU, memory, resident and virtual size, CPU time), and its **Command line**. The command line is read on request and behind the write token, since it can hold a secret.
+- **History**: its graph, recorded only when you switch **Record history** on. Reading every process and container costs the host some processor. At most **fifteen** at a time. All processes with one name are recorded together. **Stop recording history** turns it off.
 
 The **⋯** in the panel's head copies the name or the PID, and for a container shows it in the Glances list or **Open in Containers** ([§16A.6](#16a6-the-docker-host)).
 
@@ -4238,21 +4238,21 @@ The **⋯** in the panel's head copies the name or the PID, and for a container 
 
 **Insights** has a **Range** (24 hours, 7 or 30 days) and **Download CSV**, and answers in blocks. Each block has an **ⓘ** beside its title that says in two or three sentences what it shows. The blocks are:
 
-- **Health** — a score out of 100, from how close each reading is to its red line, ongoing incidents and availability (85 and up is good);
-- **Disks: when full** — a straight line through the last week of each disk's use;
-- **Typical and peak** — average, median, 95th and 99th percentile;
-- **Compared with before** — the average of each reading over the range, set against the same length of time right before it, with the change in percent; it needs twice the range of record;
-- **Busy hours** — one square per hour of each day;
-- **A typical day** — the average for each hour of the day, one bar per hour, with the highest hour on the right; it shows when the machine is busy or quiet;
-- **Peaks and rhythm** — the busiest and the quietest hour of the day, and the moments a reading rose far above its usual level, with the busiest process or container of that moment when its history is recorded;
-- **Load and cores** — the 1, 5 and 15 minute load against the number of cores the host reports, also on a machine with more than 32, and each core's average with its peak as a tick;
-- **Memory and swap** — where the memory goes on average (in use, cache, free), how long the swap was in use, and who used the most memory;
-- **Temperature per sensor** — every recorded sensor, hottest first, with the time it spent over the yellow line;
-- **Disk space over time** and **Disk activity** — how much each disk filled up over the range, and what it read and wrote per second;
-- **Network per day** and **Network per interface** — what the network carried, and the containers with the most traffic;
-- **Availability** — a block per quarter of an hour, with the outages of the range counted underneath;
-- **Incidents** — with a summary line per kind;
-- **Who used the most** — over the processes and containers whose history you recorded.
+- **Health**: a score out of 100, from how close each reading is to its red line, ongoing incidents and availability (85 and up is good);
+- **Disks: when full**, a straight line through the last week of each disk's use;
+- **Typical and peak**: average, median, 95th and 99th percentile;
+- **Compared with before**: the average of each reading over the range, set against the same length of time right before it, with the change in percent; it needs twice the range of record;
+- **Busy hours**: one square per hour of each day;
+- **A typical day**: the average for each hour of the day, one bar per hour, with the highest hour on the right; it shows when the machine is busy or quiet;
+- **Peaks and rhythm**: the busiest and the quietest hour of the day, and the moments a reading rose far above its usual level, with the busiest process or container of that moment when its history is recorded;
+- **Load and cores**: the 1, 5 and 15 minute load against the number of cores the host reports, also on a machine with more than 32, and each core's average with its peak as a tick;
+- **Memory and swap**: where the memory goes on average (in use, cache, free), how long the swap was in use, and who used the most memory;
+- **Temperature per sensor**: every recorded sensor, hottest first, with the time it spent over the yellow line;
+- **Disk space over time** and **Disk activity**: how much each disk filled up over the range, and what it read and wrote per second;
+- **Network per day** and **Network per interface**: what the network carried, and the containers with the most traffic;
+- **Availability**: a block per quarter of an hour, with the outages of the range counted underneath;
+- **Incidents**: with a summary line per kind;
+- **Who used the most**: over the processes and containers whose history you recorded.
 
 A block with too little behind it is left out.
 
@@ -4270,11 +4270,11 @@ A block with too little behind it is left out.
 
 ### 16A.4 The record, History and incidents
 
-**Record every**, at the top of the page, picks how often nextDash reads the host: 2, 5, 10 or 30 seconds, 1, 5, 15 or 30 minutes, or an hour — 30 seconds to start with. Longer asks the host less and fills the record more slowly; a very long pace leaves the short graphs empty. **Keep** picks how long it is kept: 7, 30 or 90 days. Recent minutes are kept as they were, a day is averaged, older is averaged more, so a month stays small. The record keeps going with the page closed. A host that did not answer leaves a gap, not a line down to zero.
+**Record every**, at the top of the page, picks how often nextDash reads the host: 2, 5, 10 or 30 seconds, 1, 5, 15 or 30 minutes, or an hour (30 seconds to start with). Longer asks the host less and fills the record more slowly; a very long pace leaves the short graphs empty. **Keep** picks how long it is kept: 7, 30 or 90 days. Recent minutes are kept as they were, a day is averaged, older is averaged more, so a month stays small. The record keeps going with the page closed. A host that did not answer leaves a gap, not a line down to zero.
 
 **History** draws a graph per kind of reading: processor, memory (and swap), memory in parts, load, network, disk I/O, disk usage and temperatures. Each graph has its own range, from a minute up to the retention, and **`,`** and **`.`** make the one under the pointer shorter or longer.
 
-- **Compare** — **Compare with** lays **Yesterday** or **Last week** behind today as a dashed line, where the record reaches back that far (yesterday for a range of a day or less, last week for a week or less).
+- **Compare**: **Compare with** lays **Yesterday** or **Last week** behind today as a dashed line, where the record reaches back that far (yesterday for a range of a day or less, last week for a week or less).
 - **Save image** keeps the graph as a PNG. It is made in the browser; nothing is sent anywhere.
 - **Red bands** are incidents: moments a reading stayed past its red line for a few readings in a row. The processor, memory, swap, a disk, a temperature, or the host not answering each opens one, and each ends when the reading is back. A dashed line is a moment a container started again.
 
@@ -4286,7 +4286,7 @@ A block with too little behind it is left out.
 A click on a band opens the incident in a side panel: the graphs from before to after it, the containers and processes whose history is recorded beside them, and any container restarts. An incident on the processor names who was busiest at the time. **Insights** lists them all ([§16A.3](#16a3-the-sections)); they are kept for thirty days.
 
 <details>
-<summary>📷 Screenshot — an incident, in its side panel</summary>
+<summary>📷 Screenshot: an incident, in its side panel</summary>
 
 <p align="center"><img src="screenshots/manual.md/15a-glances-incident.jpg" alt="The History page with the side panel of a processor incident: the processor, load and memory around the moment, each with its red band" width="860"></p>
 
@@ -4304,7 +4304,7 @@ With more than one host:
 
 - the head of the page has a **Host** menu, and the address carries the choice: `/#glances/overview?host=nas`;
 - the Overview starts with a strip with a chip for each host;
-- the **Hosts** section (`m`) lists every host in one table — how it is, processor (with a small line of its last hour beside the meter), memory, the fullest disk and where it is mounted, temperature and when it was last read. It comes from the record, so it costs the hosts nothing. Trouble comes first: a host that stopped answering, then red, yellow and healthy ones, and last what is switched off or has no address. The headings sort, as in the other Glances tables. A click on a row opens that host; `:glances host <name>` does the same;
+- the **Hosts** section (`m`) lists every host in one table: how it is, processor (with a small line of its last hour beside the meter), memory, the fullest disk and where it is mounted, temperature and when it was last read. It comes from the record, so it costs the hosts nothing. Trouble comes first: a host that stopped answering, then red, yellow and healthy ones, and last what is switched off or has no address. The headings sort, as in the other Glances tables. A click on a row opens that host; `:glances host <name>` does the same;
 - a host without an address is a row that says so; the others keep working.
 
 <p align="center">
@@ -4318,18 +4318,18 @@ With more than one host:
 
 When a Glances host runs on the same machine as the Docker host the Containers view manages ([§15](#15-containers)), their containers are the same ones. Config → Glances → Advanced has **Same machine as the Containers view**: **Auto** compares the host names, **Yes** and **No** decide by hand, and a line says what was detected and what matched (by id first, then by name or port). **What matched** lists the containers only one side knows. Only one host can be the Docker host; **Yes** on one releases the others.
 
-Then the two views meet:
+The two views are then connected:
 
-- a **↗** in the Glances Containers section opens the container in the Containers view, and the Containers side panel opens it back — it has a **From Glances** part with what Glances recorded about it;
+- a **↗** in the Glances Containers section opens the container in the Containers view, and the Containers side panel opens it back. It has a **From Glances** part with what Glances recorded about it;
 - the moments a container restarted are marked on the Glances graphs;
 - when the two are linked but not one container could be paired, Config → Glances → Advanced and the Containers view say why: the containers could not be read from Glances, they could not be read from Docker, or both lists have containers and none belong together (check that this Glances runs on the machine whose Docker the Containers view reads);
-- **Use Glances for the CPU, memory and network in the Containers view** (on by default) lets the Containers view ask Glances once for every container instead of asking Docker for each. Containers Glances does not know — or does not give a core count for — are still read from Docker, and so is everything when Glances does not answer within a few seconds.
+- **Use Glances for the CPU, memory and network in the Containers view** (on by default) lets the Containers view ask Glances once for every container instead of asking Docker for each. Containers Glances does not know, or does not give a core count for, are still read from Docker, and so is everything when Glances does not answer within a few seconds.
 
 <a id="16a7-the-widget"></a>
 
 ### 16A.7 The widget
 
-The **Glances** widget puts one host on the dashboard, from nextDash's own record — it asks nothing of the host. It has two looks, chosen in its settings, with the host to show (*The first host* until you pick one) and how often it redraws:
+The **Glances** widget puts one host on the dashboard, from nextDash's own record, so it asks nothing of the host. It has two looks, chosen in its settings, with the host to show (*The first host* until you pick one) and how often it redraws:
 
 | Look | Shows |
 |---|---|
@@ -4455,40 +4455,40 @@ The ones that change something need the write token.
 
 Each group's label stands in front of its tabs. The strip is one line from about 1440 px wide; narrower, it wraps instead of scrolling: a group that does not fit moves to the next line whole, so every tab is on screen down to phone width. Every setting is on one of them, with a short line under each saying what it does. The old names still open the right tab: a link to `/#config/appearance/grid` lands on Layout, `…/look` on Theme, and `…/surface` on Surfaces. **Theme** was called *Theme & type* and **Previews** *Link previews*; their addresses did not change.
 
-**Panels fold.** On every tab the first panel is open and the others fold to a header with one line of their current values, changed values first. Open or fold a panel by hand and it stays that way, per tab, in this browser. The filter, **Only changed**, **Find settings** and a link such as `/#config/appearance/rows/category-header` open the panel they land in; **Reset panel** in a folded header resets it without opening it. A tab with more than three panels lists them above the preview — choosing one opens it and scrolls to it, and the panel in view is marked; under 900 px the list is left out.
+**Panels fold.** On every tab the first panel is open and the others fold to a header with one line of their current values, changed values first. Open or fold a panel by hand and it stays that way, per tab, in this browser. The filter, **Only changed**, **Find settings** and a link such as `/#config/appearance/rows/category-header` open the panel they land in; **Reset panel** in a folded header resets it without opening it. A tab with more than three panels lists them above the preview. Choosing one opens it and scrolls to it, and the panel in view is marked; under 900 px the list is left out.
 
 **Label left, control right.** A setting's label and one-line explanation stand on the left and its control on the right, in one shared column. A longer explanation is cut with an ellipsis and stays whole in its tooltip and the ℹ. Under 600 px the control goes under its label.
 
 **Chips.** A run of *Show the … button* switches is one row of chips: the action bar (eleven buttons), the header buttons, the category header extras, the row status and the date line. Each chip is still its own setting; the group has one **↺** for the chips that differ from the default and one **ℹ** that says what each chip does. The link preview fields and the Bookmarks view's columns and rail blocks use chips too.
 
-**The preview.** Beside the settings stands a small drawing of your dashboard — header, grid, a few rows and the action dock. It follows every change as you make it, in your own theme and font, and marks the part the open tab is about: the grid on Grid, the rows on Rows, the header on Header, the clock on Date & weather, the buttons on Action bar. On a narrow window it moves above the settings.
+**The preview.** Beside the settings stands a small drawing of your dashboard: header, grid, a few rows and the action dock. It follows every change as you make it, in your own theme and font, and marks the part the open tab is about: the grid on Grid, the rows on Rows, the header on Header, the clock on Date & weather, the buttons on Action bar. On a narrow window it moves above the settings.
 
 <a id="171-themes"></a>
 
 ### 17.1 Themes
 
-nextDash ships **223 theme families**, each with a light and a dark half — 446 themes in all. A fresh install starts on **Tarnished Brass** — dark, with Tarnished Brass (light) for auto dark mode. (Before v1.26.0 it started on Aurora Glass.) An install that already chose a theme keeps it. It is drawn in the **Signature** material style ([§17A](#17a-the-new-look)), with depth, glow and effects on **Follow the theme**, so the theme draws itself the way it was made; **↺** beside the theme picker comes back to it. The same goes for the room between categories and between columns and for the category header. Every install that ran an earlier release moved onto Aurora Glass once, on the light or dark half it was on; a dialog says so and offers the way back ([§17A.3](#17a3-everyone-gets-aurora-glass-and-the-way-back)).
+nextDash ships **223 theme families**, each with a light and a dark half, 446 themes in all. A fresh install starts on **Tarnished Brass**: dark, with Tarnished Brass (light) for auto dark mode. (Before v1.26.0 it started on Aurora Glass.) An install that already chose a theme keeps it. It is drawn in the **Signature** material style ([§17A](#17a-the-new-look)), with depth, glow and effects on **Follow the theme**, so the theme draws itself the way it was made; **↺** beside the theme picker comes back to it. The same goes for the room between categories and between columns and for the category header. Every install that ran an earlier release moved onto Aurora Glass once, on the light or dark half it was on; a dialog says so and offers the way back ([§17A.3](#17a3-everyone-gets-aurora-glass-and-the-way-back)).
 
 **Theme** on the Theme tab lists every theme by name. Beside it:
 
-- **The theme studio** — **Open theme studio** beside the theme picker, or **`Shift + A`** on the dashboard. It opens as a panel beside the dashboard, with tabs of its own ([see below](#the-theme-browser)); the first, **Themes**, has one card per family, with a light/dark switch and the line that says what the theme is like to sit in front of. At the top: a search box, the segments *All*, *Favourites*, *New*, *Light* and *Dark*, and **More filters**, which unfolds the **character chips** ([§17.2](#172-character)) and the **collection** chips. While it is folded, the filters that are on show as chips you can remove, and the button counts them. *Light* and *Dark* turn every card to that half; a card can still be switched by hand. Search matches a family's name, its character and the words of its line. The 25 newest families, the eight theme groups of v1.28.2, wear a **new** badge, and the **New** segment and searching `new` show only them. Themes of your own come first, under **Your themes**, with a **yours** badge (and **look** when they bring one along); a segment **Yours** shows only them, and searching `yours` finds them. A packaged theme you recoloured wears **recoloured**. A star keeps up to 24 families under *Favourites*. Pointing at a card previews that theme on the real dashboard; clicking one puts it on the page. A line above the grid names the theme in use — or, once you have picked another, which one is chosen and which stays until **Apply** — and **Show** brings its card into view.
-- **Collections** — the **Neutrals** collection holds eight grey bases on one lightness ladder — Neutral, Stone, Gray, Zinc, Slate, Chalk, Concrete and Black — each with a material and a backdrop of its own; **Accent of the neutrals** gives all eight one colour ([§17.3](#173-surfaces)). The **Looks** collection holds twenty-four colour-burst families, from Ember and Supernova to Holo, built around the burst, splash and leak backdrops ([§17.4](#174-type-and-background)). The **Classic** collection holds **ThinkDashboard Classic**, the theme of v1.0.0 with its colours and its grid of dots; the current ThinkDashboard is now **ThinkDashboard Modern**.
-- **Theme groups** (**v1.28.2**) — eight groups, 25 families in light and dark, built around an idea beyond colour. In the theme studio each group has its own chip in the Character row and a badge on its cards. They respect the **Rows** settings ([§17.6](#176-grid-and-rows)), stand still with reduced motion or with Effects off, and add no requests of their own.
-  - **Stationery** — one bookmark per line, with room between the lines as the only separator: **Ledger** (cream paper, dotted leaders, numbered lines), **Swiss Poster** (grotesque type, a cobalt accent, a huge numeral and a heavy rule above each category), **Typewriter** (an index card with a punched edge and typed leaders) and **Zen** (a hanging scroll with the title as a red stamp).
-  - **Living** — the theme answers to your data: **Tidewatch** (a waterline that follows the health of your services), **Daydrift** (a palette that moves through the day with a sun or moon on an arc) and **Skywatch** (the weather from the weather widget's cache, drawn in CSS, with the categories as window panes).
-  - **Instrument** — the history is in the row: **Cockpit** (a wireframe HUD with corner brackets), **Oscilloscope** (a CRT screen per category with graticule and phosphor glow) and **Dive Computer** (a metal pill with a depth ruler and ring gauge). A row with a heartbeat history or a measured ping gets a trace and a bar; a row without either gets nothing.
-  - **Tactile** — the row is a physical thing: **Label Maker** (laminated tape strips in five colours), **Keycap** (keys that sink when pressed) and **Rack Unit** (plates with screws and a status lamp).
-  - **Spatial** — depth that shows without moving the mouse: **Diorama** (cut-paper sheets with a hard shadow), **Lightbox** (slide mounts with sprocket holes and a lamp under the cursor) and **Orbit** (star-field panels with planets on ring lines). Still on touch screens.
-  - **Cartographic** — the page is a map: **Atlas** (pins with a grid coordinate, latitude and longitude ticks), **Nautical** (a sea chart with soundings and a compass rose) and **Subway Map** (a line colour per category, a station dot per bookmark, *delayed* and *out of service* tags from the row's status). The coordinates are decoration; shortcuts and search are unchanged.
-  - **Riso** — a two-ink print: **Riso Pink-Blue** (blue ink with a hard pink shadow), **Riso Green-Orange** (a stamp look with a double outline) and **Mimeograph** (one faded purple ink, speckled).
-  - **Legible** — accessibility as a style: **High Contrast Calm** (airport signage, black bands on light grey by day and yellow on black by night), **Low Vision Amber** (amber on black, dark amber on warm white) and **Colour-blind Safe** (a blue and orange pair and different shapes for different states). Rows are at least 44 px, status is a shape and a word, nothing animates, and text keeps at least **7:1** against its background.
+- **The theme studio**: **Open theme studio** beside the theme picker, or **`Shift + A`** on the dashboard. It opens as a panel beside the dashboard, with tabs of its own ([see below](#the-theme-browser)); the first, **Themes**, has one card per family, with a light/dark switch and the line that says what the theme is like to sit in front of. At the top: a search box, the segments *All*, *Favourites*, *New*, *Light* and *Dark*, and **More filters**, which unfolds the **character chips** ([§17.2](#172-character)) and the **collection** chips. While it is folded, the filters that are on show as chips you can remove, and the button counts them. *Light* and *Dark* turn every card to that half; a card can still be switched by hand. Search matches a family's name, its character and the words of its line. The 25 newest families, the eight theme groups of v1.28.2, wear a **new** badge, and the **New** segment and searching `new` show only them. Themes of your own come first, under **Your themes**, with a **yours** badge (and **look** when they bring one along); a segment **Yours** shows only them, and searching `yours` finds them. A packaged theme you recoloured wears **recoloured**. A star keeps up to 24 families under *Favourites*. Pointing at a card previews that theme on the real dashboard; clicking one puts it on the page. A line above the grid names the theme in use, or, once you have picked another, which one is chosen and which stays until **Apply**. **Show** brings its card into view.
+- **Collections**: the **Neutrals** collection holds eight grey bases on one lightness ladder (Neutral, Stone, Gray, Zinc, Slate, Chalk, Concrete and Black), each with a material and a backdrop of its own; **Accent of the neutrals** gives all eight one colour ([§17.3](#173-surfaces)). The **Looks** collection holds twenty-four colour-burst families, from Ember and Supernova to Holo, built around the burst, splash and leak backdrops ([§17.4](#174-type-and-background)). The **Classic** collection holds **ThinkDashboard Classic**, the theme of v1.0.0 with its colours and its grid of dots; the current ThinkDashboard is now **ThinkDashboard Modern**.
+- **Theme groups** (**v1.28.2**): eight groups, 25 families in light and dark, built around an idea beyond colour. In the theme studio each group has its own chip in the Character row and a badge on its cards. They respect the **Rows** settings ([§17.6](#176-grid-and-rows)), stand still with reduced motion or with Effects off, and add no requests of their own.
+  - **Stationery**: one bookmark per line, with room between the lines as the only separator: **Ledger** (cream paper, dotted leaders, numbered lines), **Swiss Poster** (grotesque type, a cobalt accent, a huge numeral and a heavy rule above each category), **Typewriter** (an index card with a punched edge and typed leaders) and **Zen** (a hanging scroll with the title as a red stamp).
+  - **Living**: the theme answers to your data: **Tidewatch** (a waterline that follows the health of your services), **Daydrift** (a palette that moves through the day with a sun or moon on an arc) and **Skywatch** (the weather from the weather widget's cache, drawn in CSS, with the categories as window panes).
+  - **Instrument**: the history is in the row: **Cockpit** (a wireframe HUD with corner brackets), **Oscilloscope** (a CRT screen per category with graticule and phosphor glow) and **Dive Computer** (a metal pill with a depth ruler and ring gauge). A row with a heartbeat history or a measured ping gets a trace and a bar; a row without either gets nothing.
+  - **Tactile**: the row is a physical thing: **Label Maker** (laminated tape strips in five colours), **Keycap** (keys that sink when pressed) and **Rack Unit** (plates with screws and a status lamp).
+  - **Spatial**: depth that shows without moving the mouse: **Diorama** (cut-paper sheets with a hard shadow), **Lightbox** (slide mounts with sprocket holes and a lamp under the cursor) and **Orbit** (star-field panels with planets on ring lines). Still on touch screens.
+  - **Cartographic**: the page is a map: **Atlas** (pins with a grid coordinate, latitude and longitude ticks), **Nautical** (a sea chart with soundings and a compass rose) and **Subway Map** (a line colour per category, a station dot per bookmark, *delayed* and *out of service* tags from the row's status). The coordinates are decoration; shortcuts and search are unchanged.
+  - **Riso**: a two-ink print: **Riso Pink-Blue** (blue ink with a hard pink shadow), **Riso Green-Orange** (a stamp look with a double outline) and **Mimeograph** (one faded purple ink, speckled).
+  - **Legible**: accessibility as a style: **High Contrast Calm** (airport signage, black bands on light grey by day and yellow on black by night), **Low Vision Amber** (amber on black, dark amber on warm white) and **Colour-blind Safe** (a blue and orange pair and different shapes for different states). Rows are at least 44 px, status is a shape and a word, nothing animates, and text keeps at least **7:1** against its background.
   - **Hearing about them.** An install that was already in use sees the eight groups once, in a popover in the middle of the dashboard: a tab per group, a screenshot and a line for every theme, a Dark and Light switch, **Use this theme** on every card and **Open the theme studio** on the **New** themes. A fresh install does not see it. A row in the bell's **Tips** group (*Show the new themes*) opens it again, and one short tip a day follows for the themes that react to something: **Skywatch** (the weather), **Tidewatch** (the health of your services) and **Daydrift** (the time of day), each with **Use this theme** and **Open in the theme studio**. A theme you already wear gets no tip.
-- **For Unraid users** — four themes after the Unraid webGUI, each in light and dark: **Unraid Black** (flat black panels, small uppercase labels, the orange of the logo), **Unraid Azure** (cool grey panels, steel-blue accent), **Unraid Ember** (that orange glowing out of black glass) and **Unraid Blaze** (the red end, hard-edged lacquer on deep crimson). All four draw card panels in the colours of a server, with a rack backdrop and terminal backdrops behind them, and a calmer band.
-- **Holidays** — six seasonal themes, each in light and dark: **Christmas Classic**, **Northern Lights**, **Gingerbread Village**, **Snow Globe**, **Paper Advent** and **Nutcracker Theatre**. The first three draw a tree, a forest or a village with its lights behind the cards, with snow or sprinkles falling in front, and the category headers get snow caps or icing. **Snow Globe** puts the page inside a glass globe on a wooden base over a small town, the snow piles up on the top edge of each category, and switching page shakes the globe. **Paper Advent** is a cut-paper village lit from behind that shifts in depth with the pointer; from 1 to 24 December one more window is lit each day. **Nutcracker Theatre** opens a red curtain once when the page loads onto a stage with two nutcrackers who salute, a Sugar Plum Fairy and a spotlight that follows the pointer. With reduced motion, or with Effects off, it all stands still. The theme studio files them under **Holidays** instead of an archetype, and Gingerbread Village brings a backdrop of its own, a baking tray.
-- **Quick mode** — switches between the light and dark half of the family you are on.
-- **Follow system dark mode** — shows the light half by day and the dark half by night, following the operating system, also in a background tab.
-- **Random theme** — **Off**, **On page refresh**, or **On view change** (switching between the dashboard grid, config, the inbox, the Bookmarks view, Containers or pages). Your saved theme stays underneath and comes back when you turn it off. With follow-system on, only halves that match the current mode are picked.
-- **Theme editor** — **Open the theme editor…** recolours any theme, or builds one of your own ([§17.5](#175-custom-themes)).
+- **For Unraid users**: four themes after the Unraid webGUI, each in light and dark: **Unraid Black** (flat black panels, small uppercase labels, the orange of the logo), **Unraid Azure** (cool grey panels, steel-blue accent), **Unraid Ember** (that orange glowing out of black glass) and **Unraid Blaze** (the red end, hard-edged lacquer on deep crimson). All four draw card panels in the colours of a server, with a rack backdrop and terminal backdrops behind them, and a calmer band.
+- **Holidays**: six seasonal themes, each in light and dark: **Christmas Classic**, **Northern Lights**, **Gingerbread Village**, **Snow Globe**, **Paper Advent** and **Nutcracker Theatre**. The first three draw a tree, a forest or a village with its lights behind the cards, with snow or sprinkles falling in front, and the category headers get snow caps or icing. **Snow Globe** puts the page inside a glass globe on a wooden base over a small town, the snow piles up on the top edge of each category, and switching page shakes the globe. **Paper Advent** is a cut-paper village lit from behind that shifts in depth with the pointer; from 1 to 24 December one more window is lit each day. **Nutcracker Theatre** opens a red curtain once when the page loads onto a stage with two nutcrackers who salute, a Sugar Plum Fairy and a spotlight that follows the pointer. With reduced motion, or with Effects off, it all stands still. The theme studio files them under **Holidays** instead of an archetype, and Gingerbread Village brings a backdrop of its own, a baking tray.
+- **Quick mode** switches between the light and dark half of the family you are on.
+- **Follow system dark mode** shows the light half by day and the dark half by night, following the operating system, also in a background tab.
+- **Random theme**: **Off**, **On page refresh**, or **On view change** (switching between the dashboard grid, config, the inbox, the Bookmarks view, Containers or pages). Your saved theme stays underneath and comes back when you turn it off. With follow-system on, only halves that match the current mode are picked.
+- **Theme editor**: **Open the theme editor…** recolours any theme, or builds one of your own ([§17.5](#175-custom-themes)).
 - **`:theme <name>`** and **`:dark`** switch from the command palette.
 
 <a id="the-theme-browser"></a>
@@ -4515,7 +4515,7 @@ The theme studio lies over the right of the dashboard, so every change shows on 
 | **Looks** | Ready-made combinations of the tabs above |
 
 - A **dot** on a tab marks what you changed there since opening.
-- **Applies to** — *This theme* or *All themes*: whether the backdrop and the surface belong to the theme on screen or hold for every theme (the same switch as **Use these for every theme**).
+- **Applies to**: *This theme* or *All themes*: whether the backdrop and the surface belong to the theme on screen or hold for every theme (the same switch as **Use these for every theme**).
 - **Compare** shows the look from before you opened the browser until you press it again; holding **`\`** does the same for as long as you hold it.
 - **Reset tab** undoes the open tab; **🎲** tries something at random in it. **Reset all** puts everything except Layout back to a fresh install's look, for every theme.
 - **`←` / `→`** move between tabs, **`⌘/Ctrl + Enter`** applies, and **Enter** on a theme card picks it.
@@ -4552,7 +4552,7 @@ The theme studio lies over the right of the dashboard, so every change shows on 
 
 #### ✨ Themes that catch the light
 
-How a theme catches the light is part of its character, not a group of themes of its own. The shine — a lit band across each surface and a brighter top edge — belongs to the **Lacquer** character; **Enamel** is glazed and rounder, and **Neon** lets the accent leave the surface as a halo. The **Lacquer** chip in the theme studio shows every family that shines.
+How a theme catches the light is part of its character, not a group of themes of its own. The shine (a lit band across each surface and a brighter top edge) belongs to the **Lacquer** character; **Enamel** is glazed and rounder, and **Neon** lets the accent leave the surface as a halo. The **Lacquer** chip in the theme studio shows every family that shines.
 
 Ten families still carry *Gloss* in their name, from when they were the only ones that shone: **Gloss Obsidian**, **Chrome**, **Candy**, **Amber**, **Sapphire** and **Rose Gold** are Lacquer; **Gloss Emerald** and **Pearl** are Enamel; **Gloss Neon Tide** and **Ultraviolet** are Neon. Searching `gloss` finds them by name.
 
@@ -4565,7 +4565,7 @@ The shine is drawn with the glow. When you pick a theme that shines while **Glow
 ### 17.2 Character
 
 Every packaged theme names one of twelve archetypes. The archetype decides what
-kind of surface a theme draws, which is the part a palette cannot say.
+kind of surface a theme draws, which a palette cannot express.
 
 | Archetype | What it draws |
 |---|---|
@@ -4581,7 +4581,7 @@ kind of surface a theme draws, which is the part a palette cannot say.
 The eight theme groups of **v1.28.2** ([§17.1](#171-themes)) are not archetypes: a group is an idea about how a page is laid out and drawn, and each of its themes still wears one of the twelve materials. The studio shows the groups as extra chips in the Character row and as a badge on the card.
 
 The chips in the theme studio filter on it, and searching finds an archetype
-by name — or a word from the line each family carries.
+by name, or by a word from the line each family carries.
 
 <p align="center"><img src="screenshots/manual.md/16-character-chips.jpg" alt="The character chips in the theme studio: All, Lacquer, Glass, Frost, Aurora, Neon, Velvet, Enamel, Brushed, Carbon, Paper, Terminal and Ink" width="481"></p>
 <p align="center"><sub>The character chips filter the theme cards.</sub></p>
@@ -4601,21 +4601,21 @@ it was drawn for, and picking a theme brings its answer with it.
 
 | Setting | Choices |
 |---|---|
-| **Material style** | **Follow the theme** (default) · Signature · Classic — Signature draws each material with a surface of its own, so glass, frost and aurora stop looking like one pane in three colours; Classic is the flat surface as it was before the new look ([§17A](#17a-the-new-look)). *Follow the theme* takes the install-wide answer, which is Signature unless you changed it; Signature and Classic set the theme you are on. With **Use these for every theme** on, the choice holds for the whole install and *Follow the theme* is not offered. |
-| **Accent of the neutrals** | **The theme's own** (default) · Blue · Teal · Green · Amber · Rose · Violet — one colour for the eight neutral themes (Neutral, Stone, Gray, Zinc, Slate, Chalk, Concrete, Black); every colour reads on every base, light and dark. Other themes keep their own accent. |
-| **Depth** | **Follow the theme** (default) · Flat · Soft · Rich · Vivid · Glass — the steps add a tint in the greys, raised surfaces and a faint wash of light behind the page; Glass blurs what is behind a surface and sits beside the ladder rather than on it. Menus are never blurred. |
-| **Glow** | **Follow the theme** (default) · Off · Soft · Full — how far the theme's colour carries around a surface. Flat has no glow. |
-| **Effects** | **Follow the theme** (default) · Off · Held back · Full — how loudly the character is drawn: the shine, the glow, the grain, and how round the corners are. Off leaves the palette and nothing else. |
-| **Category surface** | **Follow the theme** (default) · Glass · Card · Open — what a category and a widget sit on: a see-through pane, a solid card, or nothing at all. Flat depth asks for Open. |
-| **Widget background** | **Background** (default) · None — what tells a widget from a category: a title strip with a line under it, on every surface, and a card round the widget where nothing else is one (*Open*). None draws a widget like a category. A stored *Automatic* from an earlier version reads as Background. |
-| **Widget opacity** | 0–100 % (default 50) — how solid the card and its strip are, as a share of the theme's surface colour. At 0 you see through to the page; the strip keeps a faint tint. |
-| **Enable animations** | On · Off — off stills the motion across the app |
-| **Animations in views and modals** | On (default) · Off — the Bookmarks, Inbox, Containers and tag views, and the modals, rise in as they open. **Enable animations** off still wins. |
-| **Animation speed** | Slow · **Normal** (default) · Fast — how quickly those views and modals come in. |
-| **Card glass** | **Follow the theme** (default) · Own — at depth Glass, how solid the panes are (**Opacity**) and how far the page blurs behind them (**Blur**), with **A thin edge round the panes** if you like. **Text on a pane** shows the contrast that is left, and warns when it gets low. With a layout that draws no cards (Default, Compact, Masonry, List), *Own* gives every category a pane of its own; the **Layout preset** is repeated here for that reason. When the theme on screen is not at depth Glass, a button offers to switch to it. |
+| **Material style** | **Follow the theme** (default) · Signature · Classic. Signature draws each material with a surface of its own, so glass, frost and aurora stop looking like one pane in three colours; Classic is the flat surface as it was before the new look ([§17A](#17a-the-new-look)). *Follow the theme* takes the install-wide answer, which is Signature unless you changed it; Signature and Classic set the theme you are on. With **Use these for every theme** on, the choice holds for the whole install and *Follow the theme* is not offered. |
+| **Accent of the neutrals** | **The theme's own** (default) · Blue · Teal · Green · Amber · Rose · Violet. One colour for the eight neutral themes (Neutral, Stone, Gray, Zinc, Slate, Chalk, Concrete, Black); every colour reads on every base, light and dark. Other themes keep their own accent. |
+| **Depth** | **Follow the theme** (default) · Flat · Soft · Rich · Vivid · Glass. The steps add a tint in the greys, raised surfaces and a faint wash of light behind the page; Glass blurs what is behind a surface and sits beside the ladder rather than on it. Menus are never blurred. |
+| **Glow** | **Follow the theme** (default) · Off · Soft · Full. How far the theme's colour carries around a surface. Flat has no glow. |
+| **Effects** | **Follow the theme** (default) · Off · Held back · Full. How loudly the character is drawn: the shine, the glow, the grain, and how round the corners are. Off leaves the palette and nothing else. |
+| **Category surface** | **Follow the theme** (default) · Glass · Card · Open. What a category and a widget sit on: a see-through pane, a solid card, or nothing at all. Flat depth asks for Open. |
+| **Widget background** | **Background** (default) · None. Sets what tells a widget from a category: a title strip with a line under it, on every surface, and a card round the widget where nothing else is one (*Open*). None draws a widget like a category. A stored *Automatic* from an earlier version reads as Background. |
+| **Widget opacity** | 0–100 % (default 50): how solid the card and its strip are, as a share of the theme's surface colour. At 0 you see through to the page; the strip keeps a faint tint. |
+| **Enable animations** | On · Off. Off stills the motion across the app |
+| **Animations in views and modals** | On (default) · Off. The Bookmarks, Inbox, Containers and tag views, and the modals, rise in as they open. **Enable animations** off still wins. |
+| **Animation speed** | Slow · **Normal** (default) · Fast. How quickly those views and modals come in. |
+| **Card glass** | **Follow the theme** (default) · Own. At depth Glass, how solid the panes are (**Opacity**) and how far the page blurs behind them (**Blur**), with **A thin edge round the panes** if you like. **Text on a pane** shows the contrast that is left, and warns when it gets low. With a layout that draws no cards (Default, Compact, Masonry, List), *Own* gives every category a pane of its own; the **Layout preset** is repeated here for that reason. When the theme on screen is not at depth Glass, a button offers to switch to it. |
 | **Use these for every theme** | Off (default), depth, glow, effects, the backdrop and the card glass belong to the theme you are on and each theme keeps its own; on, they hold across the whole install and a theme brings nothing of its own. |
 | **This theme** | **Back to the theme's own** puts them back to what the theme asks for. |
-| **Text contrast** | Soft · Normal · High · Maximum — how far the fainter text sits from its surface |
+| **Text contrast** | Soft · Normal · High · Maximum. How far the fainter text sits from its surface |
 | **Favicon harmonization** | Off · On, with **Muted**, **Tinted** or **Overlay** and an intensity. Stored per theme, so the light and dark halves are set separately. |
 
 <p align="center"><img src="screenshots/manual.md/16-surfaces.jpg" alt="Appearance, Surfaces: Depth, Category surface, Widget background, Widget opacity, Glow and Effects, each in one column with its ℹ" width="720"></p>
@@ -4637,13 +4637,13 @@ other theme keeps its own. The backdrop and the card glass work the same way.
 
 ### 17.4 Type and background
 
-- **Typeface** — Source Code Pro, JetBrains Mono, IBM Plex Mono, Inter, IBM Plex Sans, DM Sans or System UI — or **upload a font file**. The typeface you pick sets the dashboard: the header bar, the bookmark grid and the search panel. A fresh install reads in Source Code Pro there, and Inter stays one pick away. Config, the Inbox, Tags, Containers, the modals and the other views read in Inter, whatever you pick. The size is medium (**M**) on a fresh install. An install that has a size keeps it; one still on the old default moves up once. Code, addresses and key chips are set in Source Code Pro, or in the monospaced typeface you pick; a proportional one leaves them on Source Code Pro.
-- **Weight** — Normal, Semi-bold or Bold. **Size** — seven steps from XS to XL, **M** by default; pointing at a size previews it.
+- **Typeface**: Source Code Pro, JetBrains Mono, IBM Plex Mono, Inter, IBM Plex Sans, DM Sans or System UI, or **upload a font file**. The typeface you pick sets the dashboard: the header bar, the bookmark grid and the search panel. A fresh install reads in Source Code Pro there, and Inter stays one pick away. Config, the Inbox, Tags, Containers, the modals and the other views read in Inter, whatever you pick. The size is medium (**M**) on a fresh install. An install that has a size keeps it; one still on the old default moves up once. Code, addresses and key chips are set in Source Code Pro, or in the monospaced typeface you pick; a proportional one leaves them on Source Code Pro.
+- **Weight**: Normal, Semi-bold or Bold. **Size**: seven steps from XS to XL, **M** by default; pointing at a size previews it.
 
 Type is in the **Type** panel on the **Theme** tab; everything behind the bookmarks is on the **Background** tab, drawn in three layers from the bottom up: the theme's backdrop, a pattern over it, and a background of your own on top.
 
-- **Source** — **Auto** (follows the theme), **None**, **Gradient** or **Image**. **Opacity** (65–100%) fades it so the bookmarks stay readable. A background of your own is drawn over the theme backdrop.
-- **Theme backdrop** — **Follow the theme** (default), **Choose one** or **Off**. Every theme draws a backdrop of its own, in its own colours: each theme pair, each Look and Ocean has a recipe drawn for it, and a terminal theme gets scanlines or a drafting grid, a paper theme contour lines or linen, Concrete its bricks. Each light and dark half share one. *Follow the theme* names the one it draws (*This theme draws …*), and *Choose one* opens the picker:
+- **Source**: **Auto** (follows the theme), **None**, **Gradient** or **Image**. **Opacity** (65–100%) fades it so the bookmarks stay readable. A background of your own is drawn over the theme backdrop.
+- **Theme backdrop**: **Follow the theme** (default), **Choose one** or **Off**. Every theme draws a backdrop of its own, in its own colours: each theme pair, each Look and Ocean has a recipe drawn for it, and a terminal theme gets scanlines or a drafting grid, a paper theme contour lines or linen, Concrete its bricks. Each light and dark half share one. *Follow the theme* names the one it draws (*This theme draws …*), and *Choose one* opens the picker:
   - **A short view first.** The theme's own backdrop (*This theme*), a few of the same group (*Like it*) and the ones you used lately (*Used lately*, kept in this browser only).
   - **All backdrops (285)** opens the whole library. Chips narrow it by group, a search box looks through names and groups, and a line counts what is shown (*n of 285*). Hide it again with **Hide all backdrops**.
   - **Thumbnails** are drawn in the colours of your theme, and only when they scroll into view, so a long list stays light on a slow machine.
@@ -4651,8 +4651,8 @@ Type is in the **Type** panel on the **Theme** tab; everything behind the bookma
   The colour-burst backdrops are loud, so each is drawn over a floor of theme tint. **Theme tint** can raise it but never go below it.
 
   Like depth and glow, the choice belongs to the theme you are on unless **Use these for every theme** is on ([§17.3](#173-surfaces)). `:backdrop` turns it on or off from the command palette.
-- **Backdrop settings** — below the backdrops in the theme studio. **Intensity**, **Scale** and **Variant** (with **🎲** for a new one) change the theme's backdrop; **Blur**, **Brightness**, **Saturation** and **Theme tint** soften it and your own background image alike. **Quiet centre** fades the backdrop toward the page colour behind your bookmarks, so a pattern or a scene stays at the edges of the window and out of the way of the text; at 0 the backdrop is drawn edge to edge, and the value is kept per theme, with the install-wide number as the fallback. Only the backdrop blurs, never the bookmarks. **Back to the defaults** resets all eight.
-- **Pattern over it** — **Follow the theme**, **Dots**, **Grid**, **Lines**, **Hatch** or **None**: a texture drawn over the backdrop. Left to the theme, there is none while a backdrop is shown; with the backdrop off, most themes ask for dots.
+- **Backdrop settings**: below the backdrops in the theme studio. **Intensity**, **Scale** and **Variant** (with **🎲** for a new one) change the theme's backdrop; **Blur**, **Brightness**, **Saturation** and **Theme tint** soften it and your own background image alike. **Quiet centre** fades the backdrop toward the page colour behind your bookmarks, so a pattern or a scene stays at the edges of the window and out of the way of the text; at 0 the backdrop is drawn edge to edge, and the value is kept per theme, with the install-wide number as the fallback. Only the backdrop blurs, never the bookmarks. **Back to the defaults** resets all eight.
+- **Pattern over it**: **Follow the theme**, **Dots**, **Grid**, **Lines**, **Hatch** or **None**. The pattern is a texture drawn over the backdrop. Left to the theme, there is none while a backdrop is shown; with the backdrop off, most themes ask for dots.
 
 <p align="center"><img src="screenshots/manual.md/16-backdrops.jpg" alt="The Backdrop tab of the theme studio: Theme backdrop on Follow the theme, which draws scanlines, and the backdrop settings intensity, scale, variant and blur" width="489"></p>
 <p align="center"><sub>The Backdrop tab: the backdrop the theme draws, and its settings.</sub></p>
@@ -4663,16 +4663,16 @@ Type is in the **Type** panel on the **Theme** tab; everything behind the bookma
 
 **Open the theme editor…** on the Theme tab opens the editor as a page of its own; the back link above it returns to Theme. A link to `/#config/appearance/custom-themes` opens it directly.
 
-- **Your themes** — **Add custom theme**, edit, reorder (↑ ↓), delete, **⤓** export to a JSON file, and **Import theme…**. A theme you make appears in the theme list beside the packaged ones.
-- A custom theme can set everything a packaged theme can: its colours, and under **Shape & character** its character, corner roundness, surface opacity, blur, glow, the **Gloss** slider (how much light a surface catches), the grain's direction and strength, the category titles, the backdrop — **Automatic** or any of the 285 backdrops, shown as tiles in the theme's own colours — and the depth and effects it asks to be drawn at. It has a light and a dark half, like the built-in themes.
-- **This theme's look** (in the theme studio's editor) — a theme of your own can bring a look along: backdrop and its sliders, card glass, depth, headers, type and spacing. **Take the look on screen** stores what you see, **Clear** removes it, and both halves of a pair share it. Picking the theme — a card, the Theme picker or `:theme` — applies the look; switching halves with Quick mode or the system's dark mode does not, and neither does Random theme. A theme file carries its look.
+- **Your themes**: **Add custom theme**, edit, reorder (↑ ↓), delete, **⤓** export to a JSON file, and **Import theme…**. A theme you make appears in the theme list beside the packaged ones.
+- A custom theme can set everything a packaged theme can: its colours, and under **Shape & character** its character, corner roundness, surface opacity, blur, glow, the **Gloss** slider (how much light a surface catches), the grain's direction and strength, the category titles, the backdrop (**Automatic** or any of the 285 backdrops, shown as tiles in the theme's own colours), and the depth and effects it asks to be drawn at. It has a light and a dark half, like the built-in themes.
+- **This theme's look** (in the theme studio's editor): a theme of your own can bring a look along: backdrop and its sliders, card glass, depth, headers, type and spacing. **Take the look on screen** stores what you see, **Clear** removes it, and both halves of a pair share it. Picking the theme (a card, the Theme picker or `:theme`) applies the look; switching halves with Quick mode or the system's dark mode does not, and neither does Random theme. A theme file carries its look.
 - In the **Theme** picker your themes come first, in a group of their own, and the closed picker says **· yours**; a recoloured packaged theme says **· recoloured**.
 - A contrast check warns when text is too faint against its background.
-- **Packaged themes** — recolour any theme that ships, or the base light and dark palettes. **Reset defaults** puts a theme back.
+- **Packaged themes**: recolour any theme that ships, or the base light and dark palettes. **Reset defaults** puts a theme back.
 - Changes preview live on the dashboard behind config; leaving the tab drops an unsaved preview. On a phone the editor is read-only.
 
 <details>
-<summary>📷 Screenshot — the theme editor</summary>
+<summary>📷 Screenshot: the theme editor</summary>
 
 <p align="center"><img src="screenshots/manual.md/16-theme-editor.jpg" alt="The theme editor in Config, Appearance: the colours of a theme in text, surface and accent groups, with Use this theme, Duplicate, Export theme and Import theme buttons" width="860"></p>
 
@@ -4682,48 +4682,48 @@ Type is in the **Type** panel on the **Theme** tab; everything behind the bookma
 
 ### 17.6 Layout and rows
 
-**Layout** tab — panels **Bookmarks layout** and **Categories across columns**.
+**Layout** tab: panels **Bookmarks layout** and **Categories across columns**.
 
 | Setting | What it does |
 |---|---|
-| **Columns per row** | A dropdown, 1–8 — the most the grid uses. A narrower window takes as many as fit, and one only when two no longer fit; a phone held upright always shows one. The page grows with the setting, so five and six columns work on a window wide enough for them (**v1.28.2**) |
+| **Columns per row** | A dropdown, 1–8: the most the grid uses. A narrower window takes as many as fit, and one only when two no longer fit; a phone held upright always shows one. The page grows with the setting, so five and six columns work on a window wide enough for them (**v1.28.2**) |
 | **Layout preset** | Default, Compact, Cards, Terminal-ish, Masonry (default on a fresh install), List, Widgets and Launcher (large icon tiles) |
-| **Density** | Comfortable, Compact, Dense or Auto (default on a fresh install) — one setting for the dashboard, the inbox and the Containers view; the Bookmarks view has its own row height ([§18.4](#184-config--bookmarks)) |
-| **Space between categories** | Follow the theme (default; balanced, and Airy on Confetti) · Snug · Balanced · Airy — the gap down the page, between rows of categories |
-| **Space between columns** | Follow the theme (default; balanced, and Airy on Confetti) · Snug (12 px) · Balanced (24 px) · Airy (40 px) — the gap across the page, between one column and the next. `:columngap` sets it from the palette, and the theme studio has it on its Layout tab |
-| **Page margins** | Full width · Tight · Snug · **Balanced** (default, in the middle) · Roomy · Airy · Spacious — the empty band left and right, in the theme studio's Layout tab too. Three steps are narrower than Balanced and three are wider. The narrow ones let the columns grow wider into the room they give back; **Full width** leaves almost no edge and takes the ceiling off the page, so on a big monitor the columns use the whole window (**v1.28.2**). The wide ones pull the columns together, Spacious the most. `:margins` sets it from the palette |
+| **Density** | Comfortable, Compact, Dense or Auto (default on a fresh install). One setting for the dashboard, the inbox and the Containers view; the Bookmarks view has its own row height ([§18.4](#184-config--bookmarks)) |
+| **Space between categories** | Follow the theme (default; balanced, and Airy on Confetti) · Snug · Balanced · Airy. The gap down the page, between rows of categories |
+| **Space between columns** | Follow the theme (default; balanced, and Airy on Confetti) · Snug (12 px) · Balanced (24 px) · Airy (40 px). The gap across the page, between one column and the next. `:columngap` sets it from the palette, and the theme studio has it on its Layout tab |
+| **Page margins** | Full width · Tight · Snug · **Balanced** (default, in the middle) · Roomy · Airy · Spacious. The empty band left and right, in the theme studio's Layout tab too. Three steps are narrower than Balanced and three are wider. The narrow ones let the columns grow wider into the room they give back; **Full width** leaves almost no edge and takes the ceiling off the page, so on a big monitor the columns use the whole window (**v1.28.2**). The wide ones pull the columns together, Spacious the most. `:margins` sets it from the palette |
 | **Pack columns tightly** | Categories fill the columns without waiting for a full row |
 | **Hide empty categories** | |
 | **Launcher icon size** | Small, Normal or Large, for the Launcher preset |
 | **Start with categories collapsed** | Every category starts folded |
 | **Items per category** | 10–50 or Unlimited: how many bookmarks show before *+ N more*. Unlimited is not available while a category spreads |
 | **New categories spread across columns** | On by default. Only for categories made from now on ([§9.5](#95-spreading-a-category-across-columns)) |
-| **Turning spreading off covers** | The current page or every page — what **Turn off** acts on; it puts every category back to one column |
+| **Turning spreading off covers** | The current page or every page: what **Turn off** acts on; it puts every category back to one column |
 
 Small drawings beside the shape settings show what a value looks like.
 
 <p align="center"><img src="screenshots/manual.md/16-layout-spacing.jpg" alt="Appearance, Layout: the Bookmarks layout panel with Columns per row, Category spacing, Space between columns and Page margins as dropdowns, each with a small drawing of the choice in force" width="520"></p>
 <p align="center"><sub>Appearance → Layout: the room down the page, the room across it and the band at the edges are three settings. *Follow the theme* is the first choice of the first two.</sub></p>
 
-**Rows** tab — panels **Favicons**, **Category header** and **Bookmark display**. The first two lines are the Favicons panel; **Favicon harmonization** (Muted, Tinted or Overlay, with an intensity, stored per theme) is in it too.
+**Rows** tab: panels **Favicons**, **Category header** and **Bookmark display**. The first two lines are the Favicons panel; **Favicon harmonization** (Muted, Tinted or Overlay, with an intensity, stored per theme) is in it too.
 
 | Setting | What it does |
 |---|---|
 | **Show favicons** | Bookmark icons on or off. With icons on, a video's **▶** sits on the corner of its icon; with them off, beside the name |
 | **Change bookmark color when offline** | A broken row takes the status colour |
-| **Shortcut letters on rows** | **Always** (default; a column down the right of each category) · **Only on the row you are on** · **Never** — the shortcuts keep working in every mode |
-| **How a row lights up** | **Subtle** (default) or **Strong** — how far the accent carries across the row you are on |
+| **Shortcut letters on rows** | **Always** (default; a column down the right of each category) · **Only on the row you are on** · **Never**. The shortcuts keep working in every mode |
+| **How a row lights up** | **Subtle** (default) or **Strong**: how far the accent carries across the row you are on |
 | **Row status** | Chips for the online/offline status colours, **a loading state while checking** and **ping times**. A new install starts with **Online/offline** on and the other two off; an install that already has these settings keeps them |
 | **Show tags on bookmark rows** | And **Tags shown before "+N"** |
-| **Category header** | How a category's name reads above its bookmarks. **Style**: Follow the theme (default), Clean, Underlined (optionally in the accent colour), Boxed, Label or Group card, which wraps the category and its bookmarks in one pane. **Size**: Small (default), Medium or Large; an install that was still on Medium moves to Small once. **Shown in the header** — chips for the category icon (chosen per category, from its menu), the count of bookmarks on the right, and the underline |
+| **Category header** | How a category's name reads above its bookmarks. **Style**: Follow the theme (default), Clean, Underlined (optionally in the accent colour), Boxed, Label or Group card, which wraps the category and its bookmarks in one pane. **Size**: Small (default), Medium or Large; an install that was still on Medium moves to Small once. **Shown in the header**: chips for the category icon (chosen per category, from its menu), the count of bookmarks on the right, and the underline |
 
-**Previews** tab — one panel, **Link preview cards**: Off · On hover (default) · Keyboard only, a hover delay (Fast, Balanced, Calm) and **What the card shows**, as chips: image, site, author & date, video player, description, your note, tags, status & uptime, opens, shortcut & location ([§4](#4-the-dashboard)).
+**Previews** tab: one panel, **Link preview cards**: Off · On hover (default) · Keyboard only, a hover delay (Fast, Balanced, Calm) and **What the card shows**, as chips: image, site, author & date, video player, description, your note, tags, status & uptime, opens, shortcut & location ([§4](#4-the-dashboard)).
 
 <p align="center"><img src="screenshots/manual.md/16-appearance-rows.jpg" alt="Config, Appearance on its Rows tab: the open Favicons panel, the open Category header panel with its Style and Size choices and the Icon, Count and Underline chips, and the folded Bookmark display panel with a line of its values" width="860"></p>
 <p align="center"><sub>The Rows tab: two panels open, the third folded to its values; the header extras are chips.</sub></p>
 
 <details>
-<summary>📷 Screenshot — the Compact layout preset at Dense density, full page</summary>
+<summary>📷 Screenshot: the Compact layout preset at Dense density, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/04-density.jpg" alt="The Home page with the Compact layout preset and Dense density: lower rows and less space between the categories, in three columns" width="860"></p>
 
@@ -4735,10 +4735,10 @@ Small drawings beside the shape settings show what a value looks like.
 
 See [§4](#4-the-dashboard) for what each part does. The settings:
 
-- **Header** tab, panels **Header** and **Browser tab & branding** — button style (plain or boxed), page tabs on/off, page names in tabs, page switcher style, page tabs before *+N*, the dashboard title, and chips for the dashboard, inbox, config and Bookmarks-view buttons. The browser tab sits in the second panel: the page name in the browser title, a custom title and the favicon upload, also used when nextDash is installed as an app. Where the clock and weather stand is set on Date & weather ([§17.8](#178-date-and-weather)).
+- **Header** tab, panels **Header** and **Browser tab & branding**: button style (plain or boxed), page tabs on/off, page names in tabs, page switcher style, page tabs before *+N*, the dashboard title, and chips for the dashboard, inbox, config and Bookmarks-view buttons. The browser tab sits in the second panel: the page name in the browser title, a custom title and the favicon upload, also used when nextDash is installed as an app. Where the clock and weather stand is set on Date & weather ([§17.8](#178-date-and-weather)).
 
 The **Header** tab also has a **Quick launch** panel ([§6](#quick-launch)): show the corner button, open the panel by drawing circles with the mouse, how many circles it takes (1 to 3 in halves), how many bookmarks it holds at most (2, 4, 6, 8, 9 or 12; 8 unless you change it), what fills the panel beyond the bookmarks you added (pinned, then most opened; pinned only; most opened only) and when it closes on its own (never, 3, 5 or 10 seconds).
-- **Action bar** tab — **Show the action buttons** leads, since it decides whether the rest matters; then where the fixed buttons stand (a column on the right by default), **Button size** (extra small to extra large; medium by default, one step up from the 28 px squares the bar had, which are now *small*), action buttons before *+N*, show the key on each button (off for new installs), slide a docked bar away after loading (2 seconds by default), how the buttons come into view each time the bar appears (off by default; a dropdown — picking a style plays it on the real bar at once), and one chip per button. See [§4](#4-the-dashboard) for what sliding away looks like and how the bar comes back.
+- **Action bar** tab: **Show the action buttons** leads, since it decides whether the rest matters; then where the fixed buttons stand (a column on the right by default), **Button size** (extra small to extra large; medium by default, one step up from the 28 px squares the bar had, which are now *small*), action buttons before *+N*, show the key on each button (off for new installs), slide a docked bar away after loading (2 seconds by default), how the buttons come into view each time the bar appears (off by default; a dropdown, where picking a style plays it on the real bar at once), and one chip per button. See [§4](#4-the-dashboard) for what sliding away looks like and how the bar comes back.
 
 Each chip group has **Show all / Hide all**.
 
@@ -4749,16 +4749,16 @@ Each chip group has **Show all / Hide all**.
 
 ### 17.8 Date and weather
 
-- **Clock & weather** — leads the tab: where they stand — beside the view name, in a column of their own, or on their own line.
-- **Date & time** — show date, show time (chips), date format, 12- or 24-hour clock.
-- **Weather** — on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. In its own panel, **Weather widget**, **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
-- **Calendar** — **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
+- **Clock & weather** leads the tab: where they stand (beside the view name, in a column of their own, or on their own line).
+- **Date & time**: show date, show time (chips), date format, 12- or 24-hour clock.
+- **Weather**: on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. In its own panel, **Weather widget**, **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
+- **Calendar**: **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
 
 <a id="179-finding-and-resetting"></a>
 
 ### 17.9 Finding and resetting
 
-Each tab has a filter beside **Only changed**. When the filter — or **Only changed** — finds something on another tab too, the line under the list names that tab with a count (*Also found on: Header 2*); a click opens it and keeps the filter. A match inside a folded panel — or on one chip — opens that panel. **↺** resets one setting, **Reset panel** a whole group. `Ctrl/Cmd + Shift + K` finds any setting ([§18](#18-config)).
+Each tab has a filter beside **Only changed**. When the filter (or **Only changed**) finds something on another tab too, the line under the list names that tab with a count (*Also found on: Header 2*); a click opens it and keeps the filter. A match inside a folded panel (or on one chip) opens that panel. **↺** resets one setting, **Reset panel** a whole group. `Ctrl/Cmd + Shift + K` finds any setting ([§18](#18-config)).
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -4795,9 +4795,9 @@ Now the material decides how everything is built:
 
 The same drawing reaches every part of the app, in four levels of elevation:
 
-- **Categories and widgets** — each material draws its own category header and its own widget header, and every category header keeps the `//` that picks it up.
-- **Overlays** — menus, dialogs, the quick add bar, the cheat sheet, the preview card and the side panel take the light of their material, and the small layers are closed per material. Reduced transparency closes them; switching effects off flattens them; animations off stay off.
-- **Views and Config** — the summary, cards, controls and table heads of the Bookmarks view, Containers and Config lie on the plate of the material.
+- **Categories and widgets**: each material draws its own category header and its own widget header, and every category header keeps the `//` that picks it up.
+- **Overlays**: menus, dialogs, the quick add bar, the cheat sheet, the preview card and the side panel take the light of their material, and the small layers are closed per material. Reduced transparency closes them; switching effects off flattens them; animations off stay off.
+- **Views and Config**: the summary, cards, controls and table heads of the Bookmarks view, Containers and Config lie on the plate of the material.
 - **The action bar** is a handle on the screen edge, with the mark of its head and a hairline between its groups.
 
 <p align="center">
@@ -4812,19 +4812,19 @@ A few things came with it:
 - **Add and edit bookmark** has two columns and a live preview ([§5](#5-adding-bookmarks)).
 - **The popover arrow** points at the control you pressed, follows it when the popover is hidden and shown, and clears when it hides.
 - **Bookmark rows** take one inset from one variable, so icons line up with and without a ping.
-- **The keys** — `Shift + G` opens Glances from every view, so the last row of a list is `End` and no longer `G` ([§7](#7-keyboard)).
+- **The keys**: `Shift + G` opens Glances from every view, so the last row of a list is `End` and no longer `G` ([§7](#7-keyboard)).
 
 <a id="17a2-why"></a>
 
 ### 17A.2 Why
 
-The new look is drawn per material, and the themes were redrawn with it. Keeping the old drawing next to the new one would have meant two of everything: two sets of surfaces, two sets of headers, two sets of menus. One design that every part shares feels like a whole instead of loose parts, and it lets a paper theme look like paper and a terminal theme like a terminal, instead of three colours of the same pane.
+The new look is drawn per material, and the themes were redrawn with it. Keeping the old drawing next to the new one would have meant two of everything: two sets of surfaces, two sets of headers, two sets of menus. With one design that every part shares, the app looks consistent, and a paper theme can look like paper and a terminal theme like a terminal, instead of three colours of the same pane.
 
 <a id="17a3-everyone-gets-aurora-glass-and-the-way-back"></a>
 
 ### 17A.3 Everyone gets Aurora Glass, and the way back
 
-**Aurora Glass** — northern light behind a pane you can see through — was the default theme of version 1.22.0, and that release moved every existing install onto it.
+**Aurora Glass** (northern light behind a pane you can see through) was the default theme of version 1.22.0, and that release moved every existing install onto it.
 
 - **A fresh install** now starts on Tarnished Brass (it started on Aurora Glass in v1.22.0 and later) and sees nothing of what follows: no dialog.
 - **An existing install** moved onto it **once**, when it first ran this release. It stays on the half it was on: a dark theme became Aurora Glass dark, a light one Aurora Glass light. An install that was already on Aurora Glass moved nowhere and sees no dialog.
@@ -4834,9 +4834,9 @@ The new look is drawn per material, and the themes were redrawn with it. Keeping
 <p align="center"><img src="screenshots/manual.md/16a-migration-dialog.jpg" alt="The dialog that explains the move to Aurora Glass: the theme you had and the theme you have now, a line that your bookmarks, categories, settings and own themes are as you left them, and the buttons Go back, Open the Theme Studio and Got it" width="560"></p>
 <p align="center"><sub>The dialog an existing install sees once.</sub></p>
 
-**Getting your old look back** — there are three ways, from the biggest to the smallest:
+**Getting your old look back**. There are three ways, from the biggest to the smallest:
 
-1. **Go back to your old theme.** The dialog's **Go back to ‹theme›** puts the theme you had back on the page, on the half it had. Closed the dialog already? Open the theme studio (`Shift + A`, or Config → Appearance → Theme → **Open theme studio**), find your old theme under **Themes** — every theme is still there, 223 families — and press **Apply**. `:theme <name>` does the same from the command palette.
+1. **Go back to your old theme.** The dialog's **Go back to ‹theme›** puts the theme you had back on the page, on the half it had. Closed the dialog already? Open the theme studio (`Shift + A`, or Config → Appearance → Theme → **Open theme studio**), find your old theme under **Themes** (every theme is still there, 223 families) and press **Apply**. `:theme <name>` does the same from the command palette.
 2. **Keep the theme, flatten the surface.** Config → Appearance → **Surfaces** → **Material style** → **Classic** draws the theme on the flat surface it had before. It sets the theme you are on, so each theme keeps its own answer; with **Use these for every theme** on, it holds for the whole install.
 3. **Both.** Pick your old theme and set its Material style to Classic, and the dashboard looks as it did before.
 
@@ -4851,12 +4851,12 @@ The themes of version 1.0.0 are there too: **ThinkDashboard Classic** brings bac
 
 A theme's backdrop is the picture behind your bookmarks. There are now **285** (there were 29 before the new look and 75 in v1.22). The first 75 are shared: **every material has a pool of its own**, from seven to seventeen recipes, and a theme's choice comes from the pool of its material. The rest are drawn for a single theme pair, a Look or Ocean each, in that theme's colours, and belong to no pool. Two paper themes can have different backdrops, and both are paper backdrops. A terminal theme gets scanlines or a drafting grid, not a soft curtain.
 
-- **New** — haze, veil, spotlight, silk, caustics, dawn, linen, dotgrid, ruled and grain (calm, for reading); flare, spectrum, inkdrop, sunburst, tide, confetti and ember; and a family of patterns: scales, seigaiha, diamonds, bricks, checker, zigzag, isocube, tartan, rays, stitch, moire, deco, terrazzo, bauhaus, circuit, triangles, herring, windows, bubbles, petals and bamboo. Patterns now replace the colour washes that some themes drew before.
-- **For one theme** — Ocean draws its blue sea (`oceanblue`) and Concrete its bricks. The four Unraid themes get a rack and terminal backdrops (`rack`, `crt`, `bootlog`, `digirain`, `cellgrid`), card panels and the colours of a server.
-- **For one family** (**v1.28.2**) — eighteen backdrops, drawn for one theme group family each, which brings the library to 285: `gallerywall`, `typesheet` and `zenwash` (Stationery: a gallery with arched doorways, a Swiss modular grid, a raked gravel garden), `sundial` and `cloudstrata` (Living), `hudhorizon` and `decocurve` (Instrument: an artificial horizon, a dive profile), `labeltape`, `keycapfield` and `rackcables` (Tactile), `papercuts` and `filmstrip` (Spatial), `metrolines` (Cartographic: a transit network), `stampfield` and `inkspeckle` (Riso) and `softsquares`, `amberhorizon` and `shapetiles` (Legible, quiet enough to keep the contrast). The other seven families keep an existing backdrop.
-- **Redrawn** — hexagons, chevron, prism, sunset, dunes, mountains and blueprint are drawn finer, the loud ones are calmed, and bokeh is now a small honeycomb.
-- **Colour** — every recipe carries the colour of its theme, a dark page carries more of it, and 65 dark themes moved to colour recipes. Textures that had lost their colour have it back.
-- **Quiet centre** — a slider under Appearance → Background → **Fine-tune** that fades the backdrop toward the page colour behind your bookmarks, so the pattern stays at the edges of the window and out of the way of the text. It is kept per theme.
+- **New**: haze, veil, spotlight, silk, caustics, dawn, linen, dotgrid, ruled and grain (calm, for reading); flare, spectrum, inkdrop, sunburst, tide, confetti and ember; and a family of patterns: scales, seigaiha, diamonds, bricks, checker, zigzag, isocube, tartan, rays, stitch, moire, deco, terrazzo, bauhaus, circuit, triangles, herring, windows, bubbles, petals and bamboo. Patterns now replace the colour washes that some themes drew before.
+- **For one theme**: Ocean draws its blue sea (`oceanblue`) and Concrete its bricks. The four Unraid themes get a rack and terminal backdrops (`rack`, `crt`, `bootlog`, `digirain`, `cellgrid`), card panels and the colours of a server.
+- **For one family** (**v1.28.2**): eighteen backdrops, drawn for one theme group family each, which brings the library to 285: `gallerywall`, `typesheet` and `zenwash` (Stationery: a gallery with arched doorways, a Swiss modular grid, a raked gravel garden), `sundial` and `cloudstrata` (Living), `hudhorizon` and `decocurve` (Instrument: an artificial horizon, a dive profile), `labeltape`, `keycapfield` and `rackcables` (Tactile), `papercuts` and `filmstrip` (Spatial), `metrolines` (Cartographic: a transit network), `stampfield` and `inkspeckle` (Riso) and `softsquares`, `amberhorizon` and `shapetiles` (Legible, quiet enough to keep the contrast). The other seven families keep an existing backdrop.
+- **Redrawn**: hexagons, chevron, prism, sunset, dunes, mountains and blueprint are drawn finer, the loud ones are calmed, and bokeh is now a small honeycomb.
+- **Colour**: every recipe carries the colour of its theme, a dark page carries more of it, and 65 dark themes moved to colour recipes. Textures that had lost their colour have it back.
+- **Quiet centre**: a slider under Appearance → Background → **Fine-tune** that fades the backdrop toward the page colour behind your bookmarks, so the pattern stays at the edges of the window and out of the way of the text. It is kept per theme.
 
 <p align="center"><img src="screenshots/manual.md/16a-backdrops.jpg" alt="The Backdrop tab of the theme studio with the grid of backdrops, each drawn in the colours of the theme" width="489"></p>
 <p align="center"><sub>The Backdrop tab: every backdrop, drawn in the colours of your theme.</sub></p>
@@ -4867,7 +4867,7 @@ Choosing one yourself works as before ([§17.4](#174-type-and-background)): **Th
 
 ### 17A.5 The neutral themes
 
-The eight neutral themes — Neutral, Stone, Gray, Zinc, Slate, Chalk, Concrete and Black — now sit on one lightness ladder, each with a material and a backdrop of its own. **Accent of the neutrals** (Appearance → Surfaces) gives all eight one colour: blue, teal, green, amber, rose or violet. Every colour reads on every base, light and dark. Other themes keep their own accent.
+The eight neutral themes (Neutral, Stone, Gray, Zinc, Slate, Chalk, Concrete and Black) now sit on one lightness ladder, each with a material and a backdrop of its own. **Accent of the neutrals** (Appearance → Surfaces) gives all eight one colour: blue, teal, green, amber, rose or violet. Every colour reads on every base, light and dark. Other themes keep their own accent.
 
 ---
 
@@ -4897,8 +4897,8 @@ Config reopens on the section and tab you left, for five minutes after you leave
 
 | Section | What lives there |
 |---------|------------------|
-| **Overview** | One line of what needs you, then **Your install** — panels for bookmarks, the inbox, containers, health and statistics — beside **From nextDash**: the newest posts, the version you run, the newest features and a tip of the day ([§18.8](#188-overview-help-and-about)). |
-| **Appearance** | Look: Theme · Background · Surfaces — Bookmarks: Layout · Rows · Previews — Header & bars: Header · Action bar · Date & weather ([§17](#17-appearance)) |
+| **Overview** | One line of what needs you, then **Your install** (panels for bookmarks, the inbox, containers, health and statistics) beside **From nextDash**: the newest posts, the version you run, the newest features and a tip of the day ([§18.8](#188-overview-help-and-about)). |
+| **Appearance** | Look: Theme · Background · Surfaces; Bookmarks: Layout · Rows · Previews; Header & bars: Header · Action bar · Date & weather ([§17](#17-appearance)) |
 | **Bookmarks** | View · Tags · Tag suggestions · Your rules · Settings · Local copies ([§18.4](#184-config-bookmarks)) |
 | **Watch feeds** | Feeds · Settings: every watched feed with its newest item, and how the news is kept and shown ([§14](#14-watch-feeds)) |
 | **Structure** | Categories · Pages · Collections ([§9](#9-pages-categories-and-collections)) |
@@ -4909,8 +4909,8 @@ Config reopens on the section and tab you left, for five minutes after you leave
 | **Data & backups** | Backups & data · Sources · Webhooks · Icons & previews · Trash · Reset ([§20](#20-data-backups-and-import)) |
 | **Widgets** | Your widgets, with **Add widget** ([§16.2](#162-adding-and-arranging)) |
 | **Containers** | Connection · View · Updates · Alerts ([§18.7](#187-config-containers)) |
-| **Unraid** | Connection · How it works — the one Unraid server the Unraid widgets read ([§16.6](#166-unraid-widgets)) |
-| **Glances** | Connection · Page · Recording · Notices · Advanced, for up to five hosts — the Glances page and the Glances widget ([§16A.10](#16a10-config-glances)) |
+| **Unraid** | Connection · How it works: the one Unraid server the Unraid widgets read ([§16.6](#166-unraid-widgets)) |
+| **Glances** | Connection · Page · Recording · Notices · Advanced, for up to five hosts (the Glances page and the Glances widget) ([§16A.10](#16a10-config-glances)) |
 | **Timeline** | What happened to your services in one stream, with the likely cause of each outage ([§12.8](#128-the-timeline)) |
 | **Status page** | The read-only page for the people who use your services: its link, its top, groups and services, and linked maintenance ([§12.7](#127-the-status-page)) |
 | **AI Assistant** | One tab, Settings: the switch, the provider, the key, the model and the conversations it keeps ([§24.11](#2411-the-assistant)) |
@@ -4921,10 +4921,10 @@ Config reopens on the section and tab you left, for five minutes after you leave
 
 In the rail the Containers row opens a group labelled **Services** (Containers, Unraid, Glances, Monitoring, Status page, Assistant) and Statistics one labelled **Info** (Statistics, Help, Logs, About); the labels are headings for the eye, not tabs.
 
-Old addresses still land in the right place — for example `/#config/pages-tags` opens Structure, `/#config/data-backups/logs` opens Logs, `/#config/behavior/fresh` opens Bookmarks → Watch feeds, and `/#config/behavior/status` — Status & alerts, before it became a section of its own — opens Monitoring → Checks. The tab ids in addresses did not always change when tabs were renamed: Look is `general`, Grid `layout`, Rows `display`, Action bar `buttonbar`.
+Old addresses still land in the right place: for example `/#config/pages-tags` opens Structure, `/#config/data-backups/logs` opens Logs, `/#config/behavior/fresh` opens Bookmarks → Watch feeds, and `/#config/behavior/status` (Status & alerts, before it became a section of its own) opens Monitoring → Checks. The tab ids in addresses did not always change when tabs were renamed: Look is `general`, Grid `layout`, Rows `display`, Action bar `buttonbar`.
 
 <details>
-<summary>📷 Screenshot — Config → Appearance, full page</summary>
+<summary>📷 Screenshot: Config → Appearance, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-appearance.jpg" alt="Config, Appearance on its Theme tab: the tabs in three groups (Look, Bookmarks, Header & bars), the open Theme panel with Browse, Quick mode, Follow system dark mode, Random theme and the theme editor, the folded Text and motion panel below it and a small preview on the right" width="860"></p>
 <p align="center"><sub>Appearance: three groups of tabs, the first panel open and the rest folded to one line of values.</sub></p>
@@ -4935,13 +4935,13 @@ Old addresses still land in the right place — for example `/#config/pages-tags
 
 ### 18.2 Tabs and saving
 
-Config is one pane — round its header, its list of sections and its content — on the same surface as the dashboard: glass, card or open, following **Category surface** ([§17.3](#173-surfaces)), like the Bookmarks, Inbox, Containers and tag views. Inside it a panel, an overview card or a table keeps a faint tint and a hairline instead of a pane of its own, so a long settings page still shows where a block starts and ends.
+Config is one pane (round its header, its list of sections and its content) on the same surface as the dashboard: glass, card or open, following **Category surface** ([§17.3](#173-surfaces)), like the Bookmarks, Inbox, Containers and tag views. Inside it a panel, an overview card or a table keeps a faint tint and a hairline instead of a pane of its own, so a long settings page still shows where a block starts and ends.
 
-**Appearance**, **Behavior** and **Monitoring** open straight on their settings, in tabs, on the tab you had open in the last five minutes, or on the first one. Appearance's tabs stand in three labelled groups, on one line from about 1440 px wide and wrapping by whole groups below that; Behavior's and Monitoring's stay on one line and scroll sideways on a narrow screen. Every setting of a tab is on it — the ones that change most first — with a short line under each saying what it does. Appearance keeps a live preview of the dashboard beside its tabs ([§17](#17-appearance)).
+**Appearance**, **Behavior** and **Monitoring** open straight on their settings, in tabs, on the tab you had open in the last five minutes, or on the first one. Appearance's tabs stand in three labelled groups, on one line from about 1440 px wide and wrapping by whole groups below that; Behavior's and Monitoring's stay on one line and scroll sideways on a narrow screen. Every setting of a tab is on it, the ones that change most first, with a short line under each saying what it does. Appearance keeps a live preview of the dashboard beside its tabs ([§17](#17-appearance)).
 
 Bookmarks and Inbox each have a view of their own, and the way to it is the same in both: **Open the Bookmarks view ↗** or **Open the Inbox ↗** at the right edge of the section's header.
 
-**Every change saves the moment you make it**, confirmed by a short message. The exceptions are forms with their own **Save** button — the bookmark form and a widget's settings. Config only writes what changed.
+**Every change saves the moment you make it**, confirmed by a short message. The exceptions are forms with their own **Save** button: the bookmark form and a widget's settings. Config only writes what changed.
 
 - A short line under a setting says what it does. **ℹ** beside it opens the longer explanation where there is more to say, and is left out where it would only repeat that line.
 - **↺** puts one setting back to its default; **Reset panel** puts a whole group back (it asks first).
@@ -4954,7 +4954,7 @@ Bookmarks and Inbox each have a view of their own, and the way to it is the same
 
 ### 18.3 Finding a setting
 
-**`Ctrl/Cmd + Shift + K`** — or **Find settings** below the section rail — searches every section, tab, setting and help topic. It also finds settings by related words (*uptime*, *wallpaper*, *hotkey*) and by their current value (*8099*, *Monitor*), and shows that value beside the result.
+**`Ctrl/Cmd + Shift + K`** (or **Find settings** below the section rail) searches every section, tab, setting and help topic. It also finds settings by related words (*uptime*, *wallpaper*, *hotkey*) and by their current value (*8099*, *Monitor*), and shows that value beside the result.
 
 Before you type, the list starts with **Recent**: the last eight settings you opened from here or changed on their tab, newest first, above **All settings**. They are kept in this browser only. Typing leaves the heading out.
 
@@ -4989,8 +4989,8 @@ Before you type, the list starts with **Recent**: the last eight settings you op
 
 **Page history.** nextDash keeps earlier states of each page, in one list titled *History of “…”*, newest first. Each row has a tag:
 
-- **Links** — the page's bookmarks and categories, kept together as one state. A state is kept when a save changes them: an edit, an add from the extension or a phone, a move, a delete. Edits made within a minute of each other are one step. Taking a bookmark or a category away is always kept, even inside that minute. Opening a bookmark, a health check or a fetched preview keeps nothing.
-- **Layout** — its widgets, their settings and the order of its blocks, kept when widgets are added, moved, closed or changed.
+- **Links**: the page's bookmarks and categories, kept together as one state. A state is kept when a save changes them: an edit, an add from the extension or a phone, a move, a delete. Edits made within a minute of each other are one step. Taking a bookmark or a category away is always kept, even inside that minute. Opening a bookmark, a health check or a fetched preview keeps nothing.
+- **Layout**: its widgets, their settings and the order of its blocks, kept when widgets are added, moved, closed or changed.
 
 Three ways open it: **Restore an earlier state of this page** in Find settings, **History…** in the page switcher's menu, and **Show history** on the message *This page was changed somewhere else*. Each row says what restoring it would change against the page as it is now: *brings back …*, *takes away …* (the first five names, then *+N more*), *names … as before*, *undoes N edits*, *puts the bookmarks (or the blocks) in another order*. A row that would change nothing is left out.
 
@@ -5001,7 +5001,7 @@ Each page keeps up to 20 link states for 30 days, and about 5 MB; the oldest go 
 <p align="center"><img src="screenshots/manual.md/18-layout-history.jpg" alt="The history dialog of a page: earlier states newest first, each tagged Links or Layout, with a line saying what restoring it would change and a Restore button" width="560"></p>
 <p align="center"><sub>The history of a page.</sub></p>
 
-**Settings per device.** Settings live on the server, so every browser shows the same dashboard. **Keep settings on this device only** (Behavior → Privacy & sync) keeps appearance and layout in this browser instead. The few settings that stay shared — such as the custom favicon and font, collections, the action bar position, web search and container icons — carry an **all devices** mark.
+**Settings per device.** Settings live on the server, so every browser shows the same dashboard. **Keep settings on this device only** (Behavior → Privacy & sync) keeps appearance and layout in this browser instead. The few settings that stay shared (such as the custom favicon and font, collections, the action bar position, web search and container icons) carry an **all devices** mark.
 
 <a id="184-config-bookmarks"></a>
 
@@ -5012,8 +5012,8 @@ Each page keeps up to 20 link states for 30 days, and about 5 MB; the oldest go 
 | Group | Settings |
 |---|---|
 | **The list** | Group by (as last chosen, or fixed), open sorted by, rows per load, address in the row (full, domain, hidden), row height (**Compact**, as tall as a row in Containers and Inbox, or **Comfortable**), colour rows by health |
-| **Columns** | Which columns show — tags, shortcut, pinned, opens, last opened, added, usage, score — and how many days *usage* covers |
-| **Rail** | Open or folded to start; which blocks show — Views, Health, Pages, Tags |
+| **Columns** | Which columns show (tags, shortcut, pinned, opens, last opened, added, usage, score) and how many days *usage* covers |
+| **Rail** | Open or folded to start; which blocks show: Views, Health, Pages, Tags |
 | **Side panel** | Opens on the last tab, Details, Health or Usage; close on a click beside it; width (normal or wide) |
 | **Clicking** | A click opens the panel or only selects; a double click opens the bookmark or edits it |
 | **Health** | Health in large opens on today, 7, 14, 30 or 90 days; a count on the Bookmarks icon, and whether it shows the most urgent kind or every problem added up |
@@ -5023,13 +5023,13 @@ Row height is this view's own setting: the app-wide density ([§17.6](#176-grid-
 
 The other tabs:
 
-- **Tags** — rename or delete a tag everywhere ([§10.3](#103-managing-tags)).
-- **Tag suggestions** and **Your rules** — [§10.4](#104-tag-suggestions).
-- **Settings** — what a new bookmark starts with (**Availability**, which is **Periodic** unless you change it; pinned; monitor interval), when bulk actions ask first, the stale threshold, and **Archive service**, the address used for *See an old copy* (`https://web.archive.org/web/*/{url}` by default; `{url}` stands for the bookmark's address, so a self-hosted ArchiveBox or archive.today works too).
-- **Local copies** — [§12.6](#126-keeping-a-copy-of-a-page).
+- **Tags**: rename or delete a tag everywhere ([§10.3](#103-managing-tags)).
+- **Tag suggestions** and **Your rules**: [§10.4](#104-tag-suggestions).
+- **Settings**: what a new bookmark starts with (**Availability**, which is **Periodic** unless you change it; pinned; monitor interval), when bulk actions ask first, the stale threshold, and **Archive service**, the address used for *See an old copy* (`https://web.archive.org/web/*/{url}` by default; `{url}` stands for the bookmark's address, so a self-hosted ArchiveBox or archive.today works too).
+- **Local copies**: [§12.6](#126-keeping-a-copy-of-a-page).
 
 <details>
-<summary>📷 Screenshot — Config → Bookmarks, full page</summary>
+<summary>📷 Screenshot: Config → Bookmarks, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-bookmarks.jpg" alt="Config, Bookmarks on its View tab: a live preview of two rows with the key legend and a side panel, and the list settings below it" width="860"></p>
 
@@ -5043,7 +5043,7 @@ The other tabs:
 |---|---|
 | **General** | Language; remember where you were on a page; **Lock layout**; open links in a new tab; allow localhost and private-network bookmarks; **Hypr mode**; **On phones and tablets** ([§23](#23-phones-tablets-and-the-installed-app)); **Notes widget → Notes are processed**, *On the server* (the default) or *In the browser*, which needs no requests while you type ([§16](#16-widgets)) |
 | **Keyboard & search** | Typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; **Web search** (engine, SearXNG address, Brave key, Test connection); and the keys: **Only shortcuts with Ctrl, Alt or Cmd** ([§7](#7-keyboard)), global shortcuts, shortcut hints on header links, the key legend under the grid |
-| **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **Keep settings on this device only**; **Onboarding**: keyboard tips (they wait in the bell, two a day) and the bell's sound, the dot on tours you have not seen, the review and offer notices, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices — each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)) |
+| **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **Keep settings on this device only**; **Onboarding**: keyboard tips (they wait in the bell, two a day) and the bell's sound, the dot on tours you have not seen, the review and offer notices, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices, each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)) |
 
 Watch feeds has its own section (Feeds · Settings, [§14](#14-watch-feeds)), and so has Finders; neither is a Behavior tab.
 
@@ -5068,12 +5068,12 @@ The inbox is always on; these tabs set how links reach it and how it looks.
 | Tab | Settings |
 |---|---|
 | **Collecting** | Show the inbox in the header, quick-add a pasted URL, keep links without filing them, file a kept link where its neighbours are, paste destination (ask each time, always add bookmark, always save to inbox), remove from the inbox once promoted |
-| **List** | Opens on a filter, sorted by, address in the row, mark unread rows, the key legend — with a live preview |
-| **Panel & clicks** | The rail open or folded, side panel width, close on a click beside it, a click opens the panel or only selects, a double click opens the link or edits the note — with a live preview |
+| **List** | Opens on a filter, sorted by, address in the row, mark unread rows, the key legend, with a live preview |
+| **Panel & clicks** | The rail open or folded, side panel width, close on a click beside it, a click opens the panel or only selects, a double click opens the link or edits the note, with a live preview |
 | **Header icon** | A count on the Inbox icon, and whether it shows what is unread or everything awake |
 
 <details>
-<summary>📷 Screenshot — Config → Inbox, full page</summary>
+<summary>📷 Screenshot: Config → Inbox, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-inbox.jpg" alt="Config, Inbox on its Collecting tab: enable the inbox, show it in the header, quick-add a pasted URL, keep links without filing them, file a kept link where its neighbours are, and the paste destination" width="860"></p>
 
@@ -5087,18 +5087,18 @@ Four tabs, with the same strip, keys and memory as Config → Inbox. A **Tour** 
 
 | Tab | Panels |
 |---|---|
-| **Connection** | **Connection**: the Docker socket, actions, the write token and whether this is the container nextDash itself runs in, as the environment set them — nothing here is editable. **Other Docker hosts**: up to four more hosts, each with Test, Edit, Remove and its own Allow actions switch ([§15.11](#1511-other-docker-hosts)). **Safety**: also confirm stop and restart (update and remove always ask first) |
-| **View** | **View**: show the Containers view, refresh the list every 2, 5, 10 or 30 seconds, log lines to show (100, 200, 500 or 1000), keep the last hour of CPU and memory for the CPU and RAM columns and the charts, close the side panel on a click beside it, and the key legend: above the list, below it, or hidden. **Links**: the Docker host address that port and web UI links point at. **New apps**: suggest new apps, and what happens to a new one — ask first, add straight away or propose in the inbox ([§15.10](#1510-apps-it-finds-on-its-own)). **Ignored apps**: the apps you turned down, each with Remove. **Hidden containers**: kept out of the view, search and the widget count — they keep running |
+| **Connection** | **Connection**: the Docker socket, actions, the write token and whether this is the container nextDash itself runs in, as the environment set them; nothing here is editable. **Other Docker hosts**: up to four more hosts, each with Test, Edit, Remove and its own Allow actions switch ([§15.11](#1511-other-docker-hosts)). **Safety**: also confirm stop and restart (update and remove always ask first) |
+| **View** | **View**: show the Containers view, refresh the list every 2, 5, 10 or 30 seconds, log lines to show (100, 200, 500 or 1000), keep the last hour of CPU and memory for the CPU and RAM columns and the charts, close the side panel on a click beside it, and the key legend: above the list, below it, or hidden. **Links**: the Docker host address that port and web UI links point at. **New apps**: suggest new apps, and what happens to a new one: ask first, add straight away or propose in the inbox ([§15.10](#1510-apps-it-finds-on-its-own)). **Ignored apps**: the apps you turned down, each with Remove. **Hidden containers**: kept out of the view, search and the widget count; they keep running |
 | **Updates** | **Updates**: check for image updates: off, every 6, 12 or 24 hours; the window automatic updates run in, **from** and **until** a full hour (03:00 to 05:00 at first) ([§15.5](#155-actions-and-updates)). **GitHub**: a token that raises the rate limit for release notes, for images hosted on GHCR and for nextDash's own check for a new release ([§25](#the-update-check-fails)) |
-| **Alerts** | **Notifications**: notify about containers — on by default; also when one uses too much CPU or memory, with the CPU line (50–95 %), the memory line (70–95 %) and how long (5–30 minutes) ([§15.9](#159-notices)). **Muted containers**: where notices go, or that nothing receives them yet, and the containers you muted — × lets one back in |
+| **Alerts** | **Notifications**: notify about containers (on by default); also when one uses too much CPU or memory, with the CPU line (50–95 %), the memory line (70–95 %) and how long (5–30 minutes) ([§15.9](#159-notices)). **Muted containers**: where notices go, or that nothing receives them yet, and the containers you muted; × lets one back in |
 
 <p align="center"><img src="screenshots/manual.md/14-connection.jpg" alt="The Connection panel under Config, Containers: Docker socket Connected, Actions On, Write token Not set with a warning, and This container nextdash" width="860"></p>
 <p align="center"><sub>Config → Containers → Connection: what the environment set, read only.</sub></p>
 
-The Unraid server has a section of its own, **Config → Unraid**: the Containers view does not use it, only the Unraid widgets do ([§16.6](#166-unraid-widgets)). Their *Set up Unraid* row opens it. It has two tabs and opens on **Connection**: the address and key, then **Widgets** — the seven kinds as chips, each with an **Add** that opens the Add widget picker on that kind. **How it works** draws nextDash and the server as two boxes with data running between them, with three steps (a Viewer key, the address and key tested and saved, a widget on a page) that are ticked off as they are done; it also says what a widget can do: refresh as often as you set, show as many rows as you choose, open that page in Unraid on a click, and show more when it is wide; with alerts switched on under **Connection**, a stopped array, disk or parity errors and Unraid's own notifications reach your alert channels.
+The Unraid server has a section of its own, **Config → Unraid**: the Containers view does not use it, only the Unraid widgets do ([§16.6](#166-unraid-widgets)). Their *Set up Unraid* row opens it. It has two tabs and opens on **Connection**: the address and key, then **Widgets**, with the seven kinds as chips, each with an **Add** that opens the Add widget picker on that kind. **How it works** draws nextDash and the server as two boxes with data running between them, with three steps (a Viewer key, the address and key tested and saved, a widget on a page) that are ticked off as they are done; it also says what a widget can do: refresh as often as you set, show as many rows as you choose, open that page in Unraid on a click, and show more when it is wide; with alerts switched on under **Connection**, a stopped array, disk or parity errors and Unraid's own notifications reach your alert channels.
 
 <details>
-<summary>📷 Screenshot — Config → Containers, full page</summary>
+<summary>📷 Screenshot: Config → Containers, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-containers.jpg" alt="Config, Containers on its Connection tab: the Connection panel with the Docker socket, actions, the write token and this container, and the Safety panel" width="860"></p>
 
@@ -5108,21 +5108,21 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 
 ### 18.8 Overview, Help and About
 
-**Overview** is the page config opens on. A slim banner at the top links to the feature overview on nextdash.cc. At the top right, under its own heading **Support nextDash**, a card with a Ko-fi button asks for a coffee for those who want to. At the top, one line says what needs you — broken links, monitors that are down, unread inbox items, duplicates, shortcut conflicts, links never checked, containers with an update, certificates that run out within two weeks, widgets that could not read what they show (counted on the page in view) and a failed automatic backup — as chips that each go where the problem is fixed; with nothing to do it says so. Below it, two columns:
+**Overview** is the page config opens on. A slim banner at the top links to the feature overview on nextdash.cc. At the top right, under its own heading **Support nextDash**, a card with a Ko-fi button asks for a coffee for those who want to. At the top, one line says what needs you (broken links, monitors that are down, unread inbox items, duplicates, shortcut conflicts, links never checked, containers with an update, certificates that run out within two weeks, widgets that could not read what they show (counted on the page in view) and a failed automatic backup) as chips that each go where the problem is fixed; with nothing to do it says so. Below it, two columns:
 
-- **Your install** — a panel per part of the app, each with a way in (**Open →**) and its own warning in the foot. **Bookmarks**: the count, pages, categories, tags, shortcuts, pins and when you last edited one. **Inbox**: unread, the links added per day over two weeks, how many wait and how long the oldest has. **Containers**: running, stopped, unhealthy and updates available, and which ones — shown only when nextDash can see Docker. **Health**: the healthy share as a ring and the four states (healthy, broken, monitor down, wrong content). **Statistics**: opens this week with two weeks of bars, the most-opened link, the busiest page and the **cleanup score** with what lowers it most. **Settings**: how many settings differ from the defaults, with the sections that hold most of them, and **What changed**, which opens the list ([§18.3](#183-finding-a-setting)); with nothing changed it says *Everything is as it came out of the box.* The Containers panel is left out while it is switched off.
-- **From nextDash** — four panels. **Latest news**: the three newest posts on nextdash.cc (off with **Behavior → Privacy**). **Version**: *You're running v1.x.y of nextDash*, with links to the full changelog on nextdash.cc/changelog and to this manual on nextdash.cc/docs. **New in nextDash**: the three newest features, each a way into what it changed, with **Show what's new**. Last, a **tip of the day** from Help → Tips, with ‹ › to step through the others.
-- **The Version panel** shows up as soon as the update check knows which release you run, also when the posts are switched off. A dot before its title says where you stand: **green** on the newest release, **red** when a newer one is out — a second line then names it, its tag a link to the release on GitHub — and **no dot** when GitHub was not asked or could not be reached. When the check failed, the panel says why ([§25](#the-update-check-fails)). The check is the one under Behavior → Privacy & sync → *Check GitHub for new releases*.
+- **Your install**: a panel per part of the app, each with a way in (**Open →**) and its own warning in the foot. **Bookmarks**: the count, pages, categories, tags, shortcuts, pins and when you last edited one. **Inbox**: unread, the links added per day over two weeks, how many wait and how long the oldest has. **Containers**: running, stopped, unhealthy and updates available, and which ones, shown only when nextDash can see Docker. **Health**: the healthy share as a ring and the four states (healthy, broken, monitor down, wrong content). **Statistics**: opens this week with two weeks of bars, the most-opened link, the busiest page and the **cleanup score** with what lowers it most. **Settings**: how many settings differ from the defaults, with the sections that hold most of them, and **What changed**, which opens the list ([§18.3](#183-finding-a-setting)); with nothing changed it says *Everything is as it came out of the box.* The Containers panel is left out while it is switched off.
+- **From nextDash**: four panels. **Latest news**: the three newest posts on nextdash.cc (off with **Behavior → Privacy**). **Version**: *You're running v1.x.y of nextDash*, with links to the full changelog on nextdash.cc/changelog and to this manual on nextdash.cc/docs. **New in nextDash**: the three newest features, each a way into what it changed, with **Show what's new**. Last, a **tip of the day** from Help → Tips, with ‹ › to step through the others.
+- **The Version panel** shows up as soon as the update check knows which release you run, also when the posts are switched off. A dot before its title says where you stand: **green** on the newest release, **red** when a newer one is out (a second line then names it, its tag a link to the release on GitHub), and **no dot** when GitHub was not asked or could not be reached. When the check failed, the panel says why ([§25](#the-update-check-fails)). The check is the one under Behavior → Privacy & sync → *Check GitHub for new releases*.
 
 **Help** shows its Getting started, Tips, Configuring and Search tabs in one row and the rest under **More topics**, in groups (Dashboard, Status & checks, Data). It covers Getting started, Tips, Configuring, Appearance, Structure & bookmarks, the **Bookmarks view**, Widgets, Search & keyboard, **Checks & health**, Monitoring, Inbox, **Containers**, Statistics, Data & hosting and Logs. The search above the tabs covers every tab and About. Each topic has a 🔗 button that copies a link to it. A topic about something that can be switched off says whether it is on for you, with a button to the setting. **Tips** lists every keyboard tip, grouped, with its own filter. **Saving a link from anywhere** (Inbox tab) builds a bookmarklet for this install.
 
-**Guided tours.** Eleven tours run over the real page rather than a picture of it: *What has changed*, *First steps*, *The dashboard*, *The keyboard*, *Inbox*, *Bookmarks view*, *Containers*, *Glances*, *Widgets*, *Monitoring* and *Unraid*. Each is short, four to nine steps, and covers the main things; the rest is in Help. Replay any of them from **Behavior → Privacy & sync → Onboarding**, or by name from the command palette — `:changes` opens the first. *What has changed* is the one offered by a card in the corner after an upgrade that moved things: its steps say where things now are, and where a default changed the step hands the old arrangement back in one click. The release notes stay separate — see *What's new* below.
+**Guided tours.** Eleven tours run over the real page itself: *What has changed*, *First steps*, *The dashboard*, *The keyboard*, *Inbox*, *Bookmarks view*, *Containers*, *Glances*, *Widgets*, *Monitoring* and *Unraid*. Each is short, four to nine steps, and covers the main things; the rest is in Help. Replay any of them from **Behavior → Privacy & sync → Onboarding**, or by name from the command palette; `:changes` opens the first. *What has changed* is the one offered by a card in the corner after an upgrade that moved things: its steps say where things now are, and where a default changed the step hands the old arrangement back in one click. The release notes stay separate (see *What's new* below).
 
 **The dashboard tour.** Thirteen steps with moving drawings, the first of the guide's next steps: the action bar (its buttons and keys, where it docks and how it comes back); pages, categories and bookmarks; the mouse, with the menus of the right button on a bookmark and on a category title; typing to search; two keys to open and Shift to act; edit mode; adding by paste, `+` or the extension; the tag cloud and a view per tag; the Bookmarks, Inbox and Containers views; and making it yours, with the cheat sheet and Help. Replay it from the same Onboarding list or with `:tour`.
 
 
 <details>
-<summary>📷 Screenshot — Config → Help, full page</summary>
+<summary>📷 Screenshot: Config → Help, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-help.jpg" alt="Config, Help on Getting started: the guide's tabs, a Shortcuts PDF link and a filter, the release this install runs with See what's new, and the start of Getting started" width="860"></p>
 
@@ -5141,14 +5141,14 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 **About** has three tabs. **Project** says what nextDash is and why it exists, links to the docs, the issues, the changelog, the manual and the maker's site, has a Ko-fi card for those who want to chip in, and ends in a collapsed **Credits and licences** block. **Install** shows the release you run and whether a newer one is out, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and **Copy diagnostics**, which puts the facts a bug report asks for on the clipboard. **Copy error report** beside it copies the release and commit, the browser, which switches are on (offline mode, settings on this device, shortcuts with modifiers only, and so on) and the last script errors of this tab, as text for an issue. It holds no addresses and no secrets: every URL in an error is replaced, only the paths of nextDash's own scripts stay. **This tab** (**v1.35.0**), under the tiles, shows how long this visit took to load, how many requests and bytes it needed and its largest file, measured by your browser and kept in it, and lists each refresh timer with how often it runs and the total per minute. **Calmer** doubles those intervals in this browser only and reloads the page; what you have open, such as Containers or a log, keeps its own pace. **Copy figures** puts them on the clipboard. **News & features** lists every post from nextdash.cc, every release and every setting worth switching on, with source filters.
 
 <details>
-<summary>📷 Screenshot — Config → About, Project tab</summary>
+<summary>📷 Screenshot: Config → About, Project tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-about.jpg" alt="Config, About on the Project tab: the nextDash mark with its tagline and links to GitHub, nextdash.cc, Docs, Issues, Changelog and Manual, and the cards Why it exists and Support nextDash with a Ko-fi button" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — Config → About, Install tab</summary>
+<summary>📷 Screenshot: Config → About, Install tab</summary>
 
 <p align="center"><img src="screenshots/manual.md/17-about-install.jpg" alt="Config, About on the Install tab: the release this install runs, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and This tab with the load time, requests, bytes fetched and largest file above the list of what refreshes and how often" width="860"></p>
 
@@ -5156,9 +5156,9 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 
 <a id="whats-new"></a>
 
-**What's new.** After an upgrade the release notes open once. After that, the **★** button, `:whatsnew`, or *See what's new* under Help open them. Every release newer than the last one you saw opens in full, up to six: the newest with its version as the headline, the others under it marked *unread*, and a line that counts them — *Since your last visit: 3 releases, 9 new and 4 fixed.* Every older release is a row under **Earlier**, opened with a click. A small release can count towards the version number without appearing in this window; the [changelog](CHANGELOG.md) always has everything. With **Check GitHub for new releases** on (Behavior → Privacy & sync), a newer release adds a dot to ★ and a toast.
+**What's new.** After an upgrade the release notes open once. After that, the **★** button, `:whatsnew`, or *See what's new* under Help open them. Every release newer than the last one you saw opens in full, up to six: the newest with its version as the headline, the others under it marked *unread*, and a line that counts them: *Since your last visit: 3 releases, 9 new and 4 fixed.* Every older release is a row under **Earlier**, opened with a click. A small release can count towards the version number without appearing in this window; the [changelog](CHANGELOG.md) always has everything. With **Check GitHub for new releases** on (Behavior → Privacy & sync), a newer release adds a dot to ★ and a toast.
 
-A release opens with a one-line summary, then its **highlight** in a spotlight: a picture or a short silent recording (a still when motion is turned down), a short title, the explanation and a button to where the change lives. When the release the window opens on marks no highlight, its first new change stands in. The other new changes follow, one row each with their section in front and the detail folded; shortcuts have a block of their own, each key on its own cap; fixes come last, one line each, with the explanation a click away. A row of chips — **All**, **New only** and one per section — narrows what is open. Beside the opening summary, a card says nextDash is made by one person and links to Ko-fi (a one-off gift, no account).
+A release opens with a one-line summary, then its **highlight** in a spotlight: a picture or a short silent recording (a still when motion is turned down), a short title, the explanation and a button to where the change lives. When the release the window opens on marks no highlight, its first new change stands in. The other new changes follow, one row each with their section in front and the detail folded; shortcuts have a block of their own, each key on its own cap; fixes come last, one line each, with the explanation a click away. A row of chips (**All**, **New only** and one per section) narrows what is open. Beside the opening summary, a card says nextDash is made by one person and links to Ko-fi (a one-off gift, no account).
 
 <a id="189-config-keys"></a>
 
@@ -5200,15 +5200,15 @@ Keys do not fire while you type in a field, except where a list says so. A legen
 </p>
 <p align="center"><sub>Statistics: six figures on every tab, then what needs attention and charts.</sub></p>
 
-Every tab opens with a line on what it is about and a row of **six figures**. Below them the panels stand in two columns, and in one on a narrow window. An **i** beside a panel title explains what it counts.
+Every tab opens with a line on what it is about and a row of six figures. Below them the panels stand in two columns, and in one on a narrow window. An **i** beside a panel title explains what it counts.
 
 | Tab | Six figures | Panels |
 |---|---|---|
-| **Summary** | Bookmarks, healthy share, used in the last 30 days, inbox unread, uptime over 30 days, cleanup score | **Needs attention** — only what is above zero, each line with its button: links not answering (the longest-broken named), a certificate close to expiry or expired, unread inbox items older than 30 days, bookmarks never opened or opened once, and — with Docker or Unraid connected — unhealthy containers, waiting updates, an Unraid disk with errors, disabled, missing, hot or full, and a late automatic backup. **Cleanup score** and what lowers it. **Bookmarks last used, 30 days** and **Healthy share**, each with a link to its own tab |
+| **Summary** | Bookmarks, healthy share, used in the last 30 days, inbox unread, uptime over 30 days, cleanup score | **Needs attention**: only what is above zero, each line with its button: links not answering (the longest-broken named), a certificate close to expiry or expired, unread inbox items older than 30 days, bookmarks never opened or opened once, and (with Docker or Unraid connected) unhealthy containers, waiting updates, an Unraid disk with errors, disabled, missing, hot or full, and a late automatic backup. **Cleanup score** and what lowers it. **Bookmarks last used, 30 days** and **Healthy share**, each with a link to its own tab |
 | **Usage** | Opens all time, used in 30 days, last 48 hours, top 10 share, never opened, opened once | **Bookmarks used over time** (7 days, 30 days, 90 days or 1 year; opens or last used), **When you open bookmarks** (shows from 20 opens), **How concentrated your use is**, **Last opened**, **Times opened**, **Most opened**, **Most used tags**, **Shortcuts**, **Opens by page**, **Finders** |
-| **Collection** | Bookmarks, pages, categories, distinct tags, unique hosts (and how many are self-hosted), without a preview | **Coverage** (with a shortcut, an icon, checking, tags, a note), **Categories: size and use**, **How the collection grew**, **Age of the collection**, **Top domains**, **Tags per bookmark**, **Bookmarks per page**, **Widgets by kind** and **Widgets per page**, **Beyond bookmarks** (widgets, feeds switched off, import sources, trash, backups), **Cleanup candidates** (untagged, opened once, without an icon, never opened, still on http — *Show* opens them in the Bookmarks view) |
+| **Collection** | Bookmarks, pages, categories, distinct tags, unique hosts (and how many are self-hosted), without a preview | **Coverage** (with a shortcut, an icon, checking, tags, a note), **Categories: size and use**, **How the collection grew**, **Age of the collection**, **Top domains**, **Tags per bookmark**, **Bookmarks per page**, **Widgets by kind** and **Widgets per page**, **Beyond bookmarks** (widgets, feeds switched off, import sources, trash, backups), **Cleanup candidates** (untagged, opened once, without an icon, never opened, still on http; *Show* opens them in the Bookmarks view) |
 | **Inbox** | Inbox items, unread older than 30 days, oldest unread, backlog over 30 days, converted, time to triage | **Inbox flow per day** (7, 30 or 90 days: added, dealt with, the running backlog), **Where everything went**, **How long unread items have waited**, **Inbox by source**, **How complete the items are**. Lifetime counts live in `data/inbox-stats.json` |
-| **Health** | Healthy share, broken, uptime over 30 days, average response, certificates expiring within 30 days, health score | **Status now and over time** (with **Open Health**), **Certificates**, **Issues by type**, **Archive coverage**, **Notifications** — open alerts and how long they have been down, what is held in quiet hours, push devices, webhooks, the alert service and the last weekly digest |
+| **Health** | Healthy share, broken, uptime over 30 days, average response, certificates expiring within 30 days, health score | **Status now and over time** (with **Open Health**), **Certificates**, **Issues by type**, **Archive coverage**, **Notifications**: open alerts and how long they have been down, what is held in quiet hours, push devices, webhooks, the alert service and the last weekly digest |
 | **Server** | Containers running, unhealthy, updates waiting, crashes in 30 days, Unraid array used, last backup | **Container trouble and updates** per day, **Most restless**, **Resources now**, **Docker disk**, **Unraid disks**, **Unraid** (parity, VMs, UPS, notices), **Automatic backups** and **Container updates**. A panel without a connection says what is missing and links to where to set it up |
 
 - **Watch feeds** has a tab of its own: the numbers behind [§14.4](#144-managing-it).
@@ -5220,21 +5220,21 @@ Every tab opens with a line on what it is about and a row of **six figures**. Be
 - A category is counted per page: the same name on two pages is two categories.
 
 <details>
-<summary>📷 Screenshot — Statistics, Usage tab, full page</summary>
+<summary>📷 Screenshot: Statistics, Usage tab, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/18-usage.jpg" alt="Statistics on its Usage tab: six figures, bookmarks used over time with period and measure switches, when you open bookmarks, and how concentrated your use is" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — Statistics, Health tab, full page</summary>
+<summary>📷 Screenshot: Statistics, Health tab, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/18-health.jpg" alt="Statistics on its Health tab: six figures, status now and over time, uptime per period, and the monitors with the most downtime" width="860"></p>
 
 </details>
 
 <details>
-<summary>📷 Screenshot — Statistics, Server tab, full page</summary>
+<summary>📷 Screenshot: Statistics, Server tab, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/18-server.jpg" alt="Statistics on its Server tab: six figures for containers, updates, the Unraid array and backups, then resources now, Unraid disks and the Unraid server" width="860"></p>
 
@@ -5257,21 +5257,21 @@ Every tab opens with a line on what it is about and a row of **six figures**. Be
 
 ### 20.1 Backups & data
 
-**Backups & data** reads top to bottom. At the top a status says *Your data is backed up*, *No backup yet*, or that the last automatic run failed (it then turns red), with **Back up now** and **Download** beside it and four figures under it: how many backups are stored, the size of the newest, what they take on disk and the bookmarks in it. Under that come three groups — **Protect**, **Restore** and **Move** — and nothing is folded away. An **ℹ** beside a control explains it.
+**Backups & data** reads top to bottom. At the top a status says *Your data is backed up*, *No backup yet*, or that the last automatic run failed (it then turns red), with **Back up now** and **Download** beside it and four figures under it: how many backups are stored, the size of the newest, what they take on disk and the bookmarks in it. Under that come three groups (**Protect**, **Restore** and **Move**), and nothing is folded away. An **ℹ** beside a control explains it.
 
-- **Download** — a ZIP of everything, to your computer.
-- **Back up now** — stores one on the server.
-- **Protect → Create a backup automatically** and **How often** — every day, week (default), two weeks or month. A run happens whenever the newest backup is older than that, so frequent restarts do not skip it. They are kept in generations: the newest **three**, plus the newest of each of the last **4 weeks** and **6 months**, so a mistake noticed late still has a backup from before it. `NEXTDASH_AUTO_BACKUP_KEEP` (1–50) changes the three and `NEXTDASH_AUTO_BACKUP_DIR` (an absolute path) stores them elsewhere. The default place is `data/auto-backups/`, which is left out of backups. **The panel names the directory it is actually using**, and warns when that is inside the data directory — backups kept there are lost with the thing they back up.
+- **Download**: a ZIP of everything, to your computer.
+- **Back up now**: stores one on the server.
+- **Protect → Create a backup automatically** and **How often**: every day, week (default), two weeks or month. A run happens whenever the newest backup is older than that, so frequent restarts do not skip it. They are kept in generations: the newest three, plus the newest of each of the last 4 weeks and 6 months, so a mistake noticed late still has a backup from before it. `NEXTDASH_AUTO_BACKUP_KEEP` (1–50) changes the three and `NEXTDASH_AUTO_BACKUP_DIR` (an absolute path) stores them elsewhere. The default place is `data/auto-backups/`, which is left out of backups. The panel names the directory it is actually using, and warns when that is inside the data directory, because backups kept there are lost with the thing they back up.
   - **A backup with far fewer bookmarks** than the last full one (under 80% of it, and at least 10 fewer) is kept apart: the newest three of those are kept besides the others, and they never push a full one out. Its row in the list says *far fewer bookmarks*, and the bell ([§4](#the-notifications-bell)) has a quiet row: *The newest backup has 120 bookmarks; the last full one had 900.* **That is right** says the deletion was meant, and from then on that backup is the one later ones are compared with; **Backups** opens this panel to restore the full one. A backup that cannot be read is never removed by the rotation.
-- **What a backup carries** (two switches under **Protect**) — a backup holds the whole data directory: bookmarks, pages, categories, finders, the inbox, settings, custom themes, check history, icons and uploads, and the images held or skipped in the Containers view. Two switches decide the rest:
-  - **Local copies of pages** — the largest part of a backup.
-  - **Tokens and passwords** — source tokens, stored sign-ins, webhook keys, the Containers view's GitHub token, the Unraid and Brave keys, the assistant's keys, and the secrets in the alert settings (the alert address with its bot token, Pushover's keys, the archive keys and the iCal address). Without them, those settings go into the backup blanked, and restoring it keeps the ones in use. With them in, a restore needs nothing typed again, and the ZIP itself becomes a secret. They are written back with owner-only permissions.
+- **What a backup carries** (two switches under **Protect**): a backup holds the whole data directory: bookmarks, pages, categories, finders, the inbox, settings, custom themes, check history, icons and uploads, and the images held or skipped in the Containers view. Two switches decide the rest:
+  - **Local copies of pages**: the largest part of a backup.
+  - **Tokens and passwords**: source tokens, stored sign-ins, webhook keys, the Containers view's GitHub token, the Unraid and Brave keys, the assistant's keys, and the secrets in the alert settings (the alert address with its bot token, Pushover's keys, the archive keys and the iCal address). Without them, those settings go into the backup blanked, and restoring it keeps the ones in use. With them in, a restore needs nothing typed again, and the ZIP itself becomes a secret. They are written back with owner-only permissions.
 - The assistant's conversations travel in every backup, whatever the two switches say.
-- Left out on purpose: cached previews and pictures, the health cache, and browser push subscriptions — all rebuilt or re-registered after a restore. The Containers view's timeline, update history, disk sizes and logs stay out too: they belong to the Docker host, not to the data.
-- **Move → Emergency page** (**v1.35.0**) — **Download emergency page** gives one HTML file with every link, address and note, grouped by page and category, with a search box. It opens without nextDash, which is when the router's or the NAS's address is wanted, and prints from the browser (`Ctrl/Cmd + P`; what you searched for is what prints). A fresh copy, `nextdash-emergency.html`, is written beside the stored backups after each of them, except after one that holds far fewer bookmarks. Passwords in an address and parameters that look like tokens are taken out; notes go in as written, so keep the file as private as they are.
+- Left out on purpose: cached previews and pictures, the health cache, and browser push subscriptions, which are all rebuilt or re-registered after a restore. The Containers view's timeline, update history, disk sizes and logs stay out too: they belong to the Docker host, not to the data.
+- **Move → Emergency page** (**v1.35.0**): **Download emergency page** gives one HTML file with every link, address and note, grouped by page and category, with a search box. It opens without nextDash, which is when the router's or the NAS's address is wanted, and prints from the browser (`Ctrl/Cmd + P`; what you searched for is what prints). A fresh copy, `nextdash-emergency.html`, is written beside the stored backups after each of them, except after one that holds far fewer bookmarks. Passwords in an address and parameters that look like tokens are taken out; notes go in as written, so keep the file as private as they are.
 - An archive is written to disk as it is made, so a backup does not have to fit in memory.
-- **Restore → Stored backups** — each with its age, size and contents (*1.7 MB · 412 bookmarks on 5 pages*), and **Download**, **Restore** and **Delete**. **Download all** saves them all.
-- **Restore → From a file** → **Import backup…** — restores a ZIP.
+- **Restore → Stored backups**: each with its age, size and contents (*1.7 MB · 412 bookmarks on 5 pages*), and **Download**, **Restore** and **Delete**. **Download all** saves them all.
+- **Restore → From a file** → **Import backup…**: restores a ZIP.
 
 <p align="center"><img src="screenshots/manual.md/19-data-folder.svg" alt="The data folder holds plain files such as bookmarks.json, inbox.json and settings.json. In three groups: what every backup carries, what travels only if you switch on local copies of pages or tokens and passwords, and what is never in a backup, such as cached previews, the health cache and push subscriptions. Below it, deleted items wait 30 days in the trash, and browsers are served only the icons folder" width="720"></p>
 <p align="center"><sub>What is in the data folder, and what a backup does and does not take along.</sub></p>
@@ -5303,10 +5303,10 @@ Links are counted first, then you choose where they go: this page, a new page, o
 
 | Button | What it does |
 |---|---|
-| **Import browser bookmarks…** | Reads the HTML file every browser exports — and Pocket, Pinboard, Raindrop, linkding, Shiori, Linkwarden and Karakeep — or a Homepage, Dashy or Homer configuration (`.yaml`). Shows a preview (*12 new, 3 conflicts*), then asks where the bookmarks go: **Onto the dashboard** (on the current page), **On a new page** (a page of its own called *Imported*, or *Imported 2* when that name is taken, so what is on the current page stays as it is) or **Into the inbox first**, to sort them one by one — folders then become tags, and links the dashboard already holds are skipped. Each answer says how many it would add and skip. Folders become categories; tags, notes and dates come along; duplicates are skipped; missing icons are fetched afterwards. |
+| **Import browser bookmarks…** | Reads the HTML file every browser exports (and Pocket, Pinboard, Raindrop, linkding, Shiori, Linkwarden and Karakeep), or a Homepage, Dashy or Homer configuration (`.yaml`). Shows a preview (*12 new, 3 conflicts*), then asks where the bookmarks go: **Onto the dashboard** (on the current page), **On a new page** (a page of its own called *Imported*, or *Imported 2* when that name is taken, so what is on the current page stays as it is) or **Into the inbox first**, to sort them one by one (folders then become tags, and links the dashboard already holds are skipped). Each answer says how many it would add and skip. Folders become categories; tags, notes and dates come along; duplicates are skipped; missing icons are fetched afterwards. |
 | **Export bookmarks (HTML)** | The same format, for a browser or another tool |
 | **Export bookmarks (CSV)** | Name, URL, category, page, shortcut, tags and notes, with translated headers |
-| **Import bookmarks (CSV)** | Reads that file back, onto the current page, a new page or into the inbox — the same question as above. The Quick start guide's **Import a CSV file** asks it too. Columns are matched by name; rows without a URL and existing URLs are skipped. With **Onto the dashboard**, a row whose **Page** names a page here goes back onto that page; the rest, and rows naming a page this install does not have, land on the current page. No page is made for an unknown name. |
+| **Import bookmarks (CSV)** | Reads that file back, onto the current page, a new page or into the inbox, with the same question as above. The Quick start guide's **Import a CSV file** asks it too. Columns are matched by name; rows without a URL and existing URLs are skipped. With **Onto the dashboard**, a row whose **Page** names a page here goes back onto that page; the rest, and rows naming a page this install does not have, land on the current page. No page is made for an unknown name. |
 
 **Move → Settings** exports or imports `settings.json` alone. The Unraid server is left out of an import: it is set only under Config → Unraid, so an imported file can never point the saved key at another address.
 
@@ -5320,7 +5320,7 @@ Links are counted first, then you choose where they go: this page, a new page, o
 | Links that keep arriving | Sources |
 
 <details>
-<summary>📷 Screenshot — Backups &amp; data</summary>
+<summary>📷 Screenshot: Backups &amp; data</summary>
 
 <p align="center"><img src="screenshots/manual.md/19-backups.jpg" alt="Config, Data and backups, Backups and data tab: the status with its four figures and the Back up now and Download buttons, then the Protect, Restore and Move groups" width="860"></p>
 
@@ -5330,7 +5330,7 @@ Links are counted first, then you choose where they go: this page, a new page, o
 
 ### 20.2 Sources
 
-A **source** is a service bookmarks keep arriving from. Each panel asks for its token, where the bookmarks go (**Page to import onto**, and **Category for imported bookmarks**, used only for bookmarks the service files nowhere: folders and collections keep their own names), and offers **import now** and the last result. Every run **previews** before it writes, and remembers where it got to.
+A source is a service bookmarks keep arriving from. Each panel asks for its token, where the bookmarks go (**Page to import onto**, and **Category for imported bookmarks**, used only for bookmarks the service files nowhere: folders and collections keep their own names), and offers **import now** and the last result. Every run previews before it writes, and remembers where it got to.
 
 | Source | Needs |
 |---|---|
@@ -5345,7 +5345,7 @@ nextDash only reads from these services. Tokens are stored in `sources.json` wit
 The **Web Archive** and **Local copies** panels live on this tab too ([§12.6](#126-keeping-a-copy-of-a-page)). In **Local copies**, **Page to save** takes the address of any page you have in hand and **Save a copy…** stores it.
 
 <details>
-<summary>📷 Screenshot — Data & backups → Sources, full page</summary>
+<summary>📷 Screenshot: Data & backups → Sources, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/19-sources.jpg" alt="Config, Data and backups on its Sources tab: panels for GitHub stars, Raindrop.io, Hacker News favorites, YouTube channel and Mastodon bookmarks, none of them set up yet" width="860"></p>
 
@@ -5384,27 +5384,27 @@ The signature is HMAC-SHA256 over `{id}.{timestamp}.{payload}`, base64. The sign
 
 A failed delivery is retried twice and then dropped; a `4xx` is not retried; redirects are not followed. **Send a test** posts one delivery and shows the status. Addresses follow the same rules as bookmark checks, checked when saved and again at delivery. Reading the list of receivers needs the write token.
 
-The MCP endpoint is switched on from this tab as well — see [§24.6](#246-the-mcp-endpoint).
+The MCP endpoint is switched on from this tab as well (see [§24.6](#246-the-mcp-endpoint)).
 
 <a id="204-icons-previews"></a>
 
 ### 20.4 Icons & previews
 
-- **Refresh favicons** — never, monthly, weekly or on every load; **Refresh all favicons** now. `:favicons fetch` does the same from the dashboard.
-- **Image cache size** — 50, 200 or 500 MB, with the current use. **Remove cached images** empties it.
-- **Refresh all link previews** / **Clear all link previews** — the stored titles, descriptions and images. Refreshing is one request per bookmark, shows progress, waits out a rate limit and can be stopped.
-- **Forget the scanned keywords** — what *Read their pages* kept for tag suggestions.
+- **Refresh favicons**: never, monthly, weekly or on every load; **Refresh all favicons** now. `:favicons fetch` does the same from the dashboard.
+- **Image cache size**: 50, 200 or 500 MB, with the current use. **Remove cached images** empties it.
+- **Refresh all link previews** / **Clear all link previews**: the stored titles, descriptions and images. Refreshing is one request per bookmark, shows progress, waits out a rate limit and can be stopped.
+- **Forget the scanned keywords**: what *Read their pages* kept for tag suggestions.
 
-**App icons.** Containers and bookmarks to self-hosted apps get the app's own icon from two open icon sets, [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) and [selfh.st/icons](https://selfh.st/icons/). A container is matched by its image and name, a bookmark by its host — a private name such as `sonarr.lan` or `plex.local` included; the icon follows the theme between its light and dark variant. When the sets know an app, its icon is used instead of the site's favicon — an icon you chose or uploaded is never replaced. When the sets know the app but cannot deliver its file, the favicon is fetched after all.
+**App icons.** Containers and bookmarks to self-hosted apps get the app's own icon from two open icon sets, [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) and [selfh.st/icons](https://selfh.st/icons/). A container is matched by its image and name, a bookmark by its host (a private name such as `sonarr.lan` or `plex.local` included); the icon follows the theme between its light and dark variant. When the sets know an app, its icon is used instead of the site's favicon. An icon you chose or uploaded is never replaced. When the sets know the app but cannot deliver its file, the favicon is fetched after all.
 
-- **Choosing one** — the pencil on a bookmark's icon in the form offers **Choose app icon…** (and up to three suggestions appear under the address); the pencil on the icon in a container's drawer and in the Bookmarks view's side panel offers **Choose app icon…**, **Use letter** and **Automatic**. A chosen icon is copied into `data/icons/` and is then an ordinary icon of yours.
-- **Where they come from** — the server fetches the sets' indexes from jsDelivr once a week and each icon on first use, asks for an icon again after a week, keeps at most 3000 per set in `data/icon-sets/` (left out of backups, like cached previews) and serves them itself; the browser never contacts the icon sets. `DISABLE_ICON_SETS=1` switches all of it off. The sets are credited under About.
+- **Choosing one**: the pencil on a bookmark's icon in the form offers **Choose app icon…** (and up to three suggestions appear under the address); the pencil on the icon in a container's drawer and in the Bookmarks view's side panel offers **Choose app icon…**, **Use letter** and **Automatic**. A chosen icon is copied into `data/icons/` and is then an ordinary icon of yours.
+- **Where they come from**: the server fetches the sets' indexes from jsDelivr once a week and each icon on first use, asks for an icon again after a week, keeps at most 3000 per set in `data/icon-sets/` (left out of backups, like cached previews) and serves them itself; the browser never contacts the icon sets. `DISABLE_ICON_SETS=1` switches all of it off. The sets are credited under About.
 
 <a id="205-trash"></a>
 
 ### 20.5 Trash
 
-Deleted **bookmarks, pages and categories** stay in the trash for **30 days**, at most 500 entries, unless you change it: **How long it waits** at the top of the tab offers 7, 30, 90 or 365 days or **Forever**, and 100, 500, 1,000, 2,500, 5,000 items or **Unlimited**. Past either limit the oldest go for good; a lower number applies from the next deletion. With both off nothing leaves by itself, and the trash file keeps growing until you empty it. `:trash` opens it. Every route into the trash — the dashboard, the Bookmarks view, `:remove`, single or bulk — lands here.
+Deleted bookmarks, pages and categories stay in the trash for 30 days, at most 500 entries, unless you change it: **How long it waits** at the top of the tab offers 7, 30, 90 or 365 days or **Forever**, and 100, 500, 1,000, 2,500, 5,000 items or **Unlimited**. Past either limit the oldest go for good; a lower number applies from the next deletion. With both off nothing leaves by itself, and the trash file keeps growing until you empty it. `:trash` opens it. Every route into the trash (the dashboard, the Bookmarks view, `:remove`, single or bulk) lands here.
 
 <p align="center"><img src="screenshots/manual.md/19-trash.jpg" alt="The trash: How long it waits with Keep deleted items on 30 days and Keep at most on 500 items, and under it two deleted bookmarks, each with its address, when it was deleted and from which page, and Restore and Delete forever; then Select all, Restore selected and Empty trash" width="860"></p>
 <p align="center"><sub>The trash: restore one, a few, or empty it.</sub></p>
@@ -5422,8 +5422,8 @@ A restore that cannot go ahead is refused and the entry stays: a bookmark or cat
 
 ### 20.6 Reset
 
-- **Delete all bookmarks** — keeps pages, categories and settings. Asks once.
-- **Reset all data** — deletes pages, categories, bookmarks, finders, settings, custom themes, uploads, icons and caches, and brings back the example bookmarks and default settings. Asks twice; you type **RESET** (or the word in your language).
+- **Delete all bookmarks**: keeps pages, categories and settings. Asks once.
+- **Reset all data**: deletes pages, categories, bookmarks, finders, settings, custom themes, uploads, icons and caches, and brings back the example bookmarks and default settings. Asks twice; you type **RESET** (or the word in your language).
 
 > [!WARNING]
 > Neither can be undone. Make a backup first.
@@ -5445,7 +5445,7 @@ A restore that cannot go ahead is refused and the entry stays: a bookmark or cat
 
 ### 21.1 Server logs
 
-What the server has been doing — background jobs, imports, checks and every request — without shell access. Tiles show the number of lines, warnings and errors, and how long lines are kept; they stay out of the way until the log has a line.
+What the server has been doing (background jobs, imports, checks and every request), without shell access. Tiles show the number of lines, warnings and errors, and how long lines are kept; they stay out of the way until the log has a line.
 
 <p align="center"><img src="screenshots/manual.md/20-server-logs.jpg" alt="The Server log panel: Show, a line filter, Follow, Record server log, refresh, Copy, Download, Clear and settings, a note on what is recorded, and numbered request lines with their times, one 404 in amber" width="860"></p>
 <p align="center"><sub>The server log while it records; a 404 stands out in amber.</sub></p>
@@ -5462,7 +5462,7 @@ ERROR  store    bookmarks.json could not be written: no space left on device
 | **Detail level** | **Quiet** (problems only), **Normal** (default) or **Verbose** (every step). Applies to the next line, here and in `docker logs`, without a restart. |
 | **Show** | Everything, warnings & errors, errors only, or activity only. Only changes what you see; a note says which level is recording. |
 | **Search** | On the message and the component, across the whole log |
-| **Keep the log** | By age (1 hour to 30 days, or until cleared) or by number of lines (100–5000) — one or the other |
+| **Keep the log** | By age (1 hour to 30 days, or until cleared) or by number of lines (100–5000); one or the other |
 | **Refresh** | Off, or every 2, 5, 15 or 30 seconds while the tab is open |
 | **Follow** | Keeps the newest line in view until you scroll up |
 | **Copy** / **Download** | The lines to the clipboard, or the log as a `.log` file |
@@ -5475,7 +5475,7 @@ Lines are kept in memory and in `server.log` in the data directory (2 MB, two ro
 > Anyone who can open config can read this log, including full webhook addresses where they were logged.
 
 <details>
-<summary>📷 Screenshot — Logs → Server logs, full page</summary>
+<summary>📷 Screenshot: Logs → Server logs, full page</summary>
 
 <p align="center"><img src="screenshots/manual.md/20-server-logs-full.jpg" alt="Config, Logs on Server logs: tiles for lines, warnings and errors, then the Server log panel with its controls, the note that the view does not refresh by itself, and the first request lines" width="860"></p>
 
@@ -5485,7 +5485,7 @@ Lines are kept in memory and in `server.log` in the data directory (2 MB, two ro
 
 ### 21.2 Activity trail
 
-The **activity trail** is a machine-readable record — one JSON line per event — kept apart from the readable log. **Logs → Activity trail** chooses what goes in.
+The activity trail is a machine-readable record (one JSON line per event) kept apart from the readable log. **Logs → Activity trail** chooses what goes in.
 
 | Group | Channels |
 |---|---|
@@ -5518,7 +5518,7 @@ NEXTDASH_LOG_LEVEL=info                            # error, warn, info or debug
 Channel names: `mutate`, `status`, `security`, `health`, `sources`, `feeds`, `archive`, `backup`, `store`, `widgets`, `notify`, `open`, `search`, `keys`, `nav`, `session`, `clienterror`. Status checks for the same URL and result are logged once per ten minutes. URLs and searches can appear in the trail; treat the files as private.
 
 <details>
-<summary>📷 Screenshot — the activity trail channels</summary>
+<summary>📷 Screenshot: the activity trail channels</summary>
 
 <p align="center"><img src="screenshots/manual.md/20-activity-trail.jpg" alt="Config, Logs, Activity trail tab: checkboxes for Changes, Usage and Client channels" width="860"></p>
 
@@ -5549,12 +5549,12 @@ The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page 
 
 **Save:**
 
-- The title and URL are filled in. Add a shortcut (empty = a suggested free letter), a page and category, tags and a note, and save — or press **Save to Inbox**.
+- The title and URL are filled in. Add a shortcut (empty = a suggested free letter), a page and category, tags and a note, and save, or press **Save to Inbox**.
 - An address you already have is reported, with **Save anyway**.
 - After saving: **Open in nextDash** or **Open Inbox in nextDash**. An open dashboard tab refreshes itself.
 - **Right-click** a page or link → *Save to nextDash* or *Save to nextDash Inbox*.
-- **Keyboard** — `Ctrl/Cmd + Shift + Y` saves as a bookmark, `Ctrl/Cmd + Shift + U` to the inbox; on Linux `Alt + Shift + Y` and `Alt + Shift + U`.
-- **What happened** — after a shortcut or right-click save, a short message on the page says it: *Saved to Work → Tools*, *Already there*, *Server not reachable*, *Not allowed*. The icon badge reports **+** saved, **D** already there, **?** not set up or not allowed yet, **!** failed. On pages that take no script, open the popup within a minute to read the message.
+- **Keyboard**: `Ctrl/Cmd + Shift + Y` saves as a bookmark, `Ctrl/Cmd + Shift + U` to the inbox; on Linux `Alt + Shift + Y` and `Alt + Shift + U`.
+- **What happened**: after a shortcut or right-click save, a short message on the page says it: *Saved to Work → Tools*, *Already there*, *Server not reachable*, *Not allowed*. The icon badge reports **+** saved, **D** already there, **?** not set up or not allowed yet, **!** failed. On pages that take no script, open the popup within a minute to read the message.
 
 The extension needs no CORS setting: its origin is always allowed. Errors: **401** wrong or missing write token, **403** origin not allowed, **409** shortcut already used on that page.
 
@@ -5708,7 +5708,7 @@ On a phone the footer with search and add is replaced by a bar with five tabs. *
 > [!NOTE]
 > **In short:** nextDash has no user accounts: put it behind a private network or an authenticating proxy. The write token, local-address rules and a short list of what it contacts are covered here.
 
-nextDash has **no user accounts**. Anyone who can reach the address can read your bookmarks and change them, unless you put something in front of it.
+nextDash has no user accounts. Anyone who can reach the address can read your bookmarks and change them, unless you put something in front of it.
 
 | Setup | When |
 |-------|------|
@@ -5722,7 +5722,7 @@ nextDash has **no user accounts**. Anyone who can reach the address can read you
 
 ### 24.1 Production Docker
 
-`docker-compose.prod.yml` mounts only `./data`; CSS and JavaScript are built into the binary. The container starts as root so host Docker hooks can run, then switches to the `nextdash` user (`NEXTDASH_RUN_AS_ROOT=1` keeps root — also needed when the Docker socket is `root:root`, as on Docker Desktop). The compose file sets a 512 MB memory limit. For TLS and long-lived static caching in front of the app, use `docker-compose.proxy.yml` with `deploy/Caddyfile`.
+`docker-compose.prod.yml` mounts only `./data`; CSS and JavaScript are built into the binary. The container starts as root so host Docker hooks can run, then switches to the `nextdash` user (`NEXTDASH_RUN_AS_ROOT=1` keeps root, which is also needed when the Docker socket is `root:root`, as on Docker Desktop). The compose file sets a 512 MB memory limit. For TLS and long-lived static caching in front of the app, use `docker-compose.proxy.yml` with `deploy/Caddyfile`.
 
 A reasonable environment for a LAN or VPS:
 
@@ -5752,12 +5752,12 @@ Before it listens, the server checks that `PORT` is valid and that the data dire
 
 ### 24.2 The write token
 
-Set `NEXTDASH_WRITE_TOKEN` and every write or destructive API call — saves, imports, deletes, uploads, resets, backups, retests, preview fetches, container actions — needs the header `X-NextDash-Token`. The dashboard supplies it automatically for pages served by the same install. Unset, nothing needs a token.
+Set `NEXTDASH_WRITE_TOKEN` and every write or destructive API call (saves, imports, deletes, uploads, resets, backups, retests, preview fetches, container actions) needs the header `X-NextDash-Token`. The dashboard supplies it automatically for pages served by the same install. Unset, nothing needs a token.
 
 > [!WARNING]
 > The token is not a login. Every browser that opens nextDash receives it, so anyone who can reach the address can still read and change everything. Keep nextDash behind a private network or a proxy that asks who you are.
 
-**What it stops, and what it does not.** The dashboard gets the token from the page it loads, so every browser that opens nextDash has it. The token keeps out requests that do not come from that page: another website firing requests at your network from a tab you have open, and scripts or scanners that only know the address. It does not keep out a person who can open the dashboard — that is what Tailscale or a reverse proxy with authentication is for. With container actions on, put one in front.
+**What it stops, and what it does not.** The dashboard gets the token from the page it loads, so every browser that opens nextDash has it. The token keeps out requests that do not come from that page: another website firing requests at your network from a tab you have open, and scripts or scanners that only know the address. It does not keep out a person who can open the dashboard. That is what Tailscale or a reverse proxy with authentication is for. With container actions on, put one in front.
 
 **Choosing one.** Use a long random string, such as the output of `openssl rand -hex 32`. At startup the server logs a warning when `NEXTDASH_WRITE_TOKEN` or `NEXTDASH_CAPTURE_TOKEN` is shorter than 16 characters or still one of the example values from these docs. It still starts.
 
@@ -5770,7 +5770,7 @@ Read-only routes (bookmarks, settings, the health list, ping) stay open, with tw
 
 `NEXTDASH_CAPTURE_TOKEN` opens only the two capture routes ([§22.2](#222-capture-without-the-extension)).
 
-**Which names may open it.** With a write token set, nextDash also refuses a request that names a host it does not know, since a page on another domain could otherwise point its own name at your address and hand itself the token. An IP address, `localhost`, a name without dots and the private endings `.local`, `.lan`, `.home.arpa`, `.internal` and `.ts.net` always pass. For a public name — your domain behind a reverse proxy — list it in `NEXTDASH_ALLOWED_HOSTS`, comma-separated; `*.example.com` allows every subdomain and `*` turns the check off. A request that is refused gets *Host not allowed* (status 421) and the reason is in the log. Status pages under `/s/` are not checked, and without a write token nothing is.
+**Which names may open it.** With a write token set, nextDash also refuses a request that names a host it does not know, since a page on another domain could otherwise point its own name at your address and hand itself the token. An IP address, `localhost`, a name without dots and the private endings `.local`, `.lan`, `.home.arpa`, `.internal` and `.ts.net` always pass. For a public name (your domain behind a reverse proxy), list it in `NEXTDASH_ALLOWED_HOSTS`, comma-separated; `*.example.com` allows every subdomain and `*` turns the check off. A request that is refused gets *Host not allowed* (status 421) and the reason is in the log. Status pages under `/s/` are not checked, and without a write token nothing is.
 
 ```bash
 NEXTDASH_ALLOWED_HOSTS=dash.example.com, *.example.org
@@ -5794,13 +5794,13 @@ NEXTDASH_STATUS_PING_RATE_PER_MIN=300    # /api/ping, the browser's own status c
 
 Above the limit the API answers **429**, and the `security` channel records it. Network checks and one-off tests ([§11.14](#1114-the-tests-tab-network-checks)) go through the same address rule and add their own limit: six one-off tests a minute per client.
 
-**Who a request is counted against.** By default, the address the connection comes from. Behind a reverse proxy that is the proxy for everyone, so the limits are shared by every reader — which is deliberate: `X-Forwarded-For` can be set by anyone, and believing it would let a client hand itself a fresh allowance simply by inventing a new value. Name your proxy to have the header believed:
+**Who a request is counted against.** By default, the address the connection comes from. Behind a reverse proxy that is the proxy for everyone, so the limits are shared by every reader. This is deliberate: `X-Forwarded-For` can be set by anyone, and believing it would let a client hand itself a fresh allowance simply by inventing a new value. Name your proxy to have the header believed:
 
 ```bash
 NEXTDASH_TRUSTED_PROXIES=10.0.0.0/8, 192.168.1.5   # addresses and ranges, comma-separated
 ```
 
-Only a request arriving from one of these is taken at its word, and only its first `X-Forwarded-For` entry — the client the proxy saw — is used.
+Only a request arriving from one of these is taken at its word, and only its first `X-Forwarded-For` entry (the client the proxy saw) is used.
 
 <a id="244-cors"></a>
 
@@ -5824,7 +5824,7 @@ HTML pages send a strict Content-Security-Policy. `NEXTDASH_CSP=off` switches it
 
 ### 24.6 The MCP endpoint
 
-nextDash can answer MCP clients (the Model Context Protocol) at `/mcp`, for example `http://your-host:8080/mcp`. It is **off** until you tick **Answer MCP clients at this address** under **Data & backups → Webhooks → MCP access**, which then shows the address. Under it are six group switches, all off until you tick them:
+nextDash can answer MCP clients (the Model Context Protocol) at `/mcp`, for example `http://your-host:8080/mcp`. It is off until you tick **Answer MCP clients at this address** under **Data & backups → Webhooks → MCP access**, which then shows the address. Under it are six group switches, all off until you tick them:
 
 <p align="center"><img src="screenshots/manual.md/23-mcp-access.jpg" alt="The MCP access panel under Data & backups, Webhooks: the switch Answer MCP clients at this address ticked with its address, and four group switches: Bookmarks edit and delete and Containers control off, Health and Inbox read and Containers read on" width="640"></p>
 <p align="center"><sub>MCP access: the endpoint switch, its address and the tool groups.</sub></p>
@@ -5903,15 +5903,15 @@ The in-app assistant ([§24.11](#2411-the-assistant)) reads through the same gro
 
 ### 24.8 Analytics
 
-nextDash can send **anonymous usage statistics** to a self-hosted [Umami](https://umami.is) instance at `stats.nextdash.cc`. It is **off until you turn it on**. The aim is to learn which features are used and what can be improved.
+nextDash can send anonymous usage statistics to a self-hosted [Umami](https://umami.is) instance at `stats.nextdash.cc`. It is off until you turn it on. The aim is to learn which features are used and what can be improved.
 
-**Install count** — separate from the analytics below, and **on by default**. Once a day the server sends one request to `stats.nextdash.cc` with a random install id and the release you run, so the project can say how many installs exist. The first request goes out once the install has run for a day, and a restart does not send another one within the same day, so a server that only lives for minutes is never counted. On Unraid, which sets `HOST_OS=Unraid` in every container, it also says Unraid. Nothing else: no address, no settings, no bookmarks, no counts. The id lives in the file `install-id` in the data folder, and the time of the last request in `install-ping`; delete `install-id` for a new identity. The card that announces it waits two days after the analytics question. Turn it off under **Behavior → Privacy & sync → Count this install**, or for the whole server with `DISABLE_TELEMETRY=true`, which also stops the analytics below. `NEXTDASH_DISABLE_INSTALL_PING=1` (**v1.22.3**) stops the count alone and leaves the analytics as they are. It is for test runs and CI: every server started on an empty data folder is a new install to the count.
+**Install count** is separate from the analytics below, and on by default. Once a day the server sends one request to `stats.nextdash.cc` with a random install id and the release you run, so the project can say how many installs exist. The first request goes out once the install has run for a day, and a restart does not send another one within the same day, so a server that only lives for minutes is never counted. On Unraid, which sets `HOST_OS=Unraid` in every container, it also says Unraid. Nothing else: no address, no settings, no bookmarks, no counts. The id lives in the file `install-id` in the data folder, and the time of the last request in `install-ping`; delete `install-id` for a new identity. The card that announces it waits two days after the analytics question. Turn it off under **Behavior → Privacy & sync → Count this install**, or for the whole server with `DISABLE_TELEMETRY=true`, which also stops the analytics below. `NEXTDASH_DISABLE_INSTALL_PING=1` (**v1.22.3**) stops the count alone and leaves the analytics as they are. It is for test runs and CI: every server started on an empty data folder is a new install to the count.
 
-- **Turning it on or off** — the card on the dashboard (*Turn on*, *What is recorded?*, *No thanks*), **Config → Behavior → Privacy & sync → Privacy-friendly analytics**, or `:telemetry on` / `:telemetry off`. The page reloads, because the tracker script is only added to the page when analytics is on. Closing the card without answering asks again later; an answer is final.
-- **For the whole server** — `DISABLE_TELEMETRY=true` (also `1`, `yes`, `on`) turns it off for everyone and greys out the switch. The same spellings work for `NEXTDASH_DISABLE_INSTALL_PING`, which switches off the install count only.
-- **When off** — the tracker is not in the page and nothing is downloaded. The install count above is the only request that remains, until you switch that off too.
+- **Turning it on or off**: the card on the dashboard (*Turn on*, *What is recorded?*, *No thanks*), **Config → Behavior → Privacy & sync → Privacy-friendly analytics**, or `:telemetry on` / `:telemetry off`. The page reloads, because the tracker script is only added to the page when analytics is on. Closing the card without answering asks again later; an answer is final.
+- **For the whole server**: `DISABLE_TELEMETRY=true` (also `1`, `yes`, `on`) turns it off for everyone and greys out the switch. The same spellings work for `NEXTDASH_DISABLE_INSTALL_PING`, which switches off the install count only.
+- **When off**: the tracker is not in the page and nothing is downloaded. The install count above is the only request that remains, until you switch that off too.
 
-**What is recorded** — event names from a fixed list, with a few properties:
+**What is recorded**: event names from a fixed list, with a few properties:
 
 | Area | Recorded |
 |---|---|
@@ -5929,11 +5929,11 @@ nextDash can send **anonymous usage statistics** to a self-hosted [Umami](https:
 | Containers | How the Containers view is set up: which options are on, whether a socket and control are configured, and bucketed counts of hidden containers, custom addresses and waiting updates. Docker itself is not asked. Per action (start, stop, restart, update, mute and the like): which one, whether it worked, where it came from (row, side panel, menu, key, command, selection bar) and, for a selection, a bucketed count |
 | Health, Inbox, Bookmarks view | Bucketed counts (checked, down, certificates due, unread) and the layout options chosen in their Config tabs |
 
-**How often** (**v1.22.3**) — the settings, size, widgets, containers and view snapshots are not sent on every page load. A snapshot goes out the first time, when it has changed, in a new calendar month, or when a week has passed since the last one; a new release always sends a full set. What this browser last sent is kept in its local storage under `nextdash.analytics`, and only while analytics is on. Settings that never differ between installs are no longer sent, and a widget type you do not have is left out rather than sent as zero.
+**How often** (**v1.22.3**): the settings, size, widgets, containers and view snapshots are not sent on every page load. A snapshot goes out the first time, when it has changed, in a new calendar month, or when a week has passed since the last one; a new release always sends a full set. What this browser last sent is kept in its local storage under `nextdash.analytics`, and only while analytics is on. Settings that never differ between installs are no longer sent, and a widget type you do not have is left out rather than sent as zero.
 
-**Install code** (**v1.22.3**) — with the analytics on, the settings snapshot carries a random code so that visits from one install count as one. Without it, the same install would count again every month and in every browser. The code is also handed to the statistics tool as the identity of the visit, so the sessions of one install stay together for longer than the 30 days its own visitor id lasts. The code is made on the server from the `install-id` file and hashed, so it cannot be matched to the install count; delete the file for a new one. It is only sent while analytics is on, and not at all in the demo. There is no extra switch: it follows **Privacy-friendly analytics**.
+**Install code** (**v1.22.3**): with the analytics on, the settings snapshot carries a random code so that visits from one install count as one. Without it, the same install would count again every month and in every browser. The code is also handed to the statistics tool as the identity of the visit, so the sessions of one install stay together for longer than the 30 days its own visitor id lasts. The code is made on the server from the `install-id` file and hashed, so it cannot be matched to the install count; delete the file for a new one. It is only sent while analytics is on, and not at all in the demo. There is no extra switch: it follows **Privacy-friendly analytics**.
 
-**Where it runs** (**v1.22.3**) — nextDash does not send the address you open it on. The hostname is replaced by one word, `localhost`, `lan` (a private address or a name without dots) or `domain`; the referrer and the page title are not sent. The snapshot also says how the server runs (`docker`, `unraid` or `other`) and which language is set. A page load is one pageview; moving between views is a view event, not a pageview.
+**Where it runs** (**v1.22.3**): nextDash does not send the address you open it on. The hostname is replaced by one word, `localhost`, `lan` (a private address or a name without dots) or `domain`; the referrer and the page title are not sent. The snapshot also says how the server runs (`docker`, `unraid` or `other`) and which language is set. A page load is one pageview; moving between views is a view event, not a pageview.
 
 Every count is rounded into a band. **Never recorded:** bookmark names, URLs, search text, page or category names, notes or tag names, container, image or widget names, or any address. No cookies, no profile, no cross-site tracking. This is separate from the open counts in [§6](#6-opening-and-editing-bookmarks), which never leave your server.
 
@@ -5941,11 +5941,11 @@ Every count is rounded into a band. **Never recorded:** bookmark names, URLs, se
 
 ### 24.9 Operations
 
-- `GET /version` — version and commit.
-- `GET /api/health` — the server answers. `GET /api/health?deep=1` also checks that the data folder takes a write and has 100 MB free, and answers `503` with a reason when not.
+- `GET /version`: version and commit.
+- `GET /api/health`: the server answers. `GET /api/health?deep=1` also checks that the data folder takes a write and has 100 MB free, and answers `503` with a reason when not.
 - `NEXTDASH_LISTEN_ADDR` makes the server listen on one address only, such as `127.0.0.1` or a Tailscale address; empty means all.
 - Every error under `/api/` is JSON: `{"error": "…", "code": "…"}`.
-- `GET /api/data-revision` — a hash of the bookmark data; open dashboard tabs poll it and refresh when something changes elsewhere.
+- `GET /api/data-revision`: a hash of the bookmark data; open dashboard tabs poll it and refresh when something changes elsewhere.
 - Preview data is kept in memory and written to disk every 30 seconds and on shutdown.
 - `NEXTDASH_DATA_DIR` sets the data directory; `NEXTDASH_DISABLE_PREFETCH=1` skips the icon prefetch at start-up.
 - `NEXTDASH_HEALTH_STARTUP_GRACE` (default `15m`, a Go duration; `0` turns it off) is how long after start-up a bookmark's first failed check is held back instead of recorded, so services that start together with nextDash are not marked broken; a second failure at least 45 seconds later is recorded as usual, and Retest all always records at once.
@@ -5986,7 +5986,7 @@ location /               { return 404; }
 - With **Only from the home network** on, every request that comes through the proxy is refused, whatever address it claims. The same happens with a named proxy that does not pass the visitor's address on.
 - Every visitor counts as the proxy's one address for the rate limit of 60 requests a minute, shared by page loads and the once-a-minute refresh. With about 50 or more pages open at once, visitors start getting *not found*.
 
-**The link is the key.** Anyone who has the link can open the page, so sharing the link is sharing the page. When it went further than you meant, press **New link…** in Config → Status page; the old link stops at once. For a page only your household needs, turn on **Only from the home network**.
+**The link.** Anyone who has the link can open the page, so sharing the link is sharing the page. When it went further than you meant, press **New link…** in Config → Status page; the old link stops at once. For a page only your household needs, turn on **Only from the home network**.
 
 **Logs.** nextDash keeps the link's secret part out of its own log (it writes `/s/…`). Your proxy's access log may still record the full address: turn logging off for these paths, or keep that log private.
 
@@ -6002,7 +6002,7 @@ location /               { return 404; }
 
 ### 24.11 The assistant
 
-The assistant answers questions about your bookmarks in plain words, for example *which of my Docker bookmarks are down?* or *tag everything about Proxmox*. It runs on a model you choose: Claude, OpenAI, or a server of your own such as Ollama. It is **off** until you turn it on, and it is off in the demo. Open it with `:ask` in the command palette, with or without a question after it: with one, it starts a new conversation and asks it straight away. `=` in the search bar does the same: `=` on its own lists your latest conversations (`Enter` opens one), and `=` followed by a question asks it as a new conversation. Like `:ask`, what follows the `=` is never stored in the search history or the recents.
+The assistant answers questions about your bookmarks in plain words, for example *which of my Docker bookmarks are down?* or *tag everything about Proxmox*. It runs on a model you choose: Claude, OpenAI, or a server of your own such as Ollama. It is off until you turn it on, and it is off in the demo. Open it with `:ask` in the command palette, with or without a question after it: with one, it starts a new conversation and asks it straight away. `=` in the search bar does the same: `=` on its own lists your latest conversations (`Enter` opens one), and `=` followed by a question asks it as a new conversation. Like `:ask`, what follows the `=` is never stored in the search history or the recents.
 
 <p align="center"><img src="screenshots/manual.md/23-assistant-conversations.jpg" alt="The search bar after typing a single equals sign: the latest three conversations listed, newest first" width="560"></p>
 <p align="center"><sub>`=` on its own lists your latest conversations.</sub></p>
@@ -6091,9 +6091,9 @@ Open dashboard tabs poll `GET /api/data-revision` and refresh when bookmarks cha
 
 ### A shortcut does not open its bookmark
 
-- Another bookmark may use the same shortcut — the Bookmarks view's Health filters list shortcut conflicts.
+- Another bookmark may use the same shortcut. The Bookmarks view's Health filters list shortcut conflicts.
 - With the cursor on the grid, `g`, `j`, `k`, `t` and `x` keep their grid meaning; use search for those shortcuts.
-- Check **Typing a bookmark shortcut** under Behavior → Keyboard & search — it may be set to wait for a pause or for Enter.
+- Check **Typing a bookmark shortcut** under Behavior → Keyboard & search. It may be set to wait for a pause or for Enter.
 - Focus must not be in a text field.
 
 <a id="bookmarks-seem-to-be-missing"></a>
@@ -6141,10 +6141,10 @@ An open tab keeps the files it loaded. Reload once.
 
 The **Version** panel on Config → Overview and the bar in the What's new window say why the check for a new release failed:
 
-- **GitHub's hourly request limit for this address is used up** — without a token GitHub allows 60 requests an hour per public address, shared with everything else on your network. nextDash waits for the reset and asks again at the time it names. Set a token under **Config → Containers → Updates → GitHub** and the limit becomes 5000 an hour; the check uses it automatically.
-- **nextDash paused its outgoing requests for a moment** — its own limit on outgoing requests; it asks again within a minute.
-- **Could not reach GitHub** — the server cannot reach `api.github.com`. Check its DNS, proxy or firewall.
-- **GitHub did not answer as expected** — followed by what GitHub said; try again later.
+- **GitHub's hourly request limit for this address is used up**: without a token GitHub allows 60 requests an hour per public address, shared with everything else on your network. nextDash waits for the reset and asks again at the time it names. Set a token under **Config → Containers → Updates → GitHub** and the limit becomes 5000 an hour; the check uses it automatically.
+- **nextDash paused its outgoing requests for a moment**: its own limit on outgoing requests; it asks again within a minute.
+- **Could not reach GitHub**: the server cannot reach `api.github.com`. Check its DNS, proxy or firewall.
+- **GitHub did not answer as expected**: followed by what GitHub said; try again later.
 
 <a id="the-quick-start-bar-does-not-appear"></a>
 
@@ -6178,7 +6178,7 @@ Set a city, or choose *Automatic (by IP)*, under Appearance → Date & weather, 
 
 ### A system widget shows no figures
 
-The tile names the missing step — usually a mount or an environment variable ([§16.4](#164-system-widgets-and-what-they-need)).
+The tile names the missing step, usually a mount or an environment variable ([§16.4](#164-system-widgets-and-what-they-need)).
 
 <a id="browser-notifications-do-not-arrive"></a>
 
@@ -6191,24 +6191,24 @@ They need HTTPS in Safari and on iPhone and iPad, and nextDash on the home scree
 ### The extension cannot save
 
 - Check the server address and that nextDash runs.
-- **?** on the toolbar button — open the popup: set the address, or press **Allow access**.
-- **401** — set the write token in the extension's settings.
-- **409** — the shortcut is already used on that page.
+- **?** on the toolbar button: open the popup, then set the address, or press **Allow access**.
+- **401**: set the write token in the extension's settings.
+- **409**: the shortcut is already used on that page.
 - Refused writes and rate limits are logged when the **Refused access** channel is on (Logs → Activity trail, or `NEXTDASH_ACTIVITY_LOG=security`).
 
 <a id="the-containers-view-is-missing-or-read-only"></a>
 
 ### No apps are offered
 
-- **No card at all** — the Docker socket is not mounted, **Suggest new apps** is off (Config → Containers → View), or the first card was already answered; a new container is then asked about, added or proposed in the inbox as **New apps** says.
-- **An app is missing** — it has a bookmark already, it answers with neither a page nor a sign-in page from where the server reaches, it is under **Ignored apps**, or it carries `nextdash.hide=true`. A container behind a proxy nextDash cannot read the host from: give it `nextdash.url` ([§15.10](#1510-apps-it-finds-on-its-own)).
-- **The address is wrong** — set **Docker host address** under Config → Containers → View → Links, or the `nextdash.url` label.
+- **No card at all**: the Docker socket is not mounted, **Suggest new apps** is off (Config → Containers → View), or the first card was already answered; a new container is then asked about, added or proposed in the inbox as **New apps** says.
+- **An app is missing**: it has a bookmark already, it answers with neither a page nor a sign-in page from where the server reaches, it is under **Ignored apps**, or it carries `nextdash.hide=true`. A container behind a proxy nextDash cannot read the host from: give it `nextdash.url` ([§15.10](#1510-apps-it-finds-on-its-own)).
+- **The address is wrong**: set **Docker host address** under Config → Containers → View → Links, or the `nextdash.url` label.
 
 ### The Containers view is missing or read-only
 
-- **Missing entirely** — `NEXTDASH_DOCKER_SOCKET` is not set, or the socket is not mounted; the Containers widget will say so too.
-- **Visible but nothing can be started, stopped, updated or removed** — `NEXTDASH_DOCKER_CONTROL=1` is not set, or there is no write token in a build that expects one.
-- **Socket present but every action fails** — the socket may be owned by `root:root` (common on Docker Desktop); add `NEXTDASH_RUN_AS_ROOT=1`. Remember that `:ro` on the socket mount does not stop the daemon accepting writes on a writable socket — the protection is the control flag and the token, not the mount flag.
+- **Missing entirely**: `NEXTDASH_DOCKER_SOCKET` is not set, or the socket is not mounted; the Containers widget will say so too.
+- **Visible but nothing can be started, stopped, updated or removed**: `NEXTDASH_DOCKER_CONTROL=1` is not set, or there is no write token in a build that expects one.
+- **Socket present but every action fails**: the socket may be owned by `root:root` (common on Docker Desktop); add `NEXTDASH_RUN_AS_ROOT=1`. `:ro` on the socket mount does not stop the daemon accepting writes on a writable socket. The protection is the control flag and the token, not the mount flag.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -6485,7 +6485,7 @@ Docker: the mounted volume (for example `./data`, mounted at `/app/data`). Binar
 | Term | Meaning | Explained in |
 |---|---|---|
 | Selecting several | Tick several bookmarks with `x` or `X` and act on them together: move, tag, pin, check, open, copy or delete. | [§7.5](#75-selecting-several) |
-| Server logs | What the server has been doing — background jobs, imports, checks and requests — readable without shell access; recording is off until you switch it on. | [§21.1](#211-server-logs) |
+| Server logs | What the server has been doing (background jobs, imports, checks and requests), readable without shell access; recording is off until you switch it on. | [§21.1](#211-server-logs) |
 | Shortcut | One or two letters on a bookmark that open it from the dashboard. | [§3.3](#33-bookmarks) |
 | Side panel | Opens beside a focused row: Details, Health and Usage in the Bookmarks view; Overview, Resources, Logs and What's new in the Containers view. | [§11.3](#113-the-side-panel), [§15.3](#153-the-side-panel) |
 | Smart collection | A group nextDash fills for you from how you use your bookmarks, such as Today, Most used or Stale; switched on under Structure. | [§9.6](#96-smart-collections) |
@@ -6502,7 +6502,7 @@ Docker: the mounted volume (for example `./data`, mounted at `/app/data`). Binar
 | Term | Meaning | Explained in |
 |---|---|---|
 | Tag | A free label on a bookmark, stored in lower case, with an optional colour. | [§10.1](#101-tags-on-a-bookmark) |
-| Tag cloud and tag view | Every tag from every page in three sizes with counts; pick one to open its tag view — all its bookmarks from every page in a table, with related tags, bulk actions and rename, merge or remove for the tag. Shift to stack, type to find. | [§10.2](#102-filtering-by-tag) |
+| Tag cloud and tag view | Every tag from every page in three sizes with counts; pick one to open its tag view: all its bookmarks from every page in a table, with related tags, bulk actions and rename, merge or remove for the tag. Shift to stack, type to find. | [§10.2](#102-filtering-by-tag) |
 | Tag collection | A group nextDash makes of every tag that enough bookmarks use. | [§9.7](#97-custom-and-tag-collections) |
 | Tag suggestions | Proposals for one tag for a whole group of bookmarks, from your own rules and other sources. | [§10.4](#104-tag-suggestions) |
 | Theme | A colour scheme; 223 families each come in a light and a dark half, picked on the Theme tab or in the theme studio. | [§17.1](#171-themes) |

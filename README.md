@@ -13,7 +13,7 @@
 - **Containers:** logs, start, stop and update with rollback for your Docker host.
 - **Widgets:** weather, feeds, your machine, Unraid, media services, Home Assistant, any JSON API.
 - **Looks:** 446 themes, 285 backdrops and a theme studio, in six languages. Works on a phone.
-- **Assistant (optional):** Claude, OpenAI or your own model. Off until you turn it on.
+- **Assistant (optional):** Claude, OpenAI or your own model, off until you turn it on.
 - **Yours:** one Go binary, plain JSON files, automatic backups, imports from browsers and other tools.
 
 📖 [Manual](MANUAL.md) · 📋 [Changelog](CHANGELOG.md) · 🗂️ [Cheat sheet](nextDash-cheatsheet.pdf?raw=true) ([HTML](nextDash-cheatsheet.html?raw=true)) · 🌐 [nextdash.cc](https://nextdash.cc) · [Demo](https://demo.nextdash.cc) · [Dev log](https://brewedbits.dev)
@@ -25,7 +25,7 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 </p>
 
 <details>
-<summary><b>See every theme</b> — the dark and light halves of every family, each on the same dashboard</summary>
+<summary><b>See every theme</b>: the dark and light halves of every family, each on the same dashboard</summary>
 
 <p align="center">
   <img src="screenshots/nextdash-themes-dark.jpg" alt="Dark themes, each shown on the same dashboard" width="100%" />
@@ -80,7 +80,7 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 </table>
 
 <details>
-<summary><b>More screenshots</b> — more views, in other themes</summary>
+<summary><b>More screenshots</b>: more views, in other themes</summary>
 <br />
 
 <table border="0" width="100%">
@@ -289,7 +289,7 @@ The Processor, Memory, Disks and Containers widgets need no setup with the binar
 3. **Write token:** set `NEXTDASH_WRITE_TOKEN`.
 4. **Only if the log says `is owned by gid 0`:** set `NEXTDASH_RUN_AS_ROOT=1`.
 
-**Podman** has a Docker-compatible socket that nextDash can be pointed at, but it is **not tested**. Read against Podman's source, the list, details, start/stop, logs and update checks should work; health in the list and health alerts, removal and out-of-memory events, and the Disk tab are known to differ, and updating, recreating and Compose actions are unverified. See [MANUAL §15.6](MANUAL.md#156-what-it-needs) before turning actions on.
+**Podman** has a Docker-compatible socket that nextDash can be pointed at, but it is **not tested**. Going by Podman's source, the list, details, start/stop, logs and update checks should work; health in the list and health alerts, removal and out-of-memory events, and the Disk tab are known to differ, and updating, recreating and Compose actions are unverified. See [MANUAL §15.6](MANUAL.md#156-what-it-needs) before turning actions on.
 
 ```yaml
     volumes:
@@ -389,10 +389,10 @@ environment:
 | `NEXTDASH_ACTIVITY_LOG_PERSIST` | off | `1` writes a rotating `activity.log` in the data directory |
 | `NEXTDASH_ACTIVITY_LOG_FILE` | `data/activity.log` | Another path for that file |
 | `NEXTDASH_ACTIVITY_LOG_FORMAT` | `text` | `text` (a readable sentence) or `json` on stdout, for Loki or Vector |
-| `NEXTDASH_ACTIVITY_LOG_URLS` | `full` | `full`, `host` or `off` — how URLs and search text appear in the trail |
+| `NEXTDASH_ACTIVITY_LOG_URLS` | `full` | How URLs and search text appear in the trail: `full`, `host` or `off` |
 | `NEXTDASH_ACTIVITY_LOG_SAMPLE` | *(unset)* | Sampling per channel, e.g. `open=0.1,keys=0.25` |
 | `NEXTDASH_ACTIVITY_LOG_MAX_AGE_DAYS` | `0` (off) | Delete rotated `activity.log.N` files older than this |
-| `NEXTDASH_ACTIVITY_OPEN_DETAIL` | `basic` | `off`, `basic` or `full` — what a bookmark-open record holds. **Open detail** in the app wins. |
+| `NEXTDASH_ACTIVITY_OPEN_DETAIL` | `basic` | What a bookmark-open record holds: `off`, `basic` or `full`. **Open detail** in the app wins. |
 | `NEXTDASH_HOST_ROOT` | *(unset)* | Prefix the host's disks are mounted under, for the **Disks** widget |
 | `NEXTDASH_HOST_PROC` | `/proc` | The host's `/proc`, for **Processor** and **Memory** |
 | `NEXTDASH_DOCKER_SOCKET` | *(unset)* | The Docker socket, for the **Containers** widget and view; unset hides the widget |
@@ -446,7 +446,7 @@ The [manual](MANUAL.md) explains everything.
 
 ## Contributing
 
-Issues and pull requests are welcome — bugs, features and translations alike. See [CONTRIBUTING](.github/CONTRIBUTING.md); report security problems [privately](.github/SECURITY.md).
+Issues and pull requests for bugs, features and translations are welcome. See [CONTRIBUTING](.github/CONTRIBUTING.md); report security problems [privately](.github/SECURITY.md).
 
 ### Branch workflow
 

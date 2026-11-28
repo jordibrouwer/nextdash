@@ -315,6 +315,7 @@ A backup that no longer has to fit in memory and a `settings.json` only nextDash
 
 ### Documentation
 
+- **improved — Plainer README and manual.** Both were reread for plain wording; nothing in them changed meaning.
 - **improved — Config → Help caught up.** The emergency page, the trash limits, About’s speed figures and error report, more weather places, check rounds, `/add` with tags and a page, status badges, the https list and the files only nextDash can read, in all six languages.
 - **improved — The manual caught up.** The first start, tours that wait to be asked, the emergency page, the trash limits, About’s speed figures, `/add` with tags, notes and a page, and the files only nextDash can read are described, with new pictures of the first screen, the trash and About.
 - **improved — A shorter README.** About 150 lines shorter.
