@@ -223,6 +223,15 @@ test.describe('demo analytics', () => {
      * demo typed text is kept out of the address at the source. Both places that
      * wrote it: the Inbox search and the bookmark list's search (Health's home).
      */
+    /** A server of its own is a fresh install: answer its first screen, or it covers the page. */
+    async function answerFirstScreen(page, server) {
+        const settings = await (await page.request.get(`${server.baseURL}/api/settings`)).json();
+        const saved = await page.request.post(`${server.baseURL}/api/settings`, {
+            data: { ...settings, quickStart: { baselineBookmarks: -1, baselineTagged: -1, templatePicked: 'keep' } },
+        });
+        expect(saved.ok()).toBe(true);
+    }
+
     async function typeInInbox(page) {
         await page.locator('#page-nav-inbox-btn').click();
         const box = page.locator('.inbox-search-input');
@@ -254,6 +263,7 @@ test.describe('demo analytics', () => {
 
     test('control: on an ordinary install the same searches are in the address', async ({ page, normalServer }) => {
         await markWhatsNewSeen(page);
+        await answerFirstScreen(page, normalServer);
         await page.goto(`${normalServer.baseURL}/`);
         await page.waitForSelector('#dashboard-layout', { timeout: 20_000 });
         await dismissBlockingOverlays(page);
@@ -297,6 +307,7 @@ test.describe('demo analytics', () => {
 
     test('control: on an ordinary install Privacy & sync is not locked', async ({ page, normalServer }) => {
         await markWhatsNewSeen(page);
+        await answerFirstScreen(page, normalServer);
         await page.goto(`${normalServer.baseURL}/`);
         await page.waitForSelector('#dashboard-layout', { timeout: 20_000 });
         await dismissBlockingOverlays(page);

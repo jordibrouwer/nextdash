@@ -63,6 +63,8 @@ test.describe('Assistant settings', () => {
 
     test('the section sits under Status page in the rail, new, with one tab in the same place as Status page', async ({ page }) => {
         await openApp(page);
+        // The "new" mark is for installs older than the section; a test install is not.
+        await page.evaluate(() => { window.dashboardInstance.settings.firstRunAt = 0; });
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('status-page'));
         const order = await page.evaluate(() =>
             [...document.querySelectorAll('[data-config-section]')].map((b) => b.getAttribute('data-config-section')));
