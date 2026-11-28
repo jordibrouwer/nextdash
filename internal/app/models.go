@@ -1710,8 +1710,8 @@ type Store interface {
 	SaveBookmarksByPageCarrying(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark)) ([]Bookmark, error)
 	// SaveBookmarksByPageCarryingAt and SaveCategoriesByPageAt refuse a save made
 	// from a page that has changed since; see page_rev.go.
-	SaveBookmarksByPageCarryingAt(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark), expectRev string) ([]Bookmark, string, error)
-	SaveCategoriesByPageAt(pageID int, categories []Category, expectRev string) (string, error)
+	SaveBookmarksByPageCarryingAt(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark), expectRev string) ([]Bookmark, PageRevMove, error)
+	SaveCategoriesByPageAt(pageID int, categories []Category, expectRev string) (PageRevMove, error)
 	PageRev(pageID int) string
 	SaveBookmarkPageUpdates(updates map[int][]Bookmark) error
 	TrackBookmarkOpen(pageID int, index int) error
@@ -1719,6 +1719,12 @@ type Store interface {
 	MutateBookmarkAt(pageID int, index int, mutate func(*Bookmark) error) error
 	MutateBookmarksOnPage(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) error
 	MutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) error
+	// The ...Revs forms also answer what the write did to each page's
+	// revision, for the tab that made it (page_rev.go).
+	MutateBookmarksOnPageRevs(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) (PageRevMoves, error)
+	MutateBookmarkPagesRevs(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) (PageRevMoves, error)
+	AddBookmarkToPageRevs(pageID int, bookmark Bookmark) (PageRevMoves, error)
+	DeleteBookmarkFromPageRevs(pageID int, bookmark Bookmark) (PageRevMoves, error)
 	DeleteBookmarkAt(pageID int, index int) error
 	AddBookmarkToPage(pageID int, bookmark Bookmark) error
 	// MarkPageExamples marks a page's rows as examples (bookmark_example.go).
@@ -1737,12 +1743,18 @@ type Store interface {
 	// Finders
 	GetFinders() []Finder
 	SaveFinders(finders []Finder) error
+	// FindersRev, SaveFindersAt and NoteFinderUse: see finders_rev.go.
+	FindersRev() string
+	SaveFindersAt(finders []Finder, expectRev string) (string, error)
+	NoteFinderUse(shortcut string, at int64) (bool, error)
 	// Pages
 	GetPages() []Page
 	// Widgets and the order every block on a page is drawn in. One pair,
 	// because an order is only meaningful beside the things it orders.
 	GetPageBlocks(pageID int) ([]Widget, []string)
 	SavePageBlocks(pageID int, widgets []Widget, order []string) error
+	// SavePageBlocksAt: see layout_rev.go.
+	SavePageBlocksAt(pageID int, widgets []Widget, order []string, expectRev string) (string, error)
 	// InsertWidgetAfter adds one widget right after another, read and written
 	// under one lock (see widgets.go).
 	InsertWidgetAfter(pageID int, sourceID string, widget Widget) error
@@ -1853,6 +1865,10 @@ type FileStore struct {
 	// next settings write.
 	lastGoodSettings   Settings
 	lastGoodSettingsOK bool
+	// revTrace is set only while a write that reports page revisions holds
+	// the lock: each page file it writes, with the revision from before
+	// (page_rev.go, lockReportingRevs).
+	revTrace map[int]string
 }
 
 func NewStore() Store {
@@ -2875,12 +2891,23 @@ func (fs *FileStore) MutateBookmarkAt(pageID int, index int, mutate func(*Bookma
 }
 
 func (fs *FileStore) MutateBookmarksOnPage(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) error {
+	return fs.mutateBookmarksOnPage(pageID, mutate, nil)
+}
+
+// MutateBookmarksOnPageRevs is MutateBookmarksOnPage answering what it did to
+// the page revision (page_rev.go).
+func (fs *FileStore) MutateBookmarksOnPageRevs(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.mutateBookmarksOnPage(pageID, mutate, moves)
+	return moves, err
+}
+
+func (fs *FileStore) mutateBookmarksOnPage(pageID int, mutate func([]Bookmark) ([]Bookmark, error), moves PageRevMoves) (err error) {
 	if mutate == nil {
 		return fmt.Errorf("bookmarks mutate callback is required")
 	}
 
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	defer fs.lockReportingRevs(moves, &err)()
 
 	pageWithBookmarks, err := fs.readPageWithBookmarksLocked(pageID)
 	if err != nil {
@@ -3084,8 +3111,19 @@ func (fs *FileStore) DeleteAllBookmarks() error {
 }
 
 func (fs *FileStore) AddBookmarkToPage(pageID int, bookmark Bookmark) error {
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	return fs.addBookmarkToPage(pageID, bookmark, nil)
+}
+
+// AddBookmarkToPageRevs is AddBookmarkToPage answering what it did to the page
+// revisions (page_rev.go).
+func (fs *FileStore) AddBookmarkToPageRevs(pageID int, bookmark Bookmark) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.addBookmarkToPage(pageID, bookmark, moves)
+	return moves, err
+}
+
+func (fs *FileStore) addBookmarkToPage(pageID int, bookmark Bookmark, moves PageRevMoves) (err error) {
+	defer fs.lockReportingRevs(moves, &err)()
 
 	// An added row is somebody's own, whatever the request said.
 	bookmark.Example = false
@@ -3135,8 +3173,19 @@ func (fs *FileStore) AddBookmarkToPage(pageID int, bookmark Bookmark) error {
 }
 
 func (fs *FileStore) DeleteBookmarkFromPage(pageID int, bookmarkToDelete Bookmark) error {
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	return fs.deleteBookmarkFromPage(pageID, bookmarkToDelete, nil)
+}
+
+// DeleteBookmarkFromPageRevs is DeleteBookmarkFromPage answering what it did to the page
+// revisions (page_rev.go).
+func (fs *FileStore) DeleteBookmarkFromPageRevs(pageID int, bookmarkToDelete Bookmark) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.deleteBookmarkFromPage(pageID, bookmarkToDelete, moves)
+	return moves, err
+}
+
+func (fs *FileStore) deleteBookmarkFromPage(pageID int, bookmarkToDelete Bookmark, moves PageRevMoves) (err error) {
+	defer fs.lockReportingRevs(moves, &err)()
 
 	fs.ensureDataDir()
 
@@ -3311,6 +3360,11 @@ func (fs *FileStore) GetFinders() []Finder {
 
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
+	return fs.findersLocked()
+}
+
+// findersLocked is GetFinders for a caller that holds fs.mutex for writing.
+func (fs *FileStore) findersLocked() []Finder {
 	if fs.readCache.findersOK {
 		return cloneFinders(fs.readCache.finders)
 	}
@@ -3409,7 +3463,10 @@ func (fs *FileStore) readSettingsForBraveSeed() *Settings {
 func (fs *FileStore) SaveFinders(finders []Finder) error {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
+	return fs.saveFindersLocked(finders)
+}
 
+func (fs *FileStore) saveFindersLocked(finders []Finder) error {
 	fs.ensureDataDir()
 
 	// Names arrive unvalidated: nothing trimmed or capped them, so a finder

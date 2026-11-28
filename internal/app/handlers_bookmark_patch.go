@@ -240,7 +240,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	// The page before and after, for the tags this patch took off.
 	var tagsBefore, tagsAfter []Bookmark
-	err := h.store.MutateBookmarksOnPage(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
+	moves, err := h.store.MutateBookmarksOnPageRevs(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		for k := range applied {
 			delete(applied, k)
 		}
@@ -328,6 +328,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 			missing = append(missing, byKey[key].URL)
 		}
 	}
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"status":  "success",

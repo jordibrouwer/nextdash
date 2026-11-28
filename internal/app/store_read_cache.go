@@ -114,6 +114,7 @@ func (fs *FileStore) writeStoreJSONFile(path string, v any, pageID int) error {
 		}
 		v = withoutNewDemoChecks(path, v)
 	}
+	fs.notePageRevBeforeWriteLocked(path)
 	if err := writeIndentJSONFile(path, v); err != nil {
 		return err
 	}

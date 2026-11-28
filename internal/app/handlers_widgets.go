@@ -58,6 +58,8 @@ func (h *Handlers) GetPageBlocksHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	// Not behind the token, because the dashboard has to draw these. Narrowed
 	// instead: see redactWidgetAddresses.
+	// Of the stored list, before redaction: what a save is checked against.
+	w.Header().Set(layoutRevHeader, layoutWidgetsRev(widgets))
 	if !hasWriteAccess(r) {
 		widgets = redactWidgetAddresses(widgets)
 	}
@@ -192,7 +194,12 @@ func (h *Handlers) SavePageBlocksHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	if err := h.store.SavePageBlocks(pageID, widgets, order); err != nil {
+	rev, err := h.store.SavePageBlocksAt(pageID, widgets, order, strings.TrimSpace(r.Header.Get(layoutRevHeader)))
+	if errors.Is(err, ErrLayoutStale) {
+		respondLayoutStale(w)
+		return
+	}
+	if err != nil {
 		// A widget the server cannot store is the caller's mistake, not a
 		// failure to write: saying "Failed to save data" would send somebody
 		// looking at the disk. Refused rather than partly applied, so the page
@@ -226,6 +233,9 @@ func (h *Handlers) SavePageBlocksHandler(w http.ResponseWriter, r *http.Request)
 	}
 	// The resolved order back, so a caller that sent a stale one sees what was
 	// actually stored rather than assuming its own version took.
+	if rev != "" {
+		w.Header().Set(layoutRevHeader, rev)
+	}
 	writeJSON(w, PageBlocksResponse{PageID: pageID, Widgets: savedWidgets, Order: savedOrder})
 }
 

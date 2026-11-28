@@ -181,7 +181,7 @@ func (h *Handlers) RestoreTrashItem(w http.ResponseWriter, r *http.Request) {
 	h.netChecksMu.Lock()
 	defer h.netChecksMu.Unlock()
 	item.Bookmark.Checks = h.restoredNetChecks(item.Bookmark)
-	restoreErr := h.store.MutateBookmarksOnPage(item.PageID, func(bookmarks []Bookmark) ([]Bookmark, error) {
+	moves, restoreErr := h.store.MutateBookmarksOnPageRevs(item.PageID, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		// A page holds each address once, as a save insists; the address may
 		// have been added again since the delete. A shortcut taken since is
 		// let go rather than failing the restore over it.
@@ -231,6 +231,7 @@ func (h *Handlers) RestoreTrashItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logBookmarkRestore(item, r)
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"status":   "success",

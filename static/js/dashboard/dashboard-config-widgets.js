@@ -1034,8 +1034,12 @@
             ? this.t('config.widgetsOnPage', 'Widgets on {page}').replace('{page}', pageName)
             : this.t('config.sectionWidgets', 'Widgets');
 
+        const stale = this._widgetsStale
+            ? this.renderStaleListBanner(this.t('config.widgetsChangedElsewhere', 'Widgets changed on another device.'), 'data-widgets-reload')
+            : '';
         const list = `
             <section class="config-panel config-widgets-listpanel">
+                ${stale}
                 <h3 class="config-panel-title">${esc(panelTitle)}</h3>
                 ${toolbar}
                 ${body}
@@ -1355,10 +1359,12 @@
         if (!moving.length) return;
 
         let destination;
+        let destinationRev = '';
         try {
             const res = await fetch(`/api/pages/${target}/blocks`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             destination = await res.json();
+            destinationRev = res.headers.get('X-NextDash-Layout-Rev') || '';
         } catch (_error) {
             this.notify(this.t('config.widgetsMoveFailed',
                 'Could not read the other page — nothing was moved.'), 'error');
@@ -1376,7 +1382,8 @@
 
         const wrote = await this.writeFetch(`/api/pages/${target}/blocks`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            // Made from the read just above, so checked against that read.
+            headers: this.widgetLayoutHeaders(target, { widgets }, destinationRev),
             body: JSON.stringify({ widgets }),
         }).then((res) => res.ok).catch(() => false);
 
@@ -4013,6 +4020,8 @@
             if (!blocksRes.ok) throw new Error(`HTTP ${blocksRes.status}`);
             const blocks = await blocksRes.json();
             const categories = catsRes.ok ? await catsRes.json() : [];
+            this.takeWidgetLayoutRev(this._widgetPageId, blocksRes);
+            this._widgetsStale = false;
 
             const widgetById = new Map((blocks.widgets || []).map((w) => [w.id, w]));
             const categoryById = new Map((categories || []).map((c) => [String(c.id), c]));
@@ -4056,8 +4065,10 @@
             const answers = await Promise.all(pages.map(async (page) => {
                 const res = await this.writeFetch(`/api/pages/${page.id}/blocks`);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                this.takeWidgetLayoutRev(page.id, res);
                 return { page, data: await res.json() };
             }));
+            this._widgetsStale = false;
 
             answers.forEach(({ page, data }) => {
                 const byId = new Map((data.widgets || []).map((w) => [w.id, w]));
@@ -4117,6 +4128,10 @@
         this.widgetsDeepLink?.(window.location.hash);
         // The sheet over the page for the open widget, drawn after the list.
         this.paintWidgetOverlay();
+        // Each repaint draws the banner anew, so it is bound on every pass.
+        body?.querySelector?.('[data-widgets-reload]')?.addEventListener('click', () => {
+            void this.reloadWidgetsAfterStale();
+        });
         if (!body || body.dataset.widgetsDelegated === 'true') return;
         body.dataset.widgetsDelegated = 'true';
         this.bindWidgetsDelegates(body);
@@ -4550,17 +4565,61 @@
                 return { id: widget.id, type: block.type, title: block.title, config: block.config || {}, ...(block.visibleOn ? { visibleOn: block.visibleOn } : {}), ...(widget.everywhere ? { everywhere: true, ...(widget.everywhereSkip?.length ? { everywhereSkip: widget.everywhereSkip } : {}), ...(block.everywhereRev ? { everywhereRev: block.everywhereRev } : {}) } : {}) };
             });
 
+            // The widgets of this page are the view's copies, as loaded: checked
+            // against that load, not against the read above.
+            if (this._widgetsStale) return false;
             const wrote = await this.writeFetch(`/api/pages/${target}/blocks`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.widgetLayoutHeaders(target, { widgets }),
                 body: JSON.stringify({ widgets }),
             });
+            if (await this.widgetSaveWasStale(wrote)) return false;
             if (!wrote.ok) throw new Error(`HTTP ${wrote.status}`);
+            this.takeWidgetLayoutRev(target, wrote);
             return true;
         } catch {
             this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
             return false;
         }
+    },
+
+    /*
+     * The revision of each page's widgets as this editor read them, sent back
+     * with a save of the widget list (layout_rev.go). A save of the order
+     * alone goes without it.
+     */
+    takeWidgetLayoutRev(pageId, response) {
+        const rev = response?.headers?.get?.('X-NextDash-Layout-Rev') || '';
+        if (!this._widgetLayoutRevs) this._widgetLayoutRevs = new Map();
+        if (rev) this._widgetLayoutRevs.set(Number(pageId), rev);
+        else this._widgetLayoutRevs.delete(Number(pageId));
+    },
+
+    widgetLayoutHeaders(pageId, payload, rev) {
+        const headers = { 'Content-Type': 'application/json' };
+        const held = rev ?? this._widgetLayoutRevs?.get(Number(pageId));
+        if (held && Array.isArray(payload?.widgets)) headers['X-NextDash-Layout-Rev'] = held;
+        return headers;
+    },
+
+    /*
+     * A save refused because the widgets changed on another device: the
+     * banner goes up over the list, and the rows stay as they were edited
+     * here until "Reload list".
+     */
+    async widgetSaveWasStale(response) {
+        if (response?.status !== 409) return false;
+        const refusal = await response.clone().json().catch(() => null);
+        if (refusal?.error !== 'stale_layout') return false;
+        this._widgetsStale = true;
+        this.repaintWidgetsBody();
+        return true;
+    },
+
+    async reloadWidgetsAfterStale() {
+        this._widgetsStale = false;
+        this._widgetLoadedFor = null;
+        await this.loadWidgetsEditor();
     },
 
     /*
@@ -4579,9 +4638,10 @@
             const current = await res.json();
             const widgets = (current.widgets || []).filter((w) => w.id !== removedId);
 
+            // Made from the read just above, so checked against that read.
             const wrote = await this.writeFetch(`/api/pages/${target}/blocks`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.widgetLayoutHeaders(target, { widgets }, res.headers.get('X-NextDash-Layout-Rev') || ''),
                 body: JSON.stringify({ widgets }),
             });
             if (!wrote.ok) throw new Error(`HTTP ${wrote.status}`);
@@ -4617,6 +4677,17 @@
      */
     followEverywhereCopies(source) {
         const own = ['enabled', 'columns'];
+        /*
+         * The same save moved those pages' widget revision as well. Held, it
+         * would refuse the next edit there for this tab's own change; their
+         * saves go unchecked instead, as every save did before layout_rev.go.
+         */
+        (this._widgetBlocks || []).forEach((b) => {
+            if (b !== source && b.isWidget && b.id === source.id && b.everywhere && b.pageId != null
+                && Number(b.pageId) !== Number(source.pageId)) {
+                this._widgetLayoutRevs?.delete(Number(b.pageId));
+            }
+        });
         this._widgetBlocks = (this._widgetBlocks || []).map((b) => {
             if (b === source || !b.isWidget || b.id !== source.id || !b.everywhere) return b;
             const config = { ...(source.config || {}) };
@@ -4633,12 +4704,15 @@
         // The all-pages view spans pages, so there is no single page to write:
         // everything reachable from it saves through savePageWidgets instead.
         if (!pageId || pageId === WIDGETS_ALL_PAGES) return false;
+        // Refused once already: nothing more goes out until the list is read again.
+        if (this._widgetsStale) return false;
         try {
             const res = await this.writeFetch(`/api/pages/${pageId}/blocks`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: this.widgetLayoutHeaders(pageId, payload),
                 body: JSON.stringify(payload),
             });
+            if (await this.widgetSaveWasStale(res)) return false;
             if (!res.ok) {
                 /*
                  * A refusal says which widget it could not store, and that is
@@ -4652,6 +4726,7 @@
                     : '';
                 throw new Error(detail || `HTTP ${res.status}`);
             }
+            this.takeWidgetLayoutRev(pageId, res);
             return true;
         } catch (error) {
             const said = String(error?.message || '').trim();

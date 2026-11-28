@@ -95,8 +95,9 @@ func (h *Handlers) SetBookmarkHealthIgnores(w http.ResponseWriter, r *http.Reque
 	}
 
 	changed := 0
+	var revs pageRevReport
 	for pageID, pageTargets := range byPage {
-		err := h.store.MutateBookmarksOnPage(pageID, func(current []Bookmark) ([]Bookmark, error) {
+		moves, err := h.store.MutateBookmarksOnPageRevs(pageID, func(current []Bookmark) ([]Bookmark, error) {
 			for _, t := range pageTargets {
 				if t.Index >= len(current) {
 					skipped++
@@ -121,10 +122,12 @@ func (h *Handlers) SetBookmarkHealthIgnores(w http.ResponseWriter, r *http.Reque
 			http.Error(w, "Failed to update bookmarks", http.StatusInternalServerError)
 			return
 		}
+		revs.add(moves)
 	}
 
 	h.invalidateHealthReportCache()
 
+	revs.write(w)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"changed": changed,

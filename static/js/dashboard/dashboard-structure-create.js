@@ -155,6 +155,8 @@ class DashboardStructureCreate {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload),
+                    // Checked against the read above (write-api.js).
+                    pageRev: window.nextDashPageRevs?.of(res) || '',
                 }
             );
             if (!save.ok) {
@@ -204,7 +206,12 @@ class DashboardStructureCreate {
                 if (payload.length === list.length) return false;
                 const save = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)(
                     `/api/categories?page=${encodeURIComponent(pageId)}`,
-                    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        pageRev: window.nextDashPageRevs?.of(res) || '',
+                    }
                 );
                 if (!save.ok) return false;
                 if (Number(pageId) === Number(d.currentPageId)) d.categories = payload;
@@ -242,6 +249,7 @@ class DashboardStructureCreate {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload),
+                    pageRev: window.nextDashPageRevs?.of(res) || '',
                 }
             );
             if (!save.ok) {

@@ -166,6 +166,7 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/bookmarks/delete-all", handlers.DeleteAllBookmarks).Methods("POST")
 	r.HandleFunc("/api/finders", handlers.GetFinders).Methods("GET")
 	r.HandleFunc("/api/finders", handlers.SaveFinders).Methods("POST")
+	r.HandleFunc("/api/finders/used", handlers.NoteFinderUsed).Methods("POST")
 	r.HandleFunc("/api/status-page", handlers.GetStatusPage).Methods("GET")
 	r.HandleFunc("/api/status-page", handlers.SaveStatusPage).Methods("PUT")
 	r.HandleFunc("/api/status-page/token", handlers.NewStatusPageLink).Methods("POST")

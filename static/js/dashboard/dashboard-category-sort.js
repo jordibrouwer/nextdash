@@ -147,6 +147,8 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload),
+                        // Checked against the read above (write-api.js).
+                        pageRev: window.nextDashPageRevs?.of(res) || '',
                     });
                     if (!saveRes.ok) {
                         continue;

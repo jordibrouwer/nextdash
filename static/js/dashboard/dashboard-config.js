@@ -15360,7 +15360,11 @@ class DashboardConfig {
         const empty = this._finders.length === 0
             ? this.t('config.findersEmpty', 'No finders yet.')
             : this.t('config.findersNoMatch', 'No finders match your search.');
+        const stale = this._findersStale
+            ? this.renderStaleListBanner(this.t('config.findersChangedElsewhere', 'Finders changed on another device.'), 'data-finders-reload')
+            : '';
         return `
+            ${stale}
             <p class="config-panel-note">${esc(this.t('config.findersIntro', 'Finders are search shortcuts. Use %s in the URL where the query goes.'))}</p>
             ${this.renderStructureSummary([
                 [this._finders.length, ['config.findersStatTotal', 'finders', 'finder']],
@@ -15392,6 +15396,9 @@ class DashboardConfig {
             if (!Array.isArray(data)) throw new Error('finders: unexpected payload');
             this._finders = data;
             this._findersSeen = new Set(data.map(DashboardConfig.finderKey));
+            this.rememberFindersRead(data, res);
+            this._findersStale = false;
+            this._findersPending = null;
             this._findersLoadFailed = false;
         } catch {
             // Not []: saveFinders posts the whole list, so a failed load that
@@ -15449,9 +15456,13 @@ class DashboardConfig {
                         message: this.t('config.finderShortcutDuplicate', 'Another finder already uses this shortcut.'),
                     }
                 )) return;
+                const originalKey = DashboardConfig.finderKey(this._finders[i]);
                 this._finders[i][key] = input.value;
-                void this.saveFinders();
+                void this.saveFinders({ finder: this._finders[i], originalKey });
             });
+        });
+        container.querySelector('[data-finders-reload]')?.addEventListener('click', () => {
+            void this.reloadFindersAfterStale();
         });
         const addBtn = container.querySelector('[data-finder-add]');
         if (addBtn) {
@@ -15493,6 +15504,23 @@ class DashboardConfig {
         return `${String(f?.shortcut || '').trim()}\n${String(f?.searchUrl || '').trim()}`;
     }
 
+    /** A finder as its revision sees it: without the use counts (finders_rev.go). */
+    static finderShape(f) {
+        return JSON.stringify({
+            id: f?.id || '', name: f?.name || '', searchUrl: f?.searchUrl || '',
+            shortcut: f?.shortcut || '', tags: Array.isArray(f?.tags) ? f.tags : [],
+        });
+    }
+
+    /**
+     * What a read (or an accepted save) of the finder list was: its revision,
+     * which the next save sends back, and each finder as it was then.
+     */
+    rememberFindersRead(list, response, rev) {
+        this._findersRev = rev ?? (response?.headers?.get?.('X-NextDash-Finders-Rev') || '');
+        this._findersAsRead = new Map((list || []).map((f) => [DashboardConfig.finderKey(f), DashboardConfig.finderShape(f)]));
+    }
+
     /**
      * Add the finders the server has and this tab never saw.
      *
@@ -15500,47 +15528,126 @@ class DashboardConfig {
      * another device or tab since went with the next edit here. One this tab
      * saw and no longer lists was deleted or changed here, and stays so.
      * Appended, so the rows' indexes hold; they show on the next repaint.
+     *
+     * When the only change elsewhere was finders added, the merge is the
+     * whole story and the save goes out from the list just read. Anything
+     * else -- a finder edited or deleted elsewhere -- keeps the revision of
+     * the first read, and the save is refused (saveFinders).
      */
     async addFindersMadeElsewhere() {
         if (!this._findersSeen || !Array.isArray(this._finders)) return;
         let server;
+        let res;
         try {
-            const res = await fetch('/api/finders', { cache: 'no-store' });
+            res = await fetch('/api/finders', { cache: 'no-store' });
             if (!res.ok) return;
             server = await res.json();
         } catch {
             return;
         }
         if (!Array.isArray(server)) return;
+        const asRead = this._findersAsRead || new Map();
+        const serverKeys = new Set(server.map(DashboardConfig.finderKey));
+        const onlyAdded = server.every((f) => {
+            const key = DashboardConfig.finderKey(f);
+            return !asRead.has(key) || asRead.get(key) === DashboardConfig.finderShape(f);
+        }) && this._finders.every((f) => {
+            // Still listed here as it was read, and gone from the server.
+            const key = DashboardConfig.finderKey(f);
+            return !asRead.has(key) || serverKeys.has(key);
+        });
         const have = new Set(this._finders.map(DashboardConfig.finderKey));
         server.forEach((f) => {
             const key = DashboardConfig.finderKey(f);
             if (!have.has(key) && !this._findersSeen.has(key)) this._finders.push(f);
         });
         this._finders.forEach((f) => this._findersSeen.add(DashboardConfig.finderKey(f)));
+        if (onlyAdded) this.rememberFindersRead(server, res);
     }
 
-    async saveFinders() {
+    /**
+     * Save the list. `pending` is the row whose edit sent it, kept on screen
+     * when the save is refused and put back into the list read again.
+     */
+    async saveFinders(pending = null) {
         // Refuse to write what we never managed to read — see loadFinders.
         if (this._findersLoadFailed) {
             this.notify(this.t('config.findersLoadFailed',
                 'Finders could not be loaded, so they will not be saved. Reload and try again.'), 'error');
             return false;
         }
+        // Refused once already: nothing more goes out until the list is read again.
+        if (this._findersStale) {
+            if (pending) this._findersPending = pending;
+            return false;
+        }
         await this.addFindersMadeElsewhere();
         try {
+            const list = this._finders || [];
+            const headers = { 'Content-Type': 'application/json' };
+            if (this._findersRev) headers['X-NextDash-Finders-Rev'] = this._findersRev;
             const res = await this.writeFetch('/api/finders', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(this._finders || []),
+                headers,
+                body: JSON.stringify(list),
             });
+            if (res.status === 409) {
+                const refusal = await res.clone().json().catch(() => null);
+                if (refusal?.error === 'stale_finders') {
+                    this._findersStale = true;
+                    this._findersPending = pending;
+                    if (this.section === 'finders') this.repaintFindersBody();
+                    return false;
+                }
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const body = await res.json().catch(() => null);
+            if (body?.rev) this.rememberFindersRead(list, null, body.rev);
             this.dash.configSync?.publishConfigSync?.('structure');
             return true;
         } catch {
             this.notify(this.t('config.findersSaveError', 'Could not save finders.'), 'error');
             return false;
         }
+    }
+
+    /*
+     * "Reload list" in the banner a refused save put up. The row whose edit
+     * was refused stays as it was typed, in its old place or at the end, and
+     * is saved with the next edit -- from the list as it now is.
+     */
+    async reloadFindersAfterStale() {
+        const pending = this._findersPending;
+        let server;
+        let res;
+        try {
+            res = await fetch('/api/finders', { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            server = await res.json();
+            if (!Array.isArray(server)) throw new Error('finders: unexpected payload');
+        } catch {
+            this.notify(this.t('config.findersReloadFailed', 'Finders could not be loaded. Try again.'), 'error');
+            return;
+        }
+        this.rememberFindersRead(server, res);
+        const list = server.slice();
+        if (pending?.finder) {
+            const at = list.findIndex((f) => DashboardConfig.finderKey(f) === pending.originalKey);
+            if (at >= 0) list[at] = { ...list[at], ...pending.finder };
+            else list.push({ ...pending.finder });
+        }
+        this._finders = list;
+        this._findersSeen = new Set(list.map(DashboardConfig.finderKey));
+        this._findersStale = false;
+        this._findersPending = null;
+        if (this.section === 'finders') this.repaintFindersBody();
+    }
+
+    /** The banner over a section whose save was refused, styled as its note. */
+    renderStaleListBanner(message, actionAttr) {
+        const esc = (v) => this.dash.escapeHtml(v);
+        return `<p class="config-panel-note config-panel-note--warn config-stale-banner" role="status">${esc(message)} `
+            + `<button type="button" class="config-link-btn" ${actionAttr}>${esc(this.t('config.staleListReload', 'Reload list'))}</button></p>`;
     }
 
     /* ── List statistics (count badge + popularity bar) ────────────────────── */
@@ -22090,6 +22197,8 @@ class DashboardConfig {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify([...list, { id: categoryId, name, sortMode: 'order' }]),
+            // Checked against the read above (write-api.js).
+            pageRev: window.nextDashPageRevs?.of(res) || '',
         });
         if (!saveRes.ok) throw new Error(`HTTP ${saveRes.status}`);
         this._pendingCategories?.delete(categoryId);

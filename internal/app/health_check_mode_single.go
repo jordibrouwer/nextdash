@@ -227,7 +227,7 @@ func (h *Handlers) SetBookmarkCheckMode(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var applied Bookmark
-	err := h.store.MutateBookmarksOnPage(req.PageID, func(current []Bookmark) ([]Bookmark, error) {
+	moves, err := h.store.MutateBookmarksOnPageRevs(req.PageID, func(current []Bookmark) ([]Bookmark, error) {
 		// Re-check under the store lock: the slice read above is a snapshot, and
 		// the bookmark may have moved between that read and this mutation.
 		if req.Index >= len(current) {
@@ -251,6 +251,7 @@ func (h *Handlers) SetBookmarkCheckMode(w http.ResponseWriter, r *http.Request) 
 
 	h.invalidateHealthReportCache()
 
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"mode":                   checkModeFor(applied),

@@ -49,37 +49,31 @@
      * the list in memory sends that revision back (`pageRev: true`), and the
      * server refuses the save when the page has moved on (page_rev.go).
      *
-     * A revision is only kept while it is known to be right. A write from this
-     * tab that changes a page some other way (an add, a move, a restore, an
-     * import) drops them all: the next save then goes unchecked, as every save
-     * did before, rather than being refused for a change this tab made itself.
-     * A write that is not on the list below keeps them, so a route that is
-     * missing here costs one refused save and a reload, never a lost bookmark.
+     * A write from this tab that changes a page some other way (one bookmark
+     * added, edited, moved, deleted or switched to another check mode) moves
+     * the page's revision too. It used to drop every revision held here, and
+     * the next save went unchecked: when another device had added a bookmark
+     * in the meantime, that save took it off again. Now the write answers with
+     * each page's revision before and after it (page_rev.go, pageRevReport),
+     * and the held one is replaced only when it is the one from before: then
+     * nothing else happened to the page between this tab's read and its
+     * write. A whole-list save sent without a revision (a few callers still
+     * do) answers the same way. Otherwise, and after a write that does not
+     * answer them, the held
+     * revision stays: the next save is refused and the page is read again,
+     * which costs a moment and never a bookmark.
      */
     const PAGE_REV_HEADER = 'X-NextDash-Page-Rev';
+    const PAGE_REV_PREV_HEADER = 'X-NextDash-Page-Rev-Prev';
+    // Held when the two reads of one page load disagree (see take).
+    const UNSETTLED = 'unsettled';
     const pageRevs = new Map();
-    // Writes that can change the bookmarks or the categories of a page.
-    const CHANGES_PAGES = [
-        /^\/api\/bookmarks(?:[/?#]|$)/,
-        /^\/api\/categories(?:[/?#]|$)/,
-        /^\/api\/pages(?:[?#]|$)/,
-        /^\/api\/pages\/template(?:[/?#]|$)/,
-        /^\/api\/pages\/\d+(?:[?#]|$)/,
-        /^\/api\/trash\/restore(?:[/?#]|$)/,
-        /^\/api\/health\/(?!statuses(?:[?#]|$))/,
-        /^\/api\/inbox(?:[/?#]|$)/,
-        /^\/api\/import(?:[/?#]|$)/,
-        /^\/api\/discovery(?!\/host-seen)(?:[/?#]|$)/,
-        /^\/api\/reminders(?:[/?#]|$)/,
-        /^\/api\/sources(?:[/?#]|$)/,
-        /^\/api\/page-templates(?:[/?#]|$)/,
-        // Not the shrink answer: it changes which backup counts as full, not a page.
-        /^\/api\/auto-backups(?!\/shrink)(?:[/?#]|$)/,
-        /^\/api\/reset(?:[/?#]|$)/,
-        /^\/api\/tags\/(?!catalogue|lookup|keywords|scan)/,
-        /^\/api\/ai(?:[/?#]|$)/,
-        /^\/api\/mcp(?:[/?#]|$)/,
-    ];
+    /*
+     * Counts the page loads of each page. A write sent before a load and
+     * answered after it may not be in what the load read, so its answer
+     * must not move the revision the load just set.
+     */
+    const pageLoads = new Map();
     const PAGE_LIST_SAVE = /^\/api\/(?:bookmarks|categories)\?(?:.*&)?page=(\d+)(?:&|$)/;
 
     global.nextDashPageRevs = {
@@ -93,21 +87,57 @@
             if (rev) pageRevs.set(id, String(rev));
             else pageRevs.delete(id);
         },
-        forget(pageId) {
-            if (pageId == null) pageRevs.clear();
-            else pageRevs.delete(Number(pageId));
+        /*
+         * The revision a read of one page answered with, for a save made from
+         * that read (`pageRev: nextDashPageRevs.of(response)`).
+         */
+        of(response) {
+            return String(response?.headers?.get?.(PAGE_REV_HEADER) || '');
         },
         /*
          * From the two reads of one page load. They run side by side, so a
          * change between them gives two revisions: then neither list is known
-         * to belong with the other, and the page's saves go unchecked.
+         * to belong with the other. A revision that matches no page is held
+         * then, so the next save is refused and the page read again; holding
+         * none let that save through unchecked.
          */
         take(pageId, bookmarksResponse, categoriesResponse) {
+            const id = Number(pageId);
+            if (Number.isFinite(id)) pageLoads.set(id, (pageLoads.get(id) || 0) + 1);
             const a = bookmarksResponse?.headers?.get?.(PAGE_REV_HEADER) || '';
             const b = categoriesResponse?.headers?.get?.(PAGE_REV_HEADER) || '';
-            this.set(pageId, a && a === b ? a : '');
+            this.set(pageId, a && a === b ? a : (a || b ? UNSETTLED : ''));
         },
     };
+
+    // "3=ab12,7=cd34" -> Map(3 => 'ab12', 7 => 'cd34')
+    function readPageRevList(value) {
+        const out = new Map();
+        String(value || '').split(',').forEach((entry) => {
+            const at = entry.indexOf('=');
+            if (at < 1) return;
+            const id = Number(entry.slice(0, at).trim());
+            const rev = entry.slice(at + 1).trim();
+            if (Number.isFinite(id) && rev) out.set(id, rev);
+        });
+        return out;
+    }
+
+    /*
+     * Take the revisions a write of this tab's answered with, page by page:
+     * only where the held one is the one from before the write, and only when
+     * the page was not loaded again while the write was on its way.
+     */
+    function advancePageRevs(response, loadsAtSend) {
+        const prevs = readPageRevList(response?.headers?.get?.(PAGE_REV_PREV_HEADER));
+        if (!prevs.size || !response.ok) return;
+        const nexts = readPageRevList(response.headers.get(PAGE_REV_HEADER));
+        prevs.forEach((prev, id) => {
+            const next = nexts.get(id);
+            if (!next || (pageLoads.get(id) || 0) !== (loadsAtSend.get(id) || 0)) return;
+            if (pageRevs.get(id) === prev) pageRevs.set(id, next);
+        });
+    }
 
     // One checked save of a page at a time: the second is made from the
     // revision the first one answers with, not from the one both started on.
@@ -124,15 +154,23 @@
      * The same for a save that failed some other way: the revision stays. If
      * the save did land, the next one is refused and the page is read again,
      * which costs a moment; guessing the other way costs a bookmark.
+     *
+     * `ownRev` is a save made from a read of its own rather than from the
+     * lists this tab holds (`pageRev: '<revision>'`, from readPageForSave):
+     * it is checked against that read, and its answer replaces the held
+     * revision only when the two were the same.
      */
-    function sendPageSave(url, options, pageId) {
-        const rev = global.nextDashPageRevs.get(pageId);
+    function sendPageSave(url, options, pageId, ownRev) {
+        const held = global.nextDashPageRevs.get(pageId);
+        const rev = ownRev || held;
         if (rev) options.headers = { ...options.headers, [PAGE_REV_HEADER]: rev };
         return fetch(url, options).then(async (response) => {
             try {
                 const body = await response.clone().json();
                 if (response.ok && body?.rev) {
-                    global.nextDashPageRevs.set(pageId, body.rev);
+                    if (!ownRev || global.nextDashPageRevs.get(pageId) === ownRev) {
+                        global.nextDashPageRevs.set(pageId, body.rev);
+                    }
                 } else if (response.status === 409 && body?.error === 'stale_page') {
                     global.dispatchEvent?.(new CustomEvent('nextdash:page-stale', { detail: { pageId } }));
                 }
@@ -142,6 +180,20 @@
             return response;
         });
     }
+
+    /*
+     * A fresh read of one page for a save made from it: the bookmarks or the
+     * categories, with the revision they were read at. The save sends it back
+     * (`pageRev: rev`), so a change made elsewhere between the read and the
+     * save is refused instead of written over.
+     */
+    global.nextDashReadPageForSave = async function nextDashReadPageForSave(kind, pageId) {
+        const what = kind === 'categories' ? 'categories' : 'bookmarks';
+        const response = await fetch(`/api/${what}?page=${encodeURIComponent(pageId)}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const list = await response.json();
+        return { list: Array.isArray(list) ? list : [], rev: response.headers.get(PAGE_REV_HEADER) || '' };
+    };
 
     /** fetch() with X-NextDash-Token merged when configured. */
     global.nextDashFetch = function nextDashFetch(url, init) {
@@ -154,14 +206,22 @@
         if (listSave) {
             const pageId = Number(listSave[1]);
             const prior = pageSaveQueue.get(pageId) || Promise.resolve();
-            request = prior.catch(() => {}).then(() => sendPageSave(url, options, pageId));
+            const ownRev = typeof pageRev === 'string' ? pageRev : '';
+            request = prior.catch(() => {}).then(() => sendPageSave(url, options, pageId, ownRev));
             pageSaveQueue.set(pageId, request);
             const done = () => { if (pageSaveQueue.get(pageId) === request) pageSaveQueue.delete(pageId); };
             request.then(done, done);
+        } else if (isWrite) {
+            const loadsAtSend = new Map(pageLoads);
+            request = fetch(url, options).then((response) => {
+                try {
+                    advancePageRevs(response, loadsAtSend);
+                } catch {
+                    // Bookkeeping only: a revision not taken costs a reload.
+                }
+                return response;
+            });
         } else {
-            if (isWrite && CHANGES_PAGES.some((pattern) => pattern.test(path))) {
-                global.nextDashPageRevs.forget();
-            }
             request = fetch(url, options);
         }
         return request.then((response) => {

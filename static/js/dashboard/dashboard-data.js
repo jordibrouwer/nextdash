@@ -167,10 +167,10 @@ class DashboardData {
              * already told the poll there was nothing left to fetch.
              *
              * Which way it went depends on when the write left. Sent after the
-             * read, it reached the server after whatever the read saw, and it
-             * carries the whole object: what this tab holds is what the server
-             * holds, so keep it. (A save of some keys only brings the rest back
-             * from its answer: see adoptSettingsAnswer.) Already on its way
+             * read, it reached the server after whatever the read saw, and its
+             * answer brings back what it did not send (adoptSettingsAnswer): a
+             * save sends only what changed here, so the rest of this tab's copy
+             * takes the server's values from there. Already on its way
              * when the read left, either could have landed first, so wait for
              * the write and read again.
              * Not on the first load: until then this tab holds only defaults.
@@ -1583,10 +1583,19 @@ class DashboardData {
      * (a tip seen, a migration, the search picks), which used to post this
      * tab's whole copy, so a tab loaded earlier put back whatever had been
      * changed since in another tab, through the API or the MCP switches.
+     *
+     * With no options, only what changed here goes out: the keys whose value
+     * differs from what the server last said (_serverSettingsCopy). The whole
+     * object went, and a tab loaded earlier put back every setting changed
+     * since on another device or through the API (B4). The same key changed
+     * in two places: the last save wins. `{ full: true }` sends every field,
+     * as before; so does a tab that has not read the settings yet.
      */
     async saveSettings(options) {
         const d = this.dash;
         const onlyKeys = Array.isArray(options?.keys) ? options.keys : null;
+        const copy = this._serverSettingsCopy;
+        const changedOnly = !onlyKeys && options?.full !== true && copy instanceof Map && copy.size > 0;
         try {
             // A change from another device waited while the look studio was open.
             // Read it first: this save sends every field, and would put it back.
@@ -1637,6 +1646,8 @@ class DashboardData {
                 for (const key of onlyKeys) {
                     if (Object.prototype.hasOwnProperty.call(payload, key)) serverPayload[key] = payload[key];
                 }
+            } else if (changedOnly) {
+                serverPayload = DashboardData.changedSettings(payload, copy, d.settings, committed?.keys);
             }
             const deviceOnly = window.DeviceSettingsMerge?.isDeviceSpecificEnabled?.() === true;
             if (deviceOnly) {
@@ -1703,7 +1714,7 @@ class DashboardData {
                         }
                     }
                     movedElsewhere = this.adoptSettingsAnswer(body.settings, serverPayload, {
-                        partial: Boolean(onlyKeys), deviceOnly,
+                        partial: Boolean(onlyKeys) || changedOnly, deviceOnly,
                     });
                 }
             } catch { /* a body we cannot read must not fail an accepted save */ }
@@ -1807,5 +1818,37 @@ class DashboardData {
 }
 
 DashboardData.EFFECTIVE_SETTING_KEYS = new Set(['analyticsOptIn', 'installPingEnabled', 'updateCheckEnabled']);
+
+/*
+ * The part of a settings payload that differs from what the server last said.
+ *
+ * A key the page deleted from its settings (or set to undefined) is sent as an empty value of its
+ * kind ({}, [], '', false, 0): the server keeps a key a save leaves out, and
+ * the old value came back on the next load. Not the keys a save never sends
+ * (sanitizeSettingsForPersist) nor the ones the look studio holds back.
+ */
+DashboardData.changedSettings = function changedSettings(payload, copy, settings, heldBack = []) {
+    const out = {};
+    for (const [key, value] of Object.entries(payload || {})) {
+        if (value !== undefined && JSON.stringify(value) !== copy.get(key)) out[key] = value;
+    }
+    const held = new Set(heldBack || []);
+    const persisted = (key) => {
+        const probe = typeof sanitizeSettingsForPersist === 'function'
+            ? sanitizeSettingsForPersist({ [key]: true })
+            : { [key]: true };
+        return Object.prototype.hasOwnProperty.call(probe, key);
+    };
+    for (const [key, known] of copy) {
+        if ((settings || {})[key] !== undefined || held.has(key) || !persisted(key)) continue;
+        if (DashboardData.EFFECTIVE_SETTING_KEYS.has(key)) continue;
+        let was;
+        try { was = JSON.parse(known); } catch { continue; }
+        if (was == null) continue;
+        const empty = Array.isArray(was) ? [] : ({ object: {}, string: '', boolean: false, number: 0 })[typeof was];
+        if (empty !== undefined && JSON.stringify(empty) !== known) out[key] = empty;
+    }
+    return out;
+};
 
 window.DashboardData = DashboardData;

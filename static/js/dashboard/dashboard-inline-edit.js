@@ -3177,7 +3177,9 @@ class DashboardInlineEdit {
             const saveResponse = await dashFetch(`/api/bookmarks?page=${pageId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(sourceBookmarks)
+                body: JSON.stringify(sourceBookmarks),
+                // Checked against the read above (write-api.js).
+                pageRev: window.nextDashPageRevs?.of(pageResponse) || ''
             });
             if (!saveResponse.ok) {
                 throw new Error(d.formatDashboardLabel('saveBookmarkOnSourcePageFailed', {}, 'Failed to save bookmark on source page.'));

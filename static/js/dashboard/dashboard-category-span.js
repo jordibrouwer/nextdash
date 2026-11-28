@@ -199,12 +199,14 @@
         for (const pageId of pageIds) {
             const isCurrent = pageId === Number(dash.currentPageId);
             let categories;
+            let readRev = '';
             if (isCurrent) {
                 categories = dash.categories || [];
             } else {
                 try {
                     const res = await fetch(`/api/categories?page=${pageId}`);
                     categories = res.ok ? await res.json() : [];
+                    readRev = window.nextDashPageRevs?.of(res) || '';
                 } catch (_err) {
                     continue;
                 }
@@ -229,13 +231,12 @@
                 dash.data?.invalidatePageDataCache?.(pageId);
             } else {
                 try {
-                    const headers = typeof nextDashWriteHeaders === 'function'
-                        ? nextDashWriteHeaders({ 'Content-Type': 'application/json' })
-                        : { 'Content-Type': 'application/json' };
-                    const res = await fetch(`/api/categories?page=${pageId}`, {
+                    const res = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)(`/api/categories?page=${pageId}`, {
                         method: 'POST',
-                        headers,
+                        headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(categories.map((cat) => ({ ...cat, originalId: cat.id }))),
+                        // Checked against the read above (write-api.js).
+                        pageRev: readRev,
                     });
                     if (res.ok) changed += spread.length;
                 } catch (_err) {

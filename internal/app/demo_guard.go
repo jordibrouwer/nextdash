@@ -117,7 +117,7 @@ var demoAllowedWrites = []string{
 	"/api/net/accept-baseline",
 	"/api/bookmarks", "/api/bookmarks/add", "/api/bookmarks/delete", "/api/bookmarks/move",
 	"/api/bookmarks/import-browser", "/api/bookmarks/import-html",
-	"/api/categories", "/api/colors", "/api/colors/reset", "/api/finders",
+	"/api/categories", "/api/colors", "/api/colors/reset", "/api/finders", "/api/finders/used",
 	"/api/docker/binds/measure", "/api/docker/containers/{id}/{action}", "/api/docker/prune/{kind}",
 	"/api/docker/updates/choice", "/api/docker/volumes/{name}",
 	// Docker is the demo's own daemon, registry and changelog (docker_demo.go):
