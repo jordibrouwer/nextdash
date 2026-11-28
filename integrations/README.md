@@ -25,8 +25,8 @@ set headers.
 | [`shell/nextdash-add`](shell/nextdash-add) | The one-line saver. Quick Actions, Keyboard Maestro, cron, an alias — anything that runs a command. |
 | [`raycast/save-to-nextdash.sh`](raycast/save-to-nextdash.sh) | Raycast: type a URL, save it. |
 | [`raycast/save-current-tab.sh`](raycast/save-current-tab.sh) | Raycast: save the front tab of Safari, Chrome, Arc, Brave or Edge. |
-| [`shortcuts/README.md`](shortcuts/README.md) | Apple Shortcuts, for the macOS and iOS share sheets. |
-| [`alfred/README.md`](alfred/README.md) | Alfred: a keyword workflow, and a hotkey for the front tab. |
+| [`shortcuts/README.md`](shortcuts/README.md) | Apple Shortcuts, for the macOS and iOS share sheets: four steps, and why there is no file. |
+| [`alfred/nextDash.alfredworkflow`](alfred/nextDash.alfredworkflow) | Alfred: double-click to import. `nd <url>` saves an address, `ndtab` the front tab. See [`alfred/README.md`](alfred/README.md). |
 | [`dropzone/nextDash.dzbundle.rb`](dropzone/nextDash.dzbundle.rb) | Dropzone: drop a link on the target, or click it to save the clipboard. |
 | [`ulauncher/`](ulauncher/) | Ulauncher, on Linux: `nd <url>`. |
 
@@ -80,6 +80,8 @@ one.
 `raycast/save-current-tab.sh` reads the front tab through AppleScript, which
 needs a browser, a desktop session and macOS automation permission; it has not
 been run here. The Dropzone action and the Ulauncher extension are syntax-checked
-but not run — each needs its host app — and the Alfred and Shortcuts steps cannot
-be tested from a repository at all. Where a file could not be exercised, it says
+but not run — each needs its host app. The Alfred workflow's save script was run
+against a live nextDash and the file's structure is checked by a test, but it
+has not been imported into Alfred here (see [`alfred/README.md`](alfred/README.md)).
+The Shortcuts steps cannot be tested from a repository at all. Where a file could not be exercised, it says
 so rather than implying otherwise.

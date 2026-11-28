@@ -1,47 +1,50 @@
 # Alfred
 
-Alfred workflows are `.alfredworkflow` bundles — a zip with a plist inside. One
-shipped from a repository is a binary you would have to trust; these four steps
-take a minute and you can see what they do.
+[`nextDash.alfredworkflow`](nextDash.alfredworkflow) is a ready-made workflow
+(Alfred 5 with the Powerpack). Double-click it to import, then open **Configure
+Workflow** and fill in:
 
-## "Save to nextDash" — a keyword workflow
+- **nextDash address** — where your nextDash lives, as you open it in the
+  browser, e.g. `https://nextdash.example.com`.
+- **Capture token** — only when the install runs with `NEXTDASH_WRITE_TOKEN`.
+  Use its `NEXTDASH_CAPTURE_TOKEN`: that one opens capture and nothing else.
 
-1. **Alfred → Workflows → + → Blank Workflow.** Name it *nextDash*.
-2. Right-click the canvas → **Inputs → Keyword**. Keyword `nd`, *with space*,
-   argument **Required**, title *Save to nextDash*.
-3. Right-click → **Actions → Run Script**. Language `/bin/bash`, with input as
-   **argv**:
+It has two keywords:
 
-   ```bash
-   NEXTDASH_URL="https://nextdash.example.com" \
-   NEXTDASH_TOKEN="" \
-   /path/to/nextdash/integrations/shell/nextdash-add "$1"
-   ```
+| Keyword | Does |
+|---|---|
+| `nd <address> [title]` | Saves the address to the inbox, with the rest of the line as its title. |
+| `ndtab` | Saves the front tab of Safari, Chrome, Arc, Brave or Edge. macOS asks once whether Alfred may control the browser. |
 
-4. Connect the keyword to the script, then right-click the script → **Post
-   Notification** if you want the result on screen; the script prints *Saved to
-   the inbox* or *Already in the inbox*.
+A notification shows nextDash's answer: *Saved to the inbox*, *Already in the
+inbox*, *Not saved* (a token is missing) or *nextDash did not answer at …*.
 
-`nd https://example.com/article` now saves.
+Both save through `GET /add` with `curl --data-urlencode`, like everything in
+this folder. Nothing else is in the workflow: the scripts are inline, so you can
+read them in Alfred (double-click a **Run Script** box) or in
+[`workflow/info.plist`](workflow/info.plist) before you import.
 
-## "Save the front tab"
+## What is tested
 
-Same workflow, but step 2 becomes a **Hotkey** input and the script reads the
-browser first:
+The save script was run, as it is in the plist, against a live nextDash: an
+address with its own `?x=1&y=2` and a title with an ampersand, the same link a
+second time, an empty line and a server that is not there. The structure of the
+file (a zip with `info.plist` and `icon.png` at the top, every connection
+pointing at an object that exists, the two keywords, the settings) is checked
+by `TestAlfredWorkflowImportsAsBuilt` in `internal/app`. The workflow has not
+been imported into Alfred here, and `ndtab` has not been run: it needs Alfred, a
+desktop session and the automation permission.
 
-```bash
-url=$(osascript -e 'tell application "Safari" to get URL of front document')
-title=$(osascript -e 'tell application "Safari" to get name of front document')
-NEXTDASH_URL="https://nextdash.example.com" \
-/path/to/nextdash/integrations/shell/nextdash-add "$url" "$title"
+## Changing it
+
+Edit [`workflow/info.plist`](workflow/info.plist) (or change the workflow in
+Alfred and export it over that file), then rebuild the zip from inside that
+folder:
+
+```sh
+cd integrations/alfred/workflow
+rm -f ../nextDash.alfredworkflow
+zip -X ../nextDash.alfredworkflow info.plist icon.png
 ```
 
-For Chrome, Arc, Brave or Edge, replace the two AppleScript lines with the ones
-in [`../raycast/save-current-tab.sh`](../raycast/save-current-tab.sh), which
-already handles all five browsers and asks the front app which it is.
-
-## The token
-
-Only needed when the install runs with `NEXTDASH_WRITE_TOKEN`. Put its
-`NEXTDASH_CAPTURE_TOKEN` in `NEXTDASH_TOKEN` above — that one opens capture and
-nothing else, which is what you want in a workflow file you might share.
+The test fails when the zip and the plist differ.
