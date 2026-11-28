@@ -422,7 +422,7 @@ The [manual](MANUAL.md) explains everything.
 
 ## Contributing
 
-Issues and pull requests are welcome — bugs, features and translations alike.
+Issues and pull requests are welcome — bugs, features and translations alike. See [CONTRIBUTING](.github/CONTRIBUTING.md); report security problems [privately](.github/SECURITY.md).
 
 ### Branch workflow
 

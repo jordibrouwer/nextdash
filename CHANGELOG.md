@@ -157,6 +157,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 ### Releases and the project
 
 - **new — Image tags that move.** Besides the exact version and `latest`, a release now also gets `1` and `1.34`, and `stable` points at the newest release that has been out for a week. A patch for an older line no longer takes `latest`.
+- **new — How to report and contribute.** The repository has a security policy with private reporting, a contributing guide and issue forms.
 
 ### Fetched icons
 
