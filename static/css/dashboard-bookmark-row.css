@@ -393,3 +393,24 @@ a.bookmark-open:has(> .bookmark-tag-strip[data-net]) > .bookmark-text {
     .bookmark-tag-strip[data-net] { display: inline-flex; }
     .bookmark-tag-strip[data-net] > .bookmark-tag-chip:not(.bookmark-net-chip):not(.bookmark-tag-chip--more) { display: none; }
 }
+
+/*
+ * "Only shortcuts with Ctrl, Alt or Cmd" (shortcut-gate.js): the single keys
+ * are off, so nothing on screen offers them. The row letters already go by
+ * data-shortcut-display="never"; these are the legends and the key chips.
+ */
+body[data-shortcuts-modifier-only="on"] :is(
+    .dashboard-legend,
+    .inbox-legend-wrap,
+    .docker-legend,
+    .glances-legend,
+    .tag-view-legend,
+    .config-bm-keyboard-legend,
+    .config-list-keyboard-legend,
+    .action-key-hint,
+    .toolbar-kbd-tooltip,
+    .mode-strip,
+    .mode-strip-intro
+) {
+    display: none !important;
+}

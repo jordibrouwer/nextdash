@@ -161,6 +161,8 @@
         const d = dash();
         if (!d) return false;
         if (d.settings?.enableSessionTips === false) return false;
+        // The tips teach single keys, which are off with this switch.
+        if (d.settings?.shortcutsModifierOnly === true) return false;
         // No tips in the public demo: the bar and the tour already speak.
         if (global.DemoLock?.on) return false;
         // Rotating tips are not for phones, as before.
@@ -512,6 +514,7 @@
             // Switching the tips off in Config takes the row away at the next refresh. The day
             // is the row's id: the same tip offered again later is a new row, not a read one.
             state: async () => (dash()?.settings?.enableSessionTips === false || global.DemoLock?.on
+                || dash()?.settings?.shortcutsModifierOnly === true
                 ? null
                 : { count: 1, ids: [today()], text: plainText(tipText(tipId)) }),
             actions: actionFor(tipId) ? [actionFor(tipId)] : [],

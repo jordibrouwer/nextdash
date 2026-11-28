@@ -67,6 +67,10 @@ up a check. A bookmark whose lookup fails is still stamped: the stamp means
 retried on every round.
 */
 func (h *Handlers) BackfillArchiveHistory(ctx context.Context) (asked int) {
+	// Nobody asked for these lookups, so offline mode makes none.
+	if offlineMode() {
+		return 0
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}

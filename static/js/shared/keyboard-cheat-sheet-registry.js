@@ -629,6 +629,7 @@
             webSearchOn: ['searxng', 'brave'].includes(d.settings?.webSearchEngine),
             tagCloudShortcutVisible: Boolean(d.isTagCloudDesktopShortcutVisible?.()),
             triageOpen: Boolean(d.inbox?.triage?.isOpen?.()),
+            modifierOnly: d.settings?.shortcutsModifierOnly === true,
         };
     }
 
@@ -642,6 +643,13 @@
         if (ctx.activeView === 'glances') return 'glances';
         if (ctx.activeView === 'config') return 'config';
         return 'bookmarks';
+    }
+
+    /** Same rule as ShortcutGate.labelWorks, for a test without the page. */
+    function keyLabelWorks(keys) {
+        if (global.ShortcutGate?.labelWorks) return global.ShortcutGate.labelWorks(keys);
+        const text = String(keys || '');
+        return /\b(Ctrl|Control|Alt|Option|Cmd|Command|Meta)\b|⌘|⌥|⌃/i.test(text) || /^\s*Esc\b/i.test(text);
     }
 
     function legendRowsFor(name) {
@@ -689,6 +697,9 @@
                     }));
             }
 
+            // "Only shortcuts with Ctrl, Alt or Cmd": a key that is off is
+            // not offered (shortcut-gate.js).
+            if (ctx.modifierOnly) items = items.filter((item) => keyLabelWorks(item.keys));
             if (!items.length) continue;
             out.push({
                 id: section.id,

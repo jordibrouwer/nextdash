@@ -115,7 +115,7 @@ var demoAllowedWrites = []string{
 	// Network checks are saved in the demo's own data; running them is refused.
 	"/api/net/checks",
 	"/api/net/accept-baseline",
-	"/api/bookmarks", "/api/bookmarks/add", "/api/bookmarks/delete", "/api/bookmarks/move",
+	"/api/bookmarks", "/api/bookmarks/add", "/api/bookmarks/delete", "/api/bookmarks/move", "/api/bookmarks/https-upgrade",
 	"/api/bookmarks/import-browser", "/api/bookmarks/import-html",
 	"/api/categories", "/api/colors", "/api/colors/reset", "/api/finders", "/api/finders/used",
 	"/api/docker/binds/measure", "/api/docker/containers/{id}/{action}", "/api/docker/prune/{kind}",

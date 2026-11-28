@@ -13,6 +13,7 @@
     {{if .ReleaseTag}}<meta name="nextdash-release" content="{{.ReleaseTag}}">{{end}}
     {{if .TelemetryLockedOff}}<meta name="nextdash-telemetry-locked" content="1">{{end}}
     {{if .UpdateCheckLockedOff}}<meta name="nextdash-update-check-locked" content="1">{{end}}
+    {{if .OfflineMode}}<meta name="nextdash-offline" content="1">{{end}}
     {{if .DemoMode}}<meta name="nextdash-demo" content="1">{{end}}
     {{/* The same title dashboard-page-nav.js would set, so the first paint does
          not say "Dashboard" and then change its mind. A deep link to another
@@ -95,6 +96,7 @@
     <link rel="stylesheet" href="{{asset "css/radius-tokens.css"}}">
     <link rel="stylesheet" href="{{asset "css/layer-tokens.css"}}">
     <link rel="stylesheet" href="{{asset "css/action-btn-tokens.css"}}">
+    <link rel="stylesheet" href="{{asset "css/app-status-bars.css"}}">
     <!-- Depth tokens, derived from the colours a theme declares. -->
     <link rel="stylesheet" href="{{asset "css/theme-depth.css"}}">
     <link rel="stylesheet" href="{{asset "css/theme-ink.css"}}">
@@ -637,6 +639,11 @@
     <script src="{{asset "js/view-styles.js"}}" defer></script>
     <script src="{{asset "js/search-loader.js"}}" defer></script>
     <!-- bundle:js -->
+    <!-- First, so it sees the errors of every script after it. -->
+    <script src="{{asset "js/error-report.js"}}" defer></script>
+    <script src="{{asset "js/server-reachability.js"}}" defer></script>
+    <!-- Before every keydown listener: it has to be the first to hear a key. -->
+    <script src="{{asset "js/shortcut-gate.js"}}" defer></script>
     <script src="{{asset "js/theme-icon-styling.js"}}" defer></script>
     <!-- Before modal.js and every other overlay: they all take scroll locks. -->
     <script src="{{asset "js/scroll-lock.js"}}" defer></script>

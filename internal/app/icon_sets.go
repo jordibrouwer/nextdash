@@ -69,7 +69,7 @@ var iconSets struct {
 	triedAt time.Time
 }
 
-func iconSetsDisabled() bool { return os.Getenv("DISABLE_ICON_SETS") == "1" }
+func iconSetsDisabled() bool { return os.Getenv("DISABLE_ICON_SETS") == "1" || offlineMode() }
 
 func iconSetsFixtureDir() string { return strings.TrimSpace(os.Getenv("NEXTDASH_ICON_SETS_FIXTURE")) }
 

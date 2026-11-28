@@ -48,6 +48,10 @@
                 void this.copyDiagnostics();
                 return;
             }
+            if (e.target.closest('[data-about-action="copy-error-report"]')) {
+                void this.copyErrorReport();
+                return;
+            }
             const go = e.target.closest('[data-overview-go]');
             if (go) this.handleOverviewGo(go);
         });
@@ -117,6 +121,14 @@
         }
         this.notify(copied
             ? this.t('config.aboutDiagCopied', 'Diagnostics copied.')
+            : this.t('config.aboutDiagFailed', 'Could not copy. Select the text and copy it by hand.'), copied ? 'success' : 'error');
+    },
+
+    /** The same report the "Something went wrong" message copies (error-report.js). */
+    async copyErrorReport() {
+        const copied = window.NextdashErrorReport ? await window.NextdashErrorReport.copy() : false;
+        this.notify(copied
+            ? this.t('config.aboutErrorReportCopied', 'Error report copied.')
             : this.t('config.aboutDiagFailed', 'Could not copy. Select the text and copy it by hand.'), copied ? 'success' : 'error');
     },
 

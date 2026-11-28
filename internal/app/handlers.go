@@ -1462,6 +1462,9 @@ type htmlPageData struct {
 	UpdateCheckLockedOff bool
 	// DemoMode writes the meta tag demo-lock.js reads (NEXTDASH_DEMO=1).
 	DemoMode bool
+	// OfflineMode mirrors NEXTDASH_OFFLINE: the weather makes no request and
+	// Config → Privacy says what is closed (offline_mode.go).
+	OfflineMode bool
 }
 
 // analyticsWebsiteID / analyticsScriptSrc are the project's shared Umami instance.
@@ -1519,6 +1522,7 @@ func (h *Handlers) htmlPageData(settings Settings) htmlPageData {
 		TelemetryLockedOff:     telemetryDisabledByEnv(),
 		UpdateCheckLockedOff:   updateCheckDisabledByEnv(),
 		DemoMode:               demoMode(),
+		OfflineMode:            offlineMode(),
 		LandingPageName:        h.landingPageName(),
 	}
 }

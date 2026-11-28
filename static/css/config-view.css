@@ -10916,3 +10916,20 @@ body.no-animations .unraid-wire-run { transform: translateX(50%); }
 .config-backdrop-picker {
     margin-top: 6px;
 }
+
+/* NEXTDASH_OFFLINE: the line on Behavior → Privacy that says what it closed. */
+.config-offline-status {
+    margin: 0 0 var(--space-3, 12px);
+    padding: var(--space-2, 8px) var(--space-3, 12px);
+    border-left: 3px solid var(--accent-primary, currentColor);
+    border-radius: var(--radius-3, 6px);
+    background: var(--background-secondary, transparent);
+}
+.config-offline-status-title {
+    margin: 0 0 4px;
+    font-weight: 600;
+    color: var(--text-primary, inherit);
+}
+.config-offline-status .config-field-hint {
+    margin: 2px 0 0;
+}

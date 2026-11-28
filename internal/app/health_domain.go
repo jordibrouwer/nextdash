@@ -541,6 +541,10 @@ func (h *Handlers) refreshDomainExpiry(ctx context.Context) {
 		}
 	}
 	sort.Strings(due)
+	// Offline mode asks no registry; the dates typed in by hand still count.
+	if offlineMode() {
+		due = nil
+	}
 	if len(due) > domainMaxPerPass {
 		due = due[:domainMaxPerPass]
 	}

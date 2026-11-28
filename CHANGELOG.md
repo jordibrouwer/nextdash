@@ -154,6 +154,16 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Offline, errors and keys
+
+- **new — `NEXTDASH_OFFLINE=1` closes every call nextDash makes on its own.** The update check, posts from nextdash.cc, the install count, analytics, the app icon sets, the weather (also left out of the browser's CSP), Wikidata tag suggestions, domain expiry lookups and the Wayback dating of dead links, in one switch. Your bookmarks' checks, your feeds and your integrations stay on. Config → Behavior → Privacy says *Offline mode: on (NEXTDASH_OFFLINE)* and what it closed (`offline_mode.go`). The analytics and install-count switches there are now greyed out under `DISABLE_TELEMETRY` too, which they were meant to be.
+- **new — Copy error report.** Config → About → Install has a button that copies the release and commit, the browser, the switches that are on and the last script errors of the tab, without addresses or secrets (`error-report.js`).
+- **new — "Something went wrong".** An unexpected error in nextDash's own scripts leaves a small message at the bottom with **Reload** and **Copy report**. Not for extensions or other sites' scripts, at most once a minute and three times per page, and never in a reload loop.
+- **new — "Server not reachable · last updated HH:MM".** A thin bar at the top while the server does not answer, gone when it is back. One failed request or a tab waking up does not raise it: two checks a few seconds apart must fail (`server-reachability.js`).
+- **new — Only shortcuts with Ctrl, Alt or Cmd.** A switch under Config → Behavior → Keyboard turns every single key off, Shift + a letter too; typing, Escape, Tab and Enter and the arrows in dialogs keep working. The cheat sheet, the row letters, the key legends, the mode strip and the header hints then show only what still works (`shortcut-gate.js`).
+- **new — Also works with https.** The Bookmarks view's rail lists http:// bookmarks whose own check already ends on https on the same site, with **Convert** per row and **All**. The row keeps its checks and settings, its uptime history comes along, and **Undo** puts it back (`health_https_upgrade.go`).
+- **new — Up to three places in the weather widget.** *More places for the weather widget* under Appearance → Date & weather gives the widget a button per place; the header keeps the first. An install with one place is unchanged.
+
 ### Browser extension
 
 - **new** — The browser extension asks for no site at install, only for the nextDash address you set, when you save its settings. If it has no access, for example after an update, the toolbar button shows **?** and the popup has **Allow access**. The *browsing history* permission is gone.

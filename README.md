@@ -414,6 +414,7 @@ environment:
 | `NEXTDASH_DISABLE_INSTALL_PING` | off | `1` turns the daily install count off and leaves analytics alone, for test runs and CI |
 | `DISABLE_UPDATE_CHECK` | off | `true` turns the daily GitHub release check off for everyone |
 | `DISABLE_NEWS_FEED` | off | `true` stops fetching posts from nextdash.cc |
+| `NEXTDASH_OFFLINE` | off | `1` closes every request nextDash makes on its own (update check, news, install count, analytics, icon sets, weather, Wikidata tags, domain expiry, Wayback dates); what you set up yourself stays on |
 
 ---
 

@@ -150,6 +150,7 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/bookmarks/quick-check", handlers.QuickCheckBookmark).Methods("GET")
 	r.HandleFunc("/api/bookmarks/move", handlers.MoveBookmarks).Methods("POST")
 	r.HandleFunc("/api/bookmarks/delete", handlers.DeleteHealthBookmarksBulk).Methods("POST")
+	r.HandleFunc("/api/bookmarks/https-upgrade", handlers.HTTPSUpgrade).Methods("POST")
 	r.HandleFunc("/api/tags/rewrite", handlers.RewriteTag).Methods("POST")
 	r.HandleFunc("/api/bookmarks/import-browser", handlers.ImportBrowserBookmarks).Methods("POST")
 	// The file itself rather than the browser's reading of it, so an import

@@ -74,6 +74,9 @@ type updateCheckCacheEntry struct {
 // updateCheckDisabledByEnv reports whether DISABLE_UPDATE_CHECK switches the
 // GitHub release check off server-wide, regardless of user settings.
 func updateCheckDisabledByEnv() bool {
+	if offlineMode() {
+		return true
+	}
 	raw := strings.TrimSpace(os.Getenv("DISABLE_UPDATE_CHECK"))
 	switch strings.ToLower(raw) {
 	case "1", "true", "yes", "on":

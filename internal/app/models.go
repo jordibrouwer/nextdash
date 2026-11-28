@@ -459,6 +459,7 @@ type Settings struct {
 	ShowWeatherWithDate             bool   `json:"showWeatherWithDate"` // Show weather info next to date
 	WeatherSource                   string `json:"weatherSource"`       // manual or browser
 	WeatherLocation                 string `json:"weatherLocation"`     // Manual location query (city)
+	WeatherMorePlaces               string `json:"weatherMorePlaces"`   // Up to two more places for the weather widget's buttons, separated by ";" (the header keeps WeatherLocation)
 	WeatherUnit                     string `json:"weatherUnit"`         // celsius or fahrenheit
 	NotesProcessing                 string `json:"notesProcessing"`     // server (default) or client: where notes are parsed and edited
 	WeatherRefreshMinutes           int    `json:"weatherRefreshMinutes"`
@@ -868,7 +869,8 @@ type Settings struct {
 	SessionTipsFrequency       string `json:"sessionTipsFrequency,omitempty"` // "weekly" spaces the keyboard tips a week apart; anything else is daily
 	ShowShortcutTooltips       bool   `json:"showShortcutTooltips"`           // Keyboard-shortcut popovers on toolbar and header icons (default OFF since the shortcutTooltipsOffMigrated migration; opt-in in Config → Behavior or `:shortcuts on`)
 	ShowGridKeyLegend          bool   `json:"showGridKeyLegend"`
-	ShowModeStrip              bool   `json:"showModeStrip"` // The mode strip on the page-name line, in every view (default on)
+	ShowModeStrip              bool   `json:"showModeStrip"`         // The mode strip on the page-name line, in every view (default on)
+	ShortcutsModifierOnly      bool   `json:"shortcutsModifierOnly"` // Only shortcuts with Ctrl, Alt or Cmd; every single key (and Shift + key) is off, typing and dialogs keep their keys (default off)
 	ShortcutOpenMode           string `json:"shortcutOpenMode,omitempty"`
 	RememberScrollPosition     bool   `json:"rememberScrollPosition"`   // Return to where you were on a page instead of the top, after a page switch or a trip through Health, Inbox or config
 	UptimeBadges               bool   `json:"uptimeBadges"`             // Serve /badge/uptime.svg for monitored addresses to anyone who asks; off by default because it tells the web whether a host answers

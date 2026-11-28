@@ -9364,6 +9364,7 @@ class DashboardConfig {
         globalShortcuts: { info: ['globalShortcutsInfoTitle', 'globalShortcutsInfoMessage'], def: true },
         showShortcutTooltips: { info: ['shortcutTooltipsInfoTitle', 'shortcutTooltipsInfoMessage'], def: false },
         showModeStrip: { info: ['showModeStripInfoTitle', 'showModeStripInfoMessage'], hint: 'modeStripHint', def: true },
+        shortcutsModifierOnly: { hint: 'shortcutsModifierOnlyHint', def: false },
         showGridKeyLegend: { info: ['showGridKeyLegendInfoTitle', 'showGridKeyLegendInfoMessage'], hint: 'gridKeyLegendHint', def: true },
         allowLocalBookmarks: { info: ['allowLocalBookmarksInfoTitle', 'allowLocalBookmarksInfoMessage'], def: true },
         enableSessionTips: { info: ['sessionTipsInfoTitle', 'sessionTipsInfoMessage'], hint: 'sessionTipsHint', def: true },
@@ -9386,6 +9387,7 @@ class DashboardConfig {
         weatherSource: { info: ['weatherSourceInfoTitle', 'weatherSourceInfoMessage'], def: 'manual' },
         weatherUnit: { info: ['weatherUnitInfoTitle', 'weatherUnitInfoMessage'], def: 'celsius' },
         weatherLocation: { info: ['weatherLocationInfoTitle', 'weatherLocationInfoMessage'], def: '' },
+        weatherMorePlaces: { hint: 'weatherMorePlacesHint', def: '' },
         // Layout
         columnsPerRow: { info: ['columnsInfoTitle', 'columnsInfoMessage'], def: 3 },
         densityMode: { info: ['densityModeInfoTitle', 'densityModeInfoMessage'], def: 'auto' },
@@ -10155,6 +10157,8 @@ class DashboardConfig {
             field, special, label: t(labelKey, labelFallback), title: t(titleKey, titleFallback),
         });
         const opt = (value, label) => ({ value, label });
+        const offlineMode = !!document.querySelector('meta[name="nextdash-offline"]');
+        const telemetryLocked = !!document.querySelector('meta[name="nextdash-telemetry-locked"]');
         // From the shared util so config and dashboard cannot drift apart.
         const layoutPresets = window.LayoutUtils?.getLayoutPresets?.()
             || ['default', 'compact', 'cards', 'terminal', 'masonry', 'list', 'widgets', 'launcher'];
@@ -10475,6 +10479,7 @@ class DashboardConfig {
                 title: t('config.generalGroupKeyboard', 'Keyboard'),
                 note: t('config.generalGroupKeyboardNote', 'Whether the keyboard works outside the dashboard, and whether it explains itself.'),
                 controls: [
+                    { ...bool('shortcutsModifierOnly', 'config.shortcutsModifierOnlyLabel', 'Only shortcuts with Ctrl, Alt or Cmd'), special: 'shortcutsGate' },
                     bool('globalShortcuts', 'config.globalShortcutsLabel', 'Global keyboard shortcuts'),
                     { ...bool('showShortcutTooltips', 'config.shortcutTooltipsLabel', 'Show shortcut hints on header links'), special: 'shortcutTooltips' },
                     // Here rather than under Appearance: what it controls is
@@ -10647,6 +10652,9 @@ class DashboardConfig {
                     ] },
                     { field: 'weatherLocation', type: 'text', label: t('config.weatherLocationLabel', 'Weather location'),
                       placeholder: t('config.weatherLocationPlaceholder', 'Leiden'), special: 'datetime' },
+                    // The widget's buttons; the header keeps the place above.
+                    { field: 'weatherMorePlaces', type: 'text', label: t('config.weatherMorePlacesLabel', 'More places for the weather widget'),
+                      placeholder: t('config.weatherMorePlacesPlaceholder', 'Amsterdam; Berlin'), special: 'datetime' },
                     { field: 'weatherRefreshMinutes', type: 'number', label: t('config.weatherRefreshLabel', 'Refresh weather every (minutes)'), min: 5, max: 1440, special: 'datetime' },
                 ],
             },
@@ -11601,16 +11609,35 @@ class DashboardConfig {
                 kind: 'privacy',
                 note: window.DemoLock?.privacyNote?.() || undefined,
                 controls: [
-                    { field: 'installPingEnabled', type: 'checkbox', label: t('config.installPingLabel', 'Count this install'), disabled: this.dash.telemetryLockedOff === true },
-                    { field: 'analyticsOptIn', type: 'checkbox', label: t('config.usageAnalyticsLabel', 'Share anonymous usage analytics'), disabled: this.dash.telemetryLockedOff === true },
+                    // NEXTDASH_OFFLINE: one line saying so, and what it closed.
+                    { type: 'offlineStatus', shown: () => offlineMode },
+                    // The server writes the meta tags (DISABLE_TELEMETRY, or
+                    // offline mode); nothing set dash.telemetryLockedOff.
+                    { field: 'installPingEnabled', type: 'checkbox', label: t('config.installPingLabel', 'Count this install'), disabled: telemetryLocked },
+                    { field: 'analyticsOptIn', type: 'checkbox', label: t('config.usageAnalyticsLabel', 'Share anonymous usage analytics'), disabled: telemetryLocked },
                     { field: 'updateCheckEnabled', type: 'checkbox', label: t('config.updateCheckLabel', 'Check GitHub for new releases'), disabled: !!document.querySelector('meta[name="nextdash-update-check-locked"]') },
                     // Beside the other two outbound requests, because that is
                     // what it is: the panel on the overview is drawn from a
                     // feed the server fetches from nextdash.cc.
-                    { field: 'showSiteNews', type: 'checkbox', special: 'siteNews', label: t('config.showSiteNewsLabel', 'Show posts from nextdash.cc on the overview') },
+                    { field: 'showSiteNews', type: 'checkbox', special: 'siteNews', label: t('config.showSiteNewsLabel', 'Show posts from nextdash.cc on the overview'), disabled: offlineMode },
                 ],
             },
         ];
+    }
+
+    /**
+     * The line on Privacy while the server runs with NEXTDASH_OFFLINE: that it
+     * is on, what it closed and what it leaves alone (offline_mode.go keeps
+     * the same list).
+     */
+    renderOfflineStatus(esc) {
+        const t = (k, f) => this.t(k, f);
+        return `
+            <div class="config-offline-status" data-offline-status role="status">
+                <p class="config-offline-status-title">${esc(t('config.offlineModeOn', 'Offline mode: on (NEXTDASH_OFFLINE)'))}</p>
+                <p class="config-field-hint">${esc(t('config.offlineModeClosed', 'Closed: the update check, posts from nextdash.cc, the install count, analytics, the app icon sets, weather, tag suggestions from Wikidata, domain expiry lookups and dating dead links in the Wayback Machine.'))}</p>
+                <p class="config-field-hint">${esc(t('config.offlineModeKept', 'Still on, because you set them up: checks, previews and icons of your bookmarks, your watched feeds, widgets, alerts and integrations, and lookups you start with a click.'))}</p>
+            </div>`;
     }
 
     /**
@@ -11751,6 +11778,9 @@ class DashboardConfig {
             if (typeof c.shown === 'function' && !c.shown(s)) return '';
             if (c.type === 'note') {
                 return `<p class="config-field-hint">${esc(c.text)}</p>`;
+            }
+            if (c.type === 'offlineStatus') {
+                return this.renderOfflineStatus(esc);
             }
             // Network checks' status (ICMP, scheduled count): filled in after the
             // panel is drawn, by dashboard-config-net-tools.js.
@@ -14154,6 +14184,9 @@ class DashboardConfig {
                     // redrawing left the old setInterval running at the previous
                     // cadence until a reload. Re-arm it at the new one.
                     d.scheduleWeatherRefresh?.();
+                } else if (field === 'weatherMorePlaces') {
+                    // Only the widget has buttons; the header keeps its place.
+                    d.renderCore?.refreshWidgets?.('weather');
                 } else if (field === 'calendarIcsUrl') {
                     // Same reasoning as the weather fields: a calendar tile
                     // caches its answer by widget rather than by feed, so a
@@ -14167,6 +14200,13 @@ class DashboardConfig {
                 break;
             case 'chrome':
                 this.applyChromeSettings();
+                break;
+            case 'shortcutsGate':
+                // The body attribute (labels, legends, key chips), the header
+                // popovers and the keys a screen reader is told about.
+                this.applyChromeSettings();
+                d.setupToolbarKbdTooltips?.();
+                d.toolbar?.syncShortcutAriaHints?.();
                 break;
             case 'healthBadge':
                 // The count on the Bookmarks icon is drawn by the badge refresh.
@@ -25918,7 +25958,10 @@ class DashboardConfig {
                     'Copies the version, platform, counts and which features are on, as Markdown for a GitHub issue. No bookmark names or addresses, no paths and no settings values.'))}</p>
                 <div class="config-actions">
                     <button type="button" class="config-btn" data-about-action="copy-diagnostics">${esc(this.t('config.aboutDiagCopy', 'Copy diagnostics'))}</button>
+                    <button type="button" class="config-btn" data-about-action="copy-error-report">${esc(this.t('config.aboutErrorReportCopy', 'Copy error report'))}</button>
                 </div>
+                <p class="config-field-hint">${esc(this.t('config.aboutErrorReportNote',
+                    'The error report adds the commit, the switches that are on and the last script errors of this tab. No addresses and no secrets.'))}</p>
             </div>`;
     }
 

@@ -1411,6 +1411,8 @@ The panel has a search field (*Find a bookmark*). The first time the corner butt
 
 With the cursor on a bookmark, its actions are **plain letters**, as in the Inbox: `e` edits, `m` moves, `t` tags, `p` pins, `c` sets checking, `r` shows it in the Bookmarks view, `v` the preview card, `s` shares, `q` shows a QR code, `d` deletes (it asks first) and `f` filters the grid by its tag; `x` ticks and `j` and `k` move. With no cursor on the grid the same letters start a search: `Esc`, or ten idle seconds, hands them back. `Shift` plus a letter never acts on a bookmark; it is a view or panel wherever you are (`Shift + C` is Containers). A small strip beside the page name says what the keys do right now. The right-click menu shows each key, and the cheat sheet (**`?`** or **`F1`**) lists all of them.
 
+**Only shortcuts with Ctrl, Alt or Cmd.** A screen reader, voice control or an extension with keys of its own can collide with single letters. Config → Behavior → Keyboard & search → *Only shortcuts with Ctrl, Alt or Cmd* switches every single key off, and `Shift` plus a letter as well: only combinations with `Ctrl`, `Alt` or `Cmd` still act. Typing in a field works as always, `Esc` and `Tab` always work, and `Enter`, `Space` and the arrows keep working in an open dialog or menu. The cheat sheet then lists only the keys that still work, and the letters on the rows, the key legends, the mode strip, the shortcut popovers on the header and the keyboard tips go away. The cheat sheet itself opens from the **?** button in the header.
+
 **The keys moved in v1.27.0.** An install that was already running before it is told once, in a window with the main moves, which closes when you tick that you have read it and press **Continue**. For a while the old keys still work and say on screen which key replaced them: `Shift + Y` (now `Shift + C`), `Shift + M` with nothing selected (`Shift + E`), `Shift + J` (`q`), `Shift + L` (`s`) and `Shift + Z` (`Shift + H`). A Shift letter that used to act on a bookmark names its plain letter instead. The news of watched feeds moved from `Shift + N` (now the bell) to `Shift + W`; a tip in the bell says so to anyone who watches a feed.
 
 <a id="71-views-and-panels"></a>
@@ -2125,6 +2127,8 @@ A summary at the top shows the score, the trend, the broken count and uptime ove
 | **Pages** | Every page, with a **Manage** link to the pages & categories modal |
 | **Categories** | Every category, narrowed to the selected page once one is picked |
 | **Tags** | Every tag in use, with an **all** link once there are more than a dozen |
+
+**Also works with https (N)** appears under Health when http:// bookmarks qualify: their own check already ends on https on the same site, because the server redirects there. Nothing extra is asked of the site to find them, so a LAN service that answers plain http never shows up, and neither does an address with its own port. **Convert** on a row, or **All** in the group's head, saves the address as https: the row keeps its checks, tags, opens and health settings, and its uptime history is carried to the new address. The toast offers **Undo**, and the page history ([§18.3](#page-history)) has the state before as well.
 
 Active filters show as removable tokens above the groups, with **Clear filters** to drop them all at once.
 
@@ -3582,7 +3586,7 @@ These read one server, set once under Config → Unraid ([§16.6](#166-unraid-wi
 
 | Kind | Shows |
 |---|---|
-| **Weather** | Current conditions and a forecast (3 days, 5 days or 24 hours), from the settings under Appearance → Date & weather; wide, it adds what it feels like, the wind, the humidity and the chance of rain |
+| **Weather** | Current conditions and a forecast (3 days, 5 days or 24 hours), from the settings under Appearance → Date & weather; wide, it adds what it feels like, the wind, the humidity and the chance of rain. With more places set there, buttons switch between up to three |
 | **Calendar** | What is coming up, from the **Calendar feed URL (.ics)** under Appearance → Date & weather |
 | **RSS** | The newest articles from up to ten feed addresses set on the widget, merged newest first |
 | **Watch feeds news** | The sites with new items from the feeds you watch ([§14](#14-watch-feeds)). **Layout**: *Sites, one row each*, *Headlines with pictures* or *Compact chips*. It fetches nothing itself; every way in leads to the news window |
@@ -4758,7 +4762,7 @@ Each chip group has **Show all / Hide all**.
 
 - **Clock & weather** — leads the tab: where they stand — beside the view name, in a column of their own, or on their own line.
 - **Date & time** — show date, show time (chips), date format, 12- or 24-hour clock.
-- **Weather** — on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too.
+- **Weather** — on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
 - **Calendar** — **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
 
 <a id="179-finding-and-resetting"></a>
@@ -5049,7 +5053,7 @@ The other tabs:
 | Tab | Settings |
 |---|---|
 | **General** | Language; remember where you were on a page; **Lock layout**; open links in a new tab; allow localhost and private-network bookmarks; **Hypr mode**; **On phones and tablets** ([§23](#23-phones-tablets-and-the-installed-app)); **Notes widget → Notes are processed**, *On the server* (the default) or *In the browser*, which needs no requests while you type ([§16](#16-widgets)) |
-| **Keyboard & search** | Typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; **Web search** (engine, SearXNG address, Brave key, Test connection); and the keys: global shortcuts, shortcut hints on header links, the key legend under the grid |
+| **Keyboard & search** | Typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; **Web search** (engine, SearXNG address, Brave key, Test connection); and the keys: **Only shortcuts with Ctrl, Alt or Cmd** ([§7](#7-keyboard)), global shortcuts, shortcut hints on header links, the key legend under the grid |
 | **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **Keep settings on this device only**; **Onboarding**: keyboard tips (they wait in the bell, two a day) and the bell's sound, whether a section offers its tour on a first visit, the review and offer notices, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices — each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)) |
 
 Watch feeds has its own section (Feeds · Settings, [§14](#14-watch-feeds)), and so has Finders; neither is a Behavior tab.
@@ -5145,7 +5149,7 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 
 <p align="center"><img src="screenshots/manual.md/17-monitoring-tour.jpg" alt="The Monitoring tour on its first step, Watching your services, not only your links: a drawing of the three tabs Checks, Notifications and Schedules, and the Next and Skip buttons" width="520"></p>
 
-**About** has three tabs. **Project** says what nextDash is and why it exists, links to the docs, the issues, the changelog, the manual and the maker's site, has a Ko-fi card for those who want to chip in, and ends in a collapsed **Credits and licences** block. **Install** shows the release you run and whether a newer one is out, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and **Copy diagnostics**, which puts the facts a bug report asks for on the clipboard. **News & features** lists every post from nextdash.cc, every release and every setting worth switching on, with source filters.
+**About** has three tabs. **Project** says what nextDash is and why it exists, links to the docs, the issues, the changelog, the manual and the maker's site, has a Ko-fi card for those who want to chip in, and ends in a collapsed **Credits and licences** block. **Install** shows the release you run and whether a newer one is out, tiles for pages, categories, bookmarks, widgets, tags, data size, uptime and platform, and **Copy diagnostics**, which puts the facts a bug report asks for on the clipboard. **Copy error report** beside it copies the release and commit, the browser, which switches are on (offline mode, settings on this device, shortcuts with modifiers only, and so on) and the last script errors of this tab, as text for an issue. It holds no addresses and no secrets: every URL in an error is replaced, only the paths of nextDash's own scripts stay. **News & features** lists every post from nextdash.cc, every release and every setting worth switching on, with source filters.
 
 <details>
 <summary>📷 Screenshot — Config → About, Project tab</summary>
@@ -5893,6 +5897,8 @@ The in-app assistant ([§24.11](#2411-the-assistant)) reads through the same gro
 | Install count | Once a day, from the second day on: a random install id and the version (on Unraid, also the word Unraid) | Behavior → Privacy & sync → *Count this install*; `DISABLE_TELEMETRY=true`; `NEXTDASH_DISABLE_INSTALL_PING=1` for the count alone |
 | Analytics | Only when switched on, with a random install code (**v1.22.3**) | See below |
 
+**Offline mode.** `NEXTDASH_OFFLINE=1` closes, in one go, every request nextDash makes on its own to a host you never named: the GitHub release check, posts from nextdash.cc, the install count, analytics, the app icon sets from jsDelivr, the weather (the browser is not allowed to reach Open-Meteo either), tag suggestions from Wikidata, domain expiry lookups over RDAP and dating dead links in the Wayback Machine. What you set up yourself stays on: the checks, previews and icons of your bookmarks, network checks, your watched feeds, widgets, webhooks, alerts, push, the assistant provider, Raindrop, Brave search, image update checks once switched on, and lookups you start with a click (an archive lookup, a container's changelog, a video player). Config → Behavior → Privacy says *Offline mode: on (NEXTDASH_OFFLINE)* with the same two lists, and the switches it closes are greyed out.
+
 <p align="center"><img src="screenshots/manual.md/23-what-nextdash-contacts.svg" alt="The nextDash install in the middle with nine lines going out. Solid lines are requests made when you use a feature: your bookmarks sites, your own services, weather and calendar providers, image registries and GitHub. Dashed lines run on a schedule: the GitHub release check, the nextdash.cc news feed and the daily install count. Dotted lines happen only when you ask or turn them on: analytics and your assistant provider" width="720"></p>
 <p align="center"><sub>Everything nextDash contacts, grouped by what makes it call.</sub></p>
 
@@ -6058,6 +6064,18 @@ The example bookmarks may have been removed. Add bookmarks with **&** or **+**, 
 A write token is set and the address you opened is a public name nextDash does not know. Add the name to `NEXTDASH_ALLOWED_HOSTS` ([§24.2](#242-the-write-token)) and restart, or open nextDash by its IP address or a private name instead.
 
 <a id="the-dashboard-does-not-load"></a>
+
+<a id="server-not-reachable"></a>
+
+### "Server not reachable" at the top
+
+A thin bar says *Server not reachable · last updated HH:MM* when the nextDash server has stopped answering: the container stopped, the machine went to sleep or the network between them is gone. One failed request is not enough for it, and neither is a tab waking up while the Wi-Fi reconnects: two checks a few seconds apart must fail first. The time is when the page last heard from the server, so what it shows is at least that old. The bar goes away by itself once the server answers again; nothing is lost that was saved before.
+
+<a id="something-went-wrong"></a>
+
+### "Something went wrong" at the bottom
+
+A script of nextDash itself failed unexpectedly. **Reload** starts the page again, **Copy report** puts the same error report on the clipboard as Config → About → *Copy error report*, to paste into an issue. An error from a browser extension or another site's script never shows it, it appears at most once a minute and three times per page, and after three in ten minutes it stays away, so a page that breaks while it loads cannot get stuck in a loop.
 
 ### The dashboard does not load
 

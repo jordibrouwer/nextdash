@@ -379,18 +379,26 @@ func contentSecurityPolicy() string {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("NEXTDASH_CSP")), "off") {
 		return ""
 	}
+	scriptSrc := "script-src 'self' https://stats.nextdash.cc"
+	connectSrc := "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://stats.nextdash.cc"
+	// Offline mode: the browser may not reach the weather service or the
+	// analytics host either, whatever a script would try.
+	if offlineMode() {
+		scriptSrc = "script-src 'self'"
+		connectSrc = "connect-src 'self'"
+	}
 	return strings.Join([]string{
 		"default-src 'self'",
 		"base-uri 'self'",
 		"form-action 'self'",
 		"frame-ancestors 'self'",
 		"object-src 'none'",
-		"script-src 'self' https://stats.nextdash.cc",
+		scriptSrc,
 		// Every font is served from /static/fonts; no font CDN is allowed.
 		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: blob: https: http:",
 		"font-src 'self' data:",
-		"connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://stats.nextdash.cc",
+		connectSrc,
 		"manifest-src 'self'",
 		"child-src 'self' blob:",
 		/*

@@ -19,7 +19,7 @@ import (
 // Accepts the usual truthy spellings (1, t, T, true, TRUE, yes, on); anything
 // else — including unset — leaves analytics under user control.
 func telemetryDisabledByEnv() bool {
-	return envFlag("DISABLE_TELEMETRY")
+	return envFlag("DISABLE_TELEMETRY") || offlineMode()
 }
 
 // installPingDisabledEnv switches off the daily install count alone, leaving

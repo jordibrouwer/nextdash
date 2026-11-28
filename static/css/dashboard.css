@@ -7309,6 +7309,33 @@ button.dashboard-widget-row--more {
     gap: var(--space-3, 0.75rem);
 }
 
+/* Up to three places to switch between (WeatherMorePlaces). */
+.dashboard-widget-weather-places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1, 0.25rem);
+    margin-bottom: var(--space-2, 0.5rem);
+}
+.dashboard-widget-weather-place {
+    font: inherit;
+    font-size: var(--font-size-small, 0.8rem);
+    max-width: 10em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 10px;
+    border-radius: var(--radius-pill, 999px);
+    border: 1px solid var(--border-primary, rgba(127, 127, 127, 0.35));
+    background: transparent;
+    color: var(--text-secondary, inherit);
+    cursor: pointer;
+}
+.dashboard-widget-weather-place[aria-pressed="true"] {
+    border-color: var(--accent-primary, currentColor);
+    color: var(--text-primary, inherit);
+    background: color-mix(in srgb, var(--accent-primary, #888) 14%, transparent);
+}
+
 .dashboard-widget-weather-current {
     display: flex;
     flex-direction: column;
