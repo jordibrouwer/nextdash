@@ -43,6 +43,9 @@ type Handlers struct {
 	previewLoaded     bool
 	previewCacheDirty bool
 	healthCacheMu     sync.RWMutex
+	// monitorMissed counts the checks a monitor round ran out of time on, since
+	// the server started.
+	monitorMissed atomic.Int64
 	// pingHook replaces the real check; tests only.
 	pingHook        func(ctx context.Context, urlStr string, expect expectation) PingResult
 	healthHistoryMu sync.Mutex
