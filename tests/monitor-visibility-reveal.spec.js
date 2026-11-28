@@ -196,10 +196,10 @@ test.describe('monitor emphasis setting', () => {
                 ?.classList.add('status-offline');
         }, url);
 
-        const shadow = await page.locator(`.bookmark-link[data-bookmark-url="${url}"]`).first()
-            .evaluate((el) => getComputedStyle(el).boxShadow);
-        // "Never stand out" that still turned a row red would not be never.
-        expect(shadow === 'none' || shadow === '').toBe(true);
+        // "Never stand out" that still turned a row red would not be never. Polled:
+        // the shadow fades out rather than going at once.
+        await expect.poll(() => page.locator(`.bookmark-link[data-bookmark-url="${url}"]`).first()
+            .evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
     });
 });
 
