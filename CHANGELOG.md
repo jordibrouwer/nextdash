@@ -154,6 +154,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Quick launch
+
+- **fix — The mouse circle only answers a circle.** Moving the pointer from one column to another, an S-bend, a hook or rubbing back and forth no longer brings up the ring or opens Quick launch. Nothing shows until nearly a whole round circle has been drawn; the number of circles in the setting counts as before.
+
 ### Security, storage and platforms
 
 - **fix — `settings.json` is readable only by nextDash's own user.** The file holds the alert address (a Telegram one carries the bot token), the Pushover keys, the archive key and the calendar feed address, and was written world-readable. It is now `0600`; an existing file is changed at start, and a restored one is written that way.

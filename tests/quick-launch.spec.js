@@ -466,6 +466,112 @@ test.describe('Quick launch', () => {
         expect(results.moreTurns).toBe(1);
     });
 
+    // Ordinary travel must show nothing at all: the ring comes on above 0.15.
+    test('ordinary mouse travel never shows the ring: arcs, S-bends, hooks, loops that are no circle', async ({ page }) => {
+        await loadDashboard(page);
+        const best = await page.evaluate(() => {
+            // Repeatable hand tremor, up to 2 px either way.
+            let seed = 7;
+            const jitter = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 4 - 2; };
+            const arc = (cx, cy, rx, ry, from, to) => (p) => {
+                const a = from + (to - from) * p;
+                return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+            };
+            const line = (x1, y1, x2, y2) => (p) => [x1 + (x2 - x1) * p, y1 + (y2 - y1) * p];
+            const paths = {
+                // From one column to the next in a bow.
+                bow: [arc(500, 600, 220, 180, Math.PI, Math.PI * 2)],
+                quarterTurnAndOn: [line(100, 400, 500, 400), arc(500, 500, 100, 100, -Math.PI / 2, 0), line(600, 500, 600, 800)],
+                sBend: [arc(300, 400, 90, 90, Math.PI, Math.PI * 2), arc(480, 400, 90, 90, Math.PI, 0)],
+                // Overshoot a row and come round to it.
+                hook: [line(200, 700, 700, 300), arc(700, 345, 45, 45, -Math.PI / 2, Math.PI * 0.6), line(680, 388, 500, 450)],
+                // Down one column, across, up the next, back: a long narrow loop.
+                flatLoop: [arc(600, 450, 200, 40, 0, Math.PI * 4)],
+                rubbing: [arc(600, 450, 15, 90, 0, Math.PI * 6)],
+                smallFidget: [arc(600, 450, 18, 18, 0, Math.PI * 8)],
+                // A wide sweep over the screen.
+                sweep: [arc(700, 450, 400, 330, 0, Math.PI * 3)],
+                columns: [line(200, 300, 600, 320), line(600, 320, 620, 600), line(620, 600, 220, 580), line(220, 580, 200, 300)],
+            };
+            const out = {};
+            Object.entries(paths).forEach(([name, parts]) => {
+                [1, 1.5].forEach((turns) => {
+                    const r = window.QuickLaunchCore.createRecognizer({ turns });
+                    let t = 0;
+                    let max = 0;
+                    parts.forEach((part) => {
+                        for (let i = 0; i <= 40; i += 1) {
+                            const [x, y] = part(i / 40);
+                            t += 8;
+                            max = Math.max(max, r.feed(x + jitter(), y + jitter(), t));
+                        }
+                    });
+                    out[`${name}@${turns}`] = max;
+                });
+            });
+            return out;
+        });
+        Object.entries(best).forEach(([name, max]) => expect.soft(max, name).toBeLessThanOrEqual(0.15));
+    });
+
+    test('a sloppy circle drawn after some travel still counts, with every turns setting', async ({ page }) => {
+        await loadDashboard(page);
+        const results = await page.evaluate(() => {
+            let seed = 11;
+            const jitter = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 6 - 3; };
+            const out = {};
+            const shapes = {
+                round: { rx: 80, ry: 80, drift: 0 },
+                oval: { rx: 110, ry: 75, drift: 0 },
+                drifting: { rx: 85, ry: 80, drift: 12 },
+                small: { rx: 40, ry: 40, drift: 0 },
+                large: { rx: 180, ry: 170, drift: 0 },
+            };
+            Object.entries(shapes).forEach(([name, shape]) => {
+                [1, 1.5, 2, 3].forEach((turns) => {
+                    [1, -1].forEach((way) => {
+                        const r = window.QuickLaunchCore.createRecognizer({ turns });
+                        let t = 0;
+                        let max = 0;
+                        // 400 px of travel to where the circle starts.
+                        for (let i = 0; i < 25; i += 1) { t += 10; r.feed(300 + i * 16 + jitter(), 400 + jitter(), t); }
+                        // About 0.7 s a circle, a position every 12 ms, half a turn to spare.
+                        const steps = Math.ceil((turns + 0.5) * 58);
+                        for (let i = 0; i < steps && max < 1; i += 1) {
+                            t += 12;
+                            const a = -Math.PI / 2 + way * (i / 58) * Math.PI * 2;
+                            const wobble = 1 + 0.07 * Math.sin(i * 0.23);
+                            max = Math.max(max, r.feed(
+                                700 + shape.drift * (i / 58) + shape.rx * wobble * Math.cos(a) + jitter(),
+                                400 + shape.ry + shape.ry * wobble * Math.sin(a) + jitter(),
+                                t,
+                            ));
+                        }
+                        out[`${name}@${turns}/${way}`] = max;
+                    });
+                });
+            });
+            return out;
+        });
+        Object.entries(results).forEach(([name, max]) => expect.soft(max, name).toBe(1));
+    });
+
+    test('an arc between two columns shows no ring on the page', async ({ page }) => {
+        await loadDashboard(page);
+        await page.evaluate(() => {
+            window.__ring = false;
+            new MutationObserver(() => {
+                if (document.querySelector('.quick-launch-ring.on')) window.__ring = true;
+            }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+        });
+        for (let i = 0; i <= 30; i += 1) {
+            const a = Math.PI + (Math.PI * i) / 30;
+            await page.mouse.move(700 + 250 * Math.cos(a), 600 + 200 * Math.sin(a));
+        }
+        expect(await page.evaluate(() => window.__ring)).toBe(false);
+        await expect(page.locator(PANEL)).toBeHidden();
+    });
+
     test('the panel takes its colours from the theme tokens, not from colours of its own', async ({ page }) => {
         await loadDashboard(page);
         await page.keyboard.press('Shift+Q');

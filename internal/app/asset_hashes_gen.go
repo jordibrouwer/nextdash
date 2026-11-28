@@ -388,7 +388,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/push-service-worker.js":                              "579b27227012",
 	"js/pwa-install-hint.js":                                 "16ba5cd6a9c5",
 	"js/quick-add.js":                                        "779150a5f009",
-	"js/quick-launch-core.js":                                "02482a577c31",
+	"js/quick-launch-core.js":                                "97974a3a1ec1",
 	"js/quick-launch-intro.js":                               "566c90f0c579",
 	"js/quick-launch.js":                                     "8b9f9f975db6",
 	"js/reminder-bell-source.js":                             "c60241a43572",
