@@ -154,6 +154,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+### Readability
+
+- **fix — Quiet text readable on every theme.** Notes and summaries in dialogs opened over the dashboard, such as the page history, used one flat grey. They now follow the theme's own text colour.
+
 ### Server and security
 
 - **new — Backups kept in generations.** Automatic backups now keep the newest three (`NEXTDASH_AUTO_BACKUP_KEEP`), plus the newest of each of the last 4 weeks and 6 months, so a mistake noticed late still has a backup from before it. A backup with far fewer bookmarks than the last full one (under 80% and at least 10 fewer) is kept apart and never pushes a full one out; the bell says so, with **That is right** to make it the new reference, and Data & backups marks it. Expect up to about ten backups on disk instead of three.

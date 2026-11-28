@@ -109,6 +109,15 @@
         --text-tertiary: oklch(from var(--surf)
             clamp(0, calc(l + var(--ink-gap-3) * var(--ink-dir, 1)), 1)
             calc(c * 0.6) h);
+        /*
+         * --text-muted existed only inside Config and on category cards.
+         * Anywhere else -- the page history, any dialog opened over the
+         * dashboard -- var(--text-muted, #888) fell back to one flat grey that
+         * knows nothing of the theme and was hard to read on most of them.
+         * Defined here, beside the calibrated inks, it follows every theme;
+         * a scope that sets its own value still wins.
+         */
+        --text-muted: var(--text-secondary);
     }
 
     /*
