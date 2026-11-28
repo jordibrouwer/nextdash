@@ -315,6 +315,7 @@ A backup that no longer has to fit in memory and a `settings.json` only nextDash
 
 ### Documentation
 
+- **improved — A shorter README.** About 150 lines shorter.
 - **new — Podman, honestly.** README and the manual say what to expect from Podman's Docker-compatible socket: not tested, what should work, what is known to differ (health, some events, Disk) and what is unverified (updates, recreate, Compose).
 - **fix — Theme and backdrop counts.** The manual now says 223 theme families and 285 backdrops where it had older numbers, and the README no longer calls its two theme overviews complete.
 - **fix — Firefox in the manual.** The extension section says how to build it and load it in Firefox.
