@@ -164,6 +164,11 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **new — Emergency page.** One HTML file with every link, address and note, grouped by page and category, with a search box, that opens without nextDash. A fresh copy is written beside the stored backups after each of them (not after one that holds far fewer bookmarks), and **Config → Data & backups** has *Download emergency page*. Passwords and tokens written into an address are taken out; notes go in as written, so keep the file private.
 
+### Backups
+
+- **fix — A backup no longer has to fit in memory.** The archive was built whole in memory before it was written; with saved copies of pages a container limited to 256 MB was killed while making it, and again at every start. It is now written to disk as it is made, for stored and downloaded backups alike.
+- **new — The compose file allows 2 GB.** `docker-compose.prod.yml` limited memory to 256 MB; it is 2048 MB now.
+
 ### Speed and pointing
 
 - **new — The Inbox's code loads when you open it.** The page reads the list for the unread count and search; the 370 KB of Inbox scripts are fetched on the first open, paste or action.

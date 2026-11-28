@@ -301,19 +301,16 @@ func (h *Handlers) writeAutoBackupPruning(prune bool) error {
 	h.autoBackupMu.Lock()
 	defer h.autoBackupMu.Unlock()
 
-	data, err := h.buildBackupZip()
+	dir := autoBackupDir()
+	staged, err := h.stageBackupZip(dir)
 	if err != nil {
 		return err
 	}
-
-	dir := autoBackupDir()
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.Rename(staged, filepath.Join(dir, uniqueAutoBackupName(dir))); err != nil {
+		_ = os.Remove(staged)
 		return err
 	}
-
-	if err := writeFileAtomic(filepath.Join(dir, uniqueAutoBackupName(dir)), data, 0600); err != nil {
-		return err
-	}
+	syncDir(dir)
 	h.writeEmergencyPage()
 	if !prune {
 		return nil
