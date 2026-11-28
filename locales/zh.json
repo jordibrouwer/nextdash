@@ -10856,6 +10856,7 @@
     "importDestQuestion": "要放到哪里？",
     "importDestPage": "放到仪表板",
     "importDestPageBody": "放到「{p}」。文件夹会变成分类。",
+    "importDestOwnPagesBody": "每个书签回到文件所写的页面，其余放到「{p}」。",
     "importDestInbox": "先放进收件箱",
     "importDestInboxBody": "之后再逐个整理。文件夹会变成标签。",
     "importDestNewPage": "放到新页面",

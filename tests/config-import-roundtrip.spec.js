@@ -27,7 +27,7 @@ test.describe('CSV import', () => {
         expect(parsed).toHaveLength(1);
         expect(parsed[0]).toMatchObject({
             name: 'Example', url: 'https://example.com',
-            category: 'Dev', shortcut: 'e', note: 'a note',
+            category: 'Dev', page: 'Main', shortcut: 'e', note: 'a note',
         });
         expect(parsed[0].tags).toEqual(['one', 'two']);
     });
@@ -50,6 +50,49 @@ test.describe('CSV import', () => {
         const parsed = await page.evaluate(() =>
             DashboardConfig.parseBookmarksCSV('"URL","Name"\r\n"https://b.example","Reordered"\r\n'));
         expect(parsed[0]).toMatchObject({ name: 'Reordered', url: 'https://b.example' });
+    });
+
+    /*
+     * A spreadsheet round trip keeps the pages. The export writes a Page
+     * column; the import dropped it, and every row of a two-page install came
+     * back on the page that happened to be open.
+     */
+    test('rows go back onto the pages the file names', async ({ page }) => {
+        await openConfig(page);
+        const stamp = Date.now();
+        const other = `CSV pages ${stamp}`;
+        const pageId = await page.evaluate(async (name) => {
+            const api = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
+            const pages = await (await fetch('/api/pages', { cache: 'no-store' })).json();
+            const id = Math.max(...pages.map((p) => p.id).filter((n) => n < 999999)) + 1;
+            const res = await api('/api/pages', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify([...pages, { id, name }]),
+            });
+            if (!res.ok) throw new Error(`pages ${res.status}`);
+            return id;
+        }, other);
+        const current = await page.evaluate(() => Number(window.dashboardInstance.currentPageId));
+        const csv = '﻿"Name","URL","Category","Page","Shortcut","Tags","Notes"\r\n'
+            + `"Elsewhere","https://csv-${stamp}-a.example/","Tools","${other}","","",""\r\n`
+            + `"Unknown page","https://csv-${stamp}-b.example/","","No such page ${stamp}","","",""\r\n`
+            + `"No page","https://csv-${stamp}-c.example/","","","","",""\r\n`;
+
+        await page.evaluate(() => window.dashboardInstance.config.openConfigView('data-backups'));
+        await page.locator('#config-csv-import-input').setInputFiles({
+            name: 'round-trip.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8'),
+        });
+        const dialog = page.locator('#config-confirm-modal');
+        await expect(dialog.locator('[data-import-dest="page"]')).toContainText('back on the page the file names');
+        await dialog.locator('[data-confirm="ok"]').click();
+
+        const where = async () => page.evaluate(async (s) => {
+            const all = await (await fetch('/api/bookmarks?all=true', { cache: 'no-store' })).json();
+            const at = (suffix) => all.find((b) => b.url === `https://csv-${s}-${suffix}.example/`)?.pageId ?? null;
+            return [at('a'), at('b'), at('c')];
+        }, stamp);
+        await expect.poll(where, { timeout: 15_000 }).toEqual([pageId, current, current]);
     });
 
     test('a row without a URL is not a bookmark', async ({ page }) => {

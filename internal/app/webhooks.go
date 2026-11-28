@@ -81,8 +81,17 @@ const (
 	webhookEventBookmarkAdded   = "bookmark.added"
 	webhookEventBookmarkUpdated = "bookmark.updated"
 	webhookEventBookmarkDeleted = "bookmark.deleted"
-	webhookEventHealthDown      = "health.down"
-	webhookEventHealthUp        = "health.up"
+	/*
+	 * An import, as one event with its count.
+	 *
+	 * The importers (a CSV or browser file, a bookmarks.html, a source run)
+	 * sent no event at all, though bookmark.added promises "from any route";
+	 * one bookmark.added per row instead would spend the webhooks' budget of
+	 * 120 a minute on a single file and drop the rest, health alerts included.
+	 */
+	webhookEventBookmarksImported = "bookmark.imported"
+	webhookEventHealthDown        = "health.down"
+	webhookEventHealthUp          = "health.up"
 	/*
 	 * The one alert that arrives with weeks of notice, and the only one that
 	 * could not leave the app.
@@ -106,6 +115,7 @@ var webhookEventNames = []string{
 	webhookEventBookmarkAdded,
 	webhookEventBookmarkUpdated,
 	webhookEventBookmarkDeleted,
+	webhookEventBookmarksImported,
 	webhookEventHealthDown,
 	webhookEventHealthUp,
 	webhookEventHealthCertExpiring,
@@ -280,7 +290,12 @@ func (e WebhookEndpoint) wants(event string) bool {
 	if !e.Enabled || strings.TrimSpace(e.URL) == "" {
 		return false
 	}
-	return len(e.Events) == 0 || containsString(e.Events, event)
+	if len(e.Events) == 0 || containsString(e.Events, event) {
+		return true
+	}
+	// An import adds bookmarks, so a receiver that asked for additions hears
+	// of one, as its own event, even when its list predates the event.
+	return event == webhookEventBookmarksImported && containsString(e.Events, webhookEventBookmarkAdded)
 }
 
 /*
@@ -666,6 +681,24 @@ func emitWebhookEvent(event string, data map[string]any) int {
 		sent++
 	}
 	return sent
+}
+
+// emitImportWebhook sends one bookmark.imported for a whole import. Nothing is
+// sent when the import added nothing.
+func emitImportWebhook(pageID int, pages []int, imported, skipped, invalid int) {
+	if imported <= 0 {
+		return
+	}
+	if pages == nil {
+		pages = []int{}
+	}
+	emitWebhookEvent(webhookEventBookmarksImported, map[string]any{
+		"count":   imported,
+		"skipped": skipped,
+		"invalid": invalid,
+		"pageId":  pageID,
+		"pageIds": pages,
+	})
 }
 
 // webhooksConfigured reports whether anything is listening. Used to skip work

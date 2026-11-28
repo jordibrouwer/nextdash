@@ -116,7 +116,9 @@ test.describe('Data & backups → Webhooks', () => {
         await form.locator('[data-webhook-field="url"]').fill('http://127.0.0.1:9/hook');
         await form.locator('[data-webhook-action="save"]').click();
 
-        await expect(form.locator('[data-webhook-status]')).not.toHaveText('');
+        // The server's sentence, read out of its JSON failure -- not the JSON.
+        await expect(form.locator('[data-webhook-status]')).toHaveText(/^Webhook URL refused/);
+        await expect(form.locator('[data-webhook-status]')).not.toContainText('{');
         await expect(page.locator('[data-webhook-id="spec-local"]')).toHaveCount(0);
     });
 

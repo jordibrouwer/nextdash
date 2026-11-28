@@ -116,7 +116,7 @@
             body: JSON.stringify({ id }),
         });
         if (!res.ok) {
-            const text = await res.text().catch(() => '');
+            const text = await window.nextDashErrorText(res);
             throw new Error(text || `restore failed: ${res.status}`);
         }
         refreshTiles();

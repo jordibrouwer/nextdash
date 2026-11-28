@@ -10895,6 +10895,7 @@
     "importDestQuestion": "Where should they go?",
     "importDestPage": "Onto the dashboard",
     "importDestPageBody": "On “{p}”. Folders become categories.",
+    "importDestOwnPagesBody": "Each bookmark back on the page the file names. The rest on “{p}”.",
     "importDestInbox": "Into the inbox first",
     "importDestInboxBody": "Sort them out one by one later. Folders become tags.",
     "importDestNewPage": "On a new page",

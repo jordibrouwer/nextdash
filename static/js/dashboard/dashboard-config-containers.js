@@ -316,7 +316,7 @@
             const text = await res.text();
             let json = null;
             try { json = JSON.parse(text); } catch { /* a plain-text error */ }
-            return { ok: res.ok, status: res.status, json, text: text.trim() };
+            return { ok: res.ok, status: res.status, json, text: res.ok ? text.trim() : window.nextDashErrorMessage(text) };
         };
 
         const load = async () => {
@@ -850,8 +850,8 @@
                 body: method === 'PUT' ? JSON.stringify({ token }) : undefined,
             });
             if (!res.ok) {
-                const text = await res.text().catch(() => '');
-                throw new Error(text.trim() || String(res.status));
+                const text = await window.nextDashErrorText(res);
+                throw new Error(text || String(res.status));
             }
             return res.json();
         };

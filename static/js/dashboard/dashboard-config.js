@@ -7563,7 +7563,7 @@ class DashboardConfig {
     // from this backup"); a bare "Failed" left the reader guessing.
     async backupFailureReason(res) {
         let text = '';
-        try { text = (await res.text()).trim(); } catch { /* no body */ }
+        text = await window.nextDashErrorText(res);
         return text && text.length <= 300 && !text.startsWith('<') ? text : '';
     }
 
@@ -7851,9 +7851,11 @@ class DashboardConfig {
      * substitute, because that format carries neither tags nor notes, which is
      * exactly the kind of editing a spreadsheet is for.
      *
-     * Rows land on the current page through the same endpoint the browser
-     * import uses, so URL de-duplication is the server's existing behaviour
-     * rather than a second implementation here.
+     * Rows land through the same endpoint the browser import uses, so URL
+     * de-duplication is the server's existing behaviour rather than a second
+     * implementation here. A row whose Page column names a page of this
+     * install goes back onto that page; the rest land on the current page.
+     * Choosing a new page or the inbox puts every row there instead.
      */
     async importBookmarksCSV(file) {
         if (!/\.csv$/i.test(file.name)) {
@@ -7878,9 +7880,22 @@ class DashboardConfig {
         const pageName = (this.dash.pages || []).find((p) => Number(p.id) === Number(pageId))?.name || '';
         // chooseImportDestination lives in the Data & backups file.
         if (!(await this.ensureSection('data-backups'))) return;
-        const dest = await this.chooseImportDestination({ total: rows.length, pageName, newPage: true });
+        // The server's list, not this tab's: a page made on another device
+        // since this tab loaded is one the rows can go back to.
+        let pages = this.dash.pages || [];
+        if (rows.some((row) => row.page)) {
+            try {
+                const res = await fetch('/api/pages', { cache: 'no-store' });
+                if (res.ok) pages = await res.json();
+            } catch { /* this tab's list will do */ }
+        }
+        const known = new Set((Array.isArray(pages) ? pages : []).map((p) => String(p.name || '').trim().toLowerCase()).filter(Boolean));
+        const ownPages = rows.some((row) => row.page && known.has(row.page.trim().toLowerCase()));
+        const dest = await this.chooseImportDestination({ total: rows.length, pageName, newPage: true, ownPages });
         if (!dest) return;
         const toInbox = dest === 'inbox';
+        // A new page is the reader asking for all of it in one place.
+        if (dest !== 'page') rows = rows.map(({ page, ...row }) => row);
         let targetPage = pageId;
         if (dest === 'newpage') {
             targetPage = await this.createImportPage();
@@ -7961,6 +7976,7 @@ class DashboardConfig {
         const iUrl = at('url');
         if (iUrl < 0) return [];   // without a URL there is no bookmark
         const iCategory = at('category');
+        const iPage = at('page');
         const iShortcut = at('shortcut');
         const iTags = at('tags');
         const iNotes = at('notes');
@@ -7972,6 +7988,9 @@ class DashboardConfig {
             if (!url) continue;
             const bookmark = { name: String(cells[iName] ?? '').trim() || url, url };
             if (iCategory >= 0 && cells[iCategory]?.trim()) bookmark.category = cells[iCategory].trim();
+            // The page the export wrote, by name; the server puts the row back
+            // there when this install has that page (importRows).
+            if (iPage >= 0 && cells[iPage]?.trim()) bookmark.page = cells[iPage].trim();
             if (iShortcut >= 0 && cells[iShortcut]?.trim()) bookmark.shortcut = cells[iShortcut].trim();
             if (iNotes >= 0 && cells[iNotes]?.trim()) bookmark.note = cells[iNotes].trim();
             if (iTags >= 0 && cells[iTags]?.trim()) {
@@ -13078,7 +13097,7 @@ class DashboardConfig {
                 // install that sets NEXTDASH_WRITE_TOKEN.
                 const res = await this.writeFetch('/api/health/test-notification', { method: 'POST' });
                 if (!res.ok) {
-                    const detail = (await res.text().catch(() => '')).trim();
+                    const detail = await window.nextDashErrorText(res);
                     throw new Error(detail || `HTTP ${res.status}`);
                 }
                 say(this.t('config.monitorNotifyTestSent', 'Sent — check your alert service.'));
@@ -13520,7 +13539,7 @@ class DashboardConfig {
                 headers: { 'Content-Type': 'application/json' },
                 body: method === 'PUT' ? JSON.stringify({ key }) : undefined,
             });
-            if (!res.ok) throw new Error((await res.text().catch(() => '')).trim() || String(res.status));
+            if (!res.ok) throw new Error((await window.nextDashErrorText(res)) || String(res.status));
             window.SearchWeb?.resetStatus?.();
             return res.json();
         };

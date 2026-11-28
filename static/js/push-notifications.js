@@ -108,7 +108,7 @@
             keys: json.keys,
             label: deviceLabel(),
         });
-        if (!res.ok) throw new Error(await res.text() || 'Could not register this device');
+        if (!res.ok) throw new Error(await window.nextDashErrorText(res) || 'Could not register this device');
         return res.json();
     }
 
@@ -330,7 +330,7 @@
 
     async function sendTest() {
         const res = await postJSON('/api/push/test');
-        if (!res.ok) throw new Error(await res.text() || 'Could not send the test notification');
+        if (!res.ok) throw new Error(await window.nextDashErrorText(res) || 'Could not send the test notification');
         return res.json();
     }
 

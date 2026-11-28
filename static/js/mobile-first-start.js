@@ -441,7 +441,7 @@
                     : tm('linkDuplicate', 'That link is already saved.');
             }
             if (res.status === 400) {
-                const detail = body.replace(/^Invalid bookmark URL:\s*/i, '').trim();
+                const detail = String(global.nextDashErrorMessage?.(body) ?? body).replace(/^Invalid bookmark URL:\s*/i, '').trim();
                 return detail
                     ? tm('linkRefused', 'That address cannot be saved: {reason}', { reason: detail })
                     : tm('linkInvalid', 'That is not a web address. Try one like nas.local:5000 or https://example.com.');

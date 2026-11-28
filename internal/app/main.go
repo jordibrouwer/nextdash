@@ -565,7 +565,7 @@ func Run(files assetFS) {
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(listenAddr, port),
-		Handler:           requestLogging(gzipMiddleware(securityHeaders(hostGuard(demoGuard(r))))),
+		Handler:           serverHandler(r),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

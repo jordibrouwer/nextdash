@@ -10828,6 +10828,7 @@
     "importDestQuestion": "¿Adónde deben ir?",
     "importDestPage": "Al panel",
     "importDestPageBody": "En «{p}». Las carpetas pasan a ser categorías.",
+    "importDestOwnPagesBody": "Cada marcador vuelve a la página que indica el archivo. El resto, en «{p}».",
     "importDestInbox": "Primero a la bandeja de entrada",
     "importDestInboxBody": "Ordénalos uno a uno más tarde. Las carpetas pasan a ser etiquetas.",
     "importDestNewPage": "En una página nueva",

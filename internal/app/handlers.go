@@ -2316,6 +2316,10 @@ type ImportedRow struct {
 	Shortcut string   `json:"shortcut"`
 	Note     string   `json:"note"`
 	Tags     []string `json:"tags"`
+	// Page is the page a row names, by name or number: the CSV export's Page
+	// column. Empty, or a page this install does not have, means the page the
+	// import was sent to (groupImportRowsByPage).
+	Page string `json:"page,omitempty"`
 	// CreatedAt and UpdatedAt are milliseconds, and are only ever set by an
 	// importer that read them from a file. A row without them is stamped by the
 	// store, as a typed bookmark is.
@@ -2324,39 +2328,33 @@ type ImportedRow struct {
 }
 
 // importRows writes a batch onto a page and answers with the tally.
+//
+// A row that names a page of this install (the CSV export's Page column) goes
+// onto that page; a row without one, or naming a page that is not here, goes
+// onto pageID, the page the reader chose.
 func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int, rows []ImportedRow) {
 	extendWriteDeadline(w, longImportDeadline)
-	request := struct {
-		PageID    int
-		Bookmarks []ImportedRow
-	}{PageID: pageID, Bookmarks: rows}
 
 	// A row that is not a usable address is left out and counted, as a
 	// source run does. One stray `50%off` or dead domain in a browser export
 	// refused the whole file right after the dry run promised all of it.
-	valid := make([]ImportedRow, 0, len(request.Bookmarks))
+	valid := make([]ImportedRow, 0, len(rows))
 	invalid := 0
-	for _, bm := range request.Bookmarks {
+	for _, bm := range rows {
 		if err := h.validateBookmarkURL(bm.URL); err != nil {
 			invalid++
 			continue
 		}
 		valid = append(valid, bm)
 	}
-	request.Bookmarks = valid
 
 	// As every other write: rows for a page that does not exist were stored
 	// where nothing shows them.
-	if !h.pageExists(request.PageID) && request.PageID != unsortedPageID {
+	if !h.pageExists(pageID) && pageID != unsortedPageID {
 		http.Error(w, "Page not found", http.StatusNotFound)
 		return
 	}
 
-	existing := h.store.GetBookmarksByPage(request.PageID)
-	existingURLs := make(map[string]struct{}, len(existing))
-	for _, b := range existing {
-		existingURLs[canonicalBookmarkURLKey(b.URL)] = struct{}{}
-	}
 	// A shortcut is unique across the whole collection. An exported CSV brought
 	// back onto another page carried the same keys, and from then on both pages
 	// answered 409 on every save; a key already taken is let go.
@@ -2367,25 +2365,103 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 		}
 	}
 
-	categories := h.store.GetCategoriesByPage(request.PageID)
-	knownCatIDs := make(map[string]struct{}, len(categories))
-	for _, c := range categories {
-		knownCatIDs[c.ID] = struct{}{}
-	}
-
-	// Every distinct category name an import carries gets a real category on
-	// the page, and the id it is written under.
-	nameToID, newCategories := resolveImportCategories(categories, request.Bookmarks)
-	if len(newCategories) > 0 {
-		categories = append(categories, newCategories...)
-		if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(request.PageID, categories)) {
+	imported, skipped := 0, 0
+	var pagesWritten []int
+	for _, group := range h.groupImportRowsByPage(pageID, valid) {
+		in, skip, ok := h.importRowsOnPage(w, group.pageID, group.rows, takenShortcuts)
+		imported += in
+		skipped += skip
+		if in > 0 {
+			pagesWritten = append(pagesWritten, group.pageID)
+		}
+		if !ok {
 			return
 		}
 	}
 
-	imported := 0
-	skipped := 0
-	for _, bm := range request.Bookmarks {
+	// Both the bookmarks and the categories the report reads have changed.
+	h.invalidateHealthReportCache()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]int{"imported": imported, "skipped": skipped, "invalid": invalid})
+	logBrowserImport(pageID, imported, skipped, r)
+	emitImportWebhook(pageID, pagesWritten, imported, skipped, invalid)
+}
+
+type importPageGroup struct {
+	pageID int
+	rows   []ImportedRow
+}
+
+/*
+groupImportRowsByPage sorts the rows onto the pages they name, in the order the
+pages first appear, with fallback taking every row that names none.
+
+A page is named the way the export writes it: by its name, matched without
+regard to case or surrounding space, or by its number when the page had no
+name. A name this install does not have is not made into a page -- a typo in a
+spreadsheet would otherwise leave a page behind -- and the row goes onto
+fallback with the rest.
+*/
+func (h *Handlers) groupImportRowsByPage(fallback int, rows []ImportedRow) []importPageGroup {
+	byName := map[string]int{}
+	ids := map[int]bool{unsortedPageID: true}
+	for _, p := range h.store.GetPages() {
+		ids[p.ID] = true
+		key := strings.ToLower(strings.TrimSpace(p.Name))
+		if _, seen := byName[key]; key != "" && !seen {
+			byName[key] = p.ID
+		}
+	}
+	resolve := func(name string) int {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return fallback
+		}
+		if id, ok := byName[strings.ToLower(name)]; ok {
+			return id
+		}
+		if id, err := strconv.Atoi(name); err == nil && ids[id] {
+			return id
+		}
+		return fallback
+	}
+	var groups []importPageGroup
+	at := map[int]int{}
+	for _, row := range rows {
+		id := resolve(row.Page)
+		i, ok := at[id]
+		if !ok {
+			i = len(groups)
+			at[id] = i
+			groups = append(groups, importPageGroup{pageID: id})
+		}
+		groups[i].rows = append(groups[i].rows, row)
+	}
+	return groups
+}
+
+// importRowsOnPage writes rows onto one page. ok is false when a failure has
+// already been answered on w.
+func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []ImportedRow, takenShortcuts map[string]bool) (imported, skipped int, ok bool) {
+	existing := h.store.GetBookmarksByPage(pageID)
+	existingURLs := make(map[string]struct{}, len(existing))
+	for _, b := range existing {
+		existingURLs[canonicalBookmarkURLKey(b.URL)] = struct{}{}
+	}
+
+	categories := h.store.GetCategoriesByPage(pageID)
+
+	// Every distinct category name an import carries gets a real category on
+	// the page, and the id it is written under.
+	nameToID, newCategories := resolveImportCategories(categories, rows)
+	if len(newCategories) > 0 {
+		categories = append(categories, newCategories...)
+		if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(pageID, categories)) {
+			return imported, skipped, false
+		}
+	}
+
+	for _, bm := range rows {
 		key := canonicalBookmarkURLKey(bm.URL)
 		if _, dup := existingURLs[key]; dup {
 			skipped++
@@ -2398,11 +2474,11 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 		} else if shortcut != "" {
 			takenShortcuts[shortcut] = true
 		}
-		addErr := h.store.AddBookmarkToPage(request.PageID, Bookmark{
+		addErr := h.store.AddBookmarkToPage(pageID, Bookmark{
 			Name:     bm.Name,
 			URL:      bm.URL,
 			Category: catID,
-			PageID:   request.PageID,
+			PageID:   pageID,
 			// Through the same normalisers every other write uses, so an
 			// imported row cannot hold a shape a typed one could not.
 			Shortcut: shortcut,
@@ -2421,17 +2497,12 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 			continue
 		}
 		if !respondStorePersistError(w, addErr) {
-			return
+			return imported, skipped, false
 		}
 		existingURLs[key] = struct{}{}
 		imported++
 	}
-
-	// Both the bookmarks and the categories the report reads have changed.
-	h.invalidateHealthReportCache()
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]int{"imported": imported, "skipped": skipped, "invalid": invalid})
-	logBrowserImport(request.PageID, imported, skipped, r)
+	return imported, skipped, true
 }
 
 func (h *Handlers) DeleteBookmark(w http.ResponseWriter, r *http.Request) {

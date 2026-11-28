@@ -10856,6 +10856,7 @@
     "importDestQuestion": "Wohin sollen sie?",
     "importDestPage": "Aufs Dashboard",
     "importDestPageBody": "Auf „{p}“. Ordner werden zu Kategorien.",
+    "importDestOwnPagesBody": "Jedes Lesezeichen zurück auf die Seite, die die Datei nennt. Der Rest auf „{p}“.",
     "importDestInbox": "Erst in den Eingang",
     "importDestInboxBody": "Sortiere sie später einzeln. Ordner werden zu Tags.",
     "importDestNewPage": "Auf eine neue Seite",

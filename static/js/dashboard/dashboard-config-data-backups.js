@@ -519,8 +519,10 @@
      * ({ new, duplicates }); either may be missing when nothing was counted
      * up front (the CSV import), and the card then leaves the numbers out.
      * Resolves 'page', 'newpage' (where `newPage` offers it), 'inbox', or null for cancel.
+     * `ownPages` says some rows name a page of this install (the CSV's Page
+     * column), and the first card then says they go back there.
      */
-    async chooseImportDestination({ total, pageName, onPage, toInbox, newPage = false } = {}) {
+    async chooseImportDestination({ total, pageName, onPage, toInbox, newPage = false, ownPages = false } = {}) {
         // Asked from the quick start too, where the views' stylesheet has not
         // been needed yet: without it the choices are bare browser buttons.
         await window.ViewStyles?.ensureViewStyles?.();
@@ -539,7 +541,9 @@
             {
                 value: 'page',
                 title: this.t('config.importDestPage', 'Onto the dashboard'),
-                body: this.t('config.importDestPageBody', 'On “{p}”. Folders become categories.').replace('{p}', pageName || ''),
+                body: (ownPages
+                    ? this.t('config.importDestOwnPagesBody', 'Each bookmark back on the page the file names. The rest on “{p}”.')
+                    : this.t('config.importDestPageBody', 'On “{p}”. Folders become categories.')).replace('{p}', pageName || ''),
                 counts: counts(onPage),
             },
             {
@@ -1291,7 +1295,7 @@
                 }),
             });
             if (!res.ok) {
-                say((await res.text()).trim() || this.t('config.webhookSaveFailed', 'Could not save it.'));
+                say((await window.nextDashErrorText(res)) || this.t('config.webhookSaveFailed', 'Could not save it.'));
                 return;
             }
             const data = await res.json();

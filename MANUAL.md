@@ -5269,7 +5269,7 @@ Every tab opens with a line on what it is about and a row of **six figures**. Be
 | **A browser** | `.html` | Chrome, Firefox, Safari, Edge, Brave | Links, folders, dates |
 | **A bookmark service** | `.html` | Pocket, Pinboard, Raindrop, linkding, Shiori, Linkwarden, Karakeep | Links, tags, notes |
 | **Another dashboard** | `.yaml`, `.yml` | Homepage, Dashy, Homer | Links, groups; not widgets, not keys |
-| **A spreadsheet** | `.csv` | Columns: name, URL, category, tags, notes, shortcut | Links, tags, notes, shortcuts |
+| **A spreadsheet** | `.csv` | Columns: name, URL, category, page, tags, notes, shortcut | Links, tags, notes, shortcuts, pages |
 | **Settings** | `.json` | Exported from another nextDash | Settings; not bookmarks |
 | **A nextDash backup** | `.zip` | A full backup of everything | Everything; replaces what is here |
 
@@ -5284,7 +5284,7 @@ Links are counted first, then you choose where they go: this page, a new page, o
 | **Import browser bookmarks…** | Reads the HTML file every browser exports — and Pocket, Pinboard, Raindrop, linkding, Shiori, Linkwarden and Karakeep — or a Homepage, Dashy or Homer configuration (`.yaml`). Shows a preview (*12 new, 3 conflicts*), then asks where the bookmarks go: **Onto the dashboard** (on the current page), **On a new page** (a page of its own called *Imported*, or *Imported 2* when that name is taken, so what is on the current page stays as it is) or **Into the inbox first**, to sort them one by one — folders then become tags, and links the dashboard already holds are skipped. Each answer says how many it would add and skip. Folders become categories; tags, notes and dates come along; duplicates are skipped; missing icons are fetched afterwards. |
 | **Export bookmarks (HTML)** | The same format, for a browser or another tool |
 | **Export bookmarks (CSV)** | Name, URL, category, page, shortcut, tags and notes, with translated headers |
-| **Import bookmarks (CSV)** | Reads that file back, onto the current page, a new page or into the inbox — the same question as above. The Quick start guide's **Import a CSV file** asks it too. Columns are matched by name; rows without a URL and existing URLs are skipped. |
+| **Import bookmarks (CSV)** | Reads that file back, onto the current page, a new page or into the inbox — the same question as above. The Quick start guide's **Import a CSV file** asks it too. Columns are matched by name; rows without a URL and existing URLs are skipped. With **Onto the dashboard**, a row whose **Page** names a page here goes back onto that page; the rest, and rows naming a page this install does not have, land on the current page. No page is made for an unknown name. |
 
 **Move → Settings** exports or imports `settings.json` alone. The Unraid server is left out of an import: it is set only under Config → Unraid, so an imported file can never point the saved key at another address.
 
@@ -5340,9 +5340,10 @@ Webhooks tell another program the moment something happens here. Add a receiver 
 
 | Event | When |
 |---|---|
-| `bookmark.added` | A bookmark is added, from any route |
+| `bookmark.added` | A bookmark is added, from any route but an import |
 | `bookmark.updated` | Name, URL, tags, note, category or pin changes |
 | `bookmark.deleted` | A bookmark is removed |
+| `bookmark.imported` | An import (a CSV, a browser file, a source) added bookmarks: one event with `count`, `skipped`, `invalid`, `pageId` and `pageIds`, not one per link. A receiver that ticked `bookmark.added` gets it too |
 | `health.down` | A monitored bookmark stops answering |
 | `health.up` | It comes back |
 | `health.cert-expiring` | A TLS certificate is about to run out ([§12.4](#124-alerts)) |

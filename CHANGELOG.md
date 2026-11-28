@@ -170,6 +170,13 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **fix — Icons arriving are not an edit.** An icon the server fetched by itself counted as a change to the page. On a new install the first move was then refused with "changed somewhere else", the page history listed edits nobody made, and a save from an older copy removed the icons.
 - **fix — One move, one example.** Moving a bookmark on a new install no longer turns dozens of other example links into your own.
 
+### Import and the API
+
+- **fix — A spreadsheet keeps its pages.** A CSV import now reads the Page column the export writes: each bookmark goes back onto the page it names, and the rest, including a page this install does not have, land on the current page. No page is made for an unknown name. Choosing **On a new page** or the inbox still puts them all there.
+- **new — One webhook per import.** An import from a CSV, a browser file, a bookmarks.html or a source now sends one `bookmark.imported` event with the count (`count`, `skipped`, `invalid`, `pageId`, `pageIds`) to receivers that take all events or `bookmark.added`. Before, an import sent nothing. A single add still sends its own `bookmark.added`.
+- **new — API errors as JSON.** Every failure under `/api/` now answers `{"error": "<sentence>", "code": "<code>"}`, such as `{"error": "Invalid page ID", "code": "bad_request"}`, instead of a line of plain text. Answers that were already JSON (`stale_page`, `duplicate_url` and the like) keep their shape, and the pages for people (`/add`, the not-found page) stay pages.
+- **new — Smaller bundles with Brotli.** The script and style bundles are also compressed with Brotli, once, in the background after start, and sent to browsers that accept it: the script bundle goes from about 1,020 KB to 750 KB. Until the copy is ready, and for browsers without Brotli, the gzip copy is sent as before.
+
 ### Readability
 
 - **fix — Quiet text readable on every theme.** Notes and summaries in dialogs opened over the dashboard, such as the page history, used one flat grey. They now follow the theme's own text colour.

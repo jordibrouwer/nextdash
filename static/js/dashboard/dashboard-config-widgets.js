@@ -4721,7 +4721,7 @@
                  * its body is not written for a reader.
                  */
                 const detail = res.status >= 400 && res.status < 500
-                    ? (await res.text().catch(() => '')).trim()
+                    ? (await window.nextDashErrorText(res)).trim()
                     : '';
                 throw new Error(detail || `HTTP ${res.status}`);
             }

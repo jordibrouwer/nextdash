@@ -172,7 +172,7 @@ class ConfigFaviconPrefetch {
             res = await post();
         }
         if (!res.ok) {
-            const errText = await res.text().catch(() => '');
+            const errText = await window.nextDashErrorText(res);
             throw new Error(errText || `HTTP ${res.status}`);
         }
         return res.json();

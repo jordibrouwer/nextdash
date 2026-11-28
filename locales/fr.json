@@ -10856,6 +10856,7 @@
     "importDestQuestion": "Où doivent-ils aller ?",
     "importDestPage": "Sur le tableau de bord",
     "importDestPageBody": "Sur « {p} ». Les dossiers deviennent des catégories.",
+    "importDestOwnPagesBody": "Chaque favori revient sur la page que nomme le fichier. Le reste sur « {p} ».",
     "importDestInbox": "D’abord dans la boîte de réception",
     "importDestInboxBody": "Triez-les un par un plus tard. Les dossiers deviennent des étiquettes.",
     "importDestNewPage": "Sur une nouvelle page",

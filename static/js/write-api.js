@@ -18,6 +18,32 @@
     };
 
     /*
+     * The sentence in a failed answer. An /api/ failure is JSON,
+     * {"error": "<sentence>", "code": "<code>"} (internal/app/api_errors.go);
+     * a proxy or a route mocked in a test can still answer in plain text, and
+     * that text is the sentence. Takes the raw body, or the response itself
+     * (and then reads it, so the caller must not have).
+     */
+    global.nextDashErrorMessage = function nextDashErrorMessage(raw) {
+        const text = String(raw ?? '').trim();
+        if (!text.startsWith('{')) return text;
+        try {
+            const body = JSON.parse(text);
+            const said = typeof body?.message === 'string' && body.message.trim()
+                ? body.message
+                : body?.error;
+            return typeof said === 'string' ? said.trim() : text;
+        } catch {
+            return text;
+        }
+    };
+    global.nextDashErrorText = async function nextDashErrorText(response) {
+        let raw = '';
+        try { raw = await response.text(); } catch { /* no body */ }
+        return global.nextDashErrorMessage(raw);
+    };
+
+    /*
      * Tags a save took off a bookmark come back as refusals the server just
      * recorded (internal/app/tag_refusals.go). They go into the settings this
      * tab holds at once: its next settings save sends the whole list, and an

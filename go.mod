@@ -7,6 +7,7 @@ toolchain go1.26.11
 require github.com/gorilla/mux v1.8.0
 
 require (
+	github.com/andybalholm/brotli v1.3.0
 	github.com/miekg/dns v1.1.73
 	golang.org/x/net v0.62.0
 	golang.org/x/sys v0.49.0
