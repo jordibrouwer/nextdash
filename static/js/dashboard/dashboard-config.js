@@ -5864,8 +5864,7 @@ class DashboardConfig {
     renderOverviewInboxWidget() {
         const inbox = this.dash.inbox;
         if (!inbox?.isEnabled?.()) return '';
-        const mod = inbox.instance;
-        const items = typeof mod?.activeItems === 'function' ? mod.activeItems() : [];
+        const items = inbox.activeItems?.() || [];
         const unread = inbox.unreadCount?.() || 0;
         const added = items.map((i) => Number(i.addedAt || 0)).filter((t) => t > 0);
         const week = Date.now() - 7 * 86400000;

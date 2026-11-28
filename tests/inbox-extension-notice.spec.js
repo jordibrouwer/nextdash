@@ -47,6 +47,7 @@ const shouldShow = (page) => page.evaluate(() => window.DashboardInboxExtensionN
 test.describe('the Inbox browser-extension invitation', () => {
     test('the empty Inbox carries the extension line, once tracked, and the setting hides it', async ({ page }) => {
         await load(page);
+        await page.evaluate(() => window.dashboardInstance.inbox.load());
         const empty = await page.evaluate(() => {
             const el = window.dashboardInstance.inbox.renderEmptyState();
             window.dashboardInstance.inbox.renderEmptyState();

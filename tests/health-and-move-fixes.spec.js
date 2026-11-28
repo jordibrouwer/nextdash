@@ -108,6 +108,7 @@ test.describe('a move can be taken back', () => {
 test.describe('the inbox searches the summary it stores', () => {
     test('a phrase only in the fetched description is found', async ({ page }) => {
         await dashboard(page);
+        await page.evaluate(() => window.dashboardInstance.inbox.load());
         const hits = await page.evaluate(() => {
             const inbox = window.dashboardInstance.inbox;
             inbox.items = [{

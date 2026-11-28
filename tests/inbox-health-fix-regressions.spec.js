@@ -66,6 +66,7 @@ test.describe('inbox', () => {
      */
     test('extending a selection stops at the ends instead of wrapping', async ({ page }) => {
         await openDashboard(page);
+        await page.evaluate(() => window.dashboardInstance.inbox.load());
 
         const wrapped = await page.evaluate(() => {
             const inbox = window.dashboardInstance.inbox;

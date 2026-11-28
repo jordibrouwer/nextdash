@@ -1,9 +1,10 @@
 /**
  * Lazy loader for the inbox view.
  *
- * dashboard-inbox.js is large and users who disable the inbox never need it.
- * When inboxEnabled is false the module is not fetched at all; when enabled it
- * loads during dashboard bootstrap so unread badges still work.
+ * dashboard-inbox.js and its triage and drawer are some 370 KB, so none of it
+ * is fetched until the inbox is opened or asked to do something. What the page
+ * needs before that -- the list, for the unread badge, search and tag
+ * suggestions -- is read here; the module takes the list over when it arrives.
  */
 class DashboardInboxLoader {
     static VIEW = 'inbox';
@@ -14,6 +15,9 @@ class DashboardInboxLoader {
         this._loadPromise = null;
         this._escapeHandler = null;
         this._bootstrapPromise = null;
+        this._items = [];
+        this._loaded = false;
+        this._fetchPromise = null;
     }
 
     isEnabled() {
@@ -26,6 +30,85 @@ class DashboardInboxLoader {
 
     get instance() {
         return this._module;
+    }
+
+    get items() {
+        return this._module ? this._module.items : this._items;
+    }
+
+    set items(value) {
+        if (this._module) this._module.items = value;
+        else this._items = value;
+    }
+
+    get _itemsLoaded() {
+        return this._module ? this._module._itemsLoaded : this._loaded;
+    }
+
+    set _itemsLoaded(value) {
+        if (this._module) this._module._itemsLoaded = value;
+        else this._loaded = value;
+    }
+
+    isSnoozed(item) {
+        return Number(item?.snoozedUntil || 0) > Date.now();
+    }
+
+    activeItems() {
+        return (this.items || []).filter((item) => !this.isSnoozed(item));
+    }
+
+    /** Read the list. The module's own read, once it is here. */
+    loadItems() {
+        if (this._module) return this._module.loadItems();
+        if (!this.isEnabled()) {
+            this._items = [];
+            return Promise.resolve([]);
+        }
+        if (this._fetchPromise) return this._fetchPromise;
+        this._fetchPromise = (async () => {
+            try {
+                const res = await fetch('/api/inbox');
+                if (!res.ok) throw new Error(`inbox HTTP ${res.status}`);
+                const data = await res.json();
+                // Opened while this was on the wire: the module reads for itself.
+                if (this._module) return this._module.loadItems();
+                this._items = Array.isArray(data.items) ? data.items : [];
+                this._loaded = true;
+                window.DashboardInboxExtensionNotice?.onViewReady?.();
+                delete this.dash._widgetInbox;
+                window.TagSuggestLive?.autoSearch?.(this.dash);
+                return this._items;
+            } catch {
+                // One failed read keeps the list there was.
+                return this.items || [];
+            } finally {
+                this._fetchPromise = null;
+            }
+        })();
+        return this._fetchPromise;
+    }
+
+    async refreshBadge() {
+        await this.loadItems();
+        this.dash.pageNav?.updateInboxTabBadge?.();
+    }
+
+    /** A pasted address, short enough to read. */
+    static formatUrlDisplay(url) {
+        try {
+            const parsed = new URL(url);
+            const path = parsed.pathname + parsed.search;
+            const compact = parsed.host + (path && path !== '/' ? path : '');
+            return compact.length > 72 ? `${compact.slice(0, 69)}…` : compact;
+        } catch {
+            const raw = String(url || '');
+            return raw.length > 72 ? `${raw.slice(0, 69)}…` : raw;
+        }
+    }
+
+    formatUrlDisplay(url) {
+        return DashboardInboxLoader.formatUrlDisplay(url);
     }
 
     async _loadDependencies() {
@@ -67,6 +150,8 @@ class DashboardInboxLoader {
                 throw new Error('inbox module loaded without defining DashboardInbox');
             }
             this._module = new DashboardInbox(this.dash);
+            this._module.items = this._items;
+            this._module._itemsLoaded = this._loaded;
             this._teardownEscapeShortcut();
             this._module.setupEscapeShortcut?.();
             return this._module;
@@ -79,16 +164,15 @@ class DashboardInboxLoader {
     }
 
     /**
-     * Called after settings are known. Loads the inbox module when enabled so
-     * unread counts and paste-to-inbox keep working without opening the view.
+     * Called after settings are known. Reads the list, so the unread count is
+     * right without opening the view; the module is not fetched for it.
      */
     bootstrap() {
         if (!this.isEnabled()) {
             return Promise.resolve(null);
         }
         if (this._bootstrapPromise) return this._bootstrapPromise;
-        this._bootstrapPromise = this.load()
-            .then((mod) => mod?.loadItems?.() ?? null)
+        this._bootstrapPromise = this.loadItems()
             .catch(() => null)
             .finally(() => {
                 this._bootstrapPromise = null;
@@ -143,7 +227,8 @@ class DashboardInboxLoader {
 
     /** Unread badge reads this before the view opens; safe default is zero. */
     unreadCount() {
-        return this._module?.unreadCount?.() || 0;
+        if (this._module) return this._module.unreadCount?.() || 0;
+        return this.activeItems().filter((item) => !item.readAt).length;
     }
 
     setupEscapeShortcut() {
@@ -155,6 +240,16 @@ class DashboardInboxLoader {
     }
 }
 
+/*
+ * Calls made from elsewhere on the page that have nothing to do while the module
+ * is not here: no selection to clear, no view to repaint, no promote running.
+ * Answered with nothing, so they do not fetch it.
+ */
+const QUIET_UNTIL_LOADED = new Set([
+    'applySettingsChange', 'buildItemShareUrl', 'clearKeyboardSelection',
+    'handleKeyboardNavigation', 'headerBreadcrumb', 'releaseDiscoveryCategory',
+]);
+
 function createInboxLoader(dashboard) {
     const stub = new DashboardInboxLoader(dashboard);
     return new Proxy(stub, {
@@ -165,11 +260,8 @@ function createInboxLoader(dashboard) {
                 const value = mod[prop];
                 return typeof value === 'function' ? value.bind(mod) : value;
             }
-            // The list before the module is here: empty. Through the lazy call
-            // below it was a function, and `(inbox.items || []).filter` threw --
-            // which broke the Bookmarks view's first draw when it opened
-            // before the inbox had ever loaded (:health refresh).
-            if (prop === 'items') return [];
+            if (prop === 'triage') return undefined;
+            if (QUIET_UNTIL_LOADED.has(prop)) return () => undefined;
             if (!target.isEnabled()) {
                 return typeof prop === 'string' && prop.startsWith('load') ? () => Promise.resolve([]) : undefined;
             }

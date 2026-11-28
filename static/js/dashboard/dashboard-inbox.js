@@ -8,8 +8,8 @@ class DashboardInbox {
      * The one-time tour's tip id, repeated from inbox-tutorial.js.
      *
      * Health can leave this to its tutorial module because the health view and
-     * its tutorial load together. The inbox module loads during bootstrap so
-     * unread badges work without opening the view, so the tutorial is fetched
+     * its tutorial load together. The inbox module also loads for a paste or a
+     * promote that never opens the view, so the tutorial is fetched
      * separately — and the whole point of a seen-check here is to not fetch it
      * at all once the tour is done. Both copies must stay in step.
      */
@@ -1690,15 +1690,7 @@ class DashboardInbox {
     }
 
     formatUrlDisplay(url) {
-        try {
-            const parsed = new URL(url);
-            const path = parsed.pathname + parsed.search;
-            const compact = parsed.host + (path && path !== '/' ? path : '');
-            return compact.length > 72 ? `${compact.slice(0, 69)}…` : compact;
-        } catch {
-            const raw = String(url || '');
-            return raw.length > 72 ? `${raw.slice(0, 69)}…` : raw;
-        }
+        return window.DashboardInboxLoader.formatUrlDisplay(url);
     }
 
     unreadCount() {
