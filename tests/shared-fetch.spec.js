@@ -117,7 +117,6 @@ test('a moved data revision drops what was kept', async ({ page }) => {
     // Another device changed something: the next read is a new one.
     revision = 'two';
     await rev();
-    await page.waitForTimeout(50);
-    await probe();
-    expect(hits).toBe(2);
+    // The new revision is read from the answer a moment after it arrives.
+    await expect.poll(async () => { await probe(); return hits; }).toBe(2);
 });

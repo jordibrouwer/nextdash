@@ -65,6 +65,7 @@ test.describe('the first screen', () => {
         // Nothing behind it asks for attention: no bar, no corner card, no
         // Quick launch corner, no tip in the bell.
         await addTipProbe(page);
+        // Fixed wait, a negative check: the clock gives anything unasked the time to turn up.
         await page.waitForTimeout(1500);
         await expect(bar(page)).toHaveCount(0);
         await expect(page.locator('.notice-card.show, .coach-note')).toHaveCount(0);
@@ -143,6 +144,7 @@ test.describe('the quiet after the first screen', () => {
         await modal(page).locator('[data-sg-first="keep"]').click();
         await expect(bar(page)).toBeVisible({ timeout: 10_000 });
         await addTipProbe(page);
+        // Fixed wait, a negative check: the clock gives anything unasked the time to turn up.
         await page.waitForTimeout(2500);
         expect(await tipCount(page)).toBe(0);
         await expect(page.locator('.whats-new-modal')).toHaveCount(0);
@@ -170,6 +172,7 @@ test.describe('the quiet after the first screen', () => {
         const main = await (await request.get('/api/bookmarks?page=1')).json();
         // The same rows, saved again in another order: moved, not added.
         expect((await request.post('/api/bookmarks?page=1', { data: [...main].reverse(), headers })).ok()).toBe(true);
+        // Fixed wait, a negative check: time for the quiet to end wrongly before it is read.
         await page.waitForTimeout(1500);
         expect(await page.evaluate(() => window.FirstStart.quiet())).toBe(true);
         expect((await stored(request)).quickStart.ownLinkAt || 0).toBe(0);
@@ -261,7 +264,8 @@ test.describe('on a phone', () => {
         await steps(page).locator('[data-mfs-done]').tap();
         await expect(steps(page)).toHaveCount(0);
         await expect(page.locator('#mobile-tabbar')).toBeVisible();
-        await expect(page.locator('#dashboard-layout a.bookmark-open[href*="my-first-phone-link.example"]')).toHaveCount(1);
+        // Its own row, without a category: the Today collection may show it a second time, by day and hour.
+        await expect(page.locator('#dashboard-layout .bookmark-link[data-category-id=""] a.bookmark-open[href*="my-first-phone-link.example"]')).toHaveCount(1);
         await expect(page.locator('[data-start-guide-bar], .start-guide-overlay')).toHaveCount(0);
         await expect(page.locator('body')).not.toContainText(/quick start on a desktop/i);
     });
@@ -277,12 +281,14 @@ test.describe('on a phone', () => {
         // Nothing was added by the reader: the quiet holds, and the phone shows nothing unasked.
         expect(await page.evaluate(() => window.FirstStart.quiet())).toBe(true);
         await addTipProbe(page);
+        // Fixed wait, a negative check: the clock gives anything unasked the time to turn up.
         await page.waitForTimeout(2500);
         expect(await tipCount(page)).toBe(0);
         await expect(page.locator('.notice-card.show, .coach-note, #mobile-swipe-hint, .whats-new-modal')).toHaveCount(0);
 
         await page.reload();
         await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true);
+        // Fixed wait, a negative check: time for the steps to come back wrongly after a reload.
         await page.waitForTimeout(1500);
         await expect(steps(page)).toHaveCount(0);
     });
@@ -328,6 +334,7 @@ test.describe('on a phone', () => {
         await expect(steps(page)).toHaveAttribute('data-step', '2');
         // Landscape on a big phone: past the phone layout's width.
         await page.setViewportSize({ width: 900, height: 420 });
+        // Fixed wait, a negative check: time for the resize to swap the first start wrongly.
         await page.waitForTimeout(600);
         await expect(steps(page)).toHaveAttribute('data-step', '2');
         await expect(page.locator('.start-guide-overlay')).toHaveCount(0);
