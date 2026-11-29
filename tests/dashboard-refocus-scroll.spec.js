@@ -25,9 +25,13 @@ async function longDashboard(page) {
             'Content-Type': 'application/json',
             ...(typeof nextDashWriteHeaders === 'function' ? nextDashWriteHeaders() : {}),
         };
+        // Categories the page has: an unknown one is refused.
+        const cats = (await (await f('/api/categories?page=1', { headers: h })).json()).map((c) => c.id);
         for (let n = 0; n < 60; n += 1) {
-            await f('/api/bookmarks/add', { method: 'POST', headers: h, body: JSON.stringify({ page: 1, bookmark: {
-                name: `Filler ${n}`, url: `https://filler.example/${n}`, category: `cat${n % 4}` } }) });
+            const res = await f('/api/bookmarks/add', { method: 'POST', headers: h, body: JSON.stringify({ page: 1, bookmark: {
+                name: `Filler ${n}`, url: `https://filler.example/${n}`, category: cats[n % cats.length] || '' } }) });
+            // 409: the other test of this file added it to this data already.
+            if (!res.ok && res.status !== 409) throw new Error(`add ${n} answered ${res.status}`);
         }
     });
     await page.reload({ waitUntil: 'networkidle' });

@@ -142,7 +142,10 @@ test.describe('widget background', () => {
     test('Appearance → Surfaces has the setting, and changing it paints and saves', async ({ page, request }) => {
         await openDashboard(page);
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('appearance'));
-        await page.evaluate(() => { window.dashboardInstance.config.appearanceTab = 'surface'; window.dashboardInstance.config.render?.(); });
+        // The tab the way a reader picks it: set by hand it is not in the
+        // address, and a later re-render went back to the first tab.
+        await page.locator('[data-appearance-tab="surface"]').click();
+        await expect(page.locator('[data-appearance-tab="surface"]')).toHaveAttribute('aria-selected', 'true');
         const select = page.locator('[data-appearance-select="widgetSurface"]');
         await expect(select).toBeVisible({ timeout: 15_000 });
         await expect(select.locator('option')).toHaveText(['Background', 'None']);

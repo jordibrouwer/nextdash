@@ -84,8 +84,10 @@ test('the note stays while a circle opens Quick launch, and after Escape closes 
     await ask(page);
     await expect(note(page)).toBeVisible({ timeout: 15_000 });
     // Two rounds with the real pointer, clear of the note at the bottom.
-    for (let i = 0; i <= 48; i += 1) {
-        const angle = (i / 24) * 2 * Math.PI;
+    // Twelve points a round: the gesture has to be drawn within its time
+    // window, and each move is a round trip that a loaded runner takes long over.
+    for (let i = 0; i <= 24; i += 1) {
+        const angle = (i / 12) * 2 * Math.PI;
         await page.mouse.move(750 + 90 * Math.cos(angle), 300 + 90 * Math.sin(angle));
     }
     await expect(page.locator('.quick-launch-modal')).toBeVisible();

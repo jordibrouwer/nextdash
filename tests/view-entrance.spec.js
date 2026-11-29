@@ -117,14 +117,20 @@ test('Inbox rows that arrive late still rise in', async ({ page }) => {
     const inbox = VIEWS.find((v) => v.name === 'Inbox view');
     await openDashboard(page);
     await inbox.prepare(page);
+    // The list is held until the view has been opened on "Loading…": the
+    // dashboard asks for it too, and a fixed delay ran out on a slow runner.
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
     await page.route(/\/api\/inbox(\?.*)?$/, async (route) => {
-        // Checks a late answer: the list has to land after the 550 ms window would have closed.
-        if (route.request().method() === 'GET') await new Promise((resolve) => { setTimeout(resolve, 2000); });
+        if (route.request().method() === 'GET') await held;
         await route.fallback();
     });
     await openDashboard(page);
     await inbox.open(page);
     await expect(page.locator('.inbox-empty[data-view-loading]')).toBeVisible();
+    // Checks a late answer: the list has to land after the 550 ms window would have closed.
+    await page.waitForTimeout(1000);
+    release();
     await expect.poll(() => risingCount(page, inbox.row), { timeout: 5000, intervals: [20] }).toBeGreaterThan(1);
     await expect.poll(() => risingCount(page, `${inbox.header}, ${inbox.row}`), { timeout: 3000 }).toBe(0);
     await page.unroute(/\/api\/inbox(\?.*)?$/);

@@ -12,7 +12,9 @@ const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays, w
  */
 
 const auth = { 'X-NextDash-Token': WRITE_TOKEN };
-const shots = process.env.U11_SHOTS_DIR || '/private/tmp';
+// Pictures for looking at by hand, only when a folder is named for them.
+const shots = process.env.U11_SHOTS_DIR;
+const picture = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 const stamp = Date.now();
 const A = { name: 'Hist A', url: `https://hist-a-${stamp}.test/` };
 const B = { name: 'Hist B', url: `https://hist-b-${stamp}.test/` };
@@ -83,7 +85,7 @@ test.describe('page history', () => {
         await expect(linksRow(page)).toContainText('Links');
         await expect(linksRow(page)).toContainText('brings back Hist B');
         await settled(page.locator('#app-modal'));
-        await page.screenshot({ path: `${shots}/u11-modal-desktop.png` });
+        await picture(page, 'u11-modal-desktop');
 
         await linksRow(page).locator('[data-history-restore]').click();
         // Nothing goes, so nothing is asked.
@@ -106,7 +108,7 @@ test.describe('page history', () => {
         await expect(confirm).toContainText('Goes');
         await expect(confirm).toContainText('Hist B');
         await settled(page.locator('#page-history-confirm-modal'));
-        await page.screenshot({ path: `${shots}/u11-confirm-desktop.png` });
+        await picture(page, 'u11-confirm-desktop');
 
         await confirm.locator('[data-confirm="cancel"]').click();
         await expect(confirm).toHaveCount(0);
@@ -145,7 +147,7 @@ test.describe('page history', () => {
         await expect(also).toBeChecked();
         await expect(confirm).toContainText(`Also restore “${OTHER.name}”`);
         await settled(page.locator('#page-history-confirm-modal'));
-        await page.screenshot({ path: `${shots}/u11-confirm-move-desktop.png` });
+        await picture(page, 'u11-confirm-move-desktop');
         await confirm.locator('[data-confirm="ok"]').click();
 
         await expect.poll(() => has(page, pageId, C.url), { timeout: 10_000 }).toBe(true);
@@ -201,7 +203,7 @@ test.describe('page history', () => {
         await expect(page.locator('.page-history-box')).toBeVisible({ timeout: 10_000 });
         await expect.poll(() => noSideScroll(page), { message: 'the history scrolls sideways' }).toBe(true);
         await settled(page.locator('#app-modal'));
-        await page.screenshot({ path: `${shots}/u11-modal-phone.png` });
+        await picture(page, 'u11-modal-phone');
 
         // The newest row is the state from before the move was restored: it takes Hist C away.
         await expect(linksRow(page)).toContainText('takes away Hist C');
@@ -212,7 +214,7 @@ test.describe('page history', () => {
         const box = await confirm.locator('.modal').boundingBox();
         expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
         await settled(page.locator('#page-history-confirm-modal'));
-        await page.screenshot({ path: `${shots}/u11-confirm-phone.png` });
+        await picture(page, 'u11-confirm-phone');
         await confirm.locator('[data-confirm="cancel"]').click();
         await expect(confirm).toHaveCount(0);
     });
