@@ -594,7 +594,9 @@ test('19 backups', async ({ page }) => {
     await subtab(page, 'Backups').click();
     await page.locator('[data-db-status]').waitFor();
     await page.waitForTimeout(1_200);
-    await page.setViewportSize({ width: 1440, height: 1250 });
+    // Tall enough to reach Move, where the emergency page is downloaded.
+    await page.setViewportSize({ width: 1440, height: 2150 });
+    await page.locator('[data-backup-action="emergency-export"]').waitFor();
     await page.waitForTimeout(600);
     await shot(page, '19-backups.jpg');
 });

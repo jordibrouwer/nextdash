@@ -5322,7 +5322,7 @@ Links are counted first, then you choose where they go: this page, a new page, o
 <details>
 <summary>📷 Screenshot: Backups &amp; data</summary>
 
-<p align="center"><img src="screenshots/manual.md/19-backups.jpg" alt="Config, Data and backups, Backups and data tab: the status with its four figures and the Back up now and Download buttons, then the Protect, Restore and Move groups" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/19-backups.jpg" alt="Config, Data and backups, Backups and data tab: the status with Back up now and Download, then Protect, Restore with the stored backups and what is kept, Bring things in with a card per kind of file, and Move with the bookmark exports, the emergency page and the settings export" width="860"></p>
 
 </details>
 

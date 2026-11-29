@@ -217,6 +217,8 @@
         // Adding bookmarks
         tipAddPaste: c('inbox/collecting'),
         tipAddImportDestination: c('data-backups'),
+        tipAddCaptureFields: c('inbox/collecting'),
+        tipEverydayModifierOnly: c('behavior/search'),
         tipAddQuickAdd: f('add'),
         tipAddAnywhere: f('add'),
         tipAddCapture: c('help/inbox'),
@@ -265,6 +267,8 @@
         tipMaintExpectText: v('library'),
         tipMaintMaintenanceWindow: c('monitoring/schedules'),
         tipMaintTrash: c('data-backups/trash'),
+        tipMaintEmergency: c('data-backups/backups'),
+        tipMaintHistory: c('help/config'),
         tipMaintBackup: c('data-backups/backups'),
         tipMaintSignIn: v('library'),
         tipMaintArchive: c('bookmarks/local-copies'),
