@@ -136,7 +136,9 @@ class DashboardRenderCore {
      */
     _columnsThatFit() {
         const grid = document.getElementById('dashboard-layout');
-        const box = grid?.parentElement;
+        // The container, not the parent: <main> stands between them and has no
+        // padding of its own to count.
+        const box = grid?.closest('.container') || grid?.parentElement;
         if (!grid || !box) return Infinity;
         const boxStyle = getComputedStyle(box);
         const gridStyle = getComputedStyle(grid);
@@ -167,7 +169,7 @@ class DashboardRenderCore {
      */
     _applyContainerCeiling(wanted) {
         const grid = document.getElementById('dashboard-layout');
-        const box = grid?.parentElement;
+        const box = grid?.closest('.container') || grid?.parentElement;
         if (!grid || !box) return;
         const boxStyle = getComputedStyle(box);
         const gridStyle = getComputedStyle(grid);

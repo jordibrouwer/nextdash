@@ -258,7 +258,7 @@ A backup that no longer has to fit in memory and a `settings.json` only nextDash
 
 - **fix — "new" in Config only where it is new.** The label beside rail sections no longer shows on an install set up after the release that brought the section.
 - **fix — No shortcut letters on a phone.** The phone layout hides the shortcut chips beside bookmark rows.
-- **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it.
+- **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it. The five to eight column setting still measures the whole page.
 - **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
 - **fix — Fewer requests on load.** The bell, the corner cards and the badges asked for the same answers over and over: on a fresh install the health facts ten times in eight seconds. A read now reuses one that is on its way or answered in the last four seconds (`nextDashFetchShared`); any write from the tab, a live-channel event, a moved data revision or a return to the tab drops what was kept, errors are never kept, and the data revision itself is always asked. The bell no longer asks for rows the first start holds back.
 - **fix — The tag catalogue is kept by the browser.** `/api/tags/catalogue` (about 70 KB on the wire) was downloaded again on every page load for the bell's tag row. It now carries an ETag and is revalidated, so an unchanged catalogue costs a 304; a changed collection or catalogue still arrives in full. A first start in its quiet does not fetch it until a tag surface needs it.
