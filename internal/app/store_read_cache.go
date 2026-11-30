@@ -181,6 +181,11 @@ func cloneSettings(in Settings) Settings {
 	out.SearchPicks = slices.Clone(in.SearchPicks)
 	out.BmViewColumns = slices.Clone(in.BmViewColumns)
 	out.BmViewRailBlocks = slices.Clone(in.BmViewRailBlocks)
+	if in.HolidayLook != nil {
+		hl := *in.HolidayLook
+		hl.Previous = maps.Clone(hl.Previous)
+		out.HolidayLook = &hl
+	}
 	if in.LookMigration != nil {
 		lm := *in.LookMigration
 		out.LookMigration = &lm

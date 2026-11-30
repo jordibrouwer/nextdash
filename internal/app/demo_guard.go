@@ -81,7 +81,7 @@ const (
 // registers them.
 var demoDeniedWrites = []string{
 	// Replacing or wiping what every visitor shares.
-	"/api/import", "/api/auto-backups/restore", "/api/reset", "/api/bookmarks/delete-all",
+	"/api/holiday-look/restore", "/api/import", "/api/auto-backups/restore", "/api/reset", "/api/bookmarks/delete-all",
 	// Uploads land on the server's disk.
 	"/api/favicon", "/api/font", "/api/icon", "/api/icon/from-url",
 	// Sending or fetching on the visitor's behalf.

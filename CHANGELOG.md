@@ -162,6 +162,10 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ---
 
+## Unreleased
+
+- **new** **Holiday look.** From 1 to 31 December 2026 an existing install is put in Christmas Classic once. A card in the bottom left offers the other holiday themes, keeping it, or going back to the look you had.
+
 ## v1.35.0 — 29 November 2026
 
 A backup that no longer has to fit in memory and a `settings.json` only nextDash can read; an emergency page with every link that opens without the server; a quieter first start with tours that wait to be asked; page history, offline mode and an error report; the Inbox code on demand and long pages that answer sooner; and images for 32-bit ARM.

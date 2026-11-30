@@ -493,6 +493,8 @@ type Settings struct {
 	FontDefaultInterMigrated        bool           `json:"fontDefaultInterMigrated,omitempty"`        // one-time: the UI font moved from Source Code Pro to Inter
 	AuroraGlassMigrated             bool           `json:"auroraGlassMigrated,omitempty"`             // one-time: every install moved onto Aurora Glass with the new look
 	LookMigration                   *LookMigration `json:"lookMigration,omitempty"`                   // what the move to Aurora Glass left behind, for the dialog that explains it
+	HolidayLookDone                 bool           `json:"holidayLookDone,omitempty"`                 // one-time: the holiday theme of December 2026 was dealt with
+	HolidayLook                     *HolidayLook   `json:"holidayLook,omitempty"`                     // what that switch left behind, for the card and its way back
 	FontDefaultMonoMigrated         bool           `json:"fontDefaultMonoMigrated,omitempty"`         // one-time: the UI font moved back from Inter to Source Code Pro
 	SurfaceFollowMigrated           bool           `json:"surfaceFollowMigrated,omitempty"`           // one-time: depth, glow and effects moved to follow-the-theme
 	LauncherDefaultsMigrated        bool           `json:"launcherDefaultsMigrated,omitempty"`        // one-time: tags, recents, the cheat sheet and pages left the action bar for the search panel
@@ -2119,6 +2121,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			FontSizeLgMigrated:              true,
 			FontDefaultInterMigrated:        true,
 			AuroraGlassMigrated:             true,
+			HolidayLookDone:                 true,
 			FontDefaultMonoMigrated:         true,
 			LauncherDefaultsMigrated:        true,
 			ActionButtonsAllOnMigrated:      true,
@@ -5010,6 +5013,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			FontSizeLgMigrated:              true,
 			FontDefaultInterMigrated:        true,
 			AuroraGlassMigrated:             true,
+			HolidayLookDone:                 true,
 			FontDefaultMonoMigrated:         true,
 			LauncherDefaultsMigrated:        true,
 			ActionButtonsAllOnMigrated:      true,
@@ -6238,6 +6242,7 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 				settings.LookMigration = stored.LookMigration
 			}
 			settings.FontDefaultMonoMigrated = settings.FontDefaultMonoMigrated || stored.FontDefaultMonoMigrated
+			mergeHolidayLook(&settings, stored)
 			settings.SurfaceFollowMigrated = settings.SurfaceFollowMigrated || stored.SurfaceFollowMigrated
 			settings.LauncherDefaultsMigrated = settings.LauncherDefaultsMigrated || stored.LauncherDefaultsMigrated
 			settings.ActionButtonsAllOnMigrated = settings.ActionButtonsAllOnMigrated || stored.ActionButtonsAllOnMigrated
