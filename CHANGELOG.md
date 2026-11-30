@@ -172,6 +172,10 @@ A home bar left of the clock, a holiday look for December, Behavior settings und
 - **improved — Faster theme sweeps.** The four tour contrast specs hide the page behind the tour (`hideAllBut`) and run in parts.
 - **improved — No effects in CI.** The e2e run draws without blur, shadows or movement (`E2E_FLAT`); specs about the look or movement keep them.
 
+### Docs
+
+- **improved — Config → Help covers the new release.** The home bar and the holiday look are described, and two old paths to the tour and offer switches now name Behavior → Notifications & tips.
+
 ---
 
 ## v1.35.0 — 29 November 2026
