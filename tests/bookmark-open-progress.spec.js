@@ -55,7 +55,8 @@ async function openDashboard(page) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(d.settings),
         });
-        d.renderDashboard?.({ animate: false });
+        // Waited for: a click on a row about to be redrawn is lost.
+        await d.renderDashboard?.({ animate: false });
     });
     await expect(page.locator('.bookmark-link a.bookmark-open').first()).toBeVisible();
 }
@@ -69,20 +70,26 @@ const marks = (page) => page.evaluate(() => ({
 test('a click marks the row and the band, but not at once', async ({ page }) => {
     await openDashboard(page);
 
-    await page.locator('.bookmark-link a.bookmark-open').first().click();
+    // Clicked and read in one go: from outside, a slow runner took longer to
+    // ask than the 150ms the mark waits.
+    const atOnce = await page.evaluate(() => {
+        document.querySelector('.bookmark-link a.bookmark-open').dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+        return {
+            rows: document.querySelectorAll('.bookmark-link.is-opening').length,
+            note: document.querySelector('.bookmark-opening-note')?.textContent?.trim() || null,
+            bar: Boolean(document.getElementById('bookmark-open-progress')),
+        };
+    });
+    expect(atOnce, 'the mark was drawn before the delay was up').toEqual({ rows: 0, note: null, bar: false });
 
-    // Inside the delay there is nothing to see.
-    expect(await marks(page), 'the mark was drawn before the delay was up')
-        .toEqual({ rows: 0, note: null, bar: false });
-
-    await expect.poll(() => marks(page), { timeout: 5_000 }).toEqual({
+    // One reading for all three: recording the open redraws the row, and for a
+    // moment the new one is not marked yet.
+    await expect.poll(() => marks(page), { timeout: 5_000, intervals: [50] }).toEqual({
         rows: 1,
-        note: expect.any(String),
+        note: expect.stringMatching(/\S/),
         bar: true,
     });
-
-    const seen = await marks(page);
-    expect(seen.note.length, 'the row says nothing').toBeGreaterThan(0);
 });
 
 test('coming back to the tab takes the mark off again', async ({ page }) => {
