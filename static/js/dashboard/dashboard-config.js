@@ -2844,6 +2844,10 @@ class DashboardConfig {
         // Between Config and the Bookmarks view the shell itself differs.
         const shellIsLibrary = Boolean(container.querySelector('.config-view--library'));
         if (shellIsLibrary !== this.standalone) return false;
+        // The rail is kept between renders, so a language change has to build it
+        // again: it would otherwise stay in the old language.
+        const railHeading = container.querySelector('#config-nav-heading');
+        if (railHeading && railHeading.textContent !== this.t('config.sectionsNavAria', 'Config sections')) return false;
         const esc = (v) => this.dash.escapeHtml(v);
         if (!this.standalone) title.textContent = this.sectionLabel(this.section);
         const main = container.querySelector('.config-view-main');

@@ -164,6 +164,7 @@ A home bar left of the clock, a holiday look for December, Behavior settings und
 - **new — Holiday look.** From 1 to 31 December 2026 an existing install is put in Christmas Classic once. A card in the bottom left offers the other holiday themes, keeping it, or going back to the look you had.
 - **fix — The hidden notification bell no longer keeps its animation.** Below 768px the bell is not shown, but it could still be marked as ringing, and then rang again when the window was made wide.
 - **improved — Settings under Behavior stand where you look for them.** A new tab, **Notifications & tips**, holds the bell's sound, the offer notices, tips and tours with their replay buttons, and the two switches that hide notices on phones; they were under Privacy & sync → Onboarding and General. **Hypr mode** moved into Opening links, **Keyboard** is first on Keyboard & search, and the Brave Search key now sits right under Web search. No setting or default changed.
+- **fix — The Config section rail follows a language change.** Switching the language redrew the page but left the navigation column in the old language until a reload.
 
 ### Tests and CI
 
