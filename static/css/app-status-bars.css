@@ -1,0 +1,80 @@
+/*
+ * Two messages from the page itself, not from a feature:
+ *
+ *  - .nd-server-unreachable: the thin bar at the top while the server does not
+ *    answer (server-reachability.js).
+ *  - .nd-error-message: the small message at the bottom after an unexpected
+ *    script error, with Reload and Copy report (error-report.js).
+ */
+.nd-server-unreachable {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    box-sizing: border-box;
+    z-index: var(--layer-dropdown, 9999);
+    padding: 3px 16px;
+    font-size: var(--font-size-small, 12px);
+    line-height: 1.4;
+    text-align: center;
+    color: var(--background-primary, #111);
+    background: var(--accent-warning, #d9a400);
+    pointer-events: none;
+    overflow-wrap: anywhere;
+}
+
+.nd-error-message {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    margin: 0 auto;
+    width: fit-content;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: var(--layer-dropdown, 9999);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 8px 10px 8px 14px;
+    border: 1px solid var(--border-primary, rgba(127, 127, 127, 0.35));
+    border-left: 3px solid var(--accent-error, #d33);
+    border-radius: var(--radius-5, 10px);
+    background: var(--card-bg, var(--background-secondary, #222));
+    color: var(--text-primary, inherit);
+    font-size: var(--font-size-text, 14px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.nd-error-message-text {
+    font-weight: 600;
+}
+.nd-error-message-btn,
+.nd-error-message-close {
+    font: inherit;
+    font-size: var(--font-size-small, 12px);
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border-primary, rgba(127, 127, 127, 0.35));
+    border-radius: var(--radius-3, 6px);
+    padding: 3px 10px;
+    cursor: pointer;
+}
+.nd-error-message-btn:hover,
+.nd-error-message-btn:focus-visible {
+    border-color: var(--accent-primary, currentColor);
+}
+.nd-error-message-close {
+    border: none;
+    padding: 2px 6px;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--text-muted, inherit);
+}
+
+/* Above the phone's tab bar. */
+@media (max-width: 767px) {
+    .nd-error-message {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+}

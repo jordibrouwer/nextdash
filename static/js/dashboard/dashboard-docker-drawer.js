@@ -1542,6 +1542,7 @@ class DockerDrawer {
             exit: [this.t('dockerTimelineExit', 'Exited on its own'), 'muted'],
             crash: [this.t('dockerTimelineCrash', 'Crashed'), 'bad'],
             'restart-loop': [this.t('dockerTimelineLoop', 'Kept restarting'), 'bad'],
+            'update-interrupted': [this.t('dockerTimelineInterrupted', 'Update cut off'), 'warn'],
             unhealthy: [this.t('dockerTimelineUnhealthy', 'Turned unhealthy'), 'bad'],
             healthy: [this.t('dockerTimelineHealthy', 'Healthy again'), 'good'],
             pause: [this.t('dockerTimelinePause', 'Paused'), 'warn'],

@@ -327,7 +327,6 @@ class DashboardUiHelpers {
         if (pageHelp?.settings && pageHelp.settings !== 'help') learnItems.push({ id: 'settings', group: 'more', label: tr('cheatsheetLearnSettings', 'Settings for this page'), run: { config: pageHelp.settings } });
         const learnById = new Map(learnItems.map((item) => [item.id, item]));
         const cards = window.KeyboardPageHelp?.helpCards?.(context, d) || [];
-        const moreButton = (n, label) => `<button type="button" class="cs-more-link" data-help-hash="${esc(cards[n]?.hash || '')}" title="${esc(cards[n]?.title || '')}">${esc(label)}</button>`;
         const stepsHtml = (pageHelp?.steps || []).map((step, i) => `
                         <div class="cs-step">${itemButton(`s-${i}`, step, chips(step.keys))}${step.moreHash ? `<button type="button" class="cs-more-link" data-help-hash="${esc(step.moreHash)}">${esc(tr('cheatsheetMore', 'More'))}</button>` : ''}${step.try && !foreign ? tryButton('step', i, tryLabel) : ''}</div>`).join('');
         const cardsHtml = cards.length ? `<p class="cs-lbl">${esc(tr('cheatsheetInHelp', 'In the help'))}</p>${cards.slice(0, 2).map((card) => `
@@ -943,6 +942,8 @@ class DashboardUiHelpers {
             <div class="page-overview-modal-files">
                 ${d.isBookmarksView?.() ? `<button type="button" class="page-overview-modal-file" id="page-overview-share">${d.escapeHtml(
                     this.formatDashboardLabel('pageSwitcherSharePage', {}, 'Share this page…'))}</button>` : ''}
+                ${d.isBookmarksView?.() && Number(d.currentPageId) !== 999999 ? `<button type="button" class="page-overview-modal-file" id="page-overview-history">${d.escapeHtml(
+                    this.formatDashboardLabel('pageSwitcherHistory', {}, 'History…'))}</button>` : ''}
                 <button type="button" class="page-overview-modal-file" id="page-overview-import">${d.escapeHtml(
                     this.formatDashboardLabel('pageSwitcherImportPage', {}, 'Import a page…'))}</button>
             </div>
@@ -1150,6 +1151,8 @@ class DashboardUiHelpers {
         });
         fileAction('page-overview-share', () => d.config?.openPageTemplate?.('export', Number(d.currentPageId)));
         fileAction('page-overview-import', () => d.config?.openPageTemplate?.('import'));
+        // Earlier states of the page in view (dashboard-page-history.js).
+        fileAction('page-overview-history', () => d.persistence?.openPageHistory?.(Number(d.currentPageId)));
 
         listRoot.querySelectorAll('.page-overview-modal-delete').forEach((btn) => {
             btn.setAttribute('aria-pressed', 'false');
@@ -1651,7 +1654,11 @@ class DashboardUiHelpers {
                             // homelab dashboard wants every new service checked,
                             // and quick-add landing everything uncategorised is
                             // what creates the cleanup work later.
-                            category: String(d.settings?.newBookmarkCategory || ''),
+                            // Only when this page has it: the setting is one id
+                            // for all pages, and the server refuses a category
+                            // the page does not have.
+                            category: (d.categories || []).some((c) => String(c.id) === String(d.settings?.newBookmarkCategory || ''))
+                                ? String(d.settings.newBookmarkCategory) : '',
                             pinned: d.settings?.newBookmarkPinned === true,
                             checkStatus: d.settings?.newBookmarkCheckMode === 'periodic'
                                 || d.settings?.newBookmarkCheckMode === 'monitor',

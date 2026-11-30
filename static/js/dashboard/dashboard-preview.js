@@ -209,7 +209,6 @@ class DashboardPreview {
      *   a page fetch for a file we already have.
      */
     async fetchBookmarkPreviewData(openLink, bookmark, { forceRefresh = false, bypassMemo = false } = {}) {
-        const d = this.dash;
         /*
          * The memo answers, and only a pending picture makes it expire.
          *
@@ -327,7 +326,6 @@ class DashboardPreview {
      * app already has in memory.
      */
     buildPreviewPayload(bookmark, preview = null) {
-        const d = this.dash;
         const url = String(bookmark?.url || preview?.url || '');
         const tags = Array.isArray(bookmark?.tags) ? bookmark.tags.filter(Boolean) : [];
         return {

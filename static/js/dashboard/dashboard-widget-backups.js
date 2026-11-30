@@ -88,18 +88,20 @@
             ? label(dash, 'dashboard.widgetBackupsNewest', 'newest backup')
             : label(dash, 'dashboard.widgetBackupsNoneYet', 'no backup has been made')));
 
-        if (keep > 0) panel.appendChild(u.meter(sorted.length, keep, tone));
+        // Full once the newest {keep} are there: the weekly and monthly
+        // generations are kept on top of them, so more than keep is normal.
+        if (keep > 0) panel.appendChild(u.meter(Math.min(sorted.length, keep), keep, tone));
 
         const nextAt = stamp(data?.nextBackupAt);
         const dueIn = nextAt ? Math.max(0, Math.ceil((nextAt - Date.now()) / u.DAY_MS)) : null;
 
         const figures = u.statGrid([
             {
-                value: keep > 0 ? `${sorted.length}/${keep}` : String(sorted.length),
+                value: String(sorted.length),
                 label: label(dash, 'dashboard.widgetBackupsKept', 'kept'),
                 title: keep > 0
-                    ? label(dash, 'dashboard.widgetBackupsKeptAbout',
-                        'A new one past {n} pushes the oldest out.').replace('{n}', String(keep))
+                    ? label(dash, 'dashboard.widgetBackupsGenerationsAbout',
+                        'The newest {n}, plus the newest of each recent week and month.').replace('{n}', String(keep))
                     : '',
                 onOpen: open,
             },

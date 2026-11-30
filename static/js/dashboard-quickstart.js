@@ -97,8 +97,64 @@
          */
         async showGuide() {
             // A phone does not run the guide: it is a modal of choices and first
-            // steps made for a desktop. Home says so instead (mobile-tabbar.js).
-            if (window.MobileExperience?.isPhoneLayout?.() === true) return;
+            // steps made for a desktop. A fresh install that has not answered
+            // the first question gets three short steps of its own instead
+            // (mobile-first-start.js); the bar waits for a bigger screen.
+            if (window.MobileExperience?.isPhoneLayout?.() === true) {
+                if (window.FirstStart?.phase?.(this.dash?.settings) === 'ask') await this.showPhoneStart();
+                return;
+            }
+            // Asked again on a layout change while the script is still loading.
+            if (this.guideLoading) return;
+            this.guideLoading = true;
+            try {
+                await this.loadAndShowGuide();
+            } finally {
+                this.guideLoading = false;
+            }
+        }
+
+        /**
+         * The phone's first start. It stays up when the screen is turned or
+         * resized to another layout: the answer is recorded the moment it is
+         * given, and closing it hands over to the bar when the screen is no
+         * longer a phone's.
+         */
+        async showPhoneStart() {
+            if (this.phoneStart || this.phoneLoading) return;
+            this.phoneLoading = true;
+            try {
+                await window.LazyScript.loadScriptOnce('js/mobile-first-start.js', 'mobileFirstStartScript',
+                    () => typeof window.MobileFirstStart === 'function');
+            } catch {
+                return;
+            } finally {
+                this.phoneLoading = false;
+            }
+            if (this.phoneStart || window.FirstStart?.phase?.(this.dash?.settings) !== 'ask') return;
+            this.phoneStart = new window.MobileFirstStart(this.dash, {
+                onDone: () => {
+                    this.phoneStart = null;
+                    this.onLayoutChange();
+                },
+            });
+            this.phoneStart.open();
+        }
+
+        /**
+         * The layout crossed the phone line (a turn, a resize): whichever
+         * first start belongs to the new one starts, unless one is already up.
+         * The phone's steps and the desktop's first screen each stay where
+         * they are once open; the bar hides itself on a phone (start-guide.js).
+         */
+        onLayoutChange() {
+            if (this.phoneStart || !this.shouldStart()) return;
+            const phone = window.MobileExperience?.isPhoneLayout?.() === true;
+            if (phone && this.guide) return;
+            void this.showGuide();
+        }
+
+        async loadAndShowGuide() {
             try {
                 await window.LazyScript.loadScriptOnce('js/start-guide.js', 'startGuide',
                     () => typeof window.StartGuide === 'function');

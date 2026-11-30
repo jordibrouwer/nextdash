@@ -361,7 +361,7 @@ func demoGlancesAnswer(path string, at time.Time) ([]byte, error) {
 			rx := c.Rx * (1 + 0.4*demoWave(at, c.Name+"rx", time.Minute))
 			tx := c.Tx * (1 + 0.4*demoWave(at, c.Name+"tx", 80*time.Second))
 			row := map[string]any{
-				"name": c.Name, "id": fmt.Sprintf("%012x", 0xa1b2c3d4e5f6+i*7919), "image": []string{c.Image}, "status": c.Status,
+				"name": c.Name, "id": fmt.Sprintf("%012x", int64(0xa1b2c3d4e5f6)+int64(i)*7919), "image": []string{c.Image}, "status": c.Status,
 				"uptime": demoDays(c.Days), "command": "/init", "engine": "docker",
 				"cpu_percent": num(cpu), "memory_usage": c.MemMB * (1 << 20), "memory_limit": 32.0 * (1 << 30),
 				"network_rx": rx, "network_tx": tx, "network": map[string]any{"rx": rx, "tx": tx},

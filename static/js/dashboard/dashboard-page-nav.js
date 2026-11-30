@@ -361,7 +361,7 @@ class DashboardPageNav {
         const s = d.settings || {};
         const unread = s.inboxViewBadge === false ? 0
             : (s.inboxViewBadgeCounts === 'all'
-                ? (d.inbox?.instance?.activeItems?.().length || 0)
+                ? (d.inbox?.activeItems?.().length || 0)
                 : (d.inbox?.unreadCount?.() || 0));
         const previous = Number(this._lastInboxBadgeCount) || 0;
         if (unread > 0) {
@@ -409,7 +409,9 @@ class DashboardPageNav {
             ? `${base} · ${d.formatDashboardLabel?.('inboxKeptCount', { count: kept }, '{count} kept') || `${kept} kept`}`
             : base;
         inboxBtn.title = text;
-        inboxBtn.setAttribute('aria-label', text);
+        // The unread count on the icon is part of the name, so it is heard too.
+        const unread = inboxBtn.querySelector('.page-inbox-badge:not([hidden])')?.textContent;
+        inboxBtn.setAttribute('aria-label', unread ? `${text}, ${unread}` : text);
     }
 
     isInboxTabHighlightActive() {
@@ -887,6 +889,7 @@ class DashboardPageNav {
 
         container.innerHTML = '';
         container.setAttribute('role', 'tablist');
+        container.removeAttribute('aria-owns');
         const tabsLabel = d.formatDashboardLabel('pageTabsAria', {}, 'Dashboard pages');
         container.setAttribute('aria-label', tabsLabel);
 
@@ -1012,6 +1015,9 @@ class DashboardPageNav {
                 }
             });
             (inboxHost || container).appendChild(inboxBtn);
+            // The Inbox tab is drawn outside the strip; this keeps it one of the
+            // strip's tabs for a screen reader, as it is for the arrow keys.
+            if (inboxHost) container.setAttribute('aria-owns', inboxBtn.id);
             this.updateInboxTabBadge();
             this.syncInboxTabHighlight();
         }
@@ -1278,6 +1284,9 @@ class DashboardPageNav {
         if (d.isBookmarksView() && Number.isFinite(sharedPageId) && sharedPageId > 0 && sharedPageId !== 999999) {
             templateRow('page-switcher-share', 'pageSwitcherSharePage', 'Share this page…',
                 () => d.config?.openPageTemplate?.('export', sharedPageId));
+            // Earlier states of this page, its links and its layout.
+            templateRow('page-switcher-history', 'pageSwitcherHistory', 'History…',
+                () => d.persistence?.openPageHistory?.(sharedPageId));
         }
         templateRow('page-switcher-import', 'pageSwitcherImportPage', 'Import a page…',
             () => d.config?.openPageTemplate?.('import'));

@@ -14,8 +14,28 @@ import (
 // any of them, and writes back the ones it returns. A page that does not exist
 // is handed over empty, and only written when mutate returns it.
 func (fs *FileStore) MutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) error {
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	return fs.mutateBookmarkPages(pageIDs, mutate, nil)
+}
+
+// MutateBookmarkPagesRevs is MutateBookmarkPages answering what it did to each
+// page's revision (page_rev.go).
+func (fs *FileStore) MutateBookmarkPagesRevs(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.mutateBookmarkPages(pageIDs, mutate, moves)
+	return moves, err
+}
+
+func (fs *FileStore) mutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error), moves PageRevMoves) (err error) {
+	defer fs.lockReportingRevs(moves, &err)()
+
+	// A write across pages files each page's history under one group, so a
+	// move can be put back on both (page_history.go).
+	if distinctPages(pageIDs) > 1 {
+		if group, idErr := newPageHistoryID(); idErr == nil {
+			fs.historyGroup = group
+			defer func() { fs.historyGroup = "" }()
+		}
+	}
 
 	pages := make(map[int]PageWithBookmarks, len(pageIDs))
 	lists := make(map[int][]Bookmark, len(pageIDs))
@@ -48,6 +68,14 @@ func (fs *FileStore) MutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bo
 		}
 	}
 	return nil
+}
+
+func distinctPages(pageIDs []int) int {
+	seen := map[int]bool{}
+	for _, id := range pageIDs {
+		seen[id] = true
+	}
+	return len(seen)
 }
 
 // pageWriteOrder puts the pages that gained rows first. The writes stop at the
@@ -160,7 +188,7 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 	skipped := make([]bookmarkMoveSkip, 0)
 	now := time.Now().UnixMilli()
 
-	err := h.store.MutateBookmarkPages(ids, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
+	moves, err := h.store.MutateBookmarkPagesRevs(ids, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
 		moved = moved[:0]
 		skipped = skipped[:0]
 		changed := make(map[int][]Bookmark)
@@ -226,6 +254,7 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 	if len(moved) > 0 {
 		h.invalidateHealthReportCache()
 	}
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"status":  "success",
@@ -274,9 +303,17 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 	}
 	to := normalizeTags([]string{req.To})
 
+	// A new name loses its spaces; renaming into a tag that exists keeps it.
+	all := h.store.GetAllBookmarks()
+	var existing []string
+	for _, b := range all {
+		existing = append(existing, b.Tags...)
+	}
+	to = hyphenNewTags(to, existing)
+
 	pageIDs := make([]int, 0)
 	seen := map[int]bool{}
-	for _, b := range h.store.GetAllBookmarks() {
+	for _, b := range all {
 		if !seen[b.PageID] {
 			seen[b.PageID] = true
 			pageIDs = append(pageIDs, b.PageID)

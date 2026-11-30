@@ -32,7 +32,11 @@ async function resolveExtensionLang() {
 
     if (!lang && stored.serverUrl) {
         try {
-            const res = await fetch(new URL('/api/settings', stored.serverUrl));
+            // Capped: a server that does not answer must not hold up the
+            // message saying so.
+            const res = await fetch(new URL('/api/settings', stored.serverUrl), {
+                signal: AbortSignal.timeout(3000),
+            });
             if (res.ok) {
                 const settings = await res.json();
                 if (settings.language) {

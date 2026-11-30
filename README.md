@@ -13,7 +13,7 @@
 - **Containers:** logs, start, stop and update with rollback for your Docker host.
 - **Widgets:** weather, feeds, your machine, Unraid, media services, Home Assistant, any JSON API.
 - **Looks:** 446 themes, 285 backdrops and a theme studio, in six languages. Works on a phone.
-- **Assistant (optional):** Claude, OpenAI or your own model. Off until you turn it on.
+- **Assistant (optional):** Claude, OpenAI or your own model, off until you turn it on.
 - **Yours:** one Go binary, plain JSON files, automatic backups, imports from browsers and other tools.
 
 📖 [Manual](MANUAL.md) · 📋 [Changelog](CHANGELOG.md) · 🗂️ [Cheat sheet](nextDash-cheatsheet.pdf?raw=true) ([HTML](nextDash-cheatsheet.html?raw=true)) · 🌐 [nextdash.cc](https://nextdash.cc) · [Demo](https://demo.nextdash.cc) · [Dev log](https://brewedbits.dev)
@@ -25,18 +25,18 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 </p>
 
 <details>
-<summary><b>See every theme</b> — the dark and light halves of every family, each on the same dashboard</summary>
+<summary><b>See every theme</b>: the dark and light halves of every family, each on the same dashboard</summary>
 
 <p align="center">
-  <img src="screenshots/nextdash-themes-dark.jpg" alt="All 220 dark themes, each shown on the same dashboard" width="100%" />
+  <img src="screenshots/nextdash-themes-dark.jpg" alt="Dark themes, each shown on the same dashboard" width="100%" />
   <br />
-  <sub><b>All 220 dark themes</b></sub>
+  <sub><b>Dark themes, each on the same dashboard</b></sub>
 </p>
 
 <p align="center">
-  <img src="screenshots/nextdash-themes-light.jpg" alt="All 220 light themes, each shown on the same dashboard" width="100%" />
+  <img src="screenshots/nextdash-themes-light.jpg" alt="Light themes, each shown on the same dashboard" width="100%" />
   <br />
-  <sub><b>All 220 light themes</b></sub>
+  <sub><b>Light themes, each on the same dashboard</b></sub>
 </p>
 
 </details>
@@ -80,7 +80,7 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 </table>
 
 <details>
-<summary><b>More screenshots</b> — more views, in other themes</summary>
+<summary><b>More screenshots</b>: more views, in other themes</summary>
 <br />
 
 <table border="0" width="100%">
@@ -206,6 +206,8 @@ Based on [ThinkDashboard](https://github.com/MatiasDesuu/ThinkDashboard) by Mati
 
 ## Quick Start
 
+**Which image tag?** `latest` follows every release. `1` follows the newest 1.x and `1.34` only the patches of 1.34, where those releases exist. `stable` is the newest release that has been out for a week. A full version such as `v1.34.0` never moves.
+
 ### Docker Compose (recommended)
 
 ```yaml
@@ -232,6 +234,22 @@ Open `http://localhost:8080`.
 
 From a git checkout, use `docker compose -f docker-compose.prod.yml up -d --build` for production. `docker-compose.yml` is for development. Put your own changes in `docker-compose.override.yml`.
 
+### Without Docker: release binaries
+
+Releases after v1.34.0 carry a ready-made binary on the [releases page](https://github.com/jordibrouwer/nextDash/releases/latest): Linux (`amd64`, `arm64`, `armv7` for 32-bit Raspberry Pi systems), macOS (`amd64` for Intel, `arm64` for Apple silicon) and Windows (`amd64`). Download the archive for your system, and check it against `SHA256SUMS.txt` from the same page if you like (`shasum -a 256 <file>`).
+
+Linux and macOS:
+
+```sh
+tar -xzf nextdash_<version>_<os>_<arch>.tar.gz
+cd nextdash_<version>_<os>_<arch>
+./nextdash
+```
+
+Windows: unzip, then run `nextdash.exe`.
+
+Open `http://localhost:8080` (`PORT` changes the port). The pages, scripts and translations are inside the binary. Your data goes into a `data` folder in the directory you start it from; set `NEXTDASH_DATA_DIR` to keep it somewhere fixed, and keep that folder when you replace the binary with a newer one. The binaries are not signed, so macOS may refuse a downloaded one until you run `xattr -d com.apple.quarantine nextdash`.
+
 ### Build from source
 
 ```sh
@@ -239,6 +257,10 @@ go build -o nextDash && ./nextDash
 ```
 
 Data is stored in `./data`. `NEXTDASH_DATA_DIR` moves it.
+
+### Health check
+
+`GET /api/health` says the server answers; the Docker healthcheck uses it. For a monitor, `GET /api/health?deep=1` also checks that the data folder takes a write and has at least 100 MB free, and answers `503` with a `reason` (`data-dir-not-writable` or `low-disk-space`) when not.
 
 ### System widgets
 
@@ -267,6 +289,8 @@ The Processor, Memory, Disks and Containers widgets need no setup with the binar
 3. **Write token:** set `NEXTDASH_WRITE_TOKEN`.
 4. **Only if the log says `is owned by gid 0`:** set `NEXTDASH_RUN_AS_ROOT=1`.
 
+**Podman** has a Docker-compatible socket that nextDash can be pointed at, but it is **not tested**. Going by Podman's source, the list, details, start/stop, logs and update checks should work; health in the list and health alerts, removal and out-of-memory events, and the Disk tab are known to differ, and updating, recreating and Compose actions are unverified. See [MANUAL §15.6](MANUAL.md#156-what-it-needs) before turning actions on.
+
 ```yaml
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -293,7 +317,7 @@ nextDash has **no user accounts**. Anyone who can reach the address can read and
 
 - A private network such as [Tailscale](https://tailscale.com/).
 - A reverse proxy with authentication (Traefik, Caddy or nginx).
-- Local only: bind to `127.0.0.1` and use an SSH tunnel.
+- Local only: reach it over `127.0.0.1` and use an SSH tunnel. The server itself listens on all addresses, so with Docker publish the port as `127.0.0.1:8080:8080`.
 
 Also:
 
@@ -305,7 +329,7 @@ More: [manual § 24](MANUAL.md#24-security-and-self-hosting).
 
 ### Production Docker
 
-`docker-compose.prod.yml` mounts only `./data` and limits memory to 256 MB. For TLS, run `docker compose -f docker-compose.proxy.yml up -d` with `deploy/Caddyfile`. Recommended LAN/VPS environment:
+`docker-compose.prod.yml` mounts only `./data` and limits memory to 512 MB. The images are built for amd64, arm64 and 32-bit ARM v7. For TLS, run `docker compose -f docker-compose.proxy.yml up -d` with `deploy/Caddyfile`. Recommended LAN/VPS environment:
 
 ```yaml
 environment:
@@ -347,6 +371,7 @@ environment:
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `PORT` | `8080` | HTTP port (1–65535) |
+| `NEXTDASH_LISTEN_ADDR` | *(all)* | Listen on one address only, such as `127.0.0.1` or a Tailscale address |
 | `NEXTDASH_DATA_DIR` | `./data` | Where pages, bookmarks, settings and uploads live |
 | `NEXTDASH_WRITE_TOKEN` | *(unset)* | Require `X-NextDash-Token` on writes |
 | `NEXTDASH_ALLOWED_HOSTS` | *(unset)* | With a write token: extra host names the dashboard may be opened by, comma-separated (`*.example.com` allowed, `*` turns the check off). IPs, `localhost` and private names always pass |
@@ -357,17 +382,17 @@ environment:
 | `NEXTDASH_SSRF_API_RATE_PER_MIN` | `60` | Rate limit for the preview, icon, archive, check-URL and alert-test APIs |
 | `NEXTDASH_STATUS_PING_RATE_PER_MIN` | `300` | Rate limit for `/api/ping`, the status checks the dashboard runs in your browser |
 | `NEXTDASH_TRUSTED_PROXIES` | *(unset)* | Addresses or CIDR ranges whose `X-Forwarded-For` is believed, comma-separated |
-| `NEXTDASH_AUTO_BACKUP_KEEP` | `3` | How many automatic backups are kept (1–50) |
+| `NEXTDASH_AUTO_BACKUP_KEEP` | `3` | How many of the newest automatic backups are kept (1–50); the newest of each of the last 4 weeks and 6 months are kept on top |
 | `NEXTDASH_AUTO_BACKUP_DIR` | `data/auto-backups` | Where automatic backups are stored (absolute path) |
 | `NEXTDASH_LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. **Detail level** in the app wins. |
 | `NEXTDASH_ACTIVITY_LOG` | `mutate,status` | `off`, or channels: `mutate`, `status`, `open`, `security`, `health`, `sources`, `feeds`, `archive`, `backup`, `store`, `widgets`, `notify`, `search`, `keys`, `nav`, `session`, `clienterror`. **Activity trail** in the app wins. |
 | `NEXTDASH_ACTIVITY_LOG_PERSIST` | off | `1` writes a rotating `activity.log` in the data directory |
 | `NEXTDASH_ACTIVITY_LOG_FILE` | `data/activity.log` | Another path for that file |
 | `NEXTDASH_ACTIVITY_LOG_FORMAT` | `text` | `text` (a readable sentence) or `json` on stdout, for Loki or Vector |
-| `NEXTDASH_ACTIVITY_LOG_URLS` | `full` | `full`, `host` or `off` — how URLs and search text appear in the trail |
+| `NEXTDASH_ACTIVITY_LOG_URLS` | `full` | How URLs and search text appear in the trail: `full`, `host` or `off` |
 | `NEXTDASH_ACTIVITY_LOG_SAMPLE` | *(unset)* | Sampling per channel, e.g. `open=0.1,keys=0.25` |
 | `NEXTDASH_ACTIVITY_LOG_MAX_AGE_DAYS` | `0` (off) | Delete rotated `activity.log.N` files older than this |
-| `NEXTDASH_ACTIVITY_OPEN_DETAIL` | `basic` | `off`, `basic` or `full` — what a bookmark-open record holds. **Open detail** in the app wins. |
+| `NEXTDASH_ACTIVITY_OPEN_DETAIL` | `basic` | What a bookmark-open record holds: `off`, `basic` or `full`. **Open detail** in the app wins. |
 | `NEXTDASH_HOST_ROOT` | *(unset)* | Prefix the host's disks are mounted under, for the **Disks** widget |
 | `NEXTDASH_HOST_PROC` | `/proc` | The host's `/proc`, for **Processor** and **Memory** |
 | `NEXTDASH_DOCKER_SOCKET` | *(unset)* | The Docker socket, for the **Containers** widget and view; unset hides the widget |
@@ -390,6 +415,7 @@ environment:
 | `NEXTDASH_DISABLE_INSTALL_PING` | off | `1` turns the daily install count off and leaves analytics alone, for test runs and CI |
 | `DISABLE_UPDATE_CHECK` | off | `true` turns the daily GitHub release check off for everyone |
 | `DISABLE_NEWS_FEED` | off | `true` stops fetching posts from nextdash.cc |
+| `NEXTDASH_OFFLINE` | off | `1` closes every request nextDash makes on its own (update check, news, install count, analytics, icon sets, weather, Wikidata tags, domain expiry, Wayback dates); what you set up yourself stays on |
 
 ---
 
@@ -403,7 +429,7 @@ The [manual](MANUAL.md) explains everything.
 - **Widgets:** [64 kinds](MANUAL.md#16-widgets), including a [custom widget](MANUAL.md#165-the-custom-widget) for any JSON service.
 - **Containers:** [Containers view](MANUAL.md#15-containers), [updates and rollback](MANUAL.md#155-actions-and-updates), [compose stacks](MANUAL.md#1512-compose-stacks), [Glances](MANUAL.md#16a-glances).
 - **Appearance:** [themes, backdrops and theme studio](MANUAL.md#17-appearance).
-- **Data:** [imports, backups and trash](MANUAL.md#20-data-backups-and-import), [sources](MANUAL.md#202-sources), [logs](MANUAL.md#21-logs).
+- **Data:** [imports, backups and trash](MANUAL.md#20-data-backups-and-import), [sources](MANUAL.md#202-sources), [logs](MANUAL.md#21-logs), an [emergency page](MANUAL.md#201-backups-data) with every link that opens without the server.
 
 ---
 
@@ -420,7 +446,7 @@ The [manual](MANUAL.md) explains everything.
 
 ## Contributing
 
-Issues and pull requests are welcome — bugs, features and translations alike.
+Issues and pull requests for bugs, features and translations are welcome. See [CONTRIBUTING](.github/CONTRIBUTING.md); report security problems [privately](.github/SECURITY.md).
 
 ### Branch workflow
 

@@ -8,7 +8,9 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Saving a link from outside the dashboard.
@@ -122,7 +124,7 @@ func captureAccessAllowed(r *http.Request) bool {
 // Deliberately goes through the same store call the API uses, so dedupe, the
 // item cap and eviction behave exactly as they do everywhere else — a second
 // implementation would be a second set of rules.
-func (h *Handlers) captureToInbox(rawURL, title, source string) (InboxLink, error) {
+func (h *Handlers) captureToInbox(rawURL, title, source, note string, tags []string) (InboxLink, error) {
 	if err := h.validateBookmarkURL(rawURL); err != nil {
 		return InboxLink{}, fmt.Errorf("invalid URL: %w", err)
 	}
@@ -136,6 +138,8 @@ func (h *Handlers) captureToInbox(rawURL, title, source string) (InboxLink, erro
 		URL:    rawURL,
 		Title:  title,
 		Source: source,
+		Note:   note,
+		Tags:   tags,
 	}, settings.InboxDedupeUrls, maxItems)
 	// AddInboxLink hands back what the capacity trim dropped instead of cleaning
 	// up itself, because removeUnusedIconFile needs the store lock AddInboxLink
@@ -159,6 +163,16 @@ func (h *Handlers) captureToInbox(rawURL, title, source string) (InboxLink, erro
 	return created, err
 }
 
+// captureTags reads tags=a,b, which may also be repeated. A space inside a tag
+// becomes "-", as it does for a tag typed in the app.
+func captureTags(values []string) []string {
+	var tags []string
+	for _, value := range values {
+		tags = append(tags, strings.Split(value, ",")...)
+	}
+	return hyphenNewTags(tags, nil)
+}
+
 // ShareTargetCapture handles GET /share — the PWA share target.
 func (h *Handlers) ShareTargetCapture(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -174,7 +188,7 @@ func (h *Handlers) ShareTargetCapture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err := h.captureToInbox(target, titleFromShare(q.Get("title"), q.Get("text"), target), "share")
+	_, err := h.captureToInbox(target, titleFromShare(q.Get("title"), q.Get("text"), target), "share", "", nil)
 	switch {
 	case err == nil:
 		http.Redirect(w, r, "/?captured=ok#inbox", http.StatusSeeOther)
@@ -191,7 +205,7 @@ func (h *Handlers) ShareTargetCapture(w http.ResponseWriter, r *http.Request) {
 
 // captureResultPage is the one-line answer /add gives a bookmarklet.
 var captureResultPage = template.Must(template.New("capture").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="{{.Lang}}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Heading}}</title>
 <style>
@@ -202,19 +216,38 @@ var captureResultPage = template.Must(template.New("capture").Parse(`<!doctype h
  h1 { font-size: 1.15rem; margin: 0 0 .35rem; }
  p { margin: 0 0 1rem; opacity: .8; word-break: break-word; }
  a { color: inherit; }
+ form { margin: 0 0 1rem; }
+ button { font: inherit; padding: .35rem .9rem; border-radius: 6px; border: 1px solid currentColor;
+          background: transparent; color: inherit; cursor: pointer; }
 </style></head>
 <body><main>
  <h1>{{.Heading}}</h1>
  <p>{{.Detail}}</p>
+ {{- if .SavedURL}}
+ <p><a href="{{.SavedURL}}" rel="noopener noreferrer">{{.SavedLabel}}</a></p>
+ {{- end}}
+ {{- if .UndoToken}}
+ <form method="post" action="/add/undo"><input type="hidden" name="undo" value="{{.UndoToken}}"><button type="submit">{{.UndoLabel}}</button></form>
+ {{- end}}
  <p><a href="/#inbox">{{.InboxLink}}</a></p>
 </main></body></html>`))
 
 type captureResult struct {
+	// Lang is the language the strings are in, for the html element.
+	Lang    string
 	Heading string
 	Detail  string
 	// InboxLink is the way back, and the only string on this page that is the
 	// same whatever happened.
 	InboxLink string
+	// SavedURL is the address that was just saved, as a link back to it; set
+	// only after a save.
+	SavedURL   string
+	SavedLabel string
+	// UndoToken arms "Never mind": a one-time key for removing what was just
+	// saved, for a short while (share_capture_undo.go).
+	UndoToken string
+	UndoLabel string
 }
 
 /*
@@ -228,6 +261,16 @@ only place a capture failure is explained.
 */
 func (h *Handlers) writeCaptureResult(w http.ResponseWriter, status int, result captureResult) {
 	result.InboxLink = h.text("others.captureOpenInbox", "Open the inbox")
+	if result.SavedURL != "" {
+		result.SavedLabel = h.text("others.captureBackToPage", "Back to the page")
+	}
+	if result.UndoToken != "" {
+		result.UndoLabel = h.text("others.captureUndo", "Never mind")
+	}
+	result.Lang = strings.TrimSpace(h.store.GetSettings().Language)
+	if result.Lang == "" {
+		result.Lang = "en"
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
@@ -257,7 +300,22 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 	}
 
 	title := titleFromShare(q.Get("title"), q.Get("text"), target)
-	created, err := h.captureToInbox(target, title, "capture")
+
+	// Why a page= was not followed. The link still goes to the inbox: a capture
+	// that is refused is a link lost.
+	var pageRefusal string
+	if page := strings.TrimSpace(q.Get("page")); page != "" {
+		pageID, reason := h.capturePage(r, page)
+		if reason == "" {
+			h.captureToPage(w, r, pageID, target, title,
+				strings.TrimSpace(q.Get("note")), captureTags(q["tags"]))
+			return
+		}
+		pageRefusal = reason
+	}
+
+	created, err := h.captureToInbox(target, title, "capture",
+		strings.TrimSpace(q.Get("note")), captureTags(q["tags"]))
 	switch {
 	case err == nil:
 		name := created.Title
@@ -265,13 +323,15 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 			name = created.URL
 		}
 		h.writeCaptureResult(w, http.StatusOK, captureResult{
-			Heading: h.text("others.captureSavedHeading", "Saved to the inbox"),
-			Detail:  name,
+			Heading:   h.text("others.captureSavedHeading", "Saved to the inbox"),
+			Detail:    strings.TrimSpace(name + " " + pageRefusal),
+			SavedURL:  created.URL,
+			UndoToken: captureUndos.armInbox(created.ID, name),
 		})
 	case errors.Is(err, ErrInboxDuplicateURL):
 		h.writeCaptureResult(w, http.StatusOK, captureResult{
 			Heading: h.text("others.captureDuplicateHeading", "Already in the inbox"),
-			Detail:  target,
+			Detail:  strings.TrimSpace(target + " " + pageRefusal),
 		})
 	case errors.Is(err, ErrInboxAtCapacity):
 		h.writeCaptureResult(w, http.StatusConflict, captureResult{
@@ -291,4 +351,95 @@ func (h *Handlers) AddCapture(w http.ResponseWriter, r *http.Request) {
 				"The link could not be saved. Try again, or open the inbox to check."),
 		})
 	}
+}
+
+// capturePage answers which page page= means, as a number or a name, or why the
+// link cannot go there.
+//
+// Saving to a page puts something on the dashboard, which the capture token was
+// never allowed to do: it takes the setting, and the write token when one is set.
+func (h *Handlers) capturePage(r *http.Request, wanted string) (int, string) {
+	if !h.store.GetSettings().CaptureToPage {
+		return 0, h.text("others.capturePageOff", "Saving to a page is switched off.")
+	}
+	if write := writeAccessToken(); write != "" && !tokensMatch(strings.TrimSpace(r.URL.Query().Get("token")), write) {
+		return 0, h.text("others.capturePageNeedsWriteToken", "Saving to a page needs the write token.")
+	}
+	pages := h.store.GetPages()
+	if id, err := strconv.Atoi(wanted); err == nil {
+		for _, page := range pages {
+			if page.ID == id {
+				return id, ""
+			}
+		}
+	}
+	for _, page := range pages {
+		if strings.EqualFold(strings.TrimSpace(page.Name), wanted) {
+			return page.ID, ""
+		}
+	}
+	return 0, h.text("others.capturePageUnknown", "There is no such page.")
+}
+
+// captureToPage saves a captured link as a bookmark, without a category.
+func (h *Handlers) captureToPage(w http.ResponseWriter, r *http.Request, pageID int, rawURL, title, note string, tags []string) {
+	fail := func(err error) {
+		logWarn(logComponentMutate, "a captured link could not be saved to page %d (%v)", pageID, err)
+		h.writeCaptureResult(w, http.StatusInternalServerError, captureResult{
+			Heading: h.text("others.captureFailedHeading", "Could not save"),
+			Detail: h.text("others.captureFailedDetail",
+				"The link could not be saved. Try again, or open the inbox to check."),
+		})
+	}
+	if err := h.validateBookmarkURL(rawURL); err != nil || inboxURLTooLong(rawURL) {
+		h.writeCaptureResult(w, http.StatusBadRequest, captureResult{
+			Heading: h.text("others.captureFailedHeading", "Could not save"),
+			Detail:  h.text("others.captureNoUrlDetail", "No web address was found in what was sent."),
+		})
+		return
+	}
+	already := func(onPage int) {
+		h.writeCaptureResult(w, http.StatusOK, captureResult{
+			Heading: h.text("others.captureAlreadyBookmarkHeading", "Already a bookmark"),
+			Detail:  pageNameForID(h.store, onPage),
+		})
+	}
+	// Anywhere, not only on this page: nobody is there to ask whether a second
+	// copy is meant.
+	if existing := findBookmarkByURLKey(h.store, canonicalBookmarkURLKey(rawURL)); existing != nil {
+		already(existing.PageID)
+		return
+	}
+	bookmark := Bookmark{
+		Name:      truncateRunes(title, bookmarkNameMaxLength),
+		URL:       rawURL,
+		Note:      truncateRunes(note, bookmarkNoteMaxLength),
+		Tags:      tags,
+		CreatedAt: time.Now().UnixMilli(),
+	}
+	if bookmark.Name == "" {
+		bookmark.Name = inboxDomainFromURL(rawURL)
+	}
+	if bookmark.Name == "" {
+		bookmark.Name = truncateRunes(rawURL, bookmarkNameMaxLength)
+	}
+	trimBookmarkTextFields(&bookmark)
+	err := h.store.AddBookmarkToPage(pageID, bookmark)
+	if errors.Is(err, ErrBookmarkDuplicateURL) {
+		already(pageID)
+		return
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	bookmark.PageID = pageID
+	logBookmarkAdd(bookmark, r)
+	h.archiveNewBookmark(bookmark.URL)
+	h.writeCaptureResult(w, http.StatusOK, captureResult{
+		Heading:   h.text("others.captureSavedPageHeading", "Saved as a bookmark"),
+		Detail:    bookmark.Name + " · " + pageNameForID(h.store, pageID),
+		SavedURL:  bookmark.URL,
+		UndoToken: captureUndos.armBookmark(pageID, bookmark.URL, bookmark.CreatedAt, bookmark.Name),
+	})
 }

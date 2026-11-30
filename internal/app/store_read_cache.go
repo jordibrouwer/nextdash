@@ -27,12 +27,17 @@ type storeReadCache struct {
 	pageOrderOK    bool
 	revision       string
 	revisionOK     bool
+	// pageRevs is each page's revision as the last write left it, so a write
+	// that does not move it (an open, a check) files no history without the
+	// page being read again first (page_history.go).
+	pageRevs map[int]string
 }
 
 func newStoreReadCache() storeReadCache {
 	return storeReadCache{
 		bookmarks:  make(map[int][]Bookmark),
 		categories: make(map[int][]Category),
+		pageRevs:   make(map[int]string),
 	}
 }
 
@@ -42,6 +47,9 @@ func (fs *FileStore) ensureReadCacheMaps() {
 	}
 	if fs.readCache.categories == nil {
 		fs.readCache.categories = make(map[int][]Category)
+	}
+	if fs.readCache.pageRevs == nil {
+		fs.readCache.pageRevs = make(map[int]string)
 	}
 }
 
@@ -103,6 +111,7 @@ func (fs *FileStore) noteDataMutation(pageID int) {
 	fs.readCache.revisionOK = false
 	delete(fs.readCache.bookmarks, pageID)
 	delete(fs.readCache.categories, pageID)
+	delete(fs.readCache.pageRevs, pageID)
 }
 
 func (fs *FileStore) writeStoreJSONFile(path string, v any, pageID int) error {
@@ -114,10 +123,15 @@ func (fs *FileStore) writeStoreJSONFile(path string, v any, pageID int) error {
 		}
 		v = withoutNewDemoChecks(path, v)
 	}
+	fs.notePageRevBeforeWriteLocked(path)
+	filed := fs.pageHistoryBeforeWriteLocked(path, v)
 	if err := writeIndentJSONFile(path, v); err != nil {
 		return err
 	}
 	fs.noteDataMutation(pageID)
+	if filed != nil {
+		filed()
+	}
 	return nil
 }
 

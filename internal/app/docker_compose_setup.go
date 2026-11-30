@@ -141,7 +141,7 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 		}
 		var ro, gone []composeMapping
 		for _, m := range maps {
-			switch err := syscall.Access(m.Container, 2); {
+			switch err := writeAccess(m.Container); {
 			case err == nil:
 			case errors.Is(err, syscall.EROFS):
 				ro = append(ro, m)
@@ -177,9 +177,9 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 			if f.State != composeStateOK {
 				continue
 			}
-			err := syscall.Access(f.Local, 2)
+			err := writeAccess(f.Local)
 			if err == nil {
-				err = syscall.Access(dirOf(f.Local), 2)
+				err = writeAccess(dirOf(f.Local))
 			}
 			if err != nil && !errors.Is(err, syscall.EROFS) {
 				blocked = append(blocked, p.Name)

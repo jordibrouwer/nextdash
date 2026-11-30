@@ -265,3 +265,9 @@ body[data-monitor-emphasis="never"] .bookmark-link[data-check-mode="monitor"]:no
     background: none;
     box-shadow: none;
 }
+
+/* The offline row's own rule is the more specific of the two; the :not(#_)
+   puts this one above it. */
+body[data-monitor-emphasis="never"] .bookmark-link.status-offline[data-check-mode="monitor"]:not(#_):not(:hover):not(.keyboard-selected):not(:focus-within):not(.bookmark-inline-editing) {
+    box-shadow: none;
+}

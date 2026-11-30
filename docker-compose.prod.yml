@@ -108,6 +108,6 @@ services:
       resources:
         limits:
           cpus: "1.0"
-          memory: 256M
+          memory: 512M
         reservations:
           memory: 64M

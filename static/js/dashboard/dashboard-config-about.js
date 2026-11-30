@@ -48,6 +48,19 @@
                 void this.copyDiagnostics();
                 return;
             }
+            if (e.target.closest('[data-about-action="calmer"]')) {
+                // The timers are set when the page starts, so it starts again.
+                if (window.NextdashPace?.setCalm(window.NextdashPace.factor() === 1)) window.location.reload();
+                return;
+            }
+            if (e.target.closest('[data-about-action="copy-speed"]')) {
+                void this.copySpeed();
+                return;
+            }
+            if (e.target.closest('[data-about-action="copy-error-report"]')) {
+                void this.copyErrorReport();
+                return;
+            }
             const go = e.target.closest('[data-overview-go]');
             if (go) this.handleOverviewGo(go);
         });
@@ -117,6 +130,106 @@
         }
         this.notify(copied
             ? this.t('config.aboutDiagCopied', 'Diagnostics copied.')
+            : this.t('config.aboutDiagFailed', 'Could not copy. Select the text and copy it by hand.'), copied ? 'success' : 'error');
+    },
+
+    /** A refresh interval in words: 10 s, 5 min, 1 h. */
+    paceInterval(ms) {
+        const seconds = Math.round(ms / 1000);
+        if (seconds < 120) return this.t('config.paceEverySeconds', 'every {n} s').replace('{n}', String(seconds));
+        if (seconds < 7200) return this.t('config.paceEveryMinutes', 'every {n} min').replace('{n}', String(Math.round(seconds / 60)));
+        return this.t('config.paceEveryHours', 'every {n} h').replace('{n}', String(Math.round(seconds / 3600)));
+    },
+
+    paceName(entry) {
+        if (entry.name) return entry.name;
+        const names = {
+            status: this.t('config.paceStatus', 'Status checks'),
+            bell: this.t('config.paceBell', 'Notifications'),
+            reminders: this.t('config.paceReminders', 'Reminders'),
+            feeds: this.t('config.paceFeeds', 'Watch feeds'),
+            glances: this.t('config.paceGlances', 'Glances status'),
+            health: this.t('config.paceHealth', 'Health count'),
+            weather: this.t('config.paceWeather', 'Weather'),
+        };
+        return names[entry.id] || entry.id;
+    },
+
+    speedRows() {
+        const f = window.NextdashPace?.figures();
+        if (!f) return [];
+        return [
+            ['load', this.t('config.speedLoaded', 'Loaded in'), `${(f.loadMs / 1000).toFixed(1)} s`],
+            ['requests', this.t('config.speedRequests', 'Requests'), String(f.requests)],
+            ['transferred', this.t('config.speedTransferred', 'Fetched'), this.formatBytes(f.transferred) || '0 B'],
+            ['largest', f.largest.name || this.t('config.speedLargest', 'Largest file'), this.formatBytes(f.largest.bytes) || '0 B'],
+        ];
+    },
+
+    /** About → Install: how fast this visit loaded, and what keeps asking. */
+    renderSpeedPanel() {
+        const pace = window.NextdashPace;
+        if (!pace) return '';
+        const esc = (v) => this.dash.escapeHtml(v);
+        const tiles = this.speedRows().map(([id, label, value]) => `
+            <div class="config-about-fact" data-speed-fact="${id}">
+                <span class="config-about-fact-label">${esc(label)}</span>
+                <span class="config-about-fact-value">${esc(value)}</span>
+            </div>`).join('');
+        const rows = pace.list().map((entry) => `
+            <li class="config-pace-row"><span>${esc(this.paceName(entry))}</span><span>${esc(this.paceInterval(entry.everyMs))}</span></li>`).join('');
+        const rate = Math.round(pace.perMinute() * 10) / 10;
+        const calm = pace.factor() > 1;
+        return `
+            <div class="config-panel config-panel--plain" data-speed-panel>
+                <h3 class="config-panel-title">${esc(this.t('config.speedTitle', 'This tab'))}</h3>
+                <p class="config-panel-note">${esc(this.t('config.speedNote',
+                    'The first load of this visit, measured by your browser and kept in it. Files from the browser cache count as nothing fetched, so a first visit shows more.'))}</p>
+                ${tiles ? `<div class="config-about-facts">${tiles}</div>` : ''}
+                <h4 class="config-pace-title">${esc(this.t('config.paceTitle', 'What refreshes · {n} per minute').replace('{n}', String(rate)))}</h4>
+                <ul class="config-pace-list">${rows}</ul>
+                <div class="config-actions">
+                    <button type="button" class="config-btn" data-about-action="calmer" aria-pressed="${calm}">${esc(calm
+                        ? this.t('config.paceNormal', 'Normal pace again')
+                        : this.t('config.paceCalmer', 'Calmer (2× slower)'))}</button>
+                    <button type="button" class="config-btn" data-about-action="copy-speed">${esc(this.t('config.speedCopy', 'Copy figures'))}</button>
+                </div>
+                <p class="config-field-hint">${esc(this.t('config.paceHint',
+                    'Calmer holds for this browser only and reloads the page. What you have open, such as Containers or a log, keeps its own pace.'))}</p>
+            </div>`;
+    },
+
+    async copySpeed() {
+        const text = [
+            ...this.speedRows().map(([, label, value]) => `${label}: ${value}`),
+            ...window.NextdashPace.list().map((entry) => `${this.paceName(entry)}: ${this.paceInterval(entry.everyMs)}`),
+        ].join('\n');
+        let copied = false;
+        try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+        } catch {
+            // Plain-HTTP LAN installs have no Clipboard API.
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            try { copied = document.execCommand('copy'); } catch { copied = false; }
+            area.remove();
+        }
+        this.notify(copied
+            ? this.t('config.speedCopied', 'Figures copied.')
+            : this.t('config.aboutDiagFailed', 'Could not copy. Select the text and copy it by hand.'), copied ? 'success' : 'error');
+    },
+
+    /** The same report the "Something went wrong" message copies (error-report.js). */
+    async copyErrorReport() {
+        const copied = window.NextdashErrorReport ? await window.NextdashErrorReport.copy() : false;
+        this.notify(copied
+            ? this.t('config.aboutErrorReportCopied', 'Error report copied.')
             : this.t('config.aboutDiagFailed', 'Could not copy. Select the text and copy it by hand.'), copied ? 'success' : 'error');
     },
 

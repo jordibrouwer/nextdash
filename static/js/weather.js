@@ -98,8 +98,20 @@ class WeatherService {
         }
     }
 
+    /**
+     * NEXTDASH_OFFLINE on the server: Open-Meteo is a host the reader never
+     * named, so no request goes to it (the CSP would refuse it anyway).
+     */
+    isOffline() {
+        return !!document.querySelector('meta[name="nextdash-offline"]');
+    }
+
     async fetchWeather(settings, options = {}) {
         this.lastFetchError = null;
+        if (this.isOffline()) {
+            this.lastFetchError = 'offline_mode';
+            return null;
+        }
         const useCache = options.useCache !== false;
         if (useCache) {
             const cached = this.getCachedWeather(settings);
@@ -255,6 +267,10 @@ class WeatherService {
     /** Current conditions plus a forecast, resolved and cached together. */
     async fetchForecast(settings, mode, options = {}) {
         this.lastFetchError = null;
+        if (this.isOffline()) {
+            this.lastFetchError = 'offline_mode';
+            return null;
+        }
         const safeMode = ['3day', '5day', '24h'].includes(mode) ? mode : '3day';
         const useCache = options.useCache !== false;
         if (useCache) {

@@ -44,7 +44,7 @@ var serverOwnedBookmarkFields = map[string]bool{
 	"archiveDiedAt": true, "archiveSnapshotUrl": true, "archiveCheckedAt": true,
 	"archiveJobId": true, "archiveJobAt": true, "driftUrl": true, "driftTitle": true,
 	"driftFingerprint": true, "driftNoticed": true, "driftSince": true, "driftReason": true,
-	"checks": true, "remindSentAt": true,
+	"checks": true, "remindSentAt": true, "example": true, "iconFetched": true,
 }
 
 // serverOwnedBookmarkFieldsFolded is the same set lowercased. json.Unmarshal
@@ -110,7 +110,7 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 	if err := json.Unmarshal(out, &next); err != nil {
 		return bookmark, err
 	}
-	next.Tags = normalizeTags(next.Tags)
+	next.Tags = hyphenNewTags(next.Tags, bookmark.Tags)
 	next.Icon = sanitizeBookmarkIcon(next.Icon)
 	next.Shortcut = normalizeShortcut(next.Shortcut)
 	trimBookmarkTextFields(&next)
@@ -216,6 +216,17 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Only the name and note a patch sends, and before the lock for the reason
+	// below.
+	for _, update := range byKey {
+		var sent Bookmark
+		_ = json.Unmarshal(update.Fields["name"], &sent.Name)
+		_ = json.Unmarshal(update.Fields["note"], &sent.Note)
+		if err := h.checkBookmarkLengths(request.Page, sent); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
 	// Read before the lock is taken: GetAllBookmarks takes it too. A shortcut
 	// is checked against every other page, as SaveBookmarks does.
 	otherPages := make([]Bookmark, 0)
@@ -229,7 +240,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	// The page before and after, for the tags this patch took off.
 	var tagsBefore, tagsAfter []Bookmark
-	err := h.store.MutateBookmarksOnPage(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
+	moves, err := h.store.MutateBookmarksOnPageRevs(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		for k := range applied {
 			delete(applied, k)
 		}
@@ -317,6 +328,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 			missing = append(missing, byKey[key].URL)
 		}
 	}
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"status":  "success",
@@ -337,7 +349,7 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 				kept = append(kept, tag)
 			}
 		}
-		bookmark.Tags = normalizeTags(append(kept, update.AddTags...))
+		bookmark.Tags = hyphenNewTags(append(kept, update.AddTags...), bookmark.Tags)
 	}
 	if update.PreviewTitle != nil {
 		bookmark.PreviewTitle = strings.TrimSpace(*update.PreviewTitle)
@@ -350,6 +362,7 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 	}
 	if update.Icon != nil {
 		bookmark.Icon = sanitizeBookmarkIcon(*update.Icon)
+		bookmark.IconFetched = false
 		normalizeBookmarkIconMode(bookmark)
 	}
 	if update.Name != nil {

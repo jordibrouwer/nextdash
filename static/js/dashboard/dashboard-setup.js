@@ -114,7 +114,7 @@ class DashboardSetup {
         document.body.setAttribute('data-action-bar-enabled',
             d.settings.actionBarEnabled === false ? 'off' : 'on');
         document.body.setAttribute('data-action-keys',
-            d.settings.showActionKeys === true ? 'on' : 'off');
+            d.settings.showActionKeys === true && d.settings.shortcutsModifierOnly !== true ? 'on' : 'off');
         // Five sizes for the buttons; CSS reads the step off <body>.
         document.body.setAttribute('data-action-bar-size',
             ['xs', 's', 'm', 'l', 'xl'].includes(d.settings.actionBarSize) ? d.settings.actionBarSize : 'm');
@@ -157,7 +157,12 @@ class DashboardSetup {
         // only value that can arrive unrecognised is an absent one, and that
         // reads as "always" for the same reason it does server-side -- see
         // normalizeShortcutDisplay in models.go.
-        document.body.setAttribute('data-shortcut-display', d.settings.shortcutDisplay || 'always');
+        // With only Ctrl/Alt/Cmd shortcuts on, a bookmark's letters do nothing,
+        // so they are not drawn either; the key legends and chips go with them
+        // (data-shortcuts-modifier-only in dashboard-bookmark-row.css).
+        const modifierOnly = d.settings.shortcutsModifierOnly === true;
+        document.body.setAttribute('data-shortcut-display', modifierOnly ? 'never' : (d.settings.shortcutDisplay || 'always'));
+        document.body.setAttribute('data-shortcuts-modifier-only', modifierOnly ? 'on' : 'off');
         const showPinIcon = d.settings.showPinIcon === true;
         const showNoteIcon = d.settings.showNoteIcon !== false;
         document.body.setAttribute('data-pin-notes-disabled', (!showPinIcon && !showNoteIcon) ? 'true' : 'false');
@@ -228,7 +233,6 @@ class DashboardSetup {
     // Helper to find the header container used across different templates/layouts
 
     getHeaderContainer() {
-        const d = this.dash;
         // Prefer an explicit .header if present, fall back to known header-top / header-actions
         const header = document.querySelector('.header') || document.querySelector('.header-top') || document.querySelector('.header-actions') || document.querySelector('.dashboard-section.section-controls .container');
         // Final fallback to body so insert/append operations don't throw

@@ -159,6 +159,8 @@ func assetURL(rel string) string {
 var lazyLoadedAssets = []string{
 	"js/whats-new-modal.js",
 	"js/dashboard/dashboard-config.js",
+	// The history of a page, behind DashboardPersistence.openPageHistory.
+	"js/dashboard/dashboard-page-history.js",
 	// The tag view, behind dashboard-tag-view-loader.js.
 	"js/dashboard/dashboard-tag-view.js",
 	// The Service overview, behind dashboard-service-loader.js.
@@ -262,6 +264,8 @@ var lazyLoadedAssets = []string{
 	"js/first-start-templates.js",
 	// The start guide: the bar and the modal a fresh install opens on.
 	"js/start-guide.js",
+	// The phone's three first steps, in place of the start guide there.
+	"js/mobile-first-start.js",
 	// The "x apps found" card, in its place when containers have web apps.
 	"js/app-discovery-card.js",
 	"js/widgets-tutorial.js",

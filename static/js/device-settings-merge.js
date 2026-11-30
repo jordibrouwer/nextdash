@@ -70,6 +70,8 @@
         'domainExpiryManual',
         'healthCheckTimeoutSeconds',
         'previewImageCacheMB',
+        'trashRetentionDays',
+        'trashMaxItems',
         'dockerStatsHistory',
         'discoverApps',
         'discoveryNewApps',

@@ -1,8 +1,7 @@
 /**
- * One-time AI Assistant tour — shown the first time Config → Assistant is opened.
+ * The AI Assistant tour, played on request from Config → Assistant.
  *
- * Built like assistant-tutorial.js, and sharing its guards, so a session with
- * tips switched off, or a phone, never sees it. The pictures are drawn the same
+ * Built like the other tours. The pictures are drawn the same
  * way: an SVG with its stylesheet inside, so the colours travel with the
  * drawing, and every animation rests on its finished state for a reader who
  * asked for less motion.
@@ -138,7 +137,6 @@
         </g>`;
     }
 
-    const typeName = (type, fallback) => t(`dashboard.widgetType.${type}`, fallback);
 
     /** A switch the way the Settings tab draws one. */
     function toggle(x, y, on, { delay = null } = {}) {
@@ -388,23 +386,6 @@
         global.nextdashTrack?.('assistant-tutorial:finished', { outcome, step: state.index + 1 });
     }
 
-    /** The first visit to the section: once, with the same guards as the Monitoring tour. */
-    function maybeShow() {
-        if (global.DiscoverabilityState?.hasSeenTip?.(TIP_ID)) return false;
-        const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.enableSessionTips === false || d.settings.enableSectionTours === false) return false;
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        if (!global.AppModal?.show) return false;
-
-        state = { index: 0, direction: 'forward' };
-        finished = false;
-        render();
-        global.nextdashTrack?.('assistant-tutorial:shown');
-        return true;
-    }
-
     /** The Tour button in the Assistant band, and Config's replay: on request, seen or not. */
     function open() {
         const d = global.dashboardInstance;
@@ -413,9 +394,10 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('assistant-tutorial:opened');
         return true;
     }
 
-    global.AssistantTutorial = { TIP_ID, maybeShow, open };
+    global.AssistantTutorial = { TIP_ID, open };
 }(typeof window !== 'undefined' ? window : globalThis));

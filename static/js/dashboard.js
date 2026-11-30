@@ -95,6 +95,7 @@ class Dashboard {
             feedStatsKeepDays: 90,
             showGridKeyLegend: true,
             showModeStrip: true,
+            shortcutsModifierOnly: false,
             columnsPerRow: 3,
             fontSize: 'm',
             showTitle: true,
@@ -111,6 +112,7 @@ class Dashboard {
             quickLaunchGesture: true,
             quickLaunchTurns: 1.5,
             quickLaunchSource: 'mix',
+            quickLaunchCount: 8,
             quickLaunchAutoClose: 5,
             quickLaunchHidden: [],
             quickLaunchAdded: [],
@@ -174,6 +176,7 @@ class Dashboard {
             dateFormat: 'short-slash',
             showWeatherWithDate: true,
             weatherSource: 'manual',
+            weatherMorePlaces: '',
             weatherLocation: '',
             weatherUnit: 'celsius',
             notesProcessing: 'server',
@@ -599,7 +602,12 @@ class Dashboard {
             // past Umami's 50 properties, and they answer different questions.
             window.nextdashTrackContent?.();
             this.initializeOnboarding();
-            if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() !== false && !this.onboardingStartedInSession) {
+            // A fresh install past its quiet (first-start.js) does not wait
+            // for the Quick start to be finished; one in it waits for the
+            // end of the quiet, which schedules this itself.
+            const quiet = window.FirstStart?.quiet?.(this.settings) ?? null;
+            if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() !== false
+                && (quiet === false || (quiet === null && !this.onboardingStartedInSession))) {
                 // No delay passed on purpose: 900ms is already the default,
                 // and naming it here shadows the faster path the scheduler
                 // takes when there is an unseen release to show.
@@ -1279,6 +1287,8 @@ class Dashboard {
         // CSS that belongs to one view only (the grid's key legend) keys off this.
         document.body?.setAttribute('data-active-view', view);
         window.nextdashTrackNav?.('view', view);
+        // A tour left behind closes; a view with a Tour button counts a visit.
+        window.ViewTours?.moved(this);
         // Leaving config stamps where you were, whichever route took you out —
         // the header buttons and page tabs switch view without config being
         // asked, and the five-minute expiry is measured from this moment rather

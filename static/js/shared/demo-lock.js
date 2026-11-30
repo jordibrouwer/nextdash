@@ -267,7 +267,7 @@
             const response = await original(...args);
             if ([403, 429, 503].includes(response.status)) {
                 response.clone().text().then((body) => {
-                    const message = String(body || '').trim();
+                    const message = String(global.nextDashErrorMessage?.(body) ?? body ?? '').trim();
                     if (message && DEMO_ANSWERS.some((re) => re.test(message))) {
                         trackRefused(routeName(args[0]));
                         global.dashboardInstance?.showNotification?.(message.slice(0, 160), 'warning', { duration: 5000 });

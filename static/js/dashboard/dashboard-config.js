@@ -264,8 +264,31 @@ class DashboardConfig {
      * Sections that carry a small "new" in the rail: new, or reworked enough to
      * be worth a second look. Cleared when the release is no longer recent,
      * for the same reason as the twinkle above.
+     *
+     * Each with the date of the release that brought it: an install set up on
+     * or after that day never had a rail without it, so nothing is new there.
      */
-    static NEW_SECTIONS = ['status-page', 'glances', 'assistant', 'feed-watch', 'timeline'];
+    static NEW_SECTIONS = {
+        'status-page': '2026-10-10',
+        glances: '2026-10-23',
+        assistant: '2026-10-30',
+        'feed-watch': '2026-11-02',
+        timeline: '2026-11-23',
+    };
+
+    /** "New" labels and stars wait out a fresh install's first quiet (first-start.js). */
+    newLabelsQuiet() {
+        return window.FirstStart?.quiet?.(this.dash?.settings) === true;
+    }
+
+    isNewSection(section) {
+        const released = DashboardConfig.NEW_SECTIONS[section];
+        if (!released) return false;
+        if (this.newLabelsQuiet()) return false;
+        // 0 or absent: a settings file from before firstRunAt, so an older install.
+        const installedAt = Number(this.dash?.settings?.firstRunAt) || 0;
+        return !installedAt || installedAt < Date.parse(released);
+    }
 
     /** The sections that open a named group in the rail. */
     static NAV_GROUP_LABELS = {
@@ -1500,9 +1523,6 @@ class DashboardConfig {
         d.pageNav?.setActiveConfigTab?.();
         await this.loadAndRender();
         this.restoreConfigHash();
-        // Not awaited: the view is already usable, and a slow script fetch
-        // must not hold up the navigation that asked for it.
-        void this.maybeShowLibraryTour?.();
         return true;
     }
 
@@ -2570,28 +2590,28 @@ class DashboardConfig {
         // Widgets has a tour and no view band of its own to hang it on, so
         // it rides here, after whatever else the band carries.
         const widgetsTour = this.section === 'widgets'
-            ? `<button type="button" class="lvs-action" data-widgets-tour title="${this.dash.escapeHtml(this.t('config.widgetsTourHint', 'A tour of widgets'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-widgets-tour ${window.ViewTours?.attrs('widgetsTutorialV2') || ''} title="${this.dash.escapeHtml(this.t('config.widgetsTourHint', 'A tour of widgets'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Containers has one too: the tour of the Containers view, a click away
         // from the settings that feed it.
         const containersTour = this.section === 'containers'
-            ? `<button type="button" class="lvs-action" data-containers-tour title="${this.dash.escapeHtml(this.t('config.containersTourHint', 'A tour of the Containers view'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-containers-tour ${window.ViewTours?.attrs('containersTutorialV3') || ''} title="${this.dash.escapeHtml(this.t('config.containersTourHint', 'A tour of the Containers view'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Monitoring has its own tour, as Widgets does, on the same band.
         const monitoringTour = this.section === 'monitoring'
-            ? `<button type="button" class="lvs-action" data-monitoring-tour title="${this.dash.escapeHtml(this.t('config.monitoringTourHint', 'A tour of monitoring'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-monitoring-tour ${window.ViewTours?.attrs('monitoringTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.monitoringTourHint', 'A tour of monitoring'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Unraid has its own tour too, on the same band.
         const unraidTour = this.section === 'unraid'
-            ? `<button type="button" class="lvs-action" data-unraid-tour title="${this.dash.escapeHtml(this.t('config.unraidTourHint', 'A tour of Unraid'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-unraid-tour ${window.ViewTours?.attrs('unraidTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.unraidTourHint', 'A tour of Unraid'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // The assistant too, on the same band.
         const assistantTour = this.section === 'assistant'
-            ? `<button type="button" class="lvs-action" data-assistant-tour title="${this.dash.escapeHtml(this.t('config.assistantTourHint', 'A tour of the AI Assistant'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-assistant-tour ${window.ViewTours?.attrs('assistantTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.assistantTourHint', 'A tour of the AI Assistant'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Glances the same: its tour, a click away from the settings that feed it.
         const glancesTour = this.section === 'glances'
-            ? `<button type="button" class="lvs-action" data-glances-config-tour title="${this.dash.escapeHtml(this.t('config.glancesTourHint', 'A tour of the Glances page'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
+            ? `<button type="button" class="lvs-action" data-glances-config-tour ${window.ViewTours?.attrs('glancesTutorialV1') || ''} title="${this.dash.escapeHtml(this.t('config.glancesTourHint', 'A tour of the Glances page'))}">${this.dash.escapeHtml(this.t('dashboard.inboxTour', 'Tour'))}</button>`
             : '';
         // Bookmarks and Inbox each have a view of their own: the way to it
         // is the same place in both, at the band's right edge, not a button
@@ -2640,12 +2660,6 @@ class DashboardConfig {
                 else this.handleLibraryHeaderClick?.(e);
             });
         }
-        const bar = null;
-        // Only swapped when the body actually rendered one: this runs again on
-        // every repaint, and clearing the band unconditionally threw away the
-        // bar it had just been given -- leaving neither. On a new section the
-        // old bar goes either way: Bookmarks has no filter, and Appearance's
-        // was still sitting there.
         // Nothing in the body draws one any more; a stale copy from an older
         // render would be a second count disagreeing about the same tab.
         body.querySelectorAll('.config-changed-bar').forEach((el) => el.remove());
@@ -2843,6 +2857,9 @@ class DashboardConfig {
         // The band takes the section's own line and its filter before anything
         // binds to them: both move rather than being copied, so a handler bound
         // to the original would be bound to a node that is no longer there.
+        // A new section is a new place: for the Tour button's dot, and for a
+        // tour left behind. Before the band, which draws the button.
+        window.ViewTours?.moved(this.dash);
         this._fillShellHeadFromSection(container, { reset: true });
         // An old widgets link is answered once per arrival; leaving the
         // section is what lets the next one be.
@@ -2874,14 +2891,12 @@ class DashboardConfig {
             this.bindContainersSection(container);
         } else if (this.section === 'unraid') {
             void this.bindUnraidSection?.(container);
-            void this.maybeShowUnraidTutorial();
         } else if (this.section === 'glances') {
             void this.bindGlancesSection?.(container);
         } else if (this.section === 'status-page') {
             void this.bindStatusPageSection?.(container);
         } else if (this.section === 'assistant') {
             this.bindAssistantSection?.(container);
-            void this.maybeShowAssistantTutorial();
         } else if (this.section === 'inbox') {
             this.bindControlPanels(container, 'behavior');
             this.bindInboxSection?.(container);
@@ -2892,7 +2907,6 @@ class DashboardConfig {
             // The custom widget offers a credential by name; the names are two
             // dozen bytes and cheaper to have than to wait for.
             void this.loadCredentialNames();
-            void this.maybeShowWidgetsTutorial();
         } else if (this.section === 'appearance') {
             this.bindAppearanceControls(container);
             void this.loadThemeList();
@@ -2912,7 +2926,6 @@ class DashboardConfig {
             this.bindBehaviorControls(container);
         } else if (this.section === 'monitoring') {
             this.bindMonitoringControls(container);
-            void this.maybeShowMonitoringTutorial();
         } else if (this.section === 'structure') {
             this.bindPagesTags(container);
         } else if (this.section === 'finders') {
@@ -4440,7 +4453,7 @@ class DashboardConfig {
         { tab: 'inbox', titleKey: 'config.helpInboxTitle', fallback: 'Inbox' },
         { tab: 'inbox', titleKey: 'config.helpInboxWorkTitle', fallback: 'Working through the inbox' },
         { tab: 'inbox', titleKey: 'config.helpInboxUnsortedTitle', fallback: 'Kept links: Bookmarks → Unsorted' },
-        { tab: 'inbox', titleKey: 'config.helpInboxTourTitle', fallback: 'The one-time tour' },
+        { tab: 'inbox', titleKey: 'config.helpInboxTourTitle', fallback: 'Guided tours' },
         { tab: 'data', titleKey: 'config.helpDataTitle', fallback: 'Backups, import & export' },
         { tab: 'data', titleKey: 'config.helpSelfHostingTitle', fallback: 'Self-hosting' },
         { tab: 'logs', titleKey: 'config.helpServerLogTitle', fallback: 'Server log' },
@@ -4601,6 +4614,7 @@ class DashboardConfig {
         quickLaunchGesture: ['quick', 'launch', 'circle', 'circles', 'mouse', 'gesture', 'rondjes', 'draw'],
         quickLaunchTurns: ['quick', 'launch', 'circle', 'circles', 'turns', 'gesture', 'sensitivity'],
         quickLaunchSource: ['quick', 'launch', 'pinned', 'most', 'opened', 'source', 'popular'],
+        quickLaunchCount: ['quick', 'launch', 'number', 'count', 'maximum', 'bookmarks', 'tiles', 'aantal'],
         quickLaunchAutoClose: ['quick', 'launch', 'close', 'automatically', 'hover', 'outside', 'seconds', 'timeout'],
         feedStatsEnabled: ['feed', 'watch', 'statistics', 'stats', 'numbers', 'count', 'record', 'rss'],
         feedStatsKeepDays: ['feed', 'watch', 'statistics', 'stats', 'days', 'keep', 'history', 'retention'],
@@ -4662,6 +4676,7 @@ class DashboardConfig {
         domainExpiry: ['domain', 'expiry', 'registration', 'rdap', 'whois', 'renew'],
         domainWarnDays: ['domain', 'expiry', 'warn', 'renew'],
         pasteDestination: ['paste', 'clipboard', 'inbox'],
+        captureToPage: ['add', 'page', 'bookmarklet', 'shortcut', 'capture', 'token'],
         pasteUrlQuickAdd: ['paste', 'clipboard', 'quick add'],
         columnsPerRow: ['columns', 'grid', 'layout'],
         defaultCategorySpread: ['spread', 'width', 'columns', 'category', 'wide'],
@@ -4932,68 +4947,19 @@ class DashboardConfig {
             action('check-update', 'config.actionCheckUpdate', 'Check for an update', 'upgrade version new release', 'overview'),
             action('backups', 'config.actionBackups', 'Make or restore a backup', 'backup restore export import data zip', 'data-backups'),
             action('import', 'config.actionImport', 'Import bookmarks', 'import browser html csv pocket raindrop', 'data-backups'),
-            action('layout-history', 'config.actionLayoutHistory', 'Restore an earlier layout of this page', 'undo history widgets arrangement rollback back', 'overview'),
+            action('page-history', 'config.actionLayoutHistory', 'Restore an earlier state of this page', 'undo history links bookmarks categories widgets layout arrangement rollback back', 'overview'),
             action('changed', 'config.actionChanged', 'Show what I changed from the defaults', 'modified different default customised diff reset', 'overview'),
         ];
     }
 
     /**
-     * Earlier arrangements of this page, newest first, each with what restoring
-     * it would change. A restore is a save like any other, so the layout it
-     * replaces is kept too: nothing here is final.
+     * The history of this page: its earlier links and layouts as one timeline
+     * (dashboard-page-history.js, which the page menu and the "changed
+     * somewhere else" toast open too).
      */
-    async openLayoutHistory() {
-        const esc = (v) => this.dash.escapeHtml(v);
+    async openPageHistory() {
         const pageId = Number(this.dash.currentPageId) || Number(this.dash.pages?.[0]?.id) || 1;
-        let entries = [];
-        try {
-            const res = await this.writeFetch(`/api/pages/${pageId}/layout-history`);
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            entries = ((await res.json()).entries || []).filter((e) => e.changed);
-        } catch {
-            this.notify(this.t('config.layoutHistoryError', 'Could not read the layout history.'), 'error');
-            return;
-        }
-        const page = (this.dash.pages || []).find((p) => Number(p.id) === pageId)?.name || '';
-        const summary = (e) => {
-            const parts = [];
-            if (e.brings?.length) parts.push(this.t('config.layoutHistoryBrings', 'brings back {names}').replace('{names}', e.brings.join(', ')));
-            if (e.removes?.length) parts.push(this.t('config.layoutHistoryRemoves', 'takes away {names}').replace('{names}', e.removes.join(', ')));
-            if (e.reordered && !parts.length) parts.push(this.t('config.layoutHistoryOrder', 'puts the blocks in another order'));
-            return parts.join(' · ') || this.t('config.layoutHistorySettings', 'changes widget settings');
-        };
-        const body = entries.length
-            ? `<ul class="config-settings-jump-results config-layout-history" role="list">${entries.map((e) => `
-                <li class="config-settings-jump-result" role="listitem">
-                    <span class="config-settings-jump-result-title">${esc(this.formatRelative(e.at))}</span>
-                    <span class="config-settings-jump-result-sub">${esc(summary(e))}</span>
-                    <button type="button" class="config-btn config-btn--small" data-layout-restore="${esc(e.id)}">${esc(this.t('config.layoutHistoryRestore', 'Restore'))}</button>
-                </li>`).join('')}</ul>`
-            : `<p class="config-settings-jump-empty">${esc(this.t('config.layoutHistoryNone', 'No earlier layouts yet. They are kept when widgets are added, moved, closed or changed.'))}</p>`;
-        window.AppModal.show({
-            title: this.t('config.layoutHistoryTitle', 'Earlier layouts of “{page}”').replace('{page}', page),
-            htmlMessage: `<div class="config-layout-history-box"><p class="config-panel-note">${esc(this.t('config.layoutHistoryNote',
-                'The widgets of this page and the order of its blocks, not the links. Restoring keeps the layout it replaces, so you can go back.'))}</p>${body}</div>`,
-            confirmText: this.t('config.close', 'Close'),
-            showCancel: false,
-            modalClass: 'config-settings-jump-modal keyboard-cheat-sheet-modal',
-        });
-        // Inside the message, which is new on every show: AppModal's own panel is shared.
-        document.querySelector('.config-layout-history-box')?.addEventListener('click', async (event) => {
-            const button = event.target.closest('[data-layout-restore]');
-            if (!button) return;
-            button.disabled = true;
-            try {
-                const res = await this.writeFetch(`/api/pages/${pageId}/layout-history/${encodeURIComponent(button.getAttribute('data-layout-restore'))}/restore`, { method: 'POST' });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                window.AppModal.hide();
-                await this.dash.renderCore?.reloadPageBlocks?.(pageId);
-                this.notify(this.t('config.layoutHistoryRestored', 'Layout restored. It is in the list again if you want the one it replaced.'), 'success');
-            } catch {
-                button.disabled = false;
-                this.notify(this.t('config.layoutHistoryRestoreError', 'Could not restore that layout.'), 'error');
-            }
-        });
+        await this.dash.persistence?.openPageHistory?.(pageId);
     }
 
     /** Runs an action entry. Returns once it has handed over to where it lives. */
@@ -5011,7 +4977,7 @@ class DashboardConfig {
             await this.openThemeBrowser();
             return;
         }
-        if (id === 'layout-history') { await this.openLayoutHistory(); return; }
+        if (id === 'page-history') { await this.openPageHistory(); return; }
         if (id === 'changed') { this.openChangedSettings(); return; }
         if (id === 'whats-new') { await this.openWhatsNew(); return; }
         if (id === 'check-update') {
@@ -5440,7 +5406,7 @@ class DashboardConfig {
             const stars = isNew ? this.renderNewFeaturesPanelStars() : '';
             // Drawn by CSS from the attribute, so the button's name stays the
             // section's name for readers, keys and searches.
-            const newBadge = DashboardConfig.NEW_SECTIONS.includes(section)
+            const newBadge = this.isNewSection(section)
                 ? ` data-config-new="${esc(this.t('config.sectionNewBadge', 'new'))}"` : '';
             // A label above the first row of each group the rail turns at.
             // aria-hidden: the tablist admits tabs only, and the rows already
@@ -5862,7 +5828,15 @@ class DashboardConfig {
         const s = this.computeStats();
         const sum = this.dash.health?.report?.summary || {};
         const conflicts = Number(sum.shortcutConflictCount) || 0;
-        const pagesUnit = this.t('config.overviewBookmarksInPages', 'in {n} pages').replace('{n}', String(s.pages));
+        // How many of them are examples nobody has used yet, so a fresh
+        // install's hundred links read as what they are.
+        const examples = Number(s.examples) || 0;
+        const pagesUnit = (examples === 0
+            ? this.t('config.overviewBookmarksInPages', 'in {n} pages')
+            : (examples === 1
+                ? this.t('config.overviewBookmarksInPagesOneExample', 'in {n} pages (1 example)')
+                : this.t('config.overviewBookmarksInPagesExamples', 'in {n} pages ({examples} examples)')))
+            .replace('{n}', String(s.pages)).replace('{examples}', String(examples));
         return this.renderOverviewWidget({
             id: 'bookmarks',
             title: this.t('config.statsBookmarks', 'Bookmarks'),
@@ -5890,8 +5864,7 @@ class DashboardConfig {
     renderOverviewInboxWidget() {
         const inbox = this.dash.inbox;
         if (!inbox?.isEnabled?.()) return '';
-        const mod = inbox.instance;
-        const items = typeof mod?.activeItems === 'function' ? mod.activeItems() : [];
+        const items = inbox.activeItems?.() || [];
         const unread = inbox.unreadCount?.() || 0;
         const added = items.map((i) => Number(i.addedAt || 0)).filter((t) => t > 0);
         const week = Date.now() - 7 * 86400000;
@@ -6194,7 +6167,6 @@ class DashboardConfig {
     renderOverviewFeaturesWidget() {
         const esc = (v) => this.dash.escapeHtml(v);
         const features = this.overviewNewFeatures().filter((f) => f.since).slice(0, 3);
-        const current = this._updateStatus?.current;
         const rows = features.map((f) => {
             const title = esc(this.t(f.titleKey, f.titleFallback || ''));
             const go = f.go
@@ -6457,6 +6429,7 @@ class DashboardConfig {
 
     /** Twinkling stars around the new-features panel border (decorative). */
     renderNewFeaturesPanelStars() {
+        if (this.newLabelsQuiet()) return '';
         return `<span class="config-new-features-panel-stars" aria-hidden="true">${'<span class="config-new-features-panel-star"></span>'.repeat(8)}</span>`;
     }
 
@@ -7589,7 +7562,7 @@ class DashboardConfig {
     // from this backup"); a bare "Failed" left the reader guessing.
     async backupFailureReason(res) {
         let text = '';
-        try { text = (await res.text()).trim(); } catch { /* no body */ }
+        text = await window.nextDashErrorText(res);
         return text && text.length <= 300 && !text.startsWith('<') ? text : '';
     }
 
@@ -7877,9 +7850,11 @@ class DashboardConfig {
      * substitute, because that format carries neither tags nor notes, which is
      * exactly the kind of editing a spreadsheet is for.
      *
-     * Rows land on the current page through the same endpoint the browser
-     * import uses, so URL de-duplication is the server's existing behaviour
-     * rather than a second implementation here.
+     * Rows land through the same endpoint the browser import uses, so URL
+     * de-duplication is the server's existing behaviour rather than a second
+     * implementation here. A row whose Page column names a page of this
+     * install goes back onto that page; the rest land on the current page.
+     * Choosing a new page or the inbox puts every row there instead.
      */
     async importBookmarksCSV(file) {
         if (!/\.csv$/i.test(file.name)) {
@@ -7904,9 +7879,22 @@ class DashboardConfig {
         const pageName = (this.dash.pages || []).find((p) => Number(p.id) === Number(pageId))?.name || '';
         // chooseImportDestination lives in the Data & backups file.
         if (!(await this.ensureSection('data-backups'))) return;
-        const dest = await this.chooseImportDestination({ total: rows.length, pageName, newPage: true });
+        // The server's list, not this tab's: a page made on another device
+        // since this tab loaded is one the rows can go back to.
+        let pages = this.dash.pages || [];
+        if (rows.some((row) => row.page)) {
+            try {
+                const res = await fetch('/api/pages', { cache: 'no-store' });
+                if (res.ok) pages = await res.json();
+            } catch { /* this tab's list will do */ }
+        }
+        const known = new Set((Array.isArray(pages) ? pages : []).map((p) => String(p.name || '').trim().toLowerCase()).filter(Boolean));
+        const ownPages = rows.some((row) => row.page && known.has(row.page.trim().toLowerCase()));
+        const dest = await this.chooseImportDestination({ total: rows.length, pageName, newPage: true, ownPages });
         if (!dest) return;
         const toInbox = dest === 'inbox';
+        // A new page is the reader asking for all of it in one place.
+        if (dest !== 'page') rows = rows.map(({ page, ...row }) => row);
         let targetPage = pageId;
         if (dest === 'newpage') {
             targetPage = await this.createImportPage();
@@ -7987,6 +7975,7 @@ class DashboardConfig {
         const iUrl = at('url');
         if (iUrl < 0) return [];   // without a URL there is no bookmark
         const iCategory = at('category');
+        const iPage = at('page');
         const iShortcut = at('shortcut');
         const iTags = at('tags');
         const iNotes = at('notes');
@@ -7998,6 +7987,9 @@ class DashboardConfig {
             if (!url) continue;
             const bookmark = { name: String(cells[iName] ?? '').trim() || url, url };
             if (iCategory >= 0 && cells[iCategory]?.trim()) bookmark.category = cells[iCategory].trim();
+            // The page the export wrote, by name; the server puts the row back
+            // there when this install has that page (importRows).
+            if (iPage >= 0 && cells[iPage]?.trim()) bookmark.page = cells[iPage].trim();
             if (iShortcut >= 0 && cells[iShortcut]?.trim()) bookmark.shortcut = cells[iShortcut].trim();
             if (iNotes >= 0 && cells[iNotes]?.trim()) bookmark.note = cells[iNotes].trim();
             if (iTags >= 0 && cells[iTags]?.trim()) {
@@ -8162,8 +8154,6 @@ class DashboardConfig {
     }
 
     renderAppearanceLayoutBody() {
-        const esc = (v) => this.dash.escapeHtml(v);
-        const s = this.dash.settings || {};
         // The button bar has a tab of its own; what is left here is the grid.
         return `
             ${this.renderControlPanels(this.panelsFor('appearance', 'layout'), 'behavior')}
@@ -8173,7 +8163,6 @@ class DashboardConfig {
 
     renderAppearanceDisplayBody() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const s = this.dash.settings || {};
         return `
             <div class="config-panel">
                 <h3 class="config-panel-title">${esc(this.t('config.appearanceFaviconsTitle', 'Favicons'))}</h3>
@@ -9374,6 +9363,7 @@ class DashboardConfig {
         globalShortcuts: { info: ['globalShortcutsInfoTitle', 'globalShortcutsInfoMessage'], def: true },
         showShortcutTooltips: { info: ['shortcutTooltipsInfoTitle', 'shortcutTooltipsInfoMessage'], def: false },
         showModeStrip: { info: ['showModeStripInfoTitle', 'showModeStripInfoMessage'], hint: 'modeStripHint', def: true },
+        shortcutsModifierOnly: { hint: 'shortcutsModifierOnlyHint', def: false },
         showGridKeyLegend: { info: ['showGridKeyLegendInfoTitle', 'showGridKeyLegendInfoMessage'], hint: 'gridKeyLegendHint', def: true },
         allowLocalBookmarks: { info: ['allowLocalBookmarksInfoTitle', 'allowLocalBookmarksInfoMessage'], def: true },
         enableSessionTips: { info: ['sessionTipsInfoTitle', 'sessionTipsInfoMessage'], hint: 'sessionTipsHint', def: true },
@@ -9396,6 +9386,7 @@ class DashboardConfig {
         weatherSource: { info: ['weatherSourceInfoTitle', 'weatherSourceInfoMessage'], def: 'manual' },
         weatherUnit: { info: ['weatherUnitInfoTitle', 'weatherUnitInfoMessage'], def: 'celsius' },
         weatherLocation: { info: ['weatherLocationInfoTitle', 'weatherLocationInfoMessage'], def: '' },
+        weatherMorePlaces: { hint: 'weatherMorePlacesHint', def: '' },
         // Layout
         columnsPerRow: { info: ['columnsInfoTitle', 'columnsInfoMessage'], def: 3 },
         densityMode: { info: ['densityModeInfoTitle', 'densityModeInfoMessage'], def: 'auto' },
@@ -9565,6 +9556,7 @@ class DashboardConfig {
         bulkFaviconConfirmFrom: { info: ['bulkFaviconConfirmFromInfoTitle', 'bulkFaviconConfirmFromInfoMessage'], def: 0 },
         bookmarkArchiveUrl: { info: ['bookmarkArchiveUrlInfoTitle', 'bookmarkArchiveUrlInfoMessage'], def: 'https://web.archive.org/web/*/{url}' },
         pasteDestination: { hint: 'pasteDestinationHint', def: 'ask' },
+        captureToPage: { info: ['captureToPageInfoTitle', 'captureToPageInfoMessage', 'Let /add save to a page', 'A link sent to /add with page= skips the inbox and becomes a bookmark on that page, named or numbered. With a write token set, the request has to carry that token; the capture token is not enough.'], def: false },
         monitorEmphasis: { hint: 'monitorEmphasisHint', def: 'problems' },
         theme: { def: 'tarnished-brass-dark' },
         // Appearance → Theme: the three Surfaces answers and the two Backdrop
@@ -9655,6 +9647,7 @@ class DashboardConfig {
         quickLaunchGesture: { def: true },
         quickLaunchTurns: { def: 1.5 },
         quickLaunchSource: { def: 'mix' },
+        quickLaunchCount: { def: 8 },
         quickLaunchAutoClose: { def: 5 },
         showCollapseAllButton: { info: ['showCollapseAllButtonInfoTitle', 'showCollapseAllButtonInfoMessage'], def: true },
         showConfigButton: { info: ['showConfigButtonInfoTitle', 'showConfigButtonInfoMessage'], def: true },
@@ -10163,6 +10156,8 @@ class DashboardConfig {
             field, special, label: t(labelKey, labelFallback), title: t(titleKey, titleFallback),
         });
         const opt = (value, label) => ({ value, label });
+        const offlineMode = !!document.querySelector('meta[name="nextdash-offline"]');
+        const telemetryLocked = !!document.querySelector('meta[name="nextdash-telemetry-locked"]');
         // From the shared util so config and dashboard cannot drift apart.
         const layoutPresets = window.LayoutUtils?.getLayoutPresets?.()
             || ['default', 'compact', 'cards', 'terminal', 'masonry', 'list', 'widgets', 'launcher'];
@@ -10483,6 +10478,7 @@ class DashboardConfig {
                 title: t('config.generalGroupKeyboard', 'Keyboard'),
                 note: t('config.generalGroupKeyboardNote', 'Whether the keyboard works outside the dashboard, and whether it explains itself.'),
                 controls: [
+                    { ...bool('shortcutsModifierOnly', 'config.shortcutsModifierOnlyLabel', 'Only shortcuts with Ctrl, Alt or Cmd'), special: 'shortcutsGate' },
                     bool('globalShortcuts', 'config.globalShortcutsLabel', 'Global keyboard shortcuts'),
                     { ...bool('showShortcutTooltips', 'config.shortcutTooltipsLabel', 'Show shortcut hints on header links'), special: 'shortcutTooltips' },
                     // Here rather than under Appearance: what it controls is
@@ -10534,7 +10530,7 @@ class DashboardConfig {
                 note: t('config.generalGroupOnboardingNote', 'The Quick start bar and guide, the occasional keyboard tip, the release summary, and the two review offers.'),
                 controls: [
                     bool('enableSessionTips', 'config.sessionTipsLabel', 'Show occasional keyboard tips'),
-                    bool('enableSectionTours', 'config.sectionToursLabel', 'Offer a tour the first time a section opens'),
+                    bool('enableSectionTours', 'config.sectionToursLabel', 'Mark tours you have not seen'),
                     // The two cards that offer a review on their own. Here
                     // rather than beside the feature each belongs to, because
                     // this group is where everything that appears unasked is
@@ -10656,6 +10652,17 @@ class DashboardConfig {
                     { field: 'weatherLocation', type: 'text', label: t('config.weatherLocationLabel', 'Weather location'),
                       placeholder: t('config.weatherLocationPlaceholder', 'Leiden'), special: 'datetime' },
                     { field: 'weatherRefreshMinutes', type: 'number', label: t('config.weatherRefreshLabel', 'Refresh weather every (minutes)'), min: 5, max: 1440, special: 'datetime' },
+                ],
+            },
+            {
+                section: 'appearance',
+                tab: 'datetime',
+                title: t('config.generalGroupWeatherWidget', 'Weather widget'),
+                note: t('config.generalGroupWeatherWidgetNote', 'The widget can show more than one place. The date line keeps the location above.'),
+                controls: [
+                    // The widget's buttons; the header keeps the place above.
+                    { field: 'weatherMorePlaces', type: 'text', label: t('config.weatherMorePlacesLabel', 'More places for the weather widget'),
+                      placeholder: t('config.weatherMorePlacesPlaceholder', 'Amsterdam; Berlin'), special: 'datetime' },
                 ],
             },
             {
@@ -10980,6 +10987,9 @@ class DashboardConfig {
                     { field: 'quickLaunchTurns', type: 'select',
                         label: t('config.quickLaunchTurnsLabel', 'Circles needed'),
                         options: [1, 1.5, 2, 2.5, 3].map((n) => opt(n, String(n))) },
+                    { field: 'quickLaunchCount', type: 'select', special: 'chrome',
+                        label: t('config.quickLaunchCountLabel', 'Bookmarks in the panel, at most'),
+                        options: [2, 4, 6, 8, 9, 12].map((n) => opt(n, String(n))) },
                     { field: 'quickLaunchSource', type: 'select', special: 'chrome',
                         label: t('config.quickLaunchSourceLabel', 'Beyond the ones you add, show'),
                         options: [
@@ -11176,6 +11186,7 @@ class DashboardConfig {
                         opt('ask', t('config.pasteDestinationAsk', 'Ask each time')), opt('bookmark', t('config.pasteDestinationBookmark', 'New bookmark')),
                         opt('inbox', t('config.pasteDestinationInbox', 'Inbox')),
                     ] },
+                    bool('captureToPage', 'config.captureToPageLabel', 'Let /add save to a page'),
                     bool('inboxDeleteAfterPromote', 'config.inboxDeleteAfterPromoteLabel', 'Remove from the inbox once promoted'),
                 ],
             },
@@ -11605,16 +11616,35 @@ class DashboardConfig {
                 kind: 'privacy',
                 note: window.DemoLock?.privacyNote?.() || undefined,
                 controls: [
-                    { field: 'installPingEnabled', type: 'checkbox', label: t('config.installPingLabel', 'Count this install'), disabled: this.dash.telemetryLockedOff === true },
-                    { field: 'analyticsOptIn', type: 'checkbox', label: t('config.usageAnalyticsLabel', 'Share anonymous usage analytics'), disabled: this.dash.telemetryLockedOff === true },
+                    // NEXTDASH_OFFLINE: one line saying so, and what it closed.
+                    { type: 'offlineStatus', shown: () => offlineMode },
+                    // The server writes the meta tags (DISABLE_TELEMETRY, or
+                    // offline mode); nothing set dash.telemetryLockedOff.
+                    { field: 'installPingEnabled', type: 'checkbox', label: t('config.installPingLabel', 'Count this install'), disabled: telemetryLocked },
+                    { field: 'analyticsOptIn', type: 'checkbox', label: t('config.usageAnalyticsLabel', 'Share anonymous usage analytics'), disabled: telemetryLocked },
                     { field: 'updateCheckEnabled', type: 'checkbox', label: t('config.updateCheckLabel', 'Check GitHub for new releases'), disabled: !!document.querySelector('meta[name="nextdash-update-check-locked"]') },
                     // Beside the other two outbound requests, because that is
                     // what it is: the panel on the overview is drawn from a
                     // feed the server fetches from nextdash.cc.
-                    { field: 'showSiteNews', type: 'checkbox', special: 'siteNews', label: t('config.showSiteNewsLabel', 'Show posts from nextdash.cc on the overview') },
+                    { field: 'showSiteNews', type: 'checkbox', special: 'siteNews', label: t('config.showSiteNewsLabel', 'Show posts from nextdash.cc on the overview'), disabled: offlineMode },
                 ],
             },
         ];
+    }
+
+    /**
+     * The line on Privacy while the server runs with NEXTDASH_OFFLINE: that it
+     * is on, what it closed and what it leaves alone (offline_mode.go keeps
+     * the same list).
+     */
+    renderOfflineStatus(esc) {
+        const t = (k, f) => this.t(k, f);
+        return `
+            <div class="config-offline-status" data-offline-status role="status">
+                <p class="config-offline-status-title">${esc(t('config.offlineModeOn', 'Offline mode: on (NEXTDASH_OFFLINE)'))}</p>
+                <p class="config-field-hint">${esc(t('config.offlineModeClosed', 'Closed: the update check, posts from nextdash.cc, the install count, analytics, the app icon sets, weather, tag suggestions from Wikidata, domain expiry lookups and dating dead links in the Wayback Machine.'))}</p>
+                <p class="config-field-hint">${esc(t('config.offlineModeKept', 'Still on, because you set them up: checks, previews and icons of your bookmarks, your watched feeds, widgets, alerts and integrations, and lookups you start with a click.'))}</p>
+            </div>`;
     }
 
     /**
@@ -11755,6 +11785,9 @@ class DashboardConfig {
             if (typeof c.shown === 'function' && !c.shown(s)) return '';
             if (c.type === 'note') {
                 return `<p class="config-field-hint">${esc(c.text)}</p>`;
+            }
+            if (c.type === 'offlineStatus') {
+                return this.renderOfflineStatus(esc);
             }
             // Network checks' status (ICMP, scheduled count): filled in after the
             // panel is drawn, by dashboard-config-net-tools.js.
@@ -11918,7 +11951,7 @@ class DashboardConfig {
             // look like" without leaving the panel to find out.
             const art = c.art ? this.renderControlArt(c, val, prefix) : '';
             if (c.type === 'checkbox') {
-                const badge = c.badge
+                const badge = c.badge && !this.newLabelsQuiet()
                     ? `<span class="config-field-badge">${esc(this.t('config.newBadge', 'New'))}</span>`
                     : '';
                 return `
@@ -13101,7 +13134,7 @@ class DashboardConfig {
                 // install that sets NEXTDASH_WRITE_TOKEN.
                 const res = await this.writeFetch('/api/health/test-notification', { method: 'POST' });
                 if (!res.ok) {
-                    const detail = (await res.text().catch(() => '')).trim();
+                    const detail = await window.nextDashErrorText(res);
                     throw new Error(detail || `HTTP ${res.status}`);
                 }
                 say(this.t('config.monitorNotifyTestSent', 'Sent — check your alert service.'));
@@ -13543,7 +13576,7 @@ class DashboardConfig {
                 headers: { 'Content-Type': 'application/json' },
                 body: method === 'PUT' ? JSON.stringify({ key }) : undefined,
             });
-            if (!res.ok) throw new Error((await res.text().catch(() => '')).trim() || String(res.status));
+            if (!res.ok) throw new Error((await window.nextDashErrorText(res)) || String(res.status));
             window.SearchWeb?.resetStatus?.();
             return res.json();
         };
@@ -13715,26 +13748,47 @@ class DashboardConfig {
      * all, however often these are pressed, so the row says so rather than
      * letting a click do nothing visible.
      */
+    tourSeen(id) {
+        return id === 'quickStart'
+            ? this.dash.settings?.quickStart?.dismissed === true
+            : window.DiscoverabilityState?.hasSeenTip?.(id) === true;
+    }
+
+    /** Help's list of every guided tour: seen or not, and a button that starts it. */
+    renderHelpTourList() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const rows = DashboardConfig.GUIDED_TOURS.map((tour) => {
+            const seen = this.tourSeen(tour.id);
+            const name = this.t(tour.labelKey, tour.label);
+            const start = this.t('config.helpTourStart', 'Start');
+            return `<li class="config-tour-row" data-tour-row="${esc(tour.id)}">
+                    <span class="config-tour-name">${esc(name)}</span>
+                    <span class="config-tour-state${seen ? '' : ' is-new'}">${esc(seen
+                        ? this.t('config.helpTourSeen', 'Seen')
+                        : this.t('config.helpTourNotSeen', 'Not seen'))}</span>
+                    <button type="button" class="config-btn config-btn--small" data-replay-tour="${esc(tour.id)}"
+                            aria-label="${esc(`${start}: ${name}`)}">${esc(start)}</button>
+                </li>`;
+        }).join('');
+        return `<ul class="config-tour-list">${rows}</ul>`;
+    }
+
     renderTourReplayRow() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const seen = (id) => (id === 'quickStart'
-            ? this.dash.settings?.quickStart?.dismissed === true
-            : window.DiscoverabilityState?.hasSeenTip?.(id) === true);
-
-        // The view tours play on request, so their buttons never wait.
-        const onRequest = new Set(['inboxTutorialV3', 'bookmarksTutorialV1', 'containersTutorialV3', 'glancesTutorialV1', 'widgetsTutorialV2', 'monitoringTutorialV1', 'unraidTutorialV1', 'assistantTutorialV1']);
+        // These play on request, so their buttons never wait.
+        const onRequest = new Set(['dashboardTutorialV3', 'keyboardTutorialV1', 'inboxTutorialV3', 'bookmarksTutorialV1', 'containersTutorialV3', 'glancesTutorialV1', 'widgetsTutorialV2', 'monitoringTutorialV1', 'unraidTutorialV1', 'assistantTutorialV1']);
         const buttons = DashboardConfig.GUIDED_TOURS.map((tour) => {
-            const replayable = onRequest.has(tour.id) || seen(tour.id);
+            const replayable = onRequest.has(tour.id) || this.tourSeen(tour.id);
             const label = esc(this.t(tour.labelKey, tour.label));
             return `<button type="button" class="config-btn config-btn--small"
                         data-replay-tour="${esc(tour.id)}" ${replayable ? '' : 'disabled'}
-                        title="${replayable ? '' : esc(this.t('config.tourNotSeenYet', 'You have not seen this one yet — it will appear on its own.'))}">${label}</button>`;
+                        title="${replayable ? '' : esc(this.t('config.tourNotSeenYet', 'You have not seen this one yet.'))}">${label}</button>`;
         }).join('');
 
         const tipsOff = this.dash.settings?.enableSessionTips === false;
         const note = tipsOff
             ? this.t('config.tourReplayBlocked',
-                'Occasional keyboard tips are switched off, so no tour will appear until you turn them back on above.')
+                'Occasional keyboard tips are switched off, so Tour buttons carry no dot. Every tour still plays from here.')
             : this.t('config.tourReplayHint',
                 'Show one guided tour again. It appears where it belongs — in Health, the inbox, or wherever it explains.');
 
@@ -13794,26 +13848,6 @@ class DashboardConfig {
         this.bindFormKeyboard(container);
     }
 
-    /**
-     * The one-time Monitoring tour, the first time this section is opened --
-     * the same guards and the same order as the Widgets tour's: the cheap
-     * checks run before the fetch, so a reader who has seen it, or has session
-     * tips off, never asks for the script at all.
-     */
-    async maybeShowMonitoringTutorial() {
-        // Once: binding runs again on every repaint of the section, and a
-        // second call would replace the tour on screen.
-        if (this._monitoringTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.MONITORING_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._monitoringTutorialAsked = true;
-        if (!(await this.loadMonitoringTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'monitoring' || !this.isActiveView()) { this._monitoringTutorialAsked = false; return; }
-        window.MonitoringTutorial?.maybeShow?.();
-    }
-
     /** Fetch the tour script once. False when it cannot be had. */
     async loadMonitoringTour() {
         if (typeof window.MonitoringTutorial !== 'undefined') return true;
@@ -13833,24 +13867,6 @@ class DashboardConfig {
         return window.MonitoringTutorial?.open?.() === true;
     }
 
-    /**
-     * The one-time Unraid tour, the first time this section is opened -- the
-     * same guards and the same order as the Monitoring tour's.
-     */
-    async maybeShowUnraidTutorial() {
-        // Once: binding runs again on every repaint of the section, and a
-        // second call would replace the tour on screen.
-        if (this._unraidTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.UNRAID_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._unraidTutorialAsked = true;
-        if (!(await this.loadUnraidTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'unraid' || !this.isActiveView()) { this._unraidTutorialAsked = false; return; }
-        window.UnraidTutorial?.maybeShow?.();
-    }
-
     /** Fetch the tour script once. False when it cannot be had. */
     async loadUnraidTour() {
         if (typeof window.UnraidTutorial !== 'undefined') return true;
@@ -13868,24 +13884,6 @@ class DashboardConfig {
     async openUnraidTour() {
         if (!(await this.loadUnraidTour())) return false;
         return window.UnraidTutorial?.open?.() === true;
-    }
-
-    /**
-     * The one-time AI Assistant tour, the first time this section is opened --
-     * the same guards and the same order as the Unraid tour's.
-     */
-    async maybeShowAssistantTutorial() {
-        // Once: binding runs again on every repaint of the section, and a
-        // second call would replace the tour on screen.
-        if (this._assistantTutorialAsked) return;
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardConfig.ASSISTANT_TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        this._assistantTutorialAsked = true;
-        if (!(await this.loadAssistantTour())) return;
-        // The script came in while the reader moved on: a tour for a section
-        // that is no longer on screen would open over another one.
-        if (this.section !== 'assistant' || !this.isActiveView()) { this._assistantTutorialAsked = false; return; }
-        window.AssistantTutorial?.maybeShow?.();
     }
 
     /** Fetch the tour script once. False when it cannot be had. */
@@ -14193,6 +14191,9 @@ class DashboardConfig {
                     // redrawing left the old setInterval running at the previous
                     // cadence until a reload. Re-arm it at the new one.
                     d.scheduleWeatherRefresh?.();
+                } else if (field === 'weatherMorePlaces') {
+                    // Only the widget has buttons; the header keeps its place.
+                    d.renderCore?.refreshWidgets?.('weather');
                 } else if (field === 'calendarIcsUrl') {
                     // Same reasoning as the weather fields: a calendar tile
                     // caches its answer by widget rather than by feed, so a
@@ -14206,6 +14207,13 @@ class DashboardConfig {
                 break;
             case 'chrome':
                 this.applyChromeSettings();
+                break;
+            case 'shortcutsGate':
+                // The body attribute (labels, legends, key chips), the header
+                // popovers and the keys a screen reader is told about.
+                this.applyChromeSettings();
+                d.setupToolbarKbdTooltips?.();
+                d.toolbar?.syncShortcutAriaHints?.();
                 break;
             case 'healthBadge':
                 // The count on the Bookmarks icon is drawn by the badge refresh.
@@ -15359,7 +15367,11 @@ class DashboardConfig {
         const empty = this._finders.length === 0
             ? this.t('config.findersEmpty', 'No finders yet.')
             : this.t('config.findersNoMatch', 'No finders match your search.');
+        const stale = this._findersStale
+            ? this.renderStaleListBanner(this.t('config.findersChangedElsewhere', 'Finders changed on another device.'), 'data-finders-reload')
+            : '';
         return `
+            ${stale}
             <p class="config-panel-note">${esc(this.t('config.findersIntro', 'Finders are search shortcuts. Use %s in the URL where the query goes.'))}</p>
             ${this.renderStructureSummary([
                 [this._finders.length, ['config.findersStatTotal', 'finders', 'finder']],
@@ -15391,6 +15403,9 @@ class DashboardConfig {
             if (!Array.isArray(data)) throw new Error('finders: unexpected payload');
             this._finders = data;
             this._findersSeen = new Set(data.map(DashboardConfig.finderKey));
+            this.rememberFindersRead(data, res);
+            this._findersStale = false;
+            this._findersPending = null;
             this._findersLoadFailed = false;
         } catch {
             // Not []: saveFinders posts the whole list, so a failed load that
@@ -15448,9 +15463,13 @@ class DashboardConfig {
                         message: this.t('config.finderShortcutDuplicate', 'Another finder already uses this shortcut.'),
                     }
                 )) return;
+                const originalKey = DashboardConfig.finderKey(this._finders[i]);
                 this._finders[i][key] = input.value;
-                void this.saveFinders();
+                void this.saveFinders({ finder: this._finders[i], originalKey });
             });
+        });
+        container.querySelector('[data-finders-reload]')?.addEventListener('click', () => {
+            void this.reloadFindersAfterStale();
         });
         const addBtn = container.querySelector('[data-finder-add]');
         if (addBtn) {
@@ -15492,6 +15511,23 @@ class DashboardConfig {
         return `${String(f?.shortcut || '').trim()}\n${String(f?.searchUrl || '').trim()}`;
     }
 
+    /** A finder as its revision sees it: without the use counts (finders_rev.go). */
+    static finderShape(f) {
+        return JSON.stringify({
+            id: f?.id || '', name: f?.name || '', searchUrl: f?.searchUrl || '',
+            shortcut: f?.shortcut || '', tags: Array.isArray(f?.tags) ? f.tags : [],
+        });
+    }
+
+    /**
+     * What a read (or an accepted save) of the finder list was: its revision,
+     * which the next save sends back, and each finder as it was then.
+     */
+    rememberFindersRead(list, response, rev) {
+        this._findersRev = rev ?? (response?.headers?.get?.('X-NextDash-Finders-Rev') || '');
+        this._findersAsRead = new Map((list || []).map((f) => [DashboardConfig.finderKey(f), DashboardConfig.finderShape(f)]));
+    }
+
     /**
      * Add the finders the server has and this tab never saw.
      *
@@ -15499,47 +15535,126 @@ class DashboardConfig {
      * another device or tab since went with the next edit here. One this tab
      * saw and no longer lists was deleted or changed here, and stays so.
      * Appended, so the rows' indexes hold; they show on the next repaint.
+     *
+     * When the only change elsewhere was finders added, the merge is the
+     * whole story and the save goes out from the list just read. Anything
+     * else -- a finder edited or deleted elsewhere -- keeps the revision of
+     * the first read, and the save is refused (saveFinders).
      */
     async addFindersMadeElsewhere() {
         if (!this._findersSeen || !Array.isArray(this._finders)) return;
         let server;
+        let res;
         try {
-            const res = await fetch('/api/finders', { cache: 'no-store' });
+            res = await fetch('/api/finders', { cache: 'no-store' });
             if (!res.ok) return;
             server = await res.json();
         } catch {
             return;
         }
         if (!Array.isArray(server)) return;
+        const asRead = this._findersAsRead || new Map();
+        const serverKeys = new Set(server.map(DashboardConfig.finderKey));
+        const onlyAdded = server.every((f) => {
+            const key = DashboardConfig.finderKey(f);
+            return !asRead.has(key) || asRead.get(key) === DashboardConfig.finderShape(f);
+        }) && this._finders.every((f) => {
+            // Still listed here as it was read, and gone from the server.
+            const key = DashboardConfig.finderKey(f);
+            return !asRead.has(key) || serverKeys.has(key);
+        });
         const have = new Set(this._finders.map(DashboardConfig.finderKey));
         server.forEach((f) => {
             const key = DashboardConfig.finderKey(f);
             if (!have.has(key) && !this._findersSeen.has(key)) this._finders.push(f);
         });
         this._finders.forEach((f) => this._findersSeen.add(DashboardConfig.finderKey(f)));
+        if (onlyAdded) this.rememberFindersRead(server, res);
     }
 
-    async saveFinders() {
+    /**
+     * Save the list. `pending` is the row whose edit sent it, kept on screen
+     * when the save is refused and put back into the list read again.
+     */
+    async saveFinders(pending = null) {
         // Refuse to write what we never managed to read — see loadFinders.
         if (this._findersLoadFailed) {
             this.notify(this.t('config.findersLoadFailed',
                 'Finders could not be loaded, so they will not be saved. Reload and try again.'), 'error');
             return false;
         }
+        // Refused once already: nothing more goes out until the list is read again.
+        if (this._findersStale) {
+            if (pending) this._findersPending = pending;
+            return false;
+        }
         await this.addFindersMadeElsewhere();
         try {
+            const list = this._finders || [];
+            const headers = { 'Content-Type': 'application/json' };
+            if (this._findersRev) headers['X-NextDash-Finders-Rev'] = this._findersRev;
             const res = await this.writeFetch('/api/finders', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(this._finders || []),
+                headers,
+                body: JSON.stringify(list),
             });
+            if (res.status === 409) {
+                const refusal = await res.clone().json().catch(() => null);
+                if (refusal?.error === 'stale_finders') {
+                    this._findersStale = true;
+                    this._findersPending = pending;
+                    if (this.section === 'finders') this.repaintFindersBody();
+                    return false;
+                }
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const body = await res.json().catch(() => null);
+            if (body?.rev) this.rememberFindersRead(list, null, body.rev);
             this.dash.configSync?.publishConfigSync?.('structure');
             return true;
         } catch {
             this.notify(this.t('config.findersSaveError', 'Could not save finders.'), 'error');
             return false;
         }
+    }
+
+    /*
+     * "Reload list" in the banner a refused save put up. The row whose edit
+     * was refused stays as it was typed, in its old place or at the end, and
+     * is saved with the next edit -- from the list as it now is.
+     */
+    async reloadFindersAfterStale() {
+        const pending = this._findersPending;
+        let server;
+        let res;
+        try {
+            res = await fetch('/api/finders', { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            server = await res.json();
+            if (!Array.isArray(server)) throw new Error('finders: unexpected payload');
+        } catch {
+            this.notify(this.t('config.findersReloadFailed', 'Finders could not be loaded. Try again.'), 'error');
+            return;
+        }
+        this.rememberFindersRead(server, res);
+        const list = server.slice();
+        if (pending?.finder) {
+            const at = list.findIndex((f) => DashboardConfig.finderKey(f) === pending.originalKey);
+            if (at >= 0) list[at] = { ...list[at], ...pending.finder };
+            else list.push({ ...pending.finder });
+        }
+        this._finders = list;
+        this._findersSeen = new Set(list.map(DashboardConfig.finderKey));
+        this._findersStale = false;
+        this._findersPending = null;
+        if (this.section === 'finders') this.repaintFindersBody();
+    }
+
+    /** The banner over a section whose save was refused, styled as its note. */
+    renderStaleListBanner(message, actionAttr) {
+        const esc = (v) => this.dash.escapeHtml(v);
+        return `<p class="config-panel-note config-panel-note--warn config-stale-banner" role="status">${esc(message)} `
+            + `<button type="button" class="config-link-btn" ${actionAttr}>${esc(this.t('config.staleListReload', 'Reload list'))}</button></p>`;
     }
 
     /* ── List statistics (count badge + popularity bar) ────────────────────── */
@@ -17382,18 +17497,14 @@ class DashboardConfig {
     static ASSISTANT_TUTORIAL_TIP_ID = 'assistantTutorialV1';
 
     /*
-     * The six guided tours, in one list.
+     * The guided tours, in one list.
      *
-     * Each records a tip id the first time it runs and never offers itself
-     * again, and until this list existed those ids lived in six different files
-     * -- two as constants here, four only inside the tutorial that owns them.
-     * Anything wanting to know "which tours are there" had to enumerate them a
-     * second time and stay in step by hand.
+     * Each records a tip id once it has been shown; none starts by itself.
+     * Without this list those ids live in many files, and anything wanting to
+     * know "which tours are there" has to enumerate them a second time.
      *
-     * `where` is what a reader is told after clearing one, because none of
-     * these can start from this panel: they belong to a view, and the honest
-     * answer is where it will turn up rather than a click that appears to do
-     * nothing.
+     * `where` is what a reader is told after clearing one that cannot start
+     * at once (the Quick start card).
      */
     static GUIDED_TOURS = [
         { id: 'changesTourV1', labelKey: 'config.tourChanges', label: 'What has changed',
@@ -18057,7 +18168,7 @@ class DashboardConfig {
                 <li class="structure-group-head" data-structure-group="${esc(g.key)}">
                     <button type="button" class="structure-group-toggle" data-structure-group-toggle="${esc(g.key)}"
                             aria-expanded="${open ? 'true' : 'false'}"
-                            aria-label="${esc(t('config.structureGroupToggle', 'Show or hide the categories of {page}').replace('{page}', name))}">
+                            aria-description="${esc(t('config.structureGroupToggle', 'Show or hide the categories of {page}').replace('{page}', name))}">
                         <span class="structure-group-name">${esc(g.page.icon || '⌂')} ${esc(name)}</span>
                         <span class="structure-group-meta">${g.loaded
                             ? `${esc(String(g.list.length))} · ${esc(t('config.categoryBookmarkCount', '{count} bookmarks').replace('{count}', String(total)))}`
@@ -18932,7 +19043,6 @@ class DashboardConfig {
      * settings the way Behavior draws them, with the way to the view itself.
      */
     renderBookmarksViewTab() {
-        const esc = (v) => this.dash.escapeHtml(v);
         return `
             <div class="config-bm-view-tab">
                 ${this.renderBookmarksViewPreview()}
@@ -22093,6 +22203,8 @@ class DashboardConfig {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify([...list, { id: categoryId, name, sortMode: 'order' }]),
+            // Checked against the read above (write-api.js).
+            pageRev: window.nextDashPageRevs?.of(res) || '',
         });
         if (!saveRes.ok) throw new Error(`HTTP ${saveRes.status}`);
         this._pendingCategories?.delete(categoryId);
@@ -24279,7 +24391,7 @@ class DashboardConfig {
             .map((b) => [b.name || b.url, Number(b.openCount || 0)]);
         const topOpened = topOpenedAll.slice(0, LIST_LIMIT);
         const neverOpenedAll = all
-            .filter((b) => !Number(b.openCount || 0) && !Number(b.lastOpened || 0))
+            .filter((b) => window.BookmarkPredicates.match('never', b))
             .map((b) => [b.name || b.url, b.url]);
         const neverOpenedList = neverOpenedAll.slice(0, LIST_LIMIT);
         const listTotals = {
@@ -24308,9 +24420,13 @@ class DashboardConfig {
         const untagged = all.filter((b) => !(Array.isArray(b.tags) && b.tags.length)).length;
         const insecure = all.filter((b) => /^http:\/\//i.test(String(b.url || ''))).length;
         const missingIcon = all.filter((b) => !String(b.icon || '').trim()).length;
+        // Links a fresh install put there and nobody has used: in the total,
+        // and left out of the cleanup score, which is about the reader's own.
+        const examples = all.filter((b) => window.BookmarkPredicates.isExample(b)).length;
 
         return {
             total,
+            examples,
             pages: pages.length,
             categories: categoryKeys.size,
             tagCount: tagCounts.size,
@@ -24353,15 +24469,21 @@ class DashboardConfig {
             // is worse than no export, because it looks complete.
             topTagsAll,
             topOpenedAll,
-            cleanup: this.computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts }),
+            cleanup: this.computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts, examples }),
             activity: this.computeActivity(all),
         };
     }
 
     /** The old config's scoring weights, kept identical so the number carries over. */
-    computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts }) {
-        const total = all.length;
-        if (!total) return { score: 0, details: [] };
+    computeCleanupScore(all, { neverOpened, stale90, duplicateUrls, shortcutConflicts, examples = 0 }) {
+        if (!all.length) return { score: 0, details: [] };
+        // The shares are of the reader's own links: example links are neither
+        // neglected nor tidy, so they leave the denominator as well. With
+        // nothing but examples there is nothing of theirs to clean up.
+        const total = all.length - examples;
+        if (total <= 0) {
+            return { score: 100, details: [{ type: 'good', text: this.t('config.statsScoreOnlyExamples', 'Only example links so far — nothing of yours to clean up.') }] };
+        }
 
         let score = 100;
         const details = [];
@@ -25579,13 +25701,11 @@ class DashboardConfig {
                 'config.helpInboxUnsortedBody', '')
             + this.helpPanel('config.helpInboxSettingsTitle', 'Settings behind the scenes',
                 'config.helpInboxSettingsBody', '')
-            // Last, not first: someone reading this page has already found the
-            // documentation, so what the tour said is a footnote for them. It
-            // is here for the reader who skipped or dismissed it and wants to
-            // know what they walked past.
+            // Last, not first: no tour starts by itself, so this is the list a
+            // reader comes to for one, with what has been seen.
             + this.renderCapturePanel()
-            + this.helpPanel('config.helpInboxTourTitle', 'The one-time tour',
-                'config.helpInboxTourBody', '');
+            + this.helpPanel('config.helpInboxTourTitle', 'Guided tours',
+                'config.helpInboxTourBody', '', this.renderHelpTourList());
     }
 
     /**
@@ -25839,13 +25959,17 @@ class DashboardConfig {
                 ${chipText ? `<p class="config-about-version-status${chipTone ? ` is-${chipTone}` : ''}" data-about-update-status>${esc(chipText)}${behind && status.releaseUrl ? ` <a href="${esc(status.releaseUrl)}" target="_blank" rel="noopener noreferrer">${esc(this.t('config.overviewUpdateAvailableCta', 'View release on GitHub →'))}</a>` : ''}</p>` : ''}
             </div>
             <div class="config-about-facts">${tiles}</div>
+            ${this.renderSpeedPanel?.() || ''}
             <div class="config-panel config-panel--plain">
                 <h3 class="config-panel-title">${esc(this.t('config.aboutDiagTitle', 'Diagnostics'))}</h3>
                 <p class="config-panel-note">${esc(this.t('config.aboutDiagNote',
                     'Copies the version, platform, counts and which features are on, as Markdown for a GitHub issue. No bookmark names or addresses, no paths and no settings values.'))}</p>
                 <div class="config-actions">
                     <button type="button" class="config-btn" data-about-action="copy-diagnostics">${esc(this.t('config.aboutDiagCopy', 'Copy diagnostics'))}</button>
+                    <button type="button" class="config-btn" data-about-action="copy-error-report">${esc(this.t('config.aboutErrorReportCopy', 'Copy error report'))}</button>
                 </div>
+                <p class="config-field-hint">${esc(this.t('config.aboutErrorReportNote',
+                    'The error report adds the commit, the switches that are on and the last script errors of this tab. No addresses and no secrets.'))}</p>
             </div>`;
     }
 
@@ -26142,6 +26266,11 @@ class DashboardConfig {
             if (btn.dataset.helpKeysBound) return;
             btn.dataset.helpKeysBound = '1';
             btn.addEventListener('click', () => this.dash.showKeyboardCheatSheet?.({ context: btn.getAttribute('data-help-keys') }));
+        });
+        container.querySelectorAll('[data-replay-tour]').forEach((btn) => {
+            if (btn.dataset.helpTourBound === '1') return;
+            btn.dataset.helpTourBound = '1';
+            btn.addEventListener('click', () => { void this.replayTour(btn.getAttribute('data-replay-tour')); });
         });
         container.querySelectorAll('[data-help-panel-link]').forEach((btn) => {
             if (btn.dataset.helpLinkBound === '1') return;

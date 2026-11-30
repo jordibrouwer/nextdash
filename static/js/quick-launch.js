@@ -53,7 +53,8 @@
 
     /** The most the panel holds. The ones put in by hand come first; the rest fill what is left. */
     function count() {
-        return 12;
+        const chosen = Number(settings().quickLaunchCount);
+        return [2, 4, 6, 8, 9, 12].includes(chosen) ? chosen : 8;
     }
 
     /**
@@ -684,7 +685,10 @@
 
     function sync() {
         const s = settings();
-        document.body.setAttribute('data-quick-launch-button', s.quickLaunchButton !== false);
+        // The corner button waits out a fresh install's first quiet
+        // (first-start.js); the key and the gesture work all along.
+        const quiet = global.FirstStart?.quiet?.() === true;
+        document.body.setAttribute('data-quick-launch-button', s.quickLaunchButton !== false && !quiet);
         document.body.setAttribute('data-quick-launch-gesture', s.quickLaunchGesture !== false);
         recognizer?.setTurns(s.quickLaunchTurns);
         refreshCorner();
@@ -789,6 +793,7 @@
             event.preventDefault();
             toggle();
         });
+        document.addEventListener('nextdash:quiet-ended', sync);
         sync();
     }
 

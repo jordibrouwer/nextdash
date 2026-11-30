@@ -1,8 +1,6 @@
 /**
- * One-time Containers view tutorial — a guided tour through the view, shown the
- * first time it opens. Built like bookmarks-tutorial.js and inbox-tutorial.js,
- * with the same guards: a session that has turned session tips off, or is on a
- * phone, never sees it.
+ * The Containers view tour — a guided tour through the view, played on request.
+ * Built like bookmarks-tutorial.js and inbox-tutorial.js.
  *
  * Seven steps on what matters most: the list and its states, the actions and
  * the setting behind them, the side panel, updates, the disk, other Docker
@@ -243,9 +241,6 @@
 
     function steps() {
         const f = (key, fallback) => t(key, fallback);
-        const running = f('dockerFilterRunning', 'Running');
-        const stopped = f('dockerFilterStopped', 'Stopped');
-        const updates = f('dockerFilterUpdates', 'Updates');
         return [
             // 1 — the view and its states
             {
@@ -506,23 +501,6 @@
         global.nextdashTrack?.('containers-tutorial:finished', { outcome, step: state.index + 1 });
     }
 
-    /** The first visit to the view: once, with the same guards as the dashboard's tour. */
-    function maybeShow() {
-        if (global.DiscoverabilityState?.hasSeenTip?.(TIP_ID)) return false;
-        const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.enableSessionTips === false || d.settings.enableSectionTours === false) return false;
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        if (!global.AppModal?.show) return false;
-
-        state = { index: 0, direction: 'forward' };
-        finished = false;
-        render();
-        global.nextdashTrack?.('containers-tutorial:shown');
-        return true;
-    }
-
     /** The Tour button: open it on request, seen or not. */
     function open() {
         const d = global.dashboardInstance;
@@ -531,9 +509,10 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('containers-tutorial:opened');
         return true;
     }
 
-    global.ContainersTutorial = { TIP_ID, maybeShow, open };
+    global.ContainersTutorial = { TIP_ID, open };
 }(typeof window !== 'undefined' ? window : globalThis));

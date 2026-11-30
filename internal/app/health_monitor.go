@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -34,8 +35,6 @@ const (
 	// monitorMaxConcurrentPings bounds parallel outbound checks so a batch of slow
 	// or unreachable hosts cannot saturate the shared outbound budget.
 	monitorMaxConcurrentPings = 8
-	// monitorRunTimeout is a ceiling for one full sweep.
-	monitorRunTimeout = 10 * time.Minute
 	// monitorConfirmDelay is how long a failed check waits before it is tried
 	// once more, and monitorConfirmRetries how many times.
 	//
@@ -50,6 +49,10 @@ const (
 	// recorded as it always was, five seconds later.
 	monitorConfirmRetries = 1
 )
+
+// monitorRunTimeout is a ceiling for one full sweep; a variable only so tests
+// need not wait it out.
+var monitorRunTimeout = 10 * time.Minute
 
 // monitorConfirmDelay is a variable only so tests need not wait it out.
 var monitorConfirmDelay = 5 * time.Second
@@ -138,7 +141,7 @@ func (h *Handlers) StartHealthMonitorScheduler(stop <-chan struct{}) {
 	if demoMode() {
 		return
 	}
-	go func() {
+	goBackground("uptime monitor", func() {
 		ticker := time.NewTicker(monitorTickInterval)
 		defer ticker.Stop()
 
@@ -151,7 +154,7 @@ func (h *Handlers) StartHealthMonitorScheduler(stop <-chan struct{}) {
 				h.runDueMonitors()
 			}
 		}
-	}()
+	})
 }
 
 // dueMonitorTargets collects monitored bookmarks whose last recorded sample is
@@ -371,7 +374,9 @@ func (h *Handlers) runDueMonitors() {
 		// The network checks of this round. Same wait group, slots and host
 		// gates as the HTTP checks, their own result list.
 		netOutcomes = make([]netOutcome, 0, len(netDueList))
-		sem         = make(chan struct{}, monitorMaxConcurrentPings)
+		// Checks the round's time ran out on.
+		missed atomic.Int64
+		sem    = make(chan struct{}, monitorMaxConcurrentPings)
 		// One in-flight check per host. Twenty bookmarks on one domain used to
 		// arrive as twenty simultaneous requests from the same address, which is
 		// how a well-behaved dashboard looks like a small flood to the server it
@@ -424,6 +429,7 @@ func (h *Handlers) runDueMonitors() {
 			// Past the round's deadline every check fails at once; that is the
 			// deadline, not the bookmark, and is not recorded as an outage.
 			if ctx.Err() != nil {
+				missed.Add(1)
 				return
 			}
 			mu.Lock()
@@ -447,6 +453,7 @@ func (h *Handlers) runDueMonitors() {
 
 			res := h.runNetDue(ctx, d)
 			if ctx.Err() != nil {
+				missed.Add(1)
 				return
 			}
 			mu.Lock()
@@ -456,6 +463,13 @@ func (h *Handlers) runDueMonitors() {
 		}(due)
 	}
 	wg.Wait()
+	// They are first in line next round, but said: checks that never fit are
+	// otherwise a monitor quietly running behind its own interval.
+	if n := missed.Load(); n > 0 {
+		total := h.monitorMissed.Add(n)
+		logWarn(logComponentHealth, "%d of %d checks did not finish within the %s a round may take and are retried next round (%d since start); fewer monitored addresses on one host or a shorter check time-out helps",
+			n, len(targets)+len(netDueList), monitorRunTimeout, total)
+	}
 
 	// A round in which nearly every host failed to resolve or answer says more
 	// about this server's connection than about the hosts. Its failures are

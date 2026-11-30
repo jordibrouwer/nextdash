@@ -1,9 +1,8 @@
 /**
- * One-time dashboard tour — the first thing a new reader is walked through,
- * once the start guide bar is out of the way. Built like the Bookmarks,
- * Inbox and Containers tours and sharing their guards.
+ * The dashboard tour, played on request: Shift+K, the Quick start step, Help,
+ * Config or :tour. Built like the Bookmarks, Inbox and Containers tours.
  *
- * Those three each explain one view the first time it opens. This one is the
+ * Those three each explain one view. This one is the
  * map, in seven steps: pages and moving blocks, typing to search, shortcuts
  * and the Shift keys, adding, tags, the other views, and widgets, themes and
  * help. Each scene
@@ -661,23 +660,6 @@
         global.nextdashTrack?.('dashboard-tutorial:finished', { outcome, step: state.index + 1 });
     }
 
-    /** Called by DashboardPromos once the dashboard is quiet; same guards as the other tours. */
-    function maybeShow() {
-        if (global.DiscoverabilityState?.hasSeenTip?.(TIP_ID)) return false;
-        const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.enableSessionTips === false || d.settings.enableSectionTours === false) return false;
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        if (!global.AppModal?.show) return false;
-
-        state = { index: 0, direction: 'forward' };
-        finished = false;
-        render();
-        global.nextdashTrack?.('dashboard-tutorial:shown');
-        return true;
-    }
-
     /** Config → Onboarding and the command palette: open it on request, seen or not. */
     function open() {
         const d = global.dashboardInstance;
@@ -686,9 +668,10 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('dashboard-tutorial:opened');
         return true;
     }
 
-    global.DashboardTutorial = { TIP_ID, maybeShow, open };
+    global.DashboardTutorial = { TIP_ID, open };
 }(typeof window !== 'undefined' ? window : globalThis));

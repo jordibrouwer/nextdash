@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-10T20:55:10.153Z",
+  "generatedAt": "2026-11-28T17:46:50.512Z",
   "groups": [
     {
       "name": "Go modules",
@@ -9,6 +9,12 @@
           "version": "",
           "license": "MIT",
           "url": "https://github.com/jordibrouwer/nextDash"
+        },
+        {
+          "name": "github.com/andybalholm/brotli",
+          "version": "v1.3.0",
+          "license": "MIT",
+          "url": "https://pkg.go.dev/github.com/andybalholm/brotli@v1.3.0"
         },
         {
           "name": "github.com/gorilla/mux",
@@ -73,6 +79,47 @@
           "version": "",
           "license": "CC BY 4.0",
           "url": "https://github.com/selfhst/icons"
+        }
+      ]
+    },
+    {
+      "name": "Fonts",
+      "items": [
+        {
+          "name": "DM Sans",
+          "version": "",
+          "license": "OFL-1.1",
+          "url": "https://github.com/googlefonts/dm-fonts"
+        },
+        {
+          "name": "IBM Plex Mono",
+          "version": "",
+          "license": "OFL-1.1",
+          "url": "https://github.com/IBM/plex"
+        },
+        {
+          "name": "IBM Plex Sans",
+          "version": "",
+          "license": "OFL-1.1",
+          "url": "https://github.com/IBM/plex"
+        },
+        {
+          "name": "Inter",
+          "version": "",
+          "license": "OFL-1.1",
+          "url": "https://github.com/rsms/inter"
+        },
+        {
+          "name": "JetBrains Mono",
+          "version": "",
+          "license": "OFL-1.1",
+          "url": "https://github.com/JetBrains/JetBrainsMono"
+        },
+        {
+          "name": "Source Code Pro",
+          "version": "",
+          "license": "OFL-1.1",
+          "url": "https://github.com/adobe-fonts/source-code-pro"
         }
       ]
     }

@@ -179,6 +179,9 @@
         // phone line redraws the grid when any is.
         if (nowPhone !== wasPhone) window.DashboardBlockVisibility?.refresh(window.dashboardInstance);
         window.MobileTabbar?.sync?.();
+        // The first start belongs to a layout: the phone's steps or the
+        // desktop's first screen and bar (dashboard-quickstart.js).
+        if (nowPhone !== wasPhone) window.dashboardInstance?.quickStart?.onLayoutChange?.();
 
         if (window.configManager?.generalLayers) {
             if (nowPhone) {

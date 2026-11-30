@@ -67,7 +67,7 @@ var dockerAutoUpdates = &dockerAutoUpdater{tried: map[string]string{}}
 
 // StartDockerAutoUpdater looks at the clock on a tick; the settings decide.
 func (h *Handlers) StartDockerAutoUpdater(stop <-chan struct{}) {
-	go func() {
+	goBackground("container auto-updates", func() {
 		ticker := time.NewTicker(dockerAutoUpdateTick)
 		defer ticker.Stop()
 		for {
@@ -78,7 +78,7 @@ func (h *Handlers) StartDockerAutoUpdater(stop <-chan struct{}) {
 				h.runDockerAutoUpdates(time.Now())
 			}
 		}
-	}()
+	})
 }
 
 // dockerAutoUpdateCandidates: the opted-in containers with an update waiting.

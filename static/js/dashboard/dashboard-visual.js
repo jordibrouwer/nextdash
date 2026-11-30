@@ -414,7 +414,8 @@ class DashboardVisual {
             stop();
             // While the live channel is connected a ping brings the news, so
             // the poll only has to be the safety net.
-            const delay = window.LiveChannel?.connected ? Math.max(requested, max) : requested;
+            const paced = window.LiveChannel?.connected ? Math.max(requested, max) : requested;
+            const delay = window.NextdashPace?.every('health', paced) ?? paced;
             // Recorded so the current backoff level is inspectable — from a
             // console while diagnosing a quiet badge, and by the tests, which
             // assert on the delay rather than waiting minutes for it.
@@ -581,6 +582,21 @@ class DashboardVisual {
      * added up, in the colour of the worst of them.
      */
     applyLibraryBadge(anchor, summary, utils) {
+        this.drawLibraryBadge(anchor, summary, utils);
+        this.syncLibraryLinkName(anchor);
+    }
+
+
+    /** The icon's name carries its count, or a screen reader never hears it. */
+    syncLibraryLinkName(anchor) {
+        const base = anchor.getAttribute('title');
+        if (!base) return;
+        const count = anchor.querySelector('.health-badge')?.getAttribute('aria-label');
+        anchor.setAttribute('aria-label', count ? `${base}, ${count}` : base);
+    }
+
+
+    drawLibraryBadge(anchor, summary, utils) {
         const d = this.dash;
         const s = d.settings || {};
         if (s.bmViewBadge === false) {

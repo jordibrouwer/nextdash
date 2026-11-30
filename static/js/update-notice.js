@@ -133,8 +133,13 @@
     function fetchStatus(refresh) {
         if (!isEnabled()) return Promise.resolve(null);
         const url = '/api/update-status' + (refresh ? '?refresh=1' : '');
-        return (window.nextDashFetchShared || fetch)(url, { cache: 'no-store' })
-            .then(function (r) { return r.ok ? r.json() : null; })
+        // A check the reader asked for always asks the server, and what other
+        // readers kept of the status before it is dropped when it answers.
+        return (window.nextDashFetchShared || fetch)(url, { cache: 'no-store', fresh: Boolean(refresh) })
+            .then(function (r) {
+                if (refresh) window.nextDashFetchShared?.invalidate?.(['/api/update-status']);
+                return r.ok ? r.json() : null;
+            })
             .catch(function () { return null; });
     }
 

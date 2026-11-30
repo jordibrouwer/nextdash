@@ -472,7 +472,7 @@ func (h *Handlers) TagLookup(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if !h.store.GetSettings().TagLookupOnline {
+	if !h.store.GetSettings().TagLookupOnline || offlineMode() {
 		json.NewEncoder(w).Encode(map[string]any{"enabled": false, "results": map[string]any{}})
 		return
 	}

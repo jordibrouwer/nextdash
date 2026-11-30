@@ -23,6 +23,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gorilla/mux"
 )
@@ -42,6 +43,9 @@ type Handlers struct {
 	previewLoaded     bool
 	previewCacheDirty bool
 	healthCacheMu     sync.RWMutex
+	// monitorMissed counts the checks a monitor round ran out of time on, since
+	// the server started.
+	monitorMissed atomic.Int64
 	// pingHook replaces the real check; tests only.
 	pingHook        func(ctx context.Context, urlStr string, expect expectation) PingResult
 	healthHistoryMu sync.Mutex
@@ -866,6 +870,18 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				isOrphanedCategory = !known
 			}
 			isDrifting := bm.Monitor && bm.WatchDrift && strings.TrimSpace(bm.DriftNoticed) != ""
+			// An example link nobody has used yet is not the reader's to tidy:
+			// none of the housekeeping holds for it. Whether it answers still
+			// counts -- a broken example is a broken link -- and so do the
+			// clashes with the reader's own rows (bookmark_example.go).
+			isExample := isUntouchedExample(bm)
+			if isExample {
+				isUnused = false
+				isStale = false
+				isMissingPreview = false
+				isUnchecked = false
+				isStaleCheck = false
+			}
 
 			/*
 			 * Conditions this bookmark has been told to stop reporting.
@@ -1040,6 +1056,9 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 			}
 
 			report.Summary.TotalBookmarks++
+			if isExample {
+				report.Summary.ExampleCount++
+			}
 			if bm.LastChecked > report.Summary.LastCheckedAt {
 				report.Summary.LastCheckedAt = bm.LastChecked
 			}
@@ -1179,6 +1198,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				Pinned:                 bm.Pinned,
 				CheckStatus:            bm.CheckStatus,
 				OpenCount:              bm.OpenCount,
+				Example:                isExample,
 				LastOpened:             bm.LastOpened,
 				LastChecked:            bm.LastChecked,
 				LastError:              bm.LastError,
@@ -1293,7 +1313,7 @@ func (h *Handlers) Dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settings := h.store.GetSettings()
+	settings := h.languageFromFirstVisit(r, h.store.GetSettings())
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, h.htmlPageData(settings)); err != nil {
@@ -1304,6 +1324,24 @@ func (h *Handlers) Dashboard(w http.ResponseWriter, r *http.Request) {
 	// Serve the shell with a content-based ETag so browsers (Safari especially)
 	// revalidate against a real validator and reliably pick up new ?v= asset URLs.
 	writeHTMLShell(w, r, buf.Bytes())
+}
+
+// languageFromFirstVisit gives a fresh install the language of the browser that
+// opens it first, once. A request without Accept-Language (a script, a probe)
+// leaves the choice for a real browser. The public demo stays as it is set up.
+func (h *Handlers) languageFromFirstVisit(r *http.Request, settings Settings) Settings {
+	accept := r.Header.Get("Accept-Language")
+	if !settings.LanguageFromBrowser || accept == "" || demoMode() {
+		return settings
+	}
+	chosen := settings
+	chosen.Language = statusPageLang(accept)
+	chosen.LanguageFromBrowser = false
+	if err := h.store.SaveSettings(chosen); err != nil {
+		logWarn(logComponentMutate, "the browser language could not be saved (%v)", err)
+		return settings
+	}
+	return chosen
 }
 
 // Config now redirects into the dashboard shell, where configuration lives as an
@@ -1427,6 +1465,9 @@ type htmlPageData struct {
 	UpdateCheckLockedOff bool
 	// DemoMode writes the meta tag demo-lock.js reads (NEXTDASH_DEMO=1).
 	DemoMode bool
+	// OfflineMode mirrors NEXTDASH_OFFLINE: the weather makes no request and
+	// Config → Privacy says what is closed (offline_mode.go).
+	OfflineMode bool
 }
 
 // analyticsWebsiteID / analyticsScriptSrc are the project's shared Umami instance.
@@ -1484,6 +1525,7 @@ func (h *Handlers) htmlPageData(settings Settings) htmlPageData {
 		TelemetryLockedOff:     telemetryDisabledByEnv(),
 		UpdateCheckLockedOff:   updateCheckDisabledByEnv(),
 		DemoMode:               demoMode(),
+		OfflineMode:            offlineMode(),
 		LandingPageName:        h.landingPageName(),
 	}
 }
@@ -1527,6 +1569,7 @@ func (h *Handlers) GetBookmarks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		bookmarks = h.store.GetBookmarksByPage(pageID)
+		w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
 	} else {
 		// Silently returning an empty array here used to mask a typo'd or
 		// missing query param as "this page has zero bookmarks" — now it is
@@ -1653,8 +1696,14 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if err := h.checkBookmarkLengths(pageID, bookmarks...); err != nil {
+		logBookmarkSaveFailed(pageID, "text_too_long", r)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	h.hyphenSavedTags(pageID, bookmarks, "")
 	for i := range bookmarks {
-		bookmarks[i].Tags = normalizeTags(bookmarks[i].Tags)
 		bookmarks[i].Icon = sanitizeBookmarkIcon(bookmarks[i].Icon)
 		trimBookmarkTextFields(&bookmarks[i])
 	}
@@ -1664,14 +1713,24 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 	// last check, the fetched preview. Without this, opening a bookmark and
 	// then editing any bookmark on the page set the count back to zero. The
 	// carry runs under the store lock, so a write landing mid-request is kept.
-	beforeBookmarks, err := h.store.SaveBookmarksByPageCarrying(pageID, bookmarks, carryServerOwnedBookmarkFields)
+	//
+	// And it may have been built from a page that has changed since: then it
+	// is refused, rather than writing an older list over a newer one
+	// (page_rev.go).
+	beforeBookmarks, move, err := h.store.SaveBookmarksByPageCarryingAt(pageID, bookmarks, carryServerOwnedBookmarkFields, strings.TrimSpace(r.Header.Get(pageRevHeader)))
+	if errors.Is(err, ErrPageStale) {
+		logBookmarkSaveFailed(pageID, "stale_page", r)
+		respondPageStale(w)
+		return
+	}
 	if !respondStorePersistError(w, err) {
 		return
 	}
 	logBookmarkSaveDiff(pageID, beforeBookmarks, bookmarks, r)
 	h.refuseRemovedTags(w, r, beforeBookmarks, bookmarks)
+	reportListSave(w, pageID, move)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+	json.NewEncoder(w).Encode(map[string]string{"status": "success", "rev": move.Next})
 }
 
 func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
@@ -1713,6 +1772,10 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// Validate the bookmark URL
 	if err := h.validateBookmarkURL(request.Bookmark.URL); err != nil {
 		http.Error(w, fmt.Sprintf("Invalid bookmark URL: %v", err), http.StatusBadRequest)
+		return
+	}
+	if err := h.checkBookmarkLengths(request.Page, request.Bookmark); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -1807,9 +1870,18 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 		request.Bookmark.CreatedAt = time.Now().UnixMilli()
 	}
 
-	request.Bookmark.Tags = normalizeTags(request.Bookmark.Tags)
+	tagged := []Bookmark{request.Bookmark}
+	h.hyphenSavedTags(request.Page, tagged, request.MovedFrom)
+	request.Bookmark.Tags = tagged[0].Tags
 	request.Bookmark.Icon = sanitizeBookmarkIcon(request.Bookmark.Icon)
 	trimBookmarkTextFields(&request.Bookmark)
+	// A category from another page, or a deleted one, drew the row under
+	// "Unknown category".
+	if request.Bookmark.Category != "" && !h.pageHasCategory(request.Page, request.Bookmark.Category) {
+		logBookmarkSaveFailed(request.Page, "unknown_category", r)
+		http.Error(w, "That category does not exist on this page", http.StatusBadRequest)
+		return
+	}
 	// Network checks are the server's: a new row has none, and a row that moves
 	// brings the ones its stored source holds, never what the client sent.
 	request.Bookmark.Checks = nil
@@ -1824,7 +1896,7 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	addErr := h.store.AddBookmarkToPage(request.Page, request.Bookmark)
+	moves, addErr := h.store.AddBookmarkToPageRevs(request.Page, request.Bookmark)
 	if errors.Is(addErr, ErrBookmarkDuplicateURL) {
 		// The same answer as the check above, for an add of the same URL that
 		// landed between that check and this write.
@@ -1852,8 +1924,59 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// and after the write: the bookmark is already saved, and a page captured
 	// today is a page that outlives its own site.
 	h.archiveNewBookmark(request.Bookmark.URL)
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+}
+
+// The longest name and note a bookmark takes, in characters. Refused rather
+// than cut: a note cut short is text lost without a word.
+const (
+	bookmarkNameMaxLength = 500
+	bookmarkNoteMaxLength = 20000
+)
+
+/*
+checkBookmarkLengths refuses a name or note over the limit.
+
+A value that is already stored passes, wherever it stands: a page that holds one
+from before the limit has to stay savable, and the row movable.
+*/
+func (h *Handlers) checkBookmarkLengths(pageID int, list ...Bookmark) error {
+	var names, notes map[string]bool
+	loadStored := func() {
+		if names != nil {
+			return
+		}
+		names, notes = map[string]bool{}, map[string]bool{}
+		for _, b := range append(h.store.GetAllBookmarks(), h.store.GetBookmarksByPage(pageID)...) {
+			names[strings.TrimSpace(b.Name)] = true
+			notes[strings.TrimSpace(b.Note)] = true
+		}
+	}
+	for _, b := range list {
+		if name := strings.TrimSpace(b.Name); utf8.RuneCountInString(name) > bookmarkNameMaxLength {
+			if loadStored(); !names[name] {
+				return fmt.Errorf("The name is too long: %d characters at most", bookmarkNameMaxLength)
+			}
+		}
+		if note := strings.TrimSpace(b.Note); utf8.RuneCountInString(note) > bookmarkNoteMaxLength {
+			if loadStored(); !notes[note] {
+				return fmt.Errorf("The note is too long: %d characters at most", bookmarkNoteMaxLength)
+			}
+		}
+	}
+	return nil
+}
+
+// pageHasCategory says whether the id is one of the page's categories.
+func (h *Handlers) pageHasCategory(pageID int, categoryID string) bool {
+	for _, category := range h.store.GetCategoriesByPage(pageID) {
+		if category.ID == categoryID {
+			return true
+		}
+	}
+	return false
 }
 
 // trimBookmarkTextFields trims the free-text fields that were being stored
@@ -1875,12 +1998,14 @@ func normalizeBookmarkIconMode(b *Bookmark) {
 }
 
 // normalizeTags trims, lowercases, deduplicates, and removes empty tag values.
+// A tag with "<" or ">" is dropped. Spaces are hyphenNewTags' business: this
+// runs over stored tags too, and those keep their names.
 func normalizeTags(tags []string) []string {
 	seen := make(map[string]struct{}, len(tags))
 	result := make([]string, 0, len(tags))
 	for _, t := range tags {
 		t = strings.ToLower(strings.TrimSpace(t))
-		if t == "" {
+		if t == "" || strings.ContainsAny(t, "<>") {
 			continue
 		}
 		if _, exists := seen[t]; exists {
@@ -1890,6 +2015,51 @@ func normalizeTags(tags []string) []string {
 		result = append(result, t)
 	}
 	return result
+}
+
+// hyphenNewTags is normalizeTags for tags being written to a bookmark: the
+// whitespace inside a new one becomes "-". One already stored on that bookmark
+// keeps its name, since colours, rules, collections and saved searches know it
+// by that name.
+func hyphenNewTags(tags, stored []string) []string {
+	keep := make(map[string]bool, len(stored))
+	for _, tag := range normalizeTags(stored) {
+		keep[tag] = true
+	}
+	out := normalizeTags(tags)
+	for i, tag := range out {
+		if !keep[tag] {
+			out[i] = strings.Join(strings.Fields(tag), "-")
+		}
+	}
+	return normalizeTags(out)
+}
+
+/*
+hyphenSavedTags applies hyphenNewTags to rows about to be added or saved.
+
+"That bookmark" is any stored row with the same address, so a move keeps its
+tags; movedFrom is the address before an edit that also moves the row. The
+creation time finds a row whose address a whole-page save changed.
+*/
+func (h *Handlers) hyphenSavedTags(pageID int, list []Bookmark, movedFrom string) {
+	byURL, byCreated := map[string][]string{}, map[int64][]string{}
+	for _, b := range append(h.store.GetAllBookmarks(), h.store.GetBookmarksByPage(pageID)...) {
+		key := canonicalBookmarkURLKey(b.URL)
+		byURL[key] = append(byURL[key], b.Tags...)
+		if b.PageID == pageID && b.CreatedAt != 0 {
+			byCreated[b.CreatedAt] = append(byCreated[b.CreatedAt], b.Tags...)
+		}
+	}
+	for i := range list {
+		var stored []string
+		stored = append(stored, byURL[canonicalBookmarkURLKey(list[i].URL)]...)
+		stored = append(stored, byCreated[list[i].CreatedAt]...)
+		if movedFrom != "" {
+			stored = append(stored, byURL[canonicalBookmarkURLKey(movedFrom)]...)
+		}
+		list[i].Tags = hyphenNewTags(list[i].Tags, stored)
+	}
 }
 
 // tagRulesMax bounds how many rules one install may keep. A reader with more
@@ -2153,6 +2323,10 @@ type ImportedRow struct {
 	Shortcut string   `json:"shortcut"`
 	Note     string   `json:"note"`
 	Tags     []string `json:"tags"`
+	// Page is the page a row names, by name or number: the CSV export's Page
+	// column. Empty, or a page this install does not have, means the page the
+	// import was sent to (groupImportRowsByPage).
+	Page string `json:"page,omitempty"`
 	// CreatedAt and UpdatedAt are milliseconds, and are only ever set by an
 	// importer that read them from a file. A row without them is stamped by the
 	// store, as a typed bookmark is.
@@ -2161,39 +2335,33 @@ type ImportedRow struct {
 }
 
 // importRows writes a batch onto a page and answers with the tally.
+//
+// A row that names a page of this install (the CSV export's Page column) goes
+// onto that page; a row without one, or naming a page that is not here, goes
+// onto pageID, the page the reader chose.
 func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int, rows []ImportedRow) {
 	extendWriteDeadline(w, longImportDeadline)
-	request := struct {
-		PageID    int
-		Bookmarks []ImportedRow
-	}{PageID: pageID, Bookmarks: rows}
 
 	// A row that is not a usable address is left out and counted, as a
 	// source run does. One stray `50%off` or dead domain in a browser export
 	// refused the whole file right after the dry run promised all of it.
-	valid := make([]ImportedRow, 0, len(request.Bookmarks))
+	valid := make([]ImportedRow, 0, len(rows))
 	invalid := 0
-	for _, bm := range request.Bookmarks {
+	for _, bm := range rows {
 		if err := h.validateBookmarkURL(bm.URL); err != nil {
 			invalid++
 			continue
 		}
 		valid = append(valid, bm)
 	}
-	request.Bookmarks = valid
 
 	// As every other write: rows for a page that does not exist were stored
 	// where nothing shows them.
-	if !h.pageExists(request.PageID) && request.PageID != unsortedPageID {
+	if !h.pageExists(pageID) && pageID != unsortedPageID {
 		http.Error(w, "Page not found", http.StatusNotFound)
 		return
 	}
 
-	existing := h.store.GetBookmarksByPage(request.PageID)
-	existingURLs := make(map[string]struct{}, len(existing))
-	for _, b := range existing {
-		existingURLs[canonicalBookmarkURLKey(b.URL)] = struct{}{}
-	}
 	// A shortcut is unique across the whole collection. An exported CSV brought
 	// back onto another page carried the same keys, and from then on both pages
 	// answered 409 on every save; a key already taken is let go.
@@ -2204,25 +2372,103 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 		}
 	}
 
-	categories := h.store.GetCategoriesByPage(request.PageID)
-	knownCatIDs := make(map[string]struct{}, len(categories))
-	for _, c := range categories {
-		knownCatIDs[c.ID] = struct{}{}
-	}
-
-	// Every distinct category name an import carries gets a real category on
-	// the page, and the id it is written under.
-	nameToID, newCategories := resolveImportCategories(categories, request.Bookmarks)
-	if len(newCategories) > 0 {
-		categories = append(categories, newCategories...)
-		if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(request.PageID, categories)) {
+	imported, skipped := 0, 0
+	var pagesWritten []int
+	for _, group := range h.groupImportRowsByPage(pageID, valid) {
+		in, skip, ok := h.importRowsOnPage(w, group.pageID, group.rows, takenShortcuts)
+		imported += in
+		skipped += skip
+		if in > 0 {
+			pagesWritten = append(pagesWritten, group.pageID)
+		}
+		if !ok {
 			return
 		}
 	}
 
-	imported := 0
-	skipped := 0
-	for _, bm := range request.Bookmarks {
+	// Both the bookmarks and the categories the report reads have changed.
+	h.invalidateHealthReportCache()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]int{"imported": imported, "skipped": skipped, "invalid": invalid})
+	logBrowserImport(pageID, imported, skipped, r)
+	emitImportWebhook(pageID, pagesWritten, imported, skipped, invalid)
+}
+
+type importPageGroup struct {
+	pageID int
+	rows   []ImportedRow
+}
+
+/*
+groupImportRowsByPage sorts the rows onto the pages they name, in the order the
+pages first appear, with fallback taking every row that names none.
+
+A page is named the way the export writes it: by its name, matched without
+regard to case or surrounding space, or by its number when the page had no
+name. A name this install does not have is not made into a page -- a typo in a
+spreadsheet would otherwise leave a page behind -- and the row goes onto
+fallback with the rest.
+*/
+func (h *Handlers) groupImportRowsByPage(fallback int, rows []ImportedRow) []importPageGroup {
+	byName := map[string]int{}
+	ids := map[int]bool{unsortedPageID: true}
+	for _, p := range h.store.GetPages() {
+		ids[p.ID] = true
+		key := strings.ToLower(strings.TrimSpace(p.Name))
+		if _, seen := byName[key]; key != "" && !seen {
+			byName[key] = p.ID
+		}
+	}
+	resolve := func(name string) int {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return fallback
+		}
+		if id, ok := byName[strings.ToLower(name)]; ok {
+			return id
+		}
+		if id, err := strconv.Atoi(name); err == nil && ids[id] {
+			return id
+		}
+		return fallback
+	}
+	var groups []importPageGroup
+	at := map[int]int{}
+	for _, row := range rows {
+		id := resolve(row.Page)
+		i, ok := at[id]
+		if !ok {
+			i = len(groups)
+			at[id] = i
+			groups = append(groups, importPageGroup{pageID: id})
+		}
+		groups[i].rows = append(groups[i].rows, row)
+	}
+	return groups
+}
+
+// importRowsOnPage writes rows onto one page. ok is false when a failure has
+// already been answered on w.
+func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []ImportedRow, takenShortcuts map[string]bool) (imported, skipped int, ok bool) {
+	existing := h.store.GetBookmarksByPage(pageID)
+	existingURLs := make(map[string]struct{}, len(existing))
+	for _, b := range existing {
+		existingURLs[canonicalBookmarkURLKey(b.URL)] = struct{}{}
+	}
+
+	categories := h.store.GetCategoriesByPage(pageID)
+
+	// Every distinct category name an import carries gets a real category on
+	// the page, and the id it is written under.
+	nameToID, newCategories := resolveImportCategories(categories, rows)
+	if len(newCategories) > 0 {
+		categories = append(categories, newCategories...)
+		if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(pageID, categories)) {
+			return imported, skipped, false
+		}
+	}
+
+	for _, bm := range rows {
 		key := canonicalBookmarkURLKey(bm.URL)
 		if _, dup := existingURLs[key]; dup {
 			skipped++
@@ -2235,16 +2481,16 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 		} else if shortcut != "" {
 			takenShortcuts[shortcut] = true
 		}
-		addErr := h.store.AddBookmarkToPage(request.PageID, Bookmark{
+		addErr := h.store.AddBookmarkToPage(pageID, Bookmark{
 			Name:     bm.Name,
 			URL:      bm.URL,
 			Category: catID,
-			PageID:   request.PageID,
+			PageID:   pageID,
 			// Through the same normalisers every other write uses, so an
 			// imported row cannot hold a shape a typed one could not.
 			Shortcut: shortcut,
 			Note:     strings.TrimSpace(bm.Note),
-			Tags:     normalizeTags(bm.Tags),
+			Tags:     hyphenNewTags(bm.Tags, nil),
 			// Only what a file actually carried. Zero leaves the store to stamp
 			// it, so a bookmark with no ADD_DATE is dated on arrival rather than
 			// in 1970.
@@ -2258,17 +2504,12 @@ func (h *Handlers) importRows(w http.ResponseWriter, r *http.Request, pageID int
 			continue
 		}
 		if !respondStorePersistError(w, addErr) {
-			return
+			return imported, skipped, false
 		}
 		existingURLs[key] = struct{}{}
 		imported++
 	}
-
-	// Both the bookmarks and the categories the report reads have changed.
-	h.invalidateHealthReportCache()
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]int{"imported": imported, "skipped": skipped, "invalid": invalid})
-	logBrowserImport(request.PageID, imported, skipped, r)
+	return imported, skipped, true
 }
 
 func (h *Handlers) DeleteBookmark(w http.ResponseWriter, r *http.Request) {
@@ -2289,7 +2530,8 @@ func (h *Handlers) DeleteBookmark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.DeleteBookmarkFromPage(request.Page, request.Bookmark); err != nil {
+	moves, err := h.store.DeleteBookmarkFromPageRevs(request.Page, request.Bookmark)
+	if err != nil {
 		if errors.Is(err, ErrBookmarkNotFound) {
 			http.Error(w, "Bookmark not found", http.StatusNotFound)
 			return
@@ -2301,6 +2543,7 @@ func (h *Handlers) DeleteBookmark(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logBookmarkDelete(request.Bookmark, r)
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
 }
@@ -2325,11 +2568,15 @@ func (h *Handlers) GetCategories(w http.ResponseWriter, r *http.Request) {
 	}
 
 	categories := h.store.GetCategoriesByPage(pageID)
+	w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
 	writeJSONWithETag(w, r, categories)
 }
 
 func (h *Handlers) GetFinders(w http.ResponseWriter, r *http.Request) {
-	writeJSONWithETag(w, r, h.store.GetFinders())
+	finders := h.store.GetFinders()
+	// What Config → Finders saves from (finders_rev.go).
+	w.Header().Set(findersRevHeader, findersContentRev(finders))
+	writeJSONWithETag(w, r, finders)
 }
 
 func (h *Handlers) SaveFinders(w http.ResponseWriter, r *http.Request) {
@@ -2342,11 +2589,16 @@ func (h *Handlers) SaveFinders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !respondStorePersistError(w, h.store.SaveFinders(finders)) {
+	rev, err := h.store.SaveFindersAt(finders, strings.TrimSpace(r.Header.Get(findersRevHeader)))
+	if errors.Is(err, ErrFindersStale) {
+		respondFindersStale(w)
+		return
+	}
+	if !respondStorePersistError(w, err) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+	json.NewEncoder(w).Encode(map[string]string{"status": "success", "rev": rev})
 }
 
 func (h *Handlers) SaveCategories(w http.ResponseWriter, r *http.Request) {
@@ -2389,7 +2641,14 @@ func (h *Handlers) SaveCategories(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(pageID, categories)) {
+	// Refused when the page has changed since this list was read: the save
+	// would take a category made somewhere else off the page (page_rev.go).
+	move, err := h.store.SaveCategoriesByPageAt(pageID, categories, strings.TrimSpace(r.Header.Get(pageRevHeader)))
+	if errors.Is(err, ErrPageStale) {
+		respondPageStale(w)
+		return
+	}
+	if !respondCategoriesSaveError(w, err) {
 		return
 	}
 	// The report reads categories to find bookmarks orphaned by a deleted one,
@@ -2397,8 +2656,9 @@ func (h *Handlers) SaveCategories(w http.ResponseWriter, r *http.Request) {
 	// orphaned-category rows only appear once the cache TTL expires.
 	h.invalidateHealthReportCache()
 	logCategoriesSave(pageID, len(categories), r)
+	reportListSave(w, pageID, move)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+	json.NewEncoder(w).Encode(map[string]string{"status": "success", "rev": move.Next})
 }
 
 func (h *Handlers) GetPages(w http.ResponseWriter, r *http.Request) {
@@ -4561,12 +4821,6 @@ func themeBackdropRecipeRule(name string, seed int) string {
 `
 }
 
-func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-}
-
 func findURLDuplicateGroups(pages []Page, getBookmarks func(pageID int) []Bookmark) []DuplicateGroup {
 	duplicates := make(map[string][]BookmarkRef)
 	for _, page := range pages {
@@ -6277,7 +6531,7 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 				return ErrBookmarkDuplicateURL
 			}
 			if req.KeepOriginalInNote {
-				appendBookmarkNote(bookmark, "Was: "+strings.TrimSpace(bookmark.URL))
+				appendBookmarkNote(bookmark, h.text("others.autoHealWasNote", "Was")+": "+strings.TrimSpace(bookmark.URL))
 			}
 			bookmark.URL = updatedURL
 			appliedURL = true

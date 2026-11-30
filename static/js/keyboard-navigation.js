@@ -2739,7 +2739,10 @@ class KeyboardNavigation {
         this.navigableElements.forEach(element => {
             element.classList.remove('keyboard-selected');
             element.removeAttribute('aria-current');
-            element.setAttribute('aria-selected', 'false');
+            // Only a bookmark row is a row of the grid; see the highlight above.
+            if (element.classList.contains('bookmark-link')) {
+                element.setAttribute('aria-selected', 'false');
+            }
         });
         
         this.currentIndex = -1;
@@ -3150,13 +3153,17 @@ class KeyboardNavigation {
         this.navigableElements.forEach((element) => {
             element.classList.remove('keyboard-selected');
             element.removeAttribute('aria-current');
-            element.setAttribute('aria-selected', 'false');
+            if (element.classList.contains('bookmark-link')) {
+                element.setAttribute('aria-selected', 'false');
+            }
         });
         this.currentIndex = 0;
         const currentElement = this.navigableElements[0];
         currentElement.classList.add('keyboard-selected');
         currentElement.setAttribute('aria-current', 'true');
-        currentElement.setAttribute('aria-selected', 'true');
+        if (currentElement.classList.contains('bookmark-link')) {
+            currentElement.setAttribute('aria-selected', 'true');
+        }
         this.syncRovingTabStops({ focus: false });
         this.syncGridActiveDescendant();
     }

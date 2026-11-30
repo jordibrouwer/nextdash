@@ -19,7 +19,6 @@
  * in the aggregate at all.
  */
 (function () {
-    const VIEW = 'service';
     const POLL_MS = 30_000;
     const LIVE_COALESCE_MS = 1000;
     const STATS_MS = 10_000;
@@ -1235,6 +1234,7 @@
                 update: this.t('evUpdate', 'Updated'),
                 rollback: this.t('evRollback', 'Rolled back'),
                 'restart-loop': this.t('evLoop', 'Restart loop'),
+                'update-interrupted': this.t('evInterrupted', 'Update cut off'),
             };
             return `${words[item.kind] || item.kind}${detail}`;
         }

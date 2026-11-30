@@ -1,0 +1,103 @@
+{
+  "tag": "v1.35.0",
+  "date": "29 November 2026",
+  "releasedAt": "2026-11-29",
+  "modalLead": "Mostly a maintenance release: a lot was fixed under the hood, with a few important new features on top.",
+  "sections": [
+    {
+      "title": "When something goes wrong",
+      "items": [
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Your links when the server is down",
+          "text": "<strong>Your links when the server is down.</strong> The emergency page is one HTML file with every link, address and note, with a search box, and it opens without nextDash. Download it under Config → Data &amp; backups → Move; a fresh copy is also kept beside your backups. It holds your notes as written, so keep it private.",
+          "link": "#config/data-backups",
+          "linkLabel": "Get the page",
+          "media": {
+            "image": "media/v1.35.0-emergency-page.jpg",
+            "alt": "The emergency page opened from the downloaded file: every link grouped by page and category, with a search box"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Put a page back the way it was",
+          "text": "<strong>Put a page back the way it was.</strong> nextDash keeps earlier states of each page, its links and its layout. Open Find settings and choose Restore an earlier state of this page, then press Restore on the row you want.",
+          "media": {
+            "image": "media/v1.35.0-page-history.jpg",
+            "video": "media/v1.35.0-page-history.webm",
+            "alt": "The history of a page: Restore on the newest row brings a deleted bookmark back onto the dashboard"
+          }
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Say when it goes wrong.</strong> A thin bar says when the server is not reachable, an unexpected error offers Reload and Copy report, and About → Install copies an error report."
+        }
+      ]
+    },
+    {
+      "title": "Starting and getting around",
+      "items": [
+        {
+          "badge": "new",
+          "text": "<strong>A quieter first start.</strong> A new install asks one question and then stays quiet for a few days. No tour starts by itself any more; a dot on the Tour button marks the ones you have not seen."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Search by address and age.</strong> Type host:github.com, added:&lt;30d or opened:&gt;90d."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Only shortcuts with Ctrl, Alt or Cmd.</strong> A switch under Config → Behavior → Keyboard turns single keys off, for screen readers and voice control."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Weather in up to three places.</strong> Add more places under Appearance → Date &amp; weather and the widget gets a button for each."
+        }
+      ]
+    },
+    {
+      "title": "Server and data",
+      "items": [
+        {
+          "badge": "new",
+          "text": "<strong>The trash keeps what you choose.</strong> Set how long deleted items stay, up to for ever, and how many."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Offline mode and 32-bit ARM.</strong> NEXTDASH_OFFLINE=1 closes every call nextDash makes on its own, and there are now images for 32-bit ARM."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Status badges.</strong> Add /badge.svg to your status page link for a small picture to put in a README or wiki."
+        }
+      ]
+    },
+    {
+      "title": "Fixes",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>A second tab no longer overwrites newer changes.</strong> A bookmark added from a phone, the extension or another tab could vanish at the next save from a tab that was behind. The same goes for finders, widgets and settings."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Backups no longer have to fit in memory.</strong> A small container could be killed while making one."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Your settings file is private.</strong> It holds alert addresses and keys, and only nextDash can read it now."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Long pages answer sooner,</strong> small controls are easier to hit, and the mouse circle for Quick launch only answers a real circle."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Many smaller fixes</strong> to imports, the browser extension, translations, screen readers and shutdown. The changelog lists them all."
+        }
+      ]
+    }
+  ]
+}

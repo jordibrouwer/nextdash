@@ -105,7 +105,7 @@ class DashboardDateWeather {
             }
             this._weatherMissed = false;
             this.refreshWeather(true);
-        }, intervalMs);
+        }, window.NextdashPace?.every('weather', intervalMs) ?? intervalMs);
         if (!this._weatherVisibilityBound) {
             this._weatherVisibilityBound = true;
             document.addEventListener('visibilitychange', () => {
@@ -554,6 +554,7 @@ class DashboardDateWeather {
             geolocation_failed: 'dashboard.weatherErrorGeolocationFailed',
             manual_location_missing: 'dashboard.weatherErrorManualLocationMissing',
             weather_fetch_failed: 'dashboard.weatherErrorFetchFailed',
+            offline_mode: 'dashboard.weatherErrorOffline',
         };
         const fallbackByCode = {
             geolocation_denied: 'Location access denied — set a manual location in Config',
@@ -562,6 +563,7 @@ class DashboardDateWeather {
             geolocation_failed: 'Could not get location',
             manual_location_missing: 'Set a weather location in Config',
             weather_fetch_failed: 'Could not fetch weather',
+            offline_mode: 'Weather is off in offline mode',
         };
         const key = keyByCode[code];
         if (key) {

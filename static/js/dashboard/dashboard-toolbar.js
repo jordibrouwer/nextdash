@@ -69,7 +69,10 @@ class DashboardToolbar {
         this.shortcutButtonDefs().forEach((def) => {
             const btn = def.id ? document.getElementById(def.id) : document.querySelector(def.selector);
             if (!btn) return;
-            const usable = def.keys.length && (!def.when || def.when());
+            const keys = this.dash.settings?.shortcutsModifierOnly === true
+                ? def.keys.filter((key) => window.ShortcutGate?.labelWorks?.(key))
+                : def.keys;
+            const usable = keys.length && (!def.when || def.when());
             if (!usable) {
                 btn.removeAttribute('aria-keyshortcuts');
                 return;
@@ -77,7 +80,7 @@ class DashboardToolbar {
             // Several keys for one button is a space-separated list in this
             // attribute, not a chord.
             btn.setAttribute('aria-keyshortcuts',
-                def.keys.map((key) => SF?.ariaKeys?.(key) || key).join(' '));
+                keys.map((key) => SF?.ariaKeys?.(key) || key).join(' '));
         });
     }
 
@@ -235,6 +238,8 @@ class DashboardToolbar {
      * settings file written before the key existed.
      */
     shortcutTooltipsEnabled() {
+        // Every header key is a single one, and those are off.
+        if (this.dash.settings?.shortcutsModifierOnly === true) return false;
         return this.dash.settings?.showShortcutTooltips !== false;
     }
 

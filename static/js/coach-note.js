@@ -26,6 +26,10 @@
  *
  * A note about a whole group, not one thing in it, defines arrow: false: it
  * has no arrow, and the anchor gets an outline all around it instead.
+ *
+ * A note with more to show than a title and a line defines dock: 'bottom'
+ * (it stands at the bottom centre of the window, its anchor only gets the
+ * ring) and decorate(parts), which may add to the balloon before it is shown.
  */
 (function (global) {
     'use strict';
@@ -63,7 +67,12 @@
     /** What holds every note back: the same things that hold back a toast. */
     function blocked() {
         const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.onboardingCompleted !== true) return true;
+        if (!d?.settings) return true;
+        // A fresh install: quiet until its first own link, then no longer
+        // waiting for the Quick start to be finished (first-start.js).
+        const quiet = global.FirstStart?.quiet?.(d.settings) ?? null;
+        if (quiet === true) return true;
+        if (quiet === null && d.settings.onboardingCompleted !== true) return true;
         if (global.DemoLock?.on) return true;
         if (document.querySelector('.whats-new-modal')?.offsetParent) return true;
         if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return true;
@@ -119,6 +128,14 @@
             if (def.arrow === false) anchor.classList.add('coach-note-anchor-frame');
             entry.anchor = anchor;
         }
+        if (def.dock === 'bottom') {
+            // Held by its bottom edge, so a balloon that grows grows upwards.
+            node.dataset.side = 'dock';
+            node.style.left = `${Math.round(Math.max(EDGE, (document.documentElement.clientWidth - node.offsetWidth) / 2))}px`;
+            node.style.top = 'auto';
+            node.style.bottom = `${EDGE * 2}px`;
+            return;
+        }
         const a = anchor.getBoundingClientRect();
         const vw = document.documentElement.clientWidth;
         const vh = document.documentElement.clientHeight;
@@ -171,7 +188,7 @@
         node.setAttribute('role', 'dialog');
         node.setAttribute('aria-labelledby', titleId);
         node.dataset.coachNote = def.id;
-        if (def.arrow === false) node.dataset.arrow = 'none';
+        if (def.arrow === false || def.dock) node.dataset.arrow = 'none';
         const title = el('p', 'coach-note-title', text(def, 'title', ''));
         title.id = titleId;
         const body = el('p', 'coach-note-body', text(def, 'body', ''));
@@ -221,6 +238,7 @@
                 node.append(title, body, ok);
             }
         }
+        try { def.decorate?.({ node, title, body }); } catch { /* the plain note still says it */ }
         document.body.appendChild(node);
         active = { id: def.id, def, node, anchor: null };
         // Measured while hidden, then shown and grown.
@@ -234,6 +252,9 @@
     function tick() {
         timer = null;
         if (active) return;
+        // A fresh install's quiet lasts up to days: the notes wait for its
+        // end (the event below) instead of ticking and timing out meanwhile.
+        if (global.FirstStart?.quiet?.() === true) return;
         const now = Date.now();
         queue = queue.filter((e) => {
             const def = defs.get(e.id);
@@ -290,11 +311,21 @@
         return active ? active.id : null;
     }
 
+    // Captured, so a modal over the note is still open when the key is looked at:
+    // that Escape is the modal's, and the note stays.
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && active) dismiss(active.id, 'escape');
-    });
+        if (event.key !== 'Escape' || !active) return;
+        if (global.dashboardInstance?.isModalOpen?.()) return;
+        dismiss(active.id, 'escape');
+    }, true);
     global.addEventListener('resize', schedulePlace);
     global.addEventListener('scroll', schedulePlace, true);
+    // The quiet is over: every waiting note gets its full ten minutes from now.
+    document.addEventListener('nextdash:quiet-ended', () => {
+        const now = Date.now();
+        queue.forEach((entry) => { entry.startedAt = now; });
+        if (queue.length && !active && !timer) arm(RETRY_MS);
+    });
 
     global.CoachNote = { define, schedule, dismiss, current };
 })(window);

@@ -13,6 +13,7 @@
     {{if .ReleaseTag}}<meta name="nextdash-release" content="{{.ReleaseTag}}">{{end}}
     {{if .TelemetryLockedOff}}<meta name="nextdash-telemetry-locked" content="1">{{end}}
     {{if .UpdateCheckLockedOff}}<meta name="nextdash-update-check-locked" content="1">{{end}}
+    {{if .OfflineMode}}<meta name="nextdash-offline" content="1">{{end}}
     {{if .DemoMode}}<meta name="nextdash-demo" content="1">{{end}}
     {{/* The same title dashboard-page-nav.js would set, so the first paint does
          not say "Dashboard" and then change its mind. A deep link to another
@@ -50,6 +51,8 @@
     <script src="{{asset "js/shared/destination-suggest.js"}}" defer></script>
     <script src="{{asset "js/settings-sanitize.js"}}"></script>
     <script src="{{asset "js/discoverability-state.js"}}"></script>
+    <script src="{{asset "js/view-tours.js"}}"></script>
+    <script src="{{asset "js/first-start.js"}}"></script>
     <script src="{{asset "js/theme-utils.js"}}"></script>
     <script src="{{asset "js/theme-loader.js"}}"></script>
     <link rel="icon" type="image/x-icon" href="{{if and .EnableCustomFavicon .CustomFaviconPath}}{{.CustomFaviconPath}}{{else}}/static/favicon.ico{{end}}">
@@ -93,6 +96,7 @@
     <link rel="stylesheet" href="{{asset "css/radius-tokens.css"}}">
     <link rel="stylesheet" href="{{asset "css/layer-tokens.css"}}">
     <link rel="stylesheet" href="{{asset "css/action-btn-tokens.css"}}">
+    <link rel="stylesheet" href="{{asset "css/app-status-bars.css"}}">
     <!-- Depth tokens, derived from the colours a theme declares. -->
     <link rel="stylesheet" href="{{asset "css/theme-depth.css"}}">
     <link rel="stylesheet" href="{{asset "css/theme-ink.css"}}">
@@ -453,7 +457,9 @@
     <!-- Container 3: Bookmarks -->
     <div class="dashboard-section section-content">
         <div class="container">
-            <main id="dashboard-layout" class="dashboard-grid" tabindex="-1" aria-busy="true" role="grid" data-i18n-aria="dashboard.bookmarksGridLabel" aria-label="Bookmarks">
+            <!-- The grid role sits on a child: on <main> itself it replaced the landmark. -->
+            <main>
+            <div id="dashboard-layout" class="dashboard-grid" tabindex="-1" aria-busy="true" role="grid" data-i18n-aria="dashboard.bookmarksGridLabel" aria-label="Bookmarks">
                 <div class="skeleton-root skeleton-dashboard" data-skeleton-root aria-hidden="true">
                     <div class="skeleton-dashboard-col">
                         <div class="skeleton-shimmer skeleton-line skeleton-line--title"></div>
@@ -475,6 +481,7 @@
                         <div class="skeleton-shimmer skeleton-bookmark-row"></div>
                     </div>
                 </div>
+            </div>
             </main>
         </div>
     </div>
@@ -632,6 +639,15 @@
     <script src="{{asset "js/view-styles.js"}}" defer></script>
     <script src="{{asset "js/search-loader.js"}}" defer></script>
     <!-- bundle:js -->
+    <!-- First, so it sees the errors of every script after it. -->
+    <script src="{{asset "js/error-report.js"}}" defer></script>
+    <script src="{{asset "js/server-reachability.js"}}" defer></script>
+    <!-- Before every script that fetches on a timer. -->
+    <script src="{{asset "js/pace.js"}}" defer></script>
+    <!-- Before the first render: it watches the grid fill. -->
+    <script src="{{asset "js/big-page.js"}}" defer></script>
+    <!-- Before every keydown listener: it has to be the first to hear a key. -->
+    <script src="{{asset "js/shortcut-gate.js"}}" defer></script>
     <script src="{{asset "js/theme-icon-styling.js"}}" defer></script>
     <!-- Before modal.js and every other overlay: they all take scroll locks. -->
     <script src="{{asset "js/scroll-lock.js"}}" defer></script>
@@ -696,6 +712,8 @@
     <script src="{{asset "js/immich-bell-source.js"}}" defer></script>
     <script src="{{asset "js/reminder-bell-source.js"}}" defer></script>
     <script src="{{asset "js/timer-bell-source.js"}}" defer></script>
+    <script src="{{asset "js/docker-interrupted-bell-source.js"}}" defer></script>
+    <script src="{{asset "js/backup-shrink-bell-source.js"}}" defer></script>
     <script src="{{asset "js/dashboard/dashboard-net-badges.js"}}" defer></script>
     <script src="{{asset "js/feed-watch-notice.js"}}" defer></script>
     <!-- Shared bottom-left notice card; must precede the cards that define one. -->

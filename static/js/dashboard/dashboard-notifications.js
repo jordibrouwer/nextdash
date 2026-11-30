@@ -14,6 +14,13 @@ class DashboardNotifications {
         if (undo) {
             opts.onAction = undo;
             opts.actionLabel = actionLabel || (d.language ? d.language.t('dashboard.undo') : 'Undo');
+        } else if (type === 'error') {
+            // "This page was changed somewhere else": the way to see what changed.
+            const history = d.persistence?.pageStaleToastAction?.(message);
+            if (history) {
+                opts.onAction = history.run;
+                opts.actionLabel = history.label;
+            }
         }
         window.AppNotification.show(message, type, opts);
     }
@@ -42,7 +49,6 @@ class DashboardNotifications {
 
 
     showErrorNotification(message, options = {}) {
-        const d = this.dash;
         if (options.reload && window.AppNotification?.showErrorWithReload) {
             window.AppNotification.showErrorWithReload(message, options);
             return;

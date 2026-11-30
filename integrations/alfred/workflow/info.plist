@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>cc.nextdash.alfred</string>
+	<key>category</key>
+	<string>Productivity</string>
+	<key>connections</key>
+	<dict>
+		<key>6A1E2C3D-0001-4E6B-9C1A-6E0D0A5D0001</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>6A1E2C3D-0003-4E6B-9C1A-6E0D0A5D0003</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>6A1E2C3D-0002-4E6B-9C1A-6E0D0A5D0002</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>6A1E2C3D-0004-4E6B-9C1A-6E0D0A5D0004</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>6A1E2C3D-0003-4E6B-9C1A-6E0D0A5D0003</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>6A1E2C3D-0005-4E6B-9C1A-6E0D0A5D0005</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>6A1E2C3D-0004-4E6B-9C1A-6E0D0A5D0004</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>6A1E2C3D-0003-4E6B-9C1A-6E0D0A5D0003</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string>nextDash</string>
+	<key>description</key>
+	<string>Save a link or the front browser tab to the nextDash inbox</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>nextDash</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>keyword</key>
+				<string>nd</string>
+				<key>subtext</key>
+				<string>nd &lt;address&gt; [title]</string>
+				<key>text</key>
+				<string>Save to nextDash</string>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.keyword</string>
+			<key>uid</key>
+			<string>6A1E2C3D-0001-4E6B-9C1A-6E0D0A5D0001</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argumenttype</key>
+				<integer>2</integer>
+				<key>keyword</key>
+				<string>ndtab</string>
+				<key>subtext</key>
+				<string>The front tab of Safari, Chrome, Arc, Brave or Edge</string>
+				<key>text</key>
+				<string>Save the front tab to nextDash</string>
+				<key>withspace</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.keyword</string>
+			<key>uid</key>
+			<string>6A1E2C3D-0002-4E6B-9C1A-6E0D0A5D0002</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>script</key>
+				<string># Reads the address and title of the front browser tab and passes them on to
+# the save script as "&lt;address&gt; &lt;title&gt;". macOS asks once whether Alfred may
+# control the browser.
+front=$(osascript -e 'tell application "System Events" to name of first application process whose frontmost is true' 2&gt;/dev/null)
+case "$front" in
+    Safari)
+        tab=$(osascript -e 'tell application "Safari" to get {URL, name} of front document' 2&gt;/dev/null) ;;
+    "Google Chrome"|Chromium|Arc|"Brave Browser"|"Microsoft Edge")
+        tab=$(osascript -e "tell application \"$front\" to get {URL, title} of active tab of front window" 2&gt;/dev/null) ;;
+    *)
+        tab="" ;;
+esac
+# AppleScript answers "address, title"; only the first separator counts, the
+# title may hold a comma of its own.
+url="${tab%%, *}"
+title="${tab#*, }"
+printf '%s %s' "$url" "$title"
+</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>6A1E2C3D-0004-4E6B-9C1A-6E0D0A5D0004</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>script</key>
+				<string># Alfred hands over the text after the keyword: an address, then an optional
+# title ("nd https://example.com/a An article"), or the front tab's address and
+# title from "ndtab". Saved to the nextDash inbox through GET /add, the same
+# route as every integration (integrations/README.md).
+base="${NEXTDASH_URL:-http://localhost:8080}"
+base="${base%/}"
+input="${1:-}"
+url="${input%% *}"
+title=""
+if [ "$url" != "$input" ]; then
+    title="${input#* }"
+fi
+if [ -z "$url" ]; then
+    echo "Nothing to save"
+    exit 0
+fi
+
+# --data-urlencode with --get, so an address with its own ?a=1&amp;b=2 or a title
+# with an ampersand survives the trip.
+args=(--silent --show-error --get --max-time 15
+      --data-urlencode "url=$url" --data-urlencode "title=$title")
+if [ -n "${NEXTDASH_TOKEN:-}" ]; then
+    args+=(--data-urlencode "token=$NEXTDASH_TOKEN")
+fi
+if ! body=$(curl "${args[@]}" "$base/add" 2&gt;/dev/null); then
+    echo "nextDash did not answer at $base"
+    exit 0
+fi
+
+# The page is for a person; the notification shows its heading, in the
+# language nextDash is set to.
+heading=$(printf '%s' "$body" | sed -n 's:.*&lt;h1&gt;\(.*\)&lt;/h1&gt;.*:\1:p' | head -n 1 |
+    sed -e 's/&amp;#39;/'"'"'/g' -e 's/&amp;#34;/"/g' -e 's/&amp;lt;/&lt;/g' -e 's/&amp;gt;/&gt;/g' -e 's/&amp;amp;/\&amp;/g')
+echo "${heading:-nextDash answered, but not with its save page}"
+</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>6A1E2C3D-0003-4E6B-9C1A-6E0D0A5D0003</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>lastpathcomponent</key>
+				<false/>
+				<key>onlyshowifquerypopulated</key>
+				<true/>
+				<key>removeextension</key>
+				<false/>
+				<key>text</key>
+				<string>{query}</string>
+				<key>title</key>
+				<string>nextDash</string>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.notification</string>
+			<key>uid</key>
+			<string>6A1E2C3D-0005-4E6B-9C1A-6E0D0A5D0005</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string>nd &lt;address&gt; [title] saves an address to the nextDash inbox; ndtab saves the front tab of Safari, Chrome, Arc, Brave or Edge.
+
+Set the nextDash address under Configure Workflow, and the capture token when your install runs with a write token.</string>
+	<key>uidata</key>
+	<dict>
+		<key>6A1E2C3D-0001-4E6B-9C1A-6E0D0A5D0001</key>
+		<dict>
+			<key>xpos</key>
+			<real>40.0</real>
+			<key>ypos</key>
+			<real>40.0</real>
+		</dict>
+		<key>6A1E2C3D-0002-4E6B-9C1A-6E0D0A5D0002</key>
+		<dict>
+			<key>xpos</key>
+			<real>40.0</real>
+			<key>ypos</key>
+			<real>200.0</real>
+		</dict>
+		<key>6A1E2C3D-0003-4E6B-9C1A-6E0D0A5D0003</key>
+		<dict>
+			<key>xpos</key>
+			<real>440.0</real>
+			<key>ypos</key>
+			<real>40.0</real>
+		</dict>
+		<key>6A1E2C3D-0004-4E6B-9C1A-6E0D0A5D0004</key>
+		<dict>
+			<key>xpos</key>
+			<real>240.0</real>
+			<key>ypos</key>
+			<real>200.0</real>
+		</dict>
+		<key>6A1E2C3D-0005-4E6B-9C1A-6E0D0A5D0005</key>
+		<dict>
+			<key>xpos</key>
+			<real>640.0</real>
+			<key>ypos</key>
+			<real>40.0</real>
+		</dict>
+	</dict>
+	<key>userconfigurationconfig</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>http://localhost:8080</string>
+				<key>placeholder</key>
+				<string>https://nextdash.example.com</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Where your nextDash lives, as you open it in the browser.</string>
+			<key>label</key>
+			<string>nextDash address</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>NEXTDASH_URL</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Only when your install runs with NEXTDASH_WRITE_TOKEN: its NEXTDASH_CAPTURE_TOKEN, which opens capture and nothing else.</string>
+			<key>label</key>
+			<string>Capture token</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>NEXTDASH_TOKEN</string>
+		</dict>
+	</array>
+	<key>variablesdontexport</key>
+	<array/>
+	<key>version</key>
+	<string>1.0</string>
+	<key>webaddress</key>
+	<string>https://nextdash.cc</string>
+</dict>
+</plist>

@@ -541,6 +541,10 @@ func (h *Handlers) refreshDomainExpiry(ctx context.Context) {
 		}
 	}
 	sort.Strings(due)
+	// Offline mode asks no registry; the dates typed in by hand still count.
+	if offlineMode() {
+		due = nil
+	}
 	if len(due) > domainMaxPerPass {
 		due = due[:domainMaxPerPass]
 	}
@@ -676,7 +680,7 @@ func (h *Handlers) StartDomainExpiryScheduler(stop <-chan struct{}) {
 	if demoMode() {
 		return
 	}
-	go func() {
+	goBackground("domain expiry", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() { <-stop; cancel() }()
@@ -696,7 +700,7 @@ func (h *Handlers) StartDomainExpiryScheduler(stop <-chan struct{}) {
 			case <-ticker.C:
 			}
 		}
-	}()
+	})
 }
 
 // overlayManualDomains lays the typed-in dates over a copy of the stored

@@ -51,9 +51,14 @@ func compressibleContentType(ct string) bool {
 // clientAcceptsGzip reads Accept-Encoding with its weights: "gzip;q=0" is the
 // client saying no, and was taken as a yes.
 func clientAcceptsGzip(r *http.Request) bool {
+	return clientAcceptsEncoding(r, "gzip")
+}
+
+// clientAcceptsEncoding is the same reading for any coding, brotli's "br" too.
+func clientAcceptsEncoding(r *http.Request, coding string) bool {
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
 		name, params, _ := strings.Cut(part, ";")
-		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
 			continue
 		}
 		for _, param := range strings.Split(params, ";") {

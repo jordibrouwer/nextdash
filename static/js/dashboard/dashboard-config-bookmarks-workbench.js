@@ -325,6 +325,7 @@
             ${tokenRow}
             ${show('views') ? group(this.t('config.bmViews', 'Views'), views, viewsMore) : ''}
             ${show('health') ? group(this.t('config.bmHealth', 'Health'), health) : ''}
+            ${show('health') ? this.renderBmHttpsGroup?.(group) || '' : ''}
             ${show('checks') ? group(this.t('nettools.railTitle', 'Check type'), checkEntries) : ''}
             ${show('pages') ? group(this.t('config.bmPages', 'Pages'), pages, manage('pages')) : ''}
             ${show('pages') ? group(this.t('config.bmCategories', 'Categories'), categories, manage('categories')) : ''}
@@ -423,6 +424,11 @@
             if (sel) void this.setBmCertRule(sel.getAttribute('data-bm-cert-rule'), Number(sel.value) || 0);
         });
         rail.addEventListener('click', (e) => {
+            const https = e.target.closest('[data-bm-https]');
+            if (https) {
+                void this.convertBmHttps(https.getAttribute('data-bm-https'));
+                return;
+            }
             const certReset = e.target.closest('[data-bm-cert-reset]');
             if (certReset) {
                 void this.setBmCertRule(certReset.getAttribute('data-bm-cert-reset'), 0);
@@ -531,7 +537,6 @@
         const b = this.findBookmarkByKey(key);
         const facts = global.HealthFacts?.get?.(b.url) || null;
         const state = this.bookmarkHealthState(b);
-        const fmt = (ts) => global.formatLastOpened?.(ts, { t: this.lastOpenedTranslator() }) || { label: '—' };
         /*
          * A kept bookmark's own page is not in d.pages -- it is hidden, and
          * nothing on the dashboard routes to it -- so without an entry of its

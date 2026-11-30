@@ -50,6 +50,8 @@
         clearTimeout(debounce);
         debounce = setTimeout(() => {
             if (document.visibilityState !== 'visible') return;
+            // What was just read about health is out of date now (write-api.js).
+            global.nextDashFetchShared?.invalidate?.(global.nextDashFetchShared.HEALTH_READS);
             // The badge refresh also refreshes the bell's outage row.
             void global.dashboardInstance?.updateHealthBadge?.();
             void global.NetBellSource?.refresh?.();
@@ -67,6 +69,7 @@
         clearTimeout(dockerDebounce);
         dockerDebounce = setTimeout(() => {
             if (document.visibilityState !== 'visible') return;
+            global.nextDashFetchShared?.invalidate?.(['/api/docker']);
             global.dispatchEvent(new CustomEvent('livechannel:docker'));
         }, DEBOUNCE_MS);
     }

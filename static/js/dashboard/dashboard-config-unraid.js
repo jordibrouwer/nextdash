@@ -309,7 +309,7 @@
             if (res.status === 401 || res.status === 403) {
                 return t('unraidNotAllowed', 'Not allowed: the write token is missing or wrong.');
             }
-            const text = String(await res.text().catch(() => '')).trim();
+            const text = String(await window.nextDashErrorText(res)).trim();
             const reason = text && text.length <= 200 && !text.startsWith('<') ? text : String(res.status);
             return `${fallback} (${reason})`;
         };

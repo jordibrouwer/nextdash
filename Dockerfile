@@ -17,9 +17,11 @@ RUN go run scripts/gen-asset-hashes.go
 # QEMU emulation, which is dramatically faster for arm64 builds.
 ARG TARGETOS
 ARG TARGETARCH
+# v7 for linux/arm/v7, empty elsewhere.
+ARG TARGETVARIANT
 ARG VERSION=dev
 ARG COMMIT=unknown
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go build \
     -ldflags "-s -w -X github.com/jordibrouwer/nextDash/internal/app.buildVersion=${VERSION} -X github.com/jordibrouwer/nextDash/internal/app.buildCommit=${COMMIT}" \
     -o main .
 
@@ -51,4 +53,6 @@ ENV PORT=8080
 ENTRYPOINT ["/entrypoint.sh"]
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1
+    CMD h="${NEXTDASH_LISTEN_ADDR:-127.0.0.1}"; \
+        case "$h" in 0.0.0.0) h=127.0.0.1 ;; ::) h="[::1]" ;; \[*) ;; *:*) h="[$h]" ;; esac; \
+        wget -qO- "http://$h:${PORT:-8080}/api/health" >/dev/null || exit 1

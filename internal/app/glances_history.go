@@ -552,7 +552,9 @@ func (h *Handlers) StartGlancesSampler(stop <-chan struct{}) <-chan struct{} {
 		<-stop
 		cancel()
 	}()
-	go func() {
+	// Tracked: at the stop every host writes its history, and the process
+	// waits for that (background.go).
+	goBackground("Glances history", func() {
 		defer close(finished)
 		running := map[string]context.CancelFunc{}
 		exited := make(chan string, glancesMaxHosts*2)
@@ -614,7 +616,7 @@ func (h *Handlers) StartGlancesSampler(stop <-chan struct{}) <-chan struct{} {
 				reconcile()
 			}
 		}
-	}()
+	})
 	return finished
 }
 

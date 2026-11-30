@@ -107,7 +107,6 @@ class DashboardRenderIncremental {
     }
 
     patchBookmarkData() {
-        const d = this.dash;
         const container = document.getElementById('dashboard-layout');
         if (!container) {
             return false;

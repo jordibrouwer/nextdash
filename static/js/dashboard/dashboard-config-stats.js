@@ -1458,7 +1458,6 @@
         },
 
         renderStatsInbox() {
-            const esc = (v) => this.dash.escapeHtml(v);
             // The line under the tabs already says what this tab is for.
             return `
                 ${this.statsScopeNote()}

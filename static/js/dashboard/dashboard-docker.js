@@ -388,9 +388,6 @@ class DashboardDocker {
         // already open or is only just mounting.
         if (filter) this.applyFilter(filter);
         this.startPolling();
-        // Not awaited: the view is already usable, and a slow script fetch
-        // must not hold up the navigation that asked for it.
-        void this.maybeShowTutorial();
         return true;
     }
 
@@ -401,6 +398,7 @@ class DashboardDocker {
         button.type = 'button';
         button.className = 'lvs-action';
         button.setAttribute('data-docker-tour', '');
+        window.ViewTours?.mark(button, DashboardDocker.TUTORIAL_TIP_ID);
         button.title = this.t('dashboard.dockerTourHint', 'A tour of the Containers view');
         button.textContent = this.t('dashboard.inboxTour', 'Tour');
         button.addEventListener('click', () => { void this.openTour(); });
@@ -455,16 +453,6 @@ class DashboardDocker {
             // A tour that cannot be fetched is not worth an error toast.
             return false;
         }
-    }
-
-    /** First visit: the tour, once. Checked before the script is fetched at all. */
-    async maybeShowTutorial() {
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardDocker.TUTORIAL_TIP_ID)) return;
-        if (this.dash.settings?.enableSessionTips === false) return;
-        if (!(await this.loadTutorial())) return;
-        // The reader may have left while the script came in.
-        if (this.dash.activeView !== DashboardDocker.VIEW) return;
-        window.ContainersTutorial?.maybeShow?.();
     }
 
     /** The Tour button, and Config's replay: seen or not. */

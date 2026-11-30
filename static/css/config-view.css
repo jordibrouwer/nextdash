@@ -6295,6 +6295,85 @@ body.no-animations .config-new-features-panel-star {
     color: var(--text-muted, #777);
 }
 
+/* ── Page history (dashboard-page-history.js) ─────────────────────────────── */
+
+/* A row: the kind and the time, what it would change, and Restore at the side. */
+.page-history-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: center;
+    cursor: default;
+}
+
+.page-history-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.page-history-summary {
+    grid-column: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.page-history-restore {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.page-history-kind {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.74em;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: 1px solid var(--border-color, rgba(128, 128, 128, 0.35));
+    color: var(--text-muted, inherit);
+}
+
+.page-history-kind--links {
+    color: var(--accent-color, inherit);
+    border-color: color-mix(in srgb, var(--accent-color, #888) 45%, transparent);
+}
+
+/* Over the history, which is #app-modal at the same 2000 every overlay has. */
+#page-history-confirm-modal.modal-overlay {
+    z-index: 2100;
+}
+
+.page-history-confirm {
+    max-width: min(32rem, calc(100vw - 32px));
+}
+
+.page-history-confirm-list {
+    margin: 0 0 10px;
+    padding-left: 1.1em;
+    overflow-wrap: anywhere;
+}
+
+.page-history-confirm-list li + li {
+    margin-top: 4px;
+}
+
+.page-history-confirm-also {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 4px;
+    cursor: pointer;
+}
+
+.page-history-confirm-other.is-off {
+    opacity: 0.45;
+}
+
 .modal.config-settings-jump-modal .modal-body {
     padding-top: 8px;
 }
@@ -9305,6 +9384,29 @@ body.no-animations .config-new-features-panel-star {
     cursor: not-allowed;
 }
 
+/* Help's list of the guided tours: name, seen or not, start. */
+.config-tour-list {
+    list-style: none;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+}
+
+.config-tour-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    border-top: 1px solid var(--border-primary);
+}
+
+.config-tour-state {
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.config-tour-state.is-new { color: var(--accent-primary); }
+
 /*
  * A note that says the thing above it will not work yet — here, that every tour
  * is silenced while the tips switch is off. Coloured because it is a condition
@@ -10355,6 +10457,10 @@ body.no-animations .unraid-wire-run { transform: translateX(50%); }
     background: var(--card-bg, rgba(128, 128, 128, 0.04));
 }
 .config-about-fact-label { color: var(--text-secondary); font-size: 0.8rem; }
+.config-pace-title { margin: 1rem 0 0.4rem; font-size: 0.95rem; }
+.config-pace-list { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.config-pace-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border-primary); }
+.config-pace-row span:last-child { color: var(--text-secondary); white-space: nowrap; }
 .config-about-fact-value { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
     .config-about-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -10813,4 +10919,21 @@ body.no-animations .unraid-wire-run { transform: translateX(50%); }
 
 .config-backdrop-picker {
     margin-top: 6px;
+}
+
+/* NEXTDASH_OFFLINE: the line on Behavior → Privacy that says what it closed. */
+.config-offline-status {
+    margin: 0 0 var(--space-3, 12px);
+    padding: var(--space-2, 8px) var(--space-3, 12px);
+    border-left: 3px solid var(--accent-primary, currentColor);
+    border-radius: var(--radius-3, 6px);
+    background: var(--background-secondary, transparent);
+}
+.config-offline-status-title {
+    margin: 0 0 4px;
+    font-weight: 600;
+    color: var(--text-primary, inherit);
+}
+.config-offline-status .config-field-hint {
+    margin: 2px 0 0;
 }

@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+
+	"github.com/andybalholm/brotli"
 )
 
 // One request instead of a hundred and forty.
@@ -159,6 +161,7 @@ func buildAssetBundles(files fs.FS) bundleSet {
 		}
 	}
 	bundleState = next
+	warmBrotliBundles(next)
 	return bundleState
 }
 
@@ -304,15 +307,23 @@ func (h *Handlers) ServeAssetBundle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("X-Bundle-Files", fmt.Sprintf("%d", len(b.files)))
-	body := b.content
-	// Only for the script bundles: a stylesheet has no stack traces to name.
-	if contentType != "text/css; charset=utf-8" {
-		body = append(append([]byte(nil), b.content...),
-			fmt.Sprintf("\n//# sourceMappingURL=%s.map?v=%s\n", r.URL.Path, b.hash)...)
+	// The same address answers in three encodings, so a cache must key on the
+	// request's Accept-Encoding. gzipMiddleware only says so to a client that
+	// takes gzip; a brotli-only client, or one that takes neither, got no Vary.
+	if !headerHasToken(w.Header(), "Vary", "Accept-Encoding") {
+		w.Header().Add("Vary", "Accept-Encoding")
 	}
+	body := bundleBody(r.URL.Path, b, contentType)
 	// Compressed once per bundle rather than once per request: the script
 	// bundle took ~40 ms of gzip on every uncached load. Content-Encoding set
 	// here makes gzipMiddleware pass the bytes through untouched.
+	if clientAcceptsEncoding(r, "br") {
+		if br := brotliBundle(r.URL.Path, b.hash, body); br != nil {
+			w.Header().Set("Content-Encoding", "br")
+			_, _ = w.Write(br)
+			return
+		}
+	}
 	if clientAcceptsGzip(r) {
 		w.Header().Set("Content-Encoding", "gzip")
 		_, _ = w.Write(gzippedBundle(r.URL.Path, b.hash, body))
@@ -321,22 +332,59 @@ func (h *Handlers) ServeAssetBundle(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
+// bundleBody is the bytes a bundle is served as. The script bundles end in
+// the address of their source map; a stylesheet has no stack traces to name.
+func bundleBody(urlPath string, b assetBundle, contentType string) []byte {
+	if contentType == "text/css; charset=utf-8" {
+		return b.content
+	}
+	return append(append([]byte(nil), b.content...),
+		fmt.Sprintf("\n//# sourceMappingURL=%s.map?v=%s\n", urlPath, b.hash)...)
+}
+
+// headerHasToken reports whether a comma-separated header already names token.
+func headerHasToken(h http.Header, name, token string) bool {
+	for _, value := range h.Values(name) {
+		for _, part := range strings.Split(value, ",") {
+			if strings.EqualFold(strings.TrimSpace(part), token) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 var (
-	gzippedBundlesMu sync.Mutex
+	encodedBundlesMu sync.Mutex
 	// One entry per bundle path: a new hash replaces the old bytes, so live
 	// static edits in development do not pile up copies.
-	gzippedBundles = map[string]gzippedBundleEntry{}
+	encodedBundles = map[string]*encodedBundle{}
 )
 
-type gzippedBundleEntry struct {
-	hash string
-	gz   []byte
+type encodedBundle struct {
+	hash     string
+	gz       []byte
+	br       []byte
+	brBusy   bool
+	brFailed bool
+}
+
+// encodedBundleFor is the entry for a path at a hash, emptied when the hash
+// moved on. Called with encodedBundlesMu held.
+func encodedBundleFor(urlPath, hash string) *encodedBundle {
+	e := encodedBundles[urlPath]
+	if e == nil || e.hash != hash || hash == "" {
+		e = &encodedBundle{hash: hash}
+		encodedBundles[urlPath] = e
+	}
+	return e
 }
 
 func gzippedBundle(urlPath, hash string, body []byte) []byte {
-	gzippedBundlesMu.Lock()
-	defer gzippedBundlesMu.Unlock()
-	if e, ok := gzippedBundles[urlPath]; ok && e.hash == hash && hash != "" {
+	encodedBundlesMu.Lock()
+	defer encodedBundlesMu.Unlock()
+	e := encodedBundleFor(urlPath, hash)
+	if e.gz != nil {
 		return e.gz
 	}
 	var buf bytes.Buffer
@@ -345,8 +393,80 @@ func gzippedBundle(urlPath, hash string, body []byte) []byte {
 	zw, _ := gzip.NewWriterLevel(&buf, gzip.DefaultCompression)
 	_, _ = zw.Write(body)
 	_ = zw.Close()
-	gzippedBundles[urlPath] = gzippedBundleEntry{hash: hash, gz: buf.Bytes()}
-	return buf.Bytes()
+	e.gz = buf.Bytes()
+	return e.gz
+}
+
+/*
+brotliBundle is the brotli copy of a bundle, or nil while it is being made.
+
+At its best quality brotli takes the script bundle from 1 020 KB gzipped to
+747 KB -- a quarter less over a VPN or a phone -- but that quality costs about
+five seconds of CPU for the 4 MB script bundle, far too long for a visitor to
+wait. So the copy is made once per bundle, in the background, starting when the
+bundles are built (warmBrotliBundles); until it is ready a brotli client gets
+the gzip copy, exactly what it got before. With NEXTDASH_STATIC_MUTABLE the
+bundles are rebuilt on every edit, and a lower quality keeps that quick.
+*/
+func brotliBundle(urlPath, hash string, body []byte) []byte {
+	encodedBundlesMu.Lock()
+	defer encodedBundlesMu.Unlock()
+	e := encodedBundleFor(urlPath, hash)
+	if e.br != nil || e.brBusy || e.brFailed || hash == "" {
+		return e.br
+	}
+	e.brBusy = true
+	go compressBrotliBundle(urlPath, hash, body, brotliBundleQuality())
+	return nil
+}
+
+func brotliBundleQuality() int {
+	if staticAssetsMutable() {
+		return 5
+	}
+	return brotli.BestCompression
+}
+
+func compressBrotliBundle(urlPath, hash string, body []byte, quality int) {
+	var buf bytes.Buffer
+	bw := brotli.NewWriterLevel(&buf, quality)
+	_, werr := bw.Write(body)
+	cerr := bw.Close()
+	encodedBundlesMu.Lock()
+	defer encodedBundlesMu.Unlock()
+	e := encodedBundles[urlPath]
+	if e == nil || e.hash != hash {
+		return // the bundle changed while this one was being compressed
+	}
+	e.brBusy = false
+	if werr != nil || cerr != nil {
+		e.brFailed = true
+		logWarn(logComponentServer, "the brotli copy of %s could not be made (%v %v); it is served gzipped", urlPath, werr, cerr)
+		return
+	}
+	e.br = buf.Bytes()
+}
+
+// warmBrotliBundles starts the brotli copies of a fresh build, so the first
+// visitors after a restart are the only ones who get gzip.
+func warmBrotliBundles(set bundleSet) {
+	if !set.open {
+		return
+	}
+	for _, item := range []struct {
+		path        string
+		b           assetBundle
+		contentType string
+	}{
+		{bundleJSPath, set.js, "application/javascript; charset=utf-8"},
+		{bundleCSSPath, set.css, "text/css; charset=utf-8"},
+		{bundleViewCSSPath, set.viewCSS, "text/css; charset=utf-8"},
+		{bundleSearchJSPath, set.searchJS, "application/javascript; charset=utf-8"},
+	} {
+		if len(item.b.content) > 0 {
+			brotliBundle(item.path, item.b.hash, bundleBody(item.path, item.b, item.contentType))
+		}
+	}
 }
 
 // readTemplateSource reads a template from disk if there is one, or from the

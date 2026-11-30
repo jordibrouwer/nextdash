@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,6 +19,20 @@ func validateListenPort(raw string) (string, error) {
 		return "", fmt.Errorf("invalid PORT %q: must be a number between 1 and 65535", port)
 	}
 	return strconv.Itoa(n), nil
+}
+
+// validateListenAddr reads NEXTDASH_LISTEN_ADDR: the one address to listen on,
+// or empty for all of them. A name other than localhost is refused, because
+// what it resolves to can change under the server's feet.
+func validateListenAddr(raw string) (string, error) {
+	addr := strings.TrimSpace(raw)
+	if strings.HasPrefix(addr, "[") && strings.HasSuffix(addr, "]") {
+		addr = addr[1 : len(addr)-1]
+	}
+	if addr == "" || addr == "localhost" || net.ParseIP(addr) != nil {
+		return addr, nil
+	}
+	return "", fmt.Errorf("invalid NEXTDASH_LISTEN_ADDR %q: must be an IP address or localhost, without a port", raw)
 }
 
 func validateDataDirAtStartup() error {
@@ -74,6 +89,9 @@ func weakTokenReason(token string) string {
 
 // warnAboutWeakTokens logs, once at startup, each token that is set but weak.
 func warnAboutWeakTokens() {
+	if captureToken() != "" && writeAccessToken() == "" {
+		logWarn(logComponentAuth, "NEXTDASH_CAPTURE_TOKEN has no effect without NEXTDASH_WRITE_TOKEN: /add and /share stay open to anyone who can reach this server")
+	}
 	for _, name := range []string{"NEXTDASH_WRITE_TOKEN", "NEXTDASH_CAPTURE_TOKEN"} {
 		if reason := weakTokenReason(os.Getenv(name)); reason != "" {
 			logWarn(logComponentAuth, "%s is weak: %s; use a long random string, such as the output of `openssl rand -hex 32`", name, reason)

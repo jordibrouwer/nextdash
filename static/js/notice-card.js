@@ -139,8 +139,12 @@
         // unfinished onboarding do not hold it back.
         if (!essential) {
             if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-            if (d.onboardingStartedInSession) return false;
-            if (d.settings.onboardingCompleted === false) return false;
+            // A fresh install is quiet until its first own link (first-start.js),
+            // and after that does not wait for the Quick start to be finished.
+            const quiet = global.FirstStart?.quiet?.() ?? null;
+            if (quiet === true) return false;
+            if (quiet === null && d.onboardingStartedInSession) return false;
+            if (quiet === null && d.settings.onboardingCompleted === false) return false;
             // The start guide was only just finished: the corner stays quiet
             // for a while, so the cards that were waiting for it do not arrive
             // together the moment it is closed.
@@ -158,7 +162,9 @@
         // the same corner, as does any other notice card.
         // An essential card waits for another notice, but stands above the
         // checklist rather than waiting for it to be finished.
-        const blocker = essential ? `.quickstart-card.notice-card:not(.${selfClass})` : `.quickstart-card:not(.${selfClass})`;
+        // A Quick start bar past the first start's quiet yields the corner
+        // (sg-yields): it hides while a card is up and comes back after.
+        const blocker = essential ? `.quickstart-card.notice-card:not(.${selfClass})` : `.quickstart-card:not(.sg-yields):not(.${selfClass})`;
         if (document.querySelector(blocker)) return false;
         // Something that is not a card but stands in the corner too -- the
         // minimised weekly digest -- says so with this attribute.
@@ -599,6 +605,9 @@ canShow every time.
             get element() { return cardEl; },
         };
     }
+
+    // The first start's quiet ended while the page was open: what waited for it looks again.
+    if (typeof document !== 'undefined') document.addEventListener('nextdash:quiet-ended', () => wakeQueue());
 
     global.NoticeCard = { define, cornerIsFree, wakeQueue, busy };
 }(typeof window !== 'undefined' ? window : globalThis));

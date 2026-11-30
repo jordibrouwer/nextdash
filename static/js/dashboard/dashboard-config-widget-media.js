@@ -485,7 +485,6 @@
             keyWhere: ['config.widgetImmichKeyWhere', 'Account settings → API Keys in Immich. Tick all permissions, or at least read for asset, album, person, memory and user; the status tile also needs server, job and duplicate.'],
         },
         choices(panel, widget, index, setup, config, esc) {
-            const source = String(config.source || 'library');
             const select = (name, label, list, current, empty) => `
                 <div class="config-widget-field">
                     <label for="widget-${index}-media-${name}">${esc(label)}</label>

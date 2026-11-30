@@ -2,6 +2,7 @@ package app
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -164,6 +165,9 @@ var dataFiles = map[string]dataFilePolicy{
 	"health-history.json": dataKeep,
 	// Earlier arrangements of each page: they describe the pages a restore replaces.
 	"layout-history.json": dataCache,
+	// The same for the earlier states of their links, a folder of snapshots
+	// (page_history.go): never carried, removed whole on restore.
+	pageHistoryDirName: dataCache,
 	// Deleted bookmarks still inside their 30 days; dropping them would empty
 	// the one place they still existed.
 	"trash.json": dataKeep,
@@ -491,7 +495,8 @@ func removeImportOrphans(dataDir string, prepared []preparedImportFile) error {
 				_ = os.Remove(filepath.Join(dataDir, name))
 			}
 		case dataCache:
-			_ = os.Remove(filepath.Join(dataDir, name))
+			// RemoveAll: one of them is a folder (page-history).
+			_ = os.RemoveAll(filepath.Join(dataDir, name))
 		}
 	}
 
@@ -537,6 +542,9 @@ func importFileMode(relPath string) os.FileMode {
 	// 0600 and a restore must not leave it readable until the next chat.
 	if relPath == "ai-conversations.json" {
 		return 0600
+	}
+	if relPath == settingsFileName {
+		return settingsFileMode
 	}
 	return 0644
 }
@@ -974,6 +982,56 @@ func (s backupSkips) skip(relPath string) bool {
 }
 
 func (h *Handlers) buildBackupZip() ([]byte, error) {
+	buf := new(bytes.Buffer)
+	if err := h.writeBackupZip(buf); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+/*
+stageBackupZip writes the archive to a temporary file in dir and returns its
+path; the caller renames or removes it.
+
+To disk, never to memory: with saved copies of pages an archive is hundreds of
+megabytes, and a container held to less was killed while making it -- and again
+at every start, because an overdue backup runs first thing.
+*/
+func (h *Handlers) stageBackupZip(dir string) (path string, err error) {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", err
+	}
+	file, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			_ = os.Remove(file.Name())
+			path = ""
+		}
+	}()
+	out := bufio.NewWriterSize(file, 64<<10)
+	if err = h.writeBackupZip(out); err != nil {
+		return "", err
+	}
+	if err = out.Flush(); err != nil {
+		return "", err
+	}
+	if err = file.Chmod(0600); err != nil {
+		return "", err
+	}
+	if err = file.Sync(); err != nil {
+		return "", err
+	}
+	return file.Name(), nil
+}
+
+// writeBackupZip writes the archive of the data directory to out.
+func (h *Handlers) writeBackupZip(out io.Writer) error {
 	// Ensure base data directory exists so backup works on first run.
 	dataDir := ResolveDataDir()
 	settings := h.store.GetSettings()
@@ -982,19 +1040,22 @@ func (h *Handlers) buildBackupZip() ([]byte, error) {
 		secrets:  settings.BackupExcludeSecrets,
 	}
 	if err := os.MkdirAll(dataDir, 0755); err != nil {
-		return nil, err
+		return err
 	}
 
-	// Create a buffer to write our archive to
-	buf := new(bytes.Buffer)
-
 	// Create a new zip archive
-	zipWriter := zip.NewWriter(buf)
+	zipWriter := zip.NewWriter(out)
 
 	// Walk through the data directory
 	err := filepath.Walk(dataDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
+		}
+
+		// A write in progress, this archive among them when the backup folder
+		// lies inside the data directory.
+		if !info.IsDir() && strings.HasPrefix(info.Name(), ".tmp-") {
+			return nil
 		}
 
 		// Never include the auto-backup store itself (avoid backup-in-backup).
@@ -1029,6 +1090,10 @@ func (h *Handlers) buildBackupZip() ([]byte, error) {
 			// The app-icon set mirrors and their cached icons: all of it comes
 			// back from the CDN, the same as cached previews.
 			if info.Name() == iconSetsDirName && filepath.Dir(path) == dataDir {
+				return filepath.SkipDir
+			}
+			// The page history: a cache of states the restore would replace.
+			if info.Name() == pageHistoryDirName && filepath.Dir(path) == dataDir {
 				return filepath.SkipDir
 			}
 			return nil
@@ -1101,7 +1166,7 @@ func (h *Handlers) buildBackupZip() ([]byte, error) {
 	})
 
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	// Also include per-page categories as dedicated files for compatibility.
@@ -1109,37 +1174,37 @@ func (h *Handlers) buildBackupZip() ([]byte, error) {
 		categories := h.store.GetCategoriesByPage(page.ID)
 		categoriesData, err := json.MarshalIndent(categories, "", "  ")
 		if err != nil {
-			return nil, err
+			return err
 		}
 		entryName := fmt.Sprintf("categories-%d.json", page.ID)
 		zipFile, err := zipWriter.Create(entryName)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if _, err := zipFile.Write(categoriesData); err != nil {
-			return nil, err
+			return err
 		}
 	}
 
 	finders := h.store.GetFinders()
 	findersData, err := json.MarshalIndent(finders, "", "  ")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	findersZip, err := zipWriter.Create("finders.json")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := findersZip.Write(findersData); err != nil {
-		return nil, err
+		return err
 	}
 
 	// Close the zip writer
 	if err := zipWriter.Close(); err != nil {
-		return nil, err
+		return err
 	}
 
-	return buf.Bytes(), nil
+	return nil
 }
 
 // Backup creates a zip file with all data from the data directory
@@ -1185,7 +1250,22 @@ func (h *Handlers) Backup(w http.ResponseWriter, r *http.Request) {
 	}
 	extendBackupDeadlines(w, false)
 
-	data, err := h.buildBackupZip()
+	// Made whole on disk first, so a failure is still an error answer and the
+	// length is known.
+	path, err := h.stageBackupZip(autoBackupDir())
+	if err != nil {
+		logError(logComponentBackup, "the backup to download could not be made: %v", err)
+		http.Error(w, "Failed to create backup", http.StatusInternalServerError)
+		return
+	}
+	defer os.Remove(path)
+	file, err := os.Open(path)
+	if err != nil {
+		http.Error(w, "Failed to create backup", http.StatusInternalServerError)
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
 	if err != nil {
 		http.Error(w, "Failed to create backup", http.StatusInternalServerError)
 		return
@@ -1194,10 +1274,10 @@ func (h *Handlers) Backup(w http.ResponseWriter, r *http.Request) {
 	// Set headers for file download
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", "attachment; filename=nextDash-backup.zip")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
 
 	// Write the zip content to response
-	w.Write(data)
+	_, _ = io.Copy(w, file)
 }
 
 // backupTransferTimeout is how long a backup may take to cross the wire. The

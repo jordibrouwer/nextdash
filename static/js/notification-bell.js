@@ -66,9 +66,6 @@
     let greyEl = null;
     let panel = null;
     let isOpen = false;
-    let timer = null;
-    let lastUnread = null;     // unread after the previous refresh; null until the first one
-    let looked = true;         // the panel was opened since the last shake
     let audioCtx = null;
     let lastSoundAt = 0;
     let urgentRung = {};   // row key -> time of its tone, when storage is not there
@@ -104,11 +101,44 @@
     /** The mark that records "this is how things stood". */
     const markOf = (entry) => ({ count: entry.count, ids: entry.ids || [] });
 
+    /*
+     * A fresh install's first quiet (first-start.js) holds back the rows that
+     * offer something: tips and the quiet rows of news, clean-up and privacy.
+     * What reports a real state stays: urgent rows (an update), health, and
+     * the system rows the reader set up (a reminder, a timer, a failing
+     * integration).
+     */
+    function holdable(source) {
+        if (source.kind === 'tip') return true;
+        return source.kind === 'quiet' && source.group !== 'system' && source.group !== 'health';
+    }
+
+    function heldByFirstStart(source) {
+        return global.FirstStart?.quiet?.() === true && holdable(source);
+    }
+
+    /*
+     * Before the settings have arrived nobody knows whether the quiet holds, so
+     * a row it could hold waits for them (a card's own refresh can come that
+     * early); one look again follows shortly. Settings that never come stop
+     * the waiting after a minute: the rows are then asked for as before.
+     */
+    let settingsRetry = null;
+    let settingsRetries = 0;
+    function waitsForSettings(source) {
+        if (global.dashboardInstance?.settings || !holdable(source) || settingsRetries >= 40) return false;
+        if (!settingsRetry) {
+            settingsRetry = setTimeout(() => { settingsRetry = null; settingsRetries += 1; void refreshAll(); }, 1500);
+        }
+        return true;
+    }
+
     /** Rows as the model sees them: the source's state plus what is stored. */
     function rows() {
         const out = [];
         for (const { source, entry } of sources.values()) {
             if (!entry) continue;
+            if (heldByFirstStart(source)) continue;
             const stored = States()?.getBellRecord(source.id) || {};
             const model = { count: entry.count, ids: entry.ids || [], kind: source.kind, no: source.no && typeof source.no === 'object' ? source.no : undefined };
             const status = Model.rowStatus(model, stored);
@@ -133,7 +163,8 @@
         setBadge(greyEl, grey);
         const total = red + grey;
         const label = t('title', 'Notifications');
-        button.setAttribute('aria-label', total > 0 ? `${label} (${total})` : label);
+        // A comma, not brackets: the number on the bell has to be part of the name.
+        button.setAttribute('aria-label', total > 0 ? `${label}, ${total}` : label);
     }
 
     /*
@@ -160,7 +191,6 @@
         // a small paper sliding in, in place of the alarm swing.
         button.classList.toggle('is-news', style === 'news');
         restart(button, 'is-shaking');
-        looked = false;
     }
 
     function pulse() {
@@ -297,7 +327,6 @@
     }
 
     function noticeUnread(unread) {
-        lastUnread = unread;
         const shown = rows().filter((r) => r.visible && r.unread && (r.kind === 'urgent' || r.kind === 'quiet' || r.kind === 'tip'));
         const keys = shown.map(rowKey);
         if (announced === null) {
@@ -575,7 +604,6 @@
     function open() {
         if (!panel || isOpen) return;
         isOpen = true;
-        looked = true;
         global.CoachNote?.dismiss(INTRO_ID, 'open');
         const { red, grey } = counts();
         const recent = lastAnim.kind !== 'none' && Date.now() - lastAnim.at <= 60 * 1000;
@@ -649,6 +677,13 @@
     }
 
     async function refreshOne(rec) {
+        // A row the first start holds back is not asked for either: its state
+        // can cost a request (the tag row reads the whole tag catalogue), and
+        // the end of the quiet looks at every source again.
+        if (heldByFirstStart(rec.source) || waitsForSettings(rec.source)) {
+            rec.entry = null;
+            return;
+        }
         let next = null;
         try { next = await rec.source.state(); } catch { next = null; }
         rec.entry = next && Number.isFinite(next.count) ? next : null;
@@ -850,7 +885,7 @@
             }
             tick();
         };
-        timer = setInterval(slowTick, REFRESH_EVERY_MS);
+        setInterval(slowTick, global.NextdashPace?.every('bell', REFRESH_EVERY_MS) ?? REFRESH_EVERY_MS);
         document.addEventListener('visibilitychange', tick);
         setInterval(remind, REMINDER_EVERY_MS);
         setInterval(nag, NAG_EVERY_MS);
@@ -862,6 +897,8 @@
         startTimers();
         defineIntro();
         scheduleIntro();
+        // The first start's quiet is over: the rows it held back come in now.
+        document.addEventListener('nextdash:quiet-ended', () => { void refreshAll(); });
     }
 
     /** Shift+N: the bell opens, and the same key closes it. */

@@ -1766,7 +1766,6 @@ class SearchCommandsComponent {
         const q = this._normalizeTagQuery(tagQuery);
         const matches = this._getTagBookmarkPool().filter((bookmark) => this._bookmarkMatchesTagQuery(bookmark, q));
         const cap = 45;
-        const dash = window.dashboardInstance;
 
         if (!matches.length) {
             return [{
@@ -2391,7 +2390,9 @@ class SearchCommandsComponent {
             const write = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)(`/api/bookmarks?page=${pageId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(bookmarks)
+                body: JSON.stringify(bookmarks),
+                // Checked against the read above (write-api.js).
+                pageRev: window.nextDashPageRevs?.of(res) || ''
             });
             if (!write?.ok) return revert(failedLabel);
             if (dash.bookmarks && Number(dash.currentPageId) === pageId) {

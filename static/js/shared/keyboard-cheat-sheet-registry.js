@@ -490,7 +490,8 @@
                 { keys: 'mode chips', cheatKey: 'smModeChips', fallback: 'Click › search · : commands · ? finders · = assistant at the top of the overlay to switch mode instantly', printFallback: 'Click ›, :, ? or = to switch mode' },
                 { keys: '→ / ← (bookmark result)', cheatKey: 'smResultActions', fallback: 'On a bookmark result, unfold its actions — open, open in a new tab, copy URL, edit, show in list, move; ← or Esc folds them' },
                 { keys: '← / → (chip row)', cheatKey: 'smEmptyStateChips', fallback: 'Empty overlay — with a recent-search or recent-command chip row highlighted, cycle chips and Enter applies' },
-                { keys: 'category: / tag: / page: / status:', cheatKey: 'smFieldFilters', fallback: 'Filter results by field directly in the search bar — status: also takes untagged, tagged, noted, unnoted' },
+                { keys: 'category: / tag: / page: / status: / host:', cheatKey: 'smFieldFilters', fallback: 'Filter results by field directly in the search bar; status: also takes untagged, tagged, noted, unnoted; host: (or site:) takes part of a web address' },
+                { keys: 'added:<30d / opened:>90d', cheatKey: 'smAgeRanges', fallback: 'A range instead of a word: < newer, > older, in d, w, m or y; opened:>90d includes what was never opened' },
                 { keys: '-tag: / -category: / -status:', cheatKey: 'smNegatedFilters', fallback: 'A leading minus excludes instead of selects, on every filter key' },
             ],
         },
@@ -628,6 +629,7 @@
             webSearchOn: ['searxng', 'brave'].includes(d.settings?.webSearchEngine),
             tagCloudShortcutVisible: Boolean(d.isTagCloudDesktopShortcutVisible?.()),
             triageOpen: Boolean(d.inbox?.triage?.isOpen?.()),
+            modifierOnly: d.settings?.shortcutsModifierOnly === true,
         };
     }
 
@@ -641,6 +643,13 @@
         if (ctx.activeView === 'glances') return 'glances';
         if (ctx.activeView === 'config') return 'config';
         return 'bookmarks';
+    }
+
+    /** Same rule as ShortcutGate.labelWorks, for a test without the page. */
+    function keyLabelWorks(keys) {
+        if (global.ShortcutGate?.labelWorks) return global.ShortcutGate.labelWorks(keys);
+        const text = String(keys || '');
+        return /\b(Ctrl|Control|Alt|Option|Cmd|Command|Meta)\b|⌘|⌥|⌃/i.test(text) || /^\s*Esc\b/i.test(text);
     }
 
     function legendRowsFor(name) {
@@ -688,6 +697,9 @@
                     }));
             }
 
+            // "Only shortcuts with Ctrl, Alt or Cmd": a key that is off is
+            // not offered (shortcut-gate.js).
+            if (ctx.modifierOnly) items = items.filter((item) => keyLabelWorks(item.keys));
             if (!items.length) continue;
             out.push({
                 id: section.id,

@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.35.0 — 29 November 2026](#v1350--29-november-2026)
 - [v1.34.0 — 24 November 2026](#v1340--24-november-2026)
 - [v1.33.1 — 24 November 2026](#v1331--24-november-2026)
 - [v1.33.0 — 23 November 2026](#v1330--23-november-2026)
@@ -152,34 +153,183 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
 
-## Unreleased
+## v1.35.0 — 29 November 2026
+
+A backup that no longer has to fit in memory and a `settings.json` only nextDash can read; an emergency page with every link that opens without the server; a quieter first start with tours that wait to be asked; page history, offline mode and an error report; the Inbox code on demand and long pages that answer sooner; and images for 32-bit ARM.
+
+### Security, storage and platforms
+
+- **fix — `settings.json` is readable only by nextDash's own user.** The file holds the alert address (a Telegram one carries the bot token), the Pushover keys, the archive key and the calendar feed address, and was written world-readable. It is now `0600`; an existing file is changed at start, and a restored one is written that way.
+- **new — The trash's limits are settings.** Config → Data & backups → Trash: keep deleted items 7, 30, 90 or 365 days or for ever, and at most 100, 500, 1,000, 2,500, 5,000 of them or any number. The defaults stay 30 days and 500.
+- **new — 32-bit ARM.** The images and release binaries are also built for `linux/arm/v7`, for a Raspberry Pi on a 32-bit system.
+
+### When the server is down
+
+- **new — Emergency page.** One HTML file with every link, address and note, grouped by page and category, with a search box, that opens without nextDash. A fresh copy is written beside the stored backups after each of them (not after one that holds far fewer bookmarks), and **Config → Data & backups** has *Download emergency page*. Passwords and tokens written into an address are taken out; notes go in as written, so keep the file private.
+
+### Backups and monitoring
+
+- **fix — A backup no longer has to fit in memory.** The archive was built whole in memory before it was written; with saved copies of pages a container limited to 256 MB was killed while making it, and again at every start. It is now written to disk as it is made, for stored and downloaded backups alike.
+- **new — The compose file allows 512 MB.** `docker-compose.prod.yml` limited memory to 256 MB; it is 512 MB now.
+- **fix — Missed checks are said.** A monitor round that ran out of its 10 minutes dropped the remaining checks without a word. The server log now says how many, and how many since start.
+
+### Speed and pointing
+
+- **fix — A very long page answers sooner.** Past 500 rows, the ones far outside the window are not laid out until you scroll near them; opening search just after loading a 2,000-row page went from about 7 to 4 seconds on a slowed processor. Rows on screen are drawn as before. Watching for open dialogs no longer searches the whole page on every change.
+- **new — The Inbox's code loads when you open it.** The page reads the list for the unread count and search; the 370 KB of Inbox scripts are fetched on the first open, paste or action.
+- **new — This visit's speed, and what refreshes.** Config → About → Install shows how long the page took to load, the requests and bytes it needed and the largest file, and lists each refresh timer with how often it runs. **Calmer** doubles those intervals in this browser; **Copy figures** puts them on the clipboard. Nothing is sent anywhere.
+- **fix — "Never stand out" covers an offline row too.** With the monitor emphasis on never, a monitored bookmark that was down still got its red edge.
+- **new — The extra weather places have their own panel.** *Weather widget* under Appearance → Date & weather.
+- **fix — Small controls are easier to hit.** Bookmark names and icons, the category's drag grip and its add button now take a click over at least 24 pixels. Nothing looks different.
+
+### First start
+
+- **fix — Narrow windows.** In a very narrow window the footer of the first screen wraps instead of running off the edge.
+- **fix — "New" labels follow the install date.** The Config rail showed its "new" labels on installs set up after the section came, because it read the date from the wrong place.
+- **new — One question first.** A new install opens on a single window: *Welcome*, the language, and *How do you want to start?* Keep these example links, Start with an empty page, a ready-made page (Homelab, Media server, Developer), or Import my bookmarks. Closing it keeps the example links. A ready-made page takes the place of the examples, the inbox's included.
+- **improved — The Quick start no longer opens by itself.** Its bar stays at the bottom; the window opens when you click it, and is shorter: the example links block and the ready-made pages are gone from it once the first question is answered. Language, About you, Your bookmarks, Look & learn and the steps stay.
+- **new — Quiet first days.** Until you add a link of your own (any way: the form, a paste, the extension, an import, the inbox), or for three days, a new install offers nothing by itself: no tips or suggestions in the bell, no coach notes, no corner cards, no *new* labels, no What's new, no apps card, no Quick launch corner button and no intros. A link that is down, an update and a reminder you set still come. After that the Quick start bar no longer holds the corner. Existing installs are not changed (`POST /api/onboarding/choice`, `POST /api/onboarding/own-link`).
+- **new — Three short steps on a phone.** A new install opened on a phone asks: keep the example links or start empty (with the language beside it), then one first link (an address field you can skip, saved on the open page under *Other*), then *Go to the dashboard*. Closing it keeps the examples, and a saved link ends the quiet days. The "Finish the quick start on a desktop first" message is gone; a computer opened later still shows the Quick start bar. The swipe hint waits for the quiet days too.
+
+### Tours
+
+- **improved — No tour starts by itself.** The dashboard, Inbox, Bookmarks, Containers, Glances, Widgets, Monitoring, Unraid and Assistant tours now play only when you ask: the view's **Tour** button, `:tour`, `Shift+K` for the dashboard, the Quick start step, or Config. This holds for new and existing installs.
+- **new — A dot on the Tour button.** It stays until you have seen that tour or visited the view three times (counted per browser). *Offer a tour the first time a section opens* is now called **Mark tours you have not seen** and switches the dot off; so does switching off the keyboard tips.
+- **new — All tours in Help.** **Config → Help → Inbox → Guided tours** lists every tour with *Seen* or *Not seen* and a **Start** button.
+- **fix — A tour closes with its view.** Following a link, typing another address or pressing Back left an open tour on top of the next view. It now closes and counts as seen.
+- **improved — No more waiting for the dashboard tour.** The block-move demonstration and the card with the apps found on your machine no longer wait until the dashboard tour has been seen.
+
+### Offline, errors and keys
+
+- **new — `NEXTDASH_OFFLINE=1` closes every call nextDash makes on its own.** The update check, posts from nextdash.cc, the install count, analytics, the app icon sets, the weather (also left out of the browser's CSP), Wikidata tag suggestions, domain expiry lookups and the Wayback dating of dead links, in one switch. Your bookmarks' checks, your feeds and your integrations stay on. Config → Behavior → Privacy says *Offline mode: on (NEXTDASH_OFFLINE)* and what it closed (`offline_mode.go`). The analytics and install-count switches there are now greyed out under `DISABLE_TELEMETRY` too, which they were meant to be.
+- **new — Copy error report.** Config → About → Install has a button that copies the release and commit, the browser, the switches that are on and the last script errors of the tab, without addresses or secrets (`error-report.js`).
+- **new — "Something went wrong".** An unexpected error in nextDash's own scripts leaves a small message at the bottom with **Reload** and **Copy report**. Not for extensions or other sites' scripts, at most once a minute and three times per page, and never in a reload loop.
+- **new — "Server not reachable · last updated HH:MM".** A thin bar at the top while the server does not answer, gone when it is back. One failed request or a tab waking up does not raise it: two checks a few seconds apart must fail (`server-reachability.js`).
+- **new — Only shortcuts with Ctrl, Alt or Cmd.** A switch under Config → Behavior → Keyboard turns every single key off, Shift + a letter too; typing, Escape, Tab and Enter and the arrows in dialogs keep working. The cheat sheet, the row letters, the key legends, the mode strip and the header hints then show only what still works (`shortcut-gate.js`).
+- **new — Also works with https.** The Bookmarks view's rail lists http:// bookmarks whose own check already ends on https on the same site, with **Convert** per row and **All**. The row keeps its checks and settings, its uptime history comes along, and **Undo** puts it back (`health_https_upgrade.go`).
+- **new — Up to three places in the weather widget.** *More places for the weather widget* under Appearance → Date & weather gives the widget a button per place; the header keeps the first. An install with one place is unchanged.
 
 ### Quick launch
 
-- **new — Quick launch.** A panel in the middle of the screen with the bookmarks you add, the ones you pinned and the ones you open most. `Shift + Q` opens and closes it, so does a corner element at the top right and drawing circles with the mouse (1.5 by default, 1 to 3 under Config → Appearance → Header → Quick launch). The panel takes the material of the active theme and unfolds from the corner element. Add a bookmark with **+** in the panel, with `Shift + Q` on a bookmark or in its right-click menu (*Add to Quick launch*); take one out with the **×** on its tile, which also hides an automatic one. The corner element shows in every view, but only in a window of 992 px or more with a mouse; on a tablet or phone the key and the panel still work where there is a keyboard.
-- **new — A note and a tour slide for Quick launch.** A one-time balloon points at the corner element: *Got it*, or *Customize*, which opens Config → Appearance → Header with the Quick launch group open. The corner element breathes quietly at rest, and under the pointer its four tiles shuffle one place round while the arrow turns, all inside the button; both stop with reduced motion and with animations off. The panel unfolds out of the corner element and folds back into it. It also shows in every view now, Config included.
-- **new — The dashboard tour has three new slides.** *The header, the bell and the mode strip*, *Quick launch* and *More letters on a bookmark* (z, o, b, s, q, w, l and Shift+Q), so the tour is thirteen steps.
-- **fix — Quick launch keeps bookmarks added from other pages.** Adding one with `Shift + Q` or the right-click menu before the other pages had loaded saved the list without the ones from those pages.
-- **fix — Quick launch search with an input method.** Typing Chinese or Japanese in the panel's search no longer throws away the character being composed.
-- **fix — Quick launch corner element follows changes.** The four small tiles update when you pin a bookmark or change what the panel shows in Config, not only when you open the panel.
-- **fix — Shift + Q puts a hidden bookmark back for real.** One you had taken out of Quick launch and since unpinned said *Added* but did not appear; it now goes in as one of yours.
+- **fix — The mouse circle only answers a circle.** Moving the pointer from one column to another, an S-bend, a hook or rubbing back and forth no longer brings up the ring or opens Quick launch. Nothing shows until nearly a whole round circle has been drawn; the number of circles in the setting counts as before.
+- **new — A note that shows the gesture.** The one-time Quick launch note now stands at the bottom of the window while a pointer draws the circles on the page and the panel unfolds out of the corner. **More** adds what is in the panel, how to change and close it, and where its settings are. It stays up while you try the circles, and after Quick launch closes again.
+- **new — Bookmarks in the panel, at most.** **Config → Appearance → Header → Quick launch** sets how many bookmarks the panel holds: 2, 4, 6, 8, 9 or 12. It holds 8 unless you change it.
 
-### Row keys
+### Search
 
-- **new — `o` and `b` on a bookmark.** With the cursor on a bookmark, `o` opens its related links and `b` puts a label row above it (where its category is in manual order), as the right-click menu does. Related links first had `k`, which is the key that moves the cursor up; `j` and `k` move again on every row.
+- **new — Search by address and by age range.** `host:github.com` (or `site:`) keeps bookmarks whose address contains it, and `added:` and `opened:` take a range as well as a word: `added:<30d`, `opened:>90d` (d, w, m, y; `opened:>90d` includes what was never opened). The MCP search and the assistant understand the same filters. Help, the hints and the cheat sheet list them.
 
-### Bookmark errors
+### Bookmarks
 
-- **fix — Ignore this error only where it works.** The right-click menu no longer offers to ignore or report again an error on a row from another page, such as in a collection, where the choice did nothing.
-- **fix — Ignored error on the right bookmark.** A tile without its own position on the page no longer reads the ignore of the first bookmark on the page.
+- **fix — Length limits.** A new bookmark name over 500 characters or note over 20,000 is refused. Ones already stored can stay.
+- **fix — Tags without spaces.** A space inside a newly added tag becomes `-`; a tag a bookmark already has keeps its name. A tag with `<` or `>` is dropped.
+- **fix — No unknown category on add.** Adding a bookmark with a category the page does not have is refused. Quick add leaves the category empty on a page without your default one.
+- **fix — Auto-heal note in your language.** The note that keeps the old address no longer always starts with the English *Was*.
+- **improved — Example links do not count against you.** On a new install the starter links, and a ready-made page picked in the start guide, are examples until you open, edit or move them. Until then they stay out of the cleanup score, *Never opened* and the housekeeping counts of Health, its trend, the weekly digest and the review in the bell. A broken example is still reported as broken. Config → Overview says how many of your bookmarks are examples. Existing installs are not changed.
 
-### Compose
+### Saving a page
 
-- **fix — Short secret names are hidden too.** In a compose file, values under names such as `DB_PW`, `WIFI_PSK` or `ADMIN_PIN` were shown in full in the Containers view, also without the write token. They are masked like any password now; names that only contain those letters, such as `SPINDOWN`, stay visible.
+- **new — An Alfred workflow to import.** `integrations/alfred/nextDash.alfredworkflow`: `nd <address>` saves an address, `ndtab` the front browser tab. The Apple Shortcut stays a set of steps, because Shortcuts only imports a file signed through an Apple account.
+- **new — Never mind.** The page that `/add` (the bookmarklet, a Shortcut, a script) answers with now links back to the address you saved and has **Never mind**, which takes that save back out of the inbox or off its page. It works once and for two minutes.
+- **fix — A tab that is behind no longer writes its old page over a newer one.** A bookmark added from a phone, the browser extension or a script while a dashboard tab stayed open could vanish: the tab's next save (a drag, a fetched preview, the last change as the tab closed) sent the list it had, and the new bookmark was gone, not in the trash either. The same went for a category made on another device. Each page now has a revision; the dashboard sends the one its list was read at, and a save made from an older page is refused. The tab says *This page was changed somewhere else and has been loaded again. Make your change once more.*, puts its own change back and shows the page as it now is. Scripts and the extension send no revision and are not checked (`page_rev.go`, `write-api.js`, `dashboard-persistence.js`).
+- **fix — The check stays on after a change of your own.** Changing a bookmark's check mode, editing, adding, moving, restoring or deleting one row turned the check above off for the tab's next save, and a bookmark added on another device in the meantime was lost after all. Those writes now answer with the page's revision before and after them; the tab takes the new one only when nothing else changed the page in between, and otherwise keeps its own, so the next save is refused and the page reloaded. Other writes keep it too. A page whose two reads disagree is no longer saved unchecked (`page_rev.go`, `write-api.js`).
+- **fix — A save made from a fresh read is checked against it.** Editing a bookmark or a note from the search box, adding or removing a category from the dashboard or Config, moving a bookmark to another page and resetting a category's spread read the page and then saved it whole, without saying which read the save came from. A change landing in between is now refused instead of written over (`nextDashPageRevs.of`).
+- **fix — Using a finder no longer puts the finder list back.** Each use saved the whole finder list this tab loaded, so a finder added or edited on another device since was undone. A use is now counted on its own (`POST /api/finders/used`). Config → Finders sends the revision of the list it read; when the finders changed on another device the save is refused and a note says *Finders changed on another device.* with **Reload list**. What you typed stays on screen. A finder only added elsewhere is still merged without a fuss, and a save keeps the use counts the server has (`finders_rev.go`).
+- **fix — A settings save sends only what changed.** A save without named keys posted every setting this tab held, so a setting changed on another device, through the API or the assistant since was put back. It now sends only the settings that differ from what the server last said, and takes the rest from the answer. The same setting changed in two places: the last save wins. A setting removed in the tab is sent empty, because the server keeps a key a save leaves out (`dashboard-data.js`).
+- **fix — Config → Widgets no longer drops a widget added elsewhere.** Saving the widget list sent the list Config loaded. It now sends the revision of the widgets it read, and a list made before a widget was added or changed on another device is refused, with *Widgets changed on another device.* and **Reload list**. Moving a block (the order alone) is not checked (`layout_rev.go`).
+- **new — The history of a page: links and layout in one list.** Besides its earlier layouts, nextDash now keeps earlier states of a page's links: its bookmarks and categories together, filed by the write that replaces them (a page save, an add from the extension, an edit, a move, a delete) and never by an open, a check or a preview. Edits within a minute are one step; a write that takes a bookmark or a category away is always kept, and so is the state a restore replaces. Opens from Config's Find settings (**Restore an earlier state of this page**), **History…** in the page switcher's menu and **Show history** on the *This page was changed somewhere else* message. Each row is tagged **Links** or **Layout** and says what restoring it would bring back or take away; a row equal to the page now is left out. A restore that takes nothing away happens at once; one that does first lists what comes back and what goes, and a bookmark moved between pages comes with **Also restore “…”**, on by default. A restore keeps the opens, check results and previews the rows have now, takes a restored bookmark out of the trash, drops a login that was deleted since, is checked against the page's revision and refuses other tabs' saves after it. Kept: 20 per page, 30 days, about 5 MB, gzipped in `page-history/` (0600); not in backups, gone with its page, delete-all and reset, not in the demo, none for Unsorted. `GET /api/pages/{id}/history` and `POST /api/pages/{id}/history/{entry}/restore` replace the `layout-history` routes (`page_history.go`, `dashboard-page-history.js`).
+- **fix — The layout history was described as part of a backup.** Help and the manual said the earlier layouts travel in the backup; they never did, and now say so.
 
-### Reminders
+### Import and the API
 
-- **fix — A moved bookmark does not remind twice.** Moving a bookmark to another page from its edit form or the tag filter, after its reminder had gone out, could send the reminder a second time. The move now keeps the reminder as the server has it.
+- **fix — A spreadsheet keeps its pages.** A CSV import now reads the Page column the export writes: each bookmark goes back onto the page it names, and the rest, including a page this install does not have, land on the current page. No page is made for an unknown name. Choosing **On a new page** or the inbox still puts them all there.
+- **new — One webhook per import.** An import from a CSV, a browser file, a bookmarks.html or a source now sends one `bookmark.imported` event with the count (`count`, `skipped`, `invalid`, `pageId`, `pageIds`) to receivers that take all events or `bookmark.added`. Before, an import sent nothing. A single add still sends its own `bookmark.added`.
+- **new — API errors as JSON.** Every failure under `/api/` now answers `{"error": "<sentence>", "code": "<code>"}`, such as `{"error": "Invalid page ID", "code": "bad_request"}`, instead of a line of plain text. Answers that were already JSON (`stale_page`, `duplicate_url` and the like) keep their shape, and the pages for people (`/add`, the not-found page) stay pages.
+- **new — Smaller bundles with Brotli.** The script and style bundles are also compressed with Brotli, once, in the background after start, and sent to browsers that accept it: the script bundle goes from about 1,020 KB to 750 KB. Until the copy is ready, and for browsers without Brotli, the gzip copy is sent as before.
+
+### Browser extension
+
+- **new** — The browser extension asks for no site at install, only for the nextDash address you set, when you save its settings. If it has no access, for example after an update, the toolbar button shows **?** and the popup has **Allow access**. The *browsing history* permission is gone.
+- **new** — After a shortcut or right-click save, the extension says in words how it went: where it was saved, that it was already there, that the server was not reachable or that it was not allowed.
+- **fix** — A quick save no longer downloads your bookmarks to find a free shortcut and duplicates; the server answers that in one small request.
+- **fix** — The extension's shortcuts on Linux are now `Alt+Shift+Y` and `Alt+Shift+U`: the old ones open Downloads in Firefox and type Unicode characters. An extension that is already installed keeps its keys until you change them.
+
+### Interface
+
+- **fix — "new" in Config only where it is new.** The label beside rail sections no longer shows on an install set up after the release that brought the section.
+- **fix — No shortcut letters on a phone.** The phone layout hides the shortcut chips beside bookmark rows.
+- **fix — Main landmark for screen readers.** The bookmark grid sits inside the page's main landmark and no longer replaces it. The five to eight column setting still measures the whole page.
+- **fix — Capture page language.** The page `/add` answers with now names the language it is written in.
+- **fix — Fewer requests on load.** The bell, the corner cards and the badges asked for the same answers over and over: on a fresh install the health facts ten times in eight seconds. A read now reuses one that is on its way or answered in the last four seconds (`nextDashFetchShared`); any write from the tab, a live-channel event, a moved data revision or a return to the tab drops what was kept, errors are never kept, and the data revision itself is always asked. The bell no longer asks for rows the first start holds back.
+- **fix — The tag catalogue is kept by the browser.** `/api/tags/catalogue` (about 70 KB on the wire) was downloaded again on every page load for the bell's tag row. It now carries an ETag and is revalidated, so an unchanged catalogue costs a 304; a changed collection or catalogue still arrives in full. A first start in its quiet does not fetch it until a tag surface needs it.
+
+### Readability
+
+- **fix — Quiet text readable on every theme.** Notes and summaries in dialogs opened over the dashboard, such as the page history, used one flat grey. They now follow the theme's own text colour.
+
+### Fetched icons
+
+- **fix — Icons arriving are not an edit.** An icon the server fetched by itself counted as a change to the page. On a new install the first move was then refused with "changed somewhere else", the page history listed edits nobody made, and a save from an older copy removed the icons.
+- **fix — One move, one example.** Moving a bookmark on a new install no longer turns dozens of other example links into your own.
+
+### Containers
+
+- **fix — An update cut off halfway is noticed.** When nextDash stopped in the middle of a container update (a reboot, or Watchtower updating nextDash), the service stayed down or its old copy stayed behind under a `-nextdash-old-` name. At the next start the bell now says so, with a choice to put the old container back or finish the update, and the timeline gets a line. Nothing is changed until you pick one.
+
+### Server and security
+
+- **new — Status badges.** Add `/badge.svg` to the status page's link for a small picture of the whole page (*status | up 99.9%*), or `?service=<name>` for one service, to put in a README or wiki. Badges follow the status page's switch and its rules, show only what the page shows, and are cached for a minute.
+- **fix — Fonts without Google.** The dashboard font presets JetBrains Mono, IBM Plex Mono, IBM Plex Sans and DM Sans now come with nextDash instead of from Google Fonts, like Source Code Pro and Inter already did, and so does the extension popup's font. No visitor's address goes to Google and the presets work offline. The security policy no longer allows Google's font hosts. The fonts and their licence (SIL Open Font License) are listed under About → Credits.
+- **new — Backups kept in generations.** Automatic backups now keep the newest three (`NEXTDASH_AUTO_BACKUP_KEEP`), plus the newest of each of the last 4 weeks and 6 months, so a mistake noticed late still has a backup from before it. A backup with far fewer bookmarks than the last full one (under 80% and at least 10 fewer) is kept apart and never pushes a full one out; the bell says so, with **That is right** to make it the new reference, and Data & backups marks it. Expect up to about ten backups on disk instead of three.
+- **fix — New features in your language.** The texts of the new first start, the tours, /add to a page and interrupted container updates are translated in Dutch, German, French, Spanish and Chinese.
+- **fix — Quick launch in your language.** The Quick launch note and its count setting are translated in Dutch, German, French, Spanish and Chinese.
+- **fix — A script that failed to load is tried again.** Lazily loaded parts of the page no longer wait for ever on a script tag that failed, and their marker can no longer collide with the page's own attributes.
+- **fix — A stop fits within Docker's ten seconds.** Requests still running at shutdown now get seven seconds instead of fifteen, so the last saves happen before the container is killed.
+- **new — Choose the listen address.** `NEXTDASH_LISTEN_ADDR` makes the server listen on one address only, such as `127.0.0.1` or a Tailscale address. Empty means all addresses, as before.
+- **new — The browser picks the first language.** A new install takes the language of the browser that opens it first, when it is one of the six. Existing installs keep their language.
+- **new — Tags and a note on /add.** `/add` now accepts `tags=a,b` and `note=`, and saves them on the Inbox item.
+- **new — /add can save to a page.** With **Config → Inbox → Collecting → Let /add save to a page** on (off by default), `page=` takes a page name or number and saves a bookmark there. With a write token set, the request needs that token. Otherwise the link goes to the Inbox and the answer says why.
+- **fix — Health check follows PORT.** The container's health check asked port 8080 even when `PORT` named another one.
+- **fix — One script source fewer.** The Content-Security-Policy no longer allows scripts from cdnjs.cloudflare.com, which nothing used.
+- **fix — Caches written after the last request.** On shutdown the preview cache is written once the running requests have finished, so a late change is not lost.
+- **fix — A stop waits for the last saves.** On shutdown nextDash now waits up to seven seconds for its background tasks to finish writing (the Glances history, a backup under way), instead of quitting in the middle and losing the file. Temp files such a cut-off write left in the data folder are removed at the next start once they are an hour old.
+- **fix — Search engines are told to stay away.** Every answer carries `X-Robots-Tag: noindex, nofollow`, and `/robots.txt` disallows everything.
+- **fix — A refused token is always logged.** The server log now has a line for it even when the security activity channel is off.
+- **fix — Backups readable by the owner only.** New automatic backups are written with mode 0600, because a backup can hold tokens and passwords.
+- **fix — Capture token without a write token.** The server warns at start-up that `NEXTDASH_CAPTURE_TOKEN` has no effect until `NEXTDASH_WRITE_TOKEN` is set.
+- **fix — Webhooks retry a busy receiver.** An answer of 408 or 429 is retried like a server error, and a `Retry-After` of up to 30 seconds is waited out.
+- **fix — Unreadable bookmarks file in the log.** A `bookmarks-N.json` that cannot be parsed is now named in the server log.
+
+### Releases and the project
+
+- **new — Image tags that move.** Besides the exact version and `latest`, a release now also gets `1` and `1.34`, and `stable` points at the newest release that has been out for a week. A patch for an older line no longer takes `latest`.
+- **new — How to report and contribute.** The repository has a security policy with private reporting, a contributing guide and issue forms.
+- **new — Binaries on every release.** A release now carries nextDash for Linux (amd64, arm64), macOS (Intel, Apple silicon) and Windows, with SHA-256 sums, for running without Docker. Nothing is changed for the images.
+- **new — A deeper health check.** `/api/health?deep=1` also checks that the data folder takes a write and has at least 100 MB free, and answers 503 with a reason when not. The plain `/api/health` is unchanged.
+- **fix — Texts that stayed English.** About 130 texts, among them the panel explanations under Config → Appearance, the action bar tour, the demo's notices, the preview card's rows and the pager under Recent, are now translated in Dutch, German, French, Spanish and Chinese. CI checks that every such text has its translation key.
+- **new — The dashboard's size is watched.** A test fails when the main script bundle or stylesheet grows past its limit.
+- **new — JavaScript is linted.** CI fails on an undefined name or an unread variable; the unread ones found were removed.
+- **new — Accessibility is checked.** The browser tests run axe over the dashboard, the search panel, Config and the Inbox, desktop and phone, dark and light, and fail on a new serious or critical fault; what is known and not yet fixed is listed in `tests/helpers/a11y-allow-list.js`.
+- **fix — Screen readers.** The header's Bookmarks and Inbox icons and the notification bell now say their count, the Inbox icon is announced as one of the page tabs, column resize handles say their width, a page group under Structure is named after the page, and the dashboard no longer puts grid attributes where they do not belong.
+- **new — Race detector in CI.** The Go tests also run with `-race`.
+
+### Translations
+
+- **fix — Three screen labels are translated.** The assistant tab in search, the Quick launch corner button and the close button of mobile search stayed English in every language.
+
+### Documentation
+
+- **improved — New in Overview, tips and the cheat sheet.** Six entries under Config → Overview and About, four keyboard tips, a rebuilt cheat sheet with the new search filters, and a new picture of Data & backups.
+- **improved — Plainer README and manual.** Both were reread for plain wording; nothing in them changed meaning.
+- **improved — Config → Help caught up.** The emergency page, the trash limits, About’s speed figures and error report, more weather places, check rounds, `/add` with tags and a page, status badges, the https list and the files only nextDash can read, in all six languages.
+- **improved — The manual caught up.** The first start, tours that wait to be asked, the emergency page, the trash limits, About’s speed figures, `/add` with tags, notes and a page, and the files only nextDash can read are described, with new pictures of the first screen, the trash and About.
+- **improved — A shorter README.** About 150 lines shorter.
+- **new — Podman, honestly.** README and the manual say what to expect from Podman's Docker-compatible socket: not tested, what should work, what is known to differ (health, some events, Disk) and what is unverified (updates, recreate, Compose).
+- **fix — Theme and backdrop counts.** The manual now says 223 theme families and 285 backdrops where it had older numbers, and the README no longer calls its two theme overviews complete.
+- **fix — Firefox in the manual.** The extension section says how to build it and load it in Firefox.
+- **fix — Local-only setup.** The README says how to publish the port on `127.0.0.1` only.
+
+---
 
 ## v1.34.0 — 24 November 2026
 
@@ -227,6 +377,21 @@ Quick launch, a panel with your bookmarks that opens on Shift+Q, a corner button
 - **docs — Specs.** The fixed waits of the Quick launch specs say why, and the specs for the menu keys, the cheat sheet, the settings list, the digest and the row marks know `Shift+Q`, the new starter bookmark and the Quick launch settings; nothing changes for users.
 - **docs — Translations.** Every new string in nl, de, fr, es and zh: Quick launch, the error ignore, the tour slides, the timeline's day lines and the three cheat sheet keys that were still English. `nextDash-cheatsheet.html` and `.pdf` are regenerated.
 - **docs — `static/data/whats-new/v1.34.0.json` and its index entry**, with two highlights (Quick launch as a recording, the timeline as a picture; `tests/fixtures/whats-new-media/v1.34.0.js`). Both tokens in `whats-new-stub.js` moved (`DASHBOARD_RELEASE`, `whats-new-v384`) and `tests/whats-new-hidden-release.spec.js` with them. `go generate` refreshed `asset_hashes_gen.go`.
+
+### Also in this release
+
+- **new — Quick launch.** A panel in the middle of the screen with the bookmarks you add, the ones you pinned and the ones you open most. `Shift + Q` opens and closes it, so does a corner element at the top right and drawing circles with the mouse (1.5 by default, 1 to 3 under Config → Appearance → Header → Quick launch). The panel takes the material of the active theme and unfolds from the corner element. Add a bookmark with **+** in the panel, with `Shift + Q` on a bookmark or in its right-click menu (*Add to Quick launch*); take one out with the **×** on its tile, which also hides an automatic one. The corner element shows in every view, but only in a window of 992 px or more with a mouse; on a tablet or phone the key and the panel still work where there is a keyboard.
+- **new — A note and a tour slide for Quick launch.** A one-time balloon points at the corner element: *Got it*, or *Customize*, which opens Config → Appearance → Header with the Quick launch group open. The corner element breathes quietly at rest, and under the pointer its four tiles shuffle one place round while the arrow turns, all inside the button; both stop with reduced motion and with animations off. The panel unfolds out of the corner element and folds back into it. It also shows in every view now, Config included.
+- **new — The dashboard tour has three new slides.** *The header, the bell and the mode strip*, *Quick launch* and *More letters on a bookmark* (z, o, b, s, q, w, l and Shift+Q), so the tour is thirteen steps.
+- **fix — Quick launch keeps bookmarks added from other pages.** Adding one with `Shift + Q` or the right-click menu before the other pages had loaded saved the list without the ones from those pages.
+- **fix — Quick launch search with an input method.** Typing Chinese or Japanese in the panel's search no longer throws away the character being composed.
+- **fix — Quick launch corner element follows changes.** The four small tiles update when you pin a bookmark or change what the panel shows in Config, not only when you open the panel.
+- **fix — Shift + Q puts a hidden bookmark back for real.** One you had taken out of Quick launch and since unpinned said *Added* but did not appear; it now goes in as one of yours.
+- **new — `o` and `b` on a bookmark.** With the cursor on a bookmark, `o` opens its related links and `b` puts a label row above it (where its category is in manual order), as the right-click menu does. Related links first had `k`, which is the key that moves the cursor up; `j` and `k` move again on every row.
+- **fix — Ignore this error only where it works.** The right-click menu no longer offers to ignore or report again an error on a row from another page, such as in a collection, where the choice did nothing.
+- **fix — Ignored error on the right bookmark.** A tile without its own position on the page no longer reads the ignore of the first bookmark on the page.
+- **fix — Short secret names are hidden too.** In a compose file, values under names such as `DB_PW`, `WIFI_PSK` or `ADMIN_PIN` were shown in full in the Containers view, also without the write token. They are masked like any password now; names that only contain those letters, such as `SPINDOWN`, stay visible.
+- **fix — A moved bookmark does not remind twice.** Moving a bookmark to another page from its edit form or the tag filter, after its reminder had gone out, could send the reminder a second time. The move now keeps the reminder as the server has it.
 
 ---
 

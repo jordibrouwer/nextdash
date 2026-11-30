@@ -20,7 +20,7 @@
      * file, and always has to move: without a new token a browser that already
      * read the index keeps its copy and never learns v1.13.7 exists.
      */
-    const DASHBOARD_RELEASE = '2026.11-dashboard-release-v1.34.0';
+    const DASHBOARD_RELEASE = '2026.11-dashboard-release-v1.35.0';
     const STORAGE_KEY = 'nextdash:last-whats-new-dashboard-release';
     const SEARCH_PROMO_START_KEY = 'nextdash:whats-new-search-promo-start';
     const SEARCH_PROMO_RELEASE_KEY = 'nextdash:whats-new-search-promo-release';
@@ -29,7 +29,7 @@
         || '/static/js/whats-new-modal.js';
 
     window.NEXTDASH_WHATS_NEW_RELEASE = DASHBOARD_RELEASE;
-    window.NEXTDASH_WHATS_NEW_DATA_VERSION = 'whats-new-v384';
+    window.NEXTDASH_WHATS_NEW_DATA_VERSION = 'whats-new-v385';
 
     let loadPromise = null;
 
@@ -59,6 +59,8 @@
 
     window.shouldShowWhatsNewInSearch = function shouldShowWhatsNewInSearch() {
         if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
+        // Not in a fresh install's first quiet days (first-start.js).
+        if (window.FirstStart?.quiet?.() === true) return false;
         if (!isReleaseUnread()) return false;
         return Date.now() - getSearchPromoStart() < SEARCH_PROMO_MS;
     };

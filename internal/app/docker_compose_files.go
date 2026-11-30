@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 
 	"gopkg.in/yaml.v3"
 )
@@ -314,12 +313,12 @@ func resolveComposeFile(hostPath, role string, maps []composeMapping) composeFil
 		return f
 	}
 	f.Local, f.Size, f.Mode = resolved, fi.Size(), fi.Mode().Perm()
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		f.UID, f.GID = int(st.Uid), int(st.Gid)
+	if uid, gid, ok := fileOwner(fi); ok {
+		f.UID, f.GID = uid, gid
 	}
 	// EROFS shows up as an Access error on a read-only mount, so Writable is
 	// simply "the kernel would let a write through".
-	f.Writable = syscall.Access(filepath.Dir(resolved), 2) == nil && syscall.Access(resolved, 2) == nil
+	f.Writable = writeAccess(filepath.Dir(resolved)) == nil && writeAccess(resolved) == nil
 	f.State = composeStateOK
 	return f
 }

@@ -49,9 +49,9 @@ type notFoundContent struct {
 /*
 NotFoundHandler answers whatever the router did not match.
 
-An /api/ path keeps a plain answer: what is on the other end is a fetch, and a
-page of HTML where JSON was expected is harder to read than the one line it
-replaces.
+An /api/ path gets no page: what is on the other end is a fetch, and a page of
+HTML where JSON was expected is harder to read than the one line it replaces.
+apiJSONErrors turns that line into the API's JSON failure (api_errors.go).
 */
 func (h *Handlers) NotFoundHandler(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") {

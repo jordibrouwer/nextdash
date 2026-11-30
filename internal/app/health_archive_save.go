@@ -407,7 +407,7 @@ func (h *Handlers) archiveNewBookmark(target string) {
 	if accessKey, secret := archiveKeys(settings); accessKey == "" || secret == "" {
 		return
 	}
-	go func() {
+	goBackground("archive capture", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), spnRequestTimeout+5*time.Second)
 		defer cancel()
 		result, err := h.SubmitArchiveCapture(ctx, target)
@@ -423,7 +423,7 @@ func (h *Handlers) archiveNewBookmark(target string) {
 		if result.Queued && result.JobID != "" {
 			h.recordArchiveJob(target, result.JobID)
 		}
-	}()
+	})
 }
 
 // logArchiveCaptureFailure records a capture that did not happen. One line, at

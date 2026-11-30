@@ -169,11 +169,11 @@ func (h *Handlers) startDefaultBookmarkIconPrefetch() {
 	if os.Getenv("NEXTDASH_DISABLE_PREFETCH") == "1" {
 		return
 	}
-	go func() {
+	goBackground("starter icons", func() {
 		h.prefetchMu.Lock()
 		defer h.prefetchMu.Unlock()
 		h.prefetchDefaultBookmarkIcons()
-	}()
+	})
 }
 
 func (h *Handlers) prefetchDefaultBookmarkIcons() {

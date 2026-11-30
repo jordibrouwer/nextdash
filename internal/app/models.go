@@ -38,8 +38,12 @@ type Bookmark struct {
 	// for automatic (the app's set icon, else a fetched favicon), "letter" for
 	// the letter tile and nothing fetched. An icon of its own always wins, so
 	// setting one clears this (normalizeBookmarkIconMode).
-	IconMode  string `json:"iconMode,omitempty"`
-	CreatedAt int64  `json:"createdAt,omitempty"` // Timestamp when bookmark was created
+	IconMode string `json:"iconMode,omitempty"`
+	// IconFetched marks an icon the server fetched by itself. Such an icon is
+	// not part of what a person put on the page: it does not move the page
+	// revision or count as an edit, and a save that never saw it keeps it.
+	IconFetched bool  `json:"iconFetched,omitempty"`
+	CreatedAt   int64 `json:"createdAt,omitempty"` // Timestamp when bookmark was created
 	// UpdatedAt records the last change to a bookmark's own content — name, URL,
 	// category, tags and the like. It is deliberately not touched by the health
 	// monitor or by opening a bookmark: LastChecked and LastOpened already carry
@@ -58,6 +62,10 @@ type Bookmark struct {
 	PreviewImage string   `json:"previewImage,omitempty"` // Preview image URL
 	Note         string   `json:"note,omitempty"`         // User note for bookmark
 	Tags         []string `json:"tags,omitempty"`
+	// Example marks a link a fresh install put there (the seed, or a
+	// ready-made page from the start guide) that nobody has opened, edited or
+	// moved yet. Written by the server alone; see bookmark_example.go.
+	Example bool `json:"example,omitempty"`
 	// RemindAt is when to remind the reader of this link (unix ms; 0 is no
 	// reminder). Set from the dashboard like any other field of the row.
 	RemindAt int64 `json:"remindAt,omitempty"`
@@ -451,6 +459,7 @@ type Settings struct {
 	ShowWeatherWithDate             bool   `json:"showWeatherWithDate"` // Show weather info next to date
 	WeatherSource                   string `json:"weatherSource"`       // manual or browser
 	WeatherLocation                 string `json:"weatherLocation"`     // Manual location query (city)
+	WeatherMorePlaces               string `json:"weatherMorePlaces"`   // Up to two more places for the weather widget's buttons, separated by ";" (the header keeps WeatherLocation)
 	WeatherUnit                     string `json:"weatherUnit"`         // celsius or fahrenheit
 	NotesProcessing                 string `json:"notesProcessing"`     // server (default) or client: where notes are parsed and edited
 	WeatherRefreshMinutes           int    `json:"weatherRefreshMinutes"`
@@ -504,6 +513,7 @@ type Settings struct {
 	QuickLaunchGesture            bool     `json:"quickLaunchGesture"`   // circling the mouse opens it
 	QuickLaunchTurns              float64  `json:"quickLaunchTurns"`     // circles needed, 1 to 3 in halves
 	QuickLaunchSource             string   `json:"quickLaunchSource"`    // mix | pinned | top
+	QuickLaunchCount              int      `json:"quickLaunchCount"`     // bookmarks the panel holds: 2, 4, 6, 8, 9 or 12
 	QuickLaunchHidden             []string `json:"quickLaunchHidden"`    // bookmark addresses kept out of the panel
 	QuickLaunchAdded              []string `json:"quickLaunchAdded"`     // bookmark addresses put in the panel by hand, first
 	QuickLaunchAutoClose          int      `json:"quickLaunchAutoClose"` // seconds the pointer may stay outside the panel before it closes; 0 never
@@ -546,6 +556,7 @@ type Settings struct {
 	EnableCustomFont              bool     `json:"enableCustomFont"`                        // Enable custom font
 	CustomFontPath                string   `json:"customFontPath"`                          // Path to custom font file
 	Language                      string   `json:"language"`                                // Language code, e.g., "en" or "es"
+	LanguageFromBrowser           bool     `json:"languageFromBrowser,omitempty"`           // a fresh install that has not been opened yet: the first browser picks the language
 	InterleaveMode                bool     `json:"interleaveMode"`                          // Search mode: on, letters find names and / finds shortcuts; off (the default), the reverse
 	ShowPageTabs                  bool     `json:"showPageTabs"`                            // Show page navigation tabs
 	AlwaysCollapseCategories      bool     `json:"alwaysCollapseCategories"`                // Always collapse categories on load
@@ -580,6 +591,8 @@ type Settings struct {
 	// "switched off" rather than "never offered".
 	LinkPreviewRelatedOffered      bool                         `json:"linkPreviewRelatedOffered,omitempty"`
 	LinkPreviewHoverDelayMs        int                          `json:"linkPreviewHoverDelayMs"`                  // Hover delay before preview card appears
+	TrashRetentionDays             int                          `json:"trashRetentionDays,omitempty"`             // Days a deleted item waits in the trash; 0 means 30
+	TrashMaxItems                  int                          `json:"trashMaxItems,omitempty"`                  // Most items the trash holds; 0 means 500
 	PreviewImageCacheMB            int                          `json:"previewImageCacheMB,omitempty"`            // Disk cap for data/preview-images
 	ShowShortcuts                  bool                         `json:"showShortcuts"`                            // Legacy on/off for the shortcut label (migrated to shortcutDisplay); read on upgrade, never written to again
 	ShortcutDisplay                string                       `json:"shortcutDisplay,omitempty"`                // When the shortcut label is on screen: "always", "hover" (pointer or keyboard selection only) or "never". Empty reads as "always"; see normalizeShortcutDisplay
@@ -858,7 +871,8 @@ type Settings struct {
 	SessionTipsFrequency       string `json:"sessionTipsFrequency,omitempty"` // "weekly" spaces the keyboard tips a week apart; anything else is daily
 	ShowShortcutTooltips       bool   `json:"showShortcutTooltips"`           // Keyboard-shortcut popovers on toolbar and header icons (default OFF since the shortcutTooltipsOffMigrated migration; opt-in in Config → Behavior or `:shortcuts on`)
 	ShowGridKeyLegend          bool   `json:"showGridKeyLegend"`
-	ShowModeStrip              bool   `json:"showModeStrip"` // The mode strip on the page-name line, in every view (default on)
+	ShowModeStrip              bool   `json:"showModeStrip"`         // The mode strip on the page-name line, in every view (default on)
+	ShortcutsModifierOnly      bool   `json:"shortcutsModifierOnly"` // Only shortcuts with Ctrl, Alt or Cmd; every single key (and Shift + key) is off, typing and dialogs keep their keys (default off)
 	ShortcutOpenMode           string `json:"shortcutOpenMode,omitempty"`
 	RememberScrollPosition     bool   `json:"rememberScrollPosition"`   // Return to where you were on a page instead of the top, after a page switch or a trip through Health, Inbox or config
 	UptimeBadges               bool   `json:"uptimeBadges"`             // Serve /badge/uptime.svg for monitored addresses to anyone who asks; off by default because it tells the web whether a host answers
@@ -899,6 +913,7 @@ type Settings struct {
 	KeepAutoFile            bool   `json:"keepAutoFile"`
 	SearchUnsorted          bool   `json:"searchUnsorted"`          // Let search reach bookmarks kept in Unsorted; they stay out of every other surface
 	PasteDestination        string `json:"pasteDestination"`        // ask, bookmark, or inbox when pasting a URL
+	CaptureToPage           bool   `json:"captureToPage"`           // /add?page= saves a bookmark on that page instead of an inbox link; off by default
 	InboxDedupeUrls         bool   `json:"inboxDedupeUrls"`         // Skip duplicate URLs in inbox
 	InboxShowInPageTabs     bool   `json:"inboxShowInPageTabs"`     // Show Inbox tab in page navigation
 	InboxDeleteAfterPromote bool   `json:"inboxDeleteAfterPromote"` // Remove inbox item after promote to bookmark
@@ -1438,6 +1453,13 @@ type QuickStartState struct {
 	// seconds. The corner cards wait a few minutes after it, so they do not
 	// arrive on the heels of the setup. Zero means never finished.
 	CompletedAt int64 `json:"completedAt,omitempty"`
+	// ChoiceAt is when the first screen of a fresh install was answered (or
+	// closed, which keeps the examples), in Unix seconds; OwnLinkAt when the
+	// first link of the reader's own turned up after it. The app stays quiet
+	// between the two, for three days at most (first_start.go). Both only go
+	// from zero to a time: SaveSettings keeps the stored value.
+	ChoiceAt  int64 `json:"choiceAt,omitempty"`
+	OwnLinkAt int64 `json:"ownLinkAt,omitempty"`
 }
 
 func isValidFontPreset(s string) bool {
@@ -1694,14 +1716,30 @@ type Store interface {
 	BookmarkURLExists(url string) bool
 	SaveBookmarksByPage(pageID int, bookmarks []Bookmark) error
 	SaveBookmarksByPageCarrying(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark)) ([]Bookmark, error)
+	// SaveBookmarksByPageCarryingAt and SaveCategoriesByPageAt refuse a save made
+	// from a page that has changed since; see page_rev.go.
+	SaveBookmarksByPageCarryingAt(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark), expectRev string) ([]Bookmark, PageRevMove, error)
+	SaveCategoriesByPageAt(pageID int, categories []Category, expectRev string) (PageRevMove, error)
+	PageRev(pageID int) string
 	SaveBookmarkPageUpdates(updates map[int][]Bookmark) error
 	TrackBookmarkOpen(pageID int, index int) error
 	TrackBookmarkOpenURL(pageID int, index int, url string) error
 	MutateBookmarkAt(pageID int, index int, mutate func(*Bookmark) error) error
 	MutateBookmarksOnPage(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) error
 	MutateBookmarkPages(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) error
+	// The ...Revs forms also answer what the write did to each page's
+	// revision, for the tab that made it (page_rev.go).
+	MutateBookmarksOnPageRevs(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) (PageRevMoves, error)
+	MutateBookmarkPagesRevs(pageIDs []int, mutate func(map[int][]Bookmark) (map[int][]Bookmark, error)) (PageRevMoves, error)
+	AddBookmarkToPageRevs(pageID int, bookmark Bookmark) (PageRevMoves, error)
+	DeleteBookmarkFromPageRevs(pageID int, bookmark Bookmark) (PageRevMoves, error)
 	DeleteBookmarkAt(pageID int, index int) error
 	AddBookmarkToPage(pageID int, bookmark Bookmark) error
+	// MarkPageExamples marks a page's rows as examples (bookmark_example.go).
+	MarkPageExamples(pageID int) error
+	// The addresses noted at the first start's choice (first_start.go).
+	SaveFirstStartLinks(choiceAt int64, links []string) error
+	GetFirstStartLinks() ([]string, bool)
 	DeleteBookmarkFromPage(pageID int, bookmark Bookmark) error
 	// DeleteAllBookmarks empties every page's bookmarks while keeping pages/categories/settings.
 	DeleteAllBookmarks() error
@@ -1713,12 +1751,18 @@ type Store interface {
 	// Finders
 	GetFinders() []Finder
 	SaveFinders(finders []Finder) error
+	// FindersRev, SaveFindersAt and NoteFinderUse: see finders_rev.go.
+	FindersRev() string
+	SaveFindersAt(finders []Finder, expectRev string) (string, error)
+	NoteFinderUse(shortcut string, at int64) (bool, error)
 	// Pages
 	GetPages() []Page
 	// Widgets and the order every block on a page is drawn in. One pair,
 	// because an order is only meaningful beside the things it orders.
 	GetPageBlocks(pageID int) ([]Widget, []string)
 	SavePageBlocks(pageID int, widgets []Widget, order []string) error
+	// SavePageBlocksAt: see layout_rev.go.
+	SavePageBlocksAt(pageID int, widgets []Widget, order []string, expectRev string) (string, error)
 	// InsertWidgetAfter adds one widget right after another, read and written
 	// under one lock (see widgets.go).
 	InsertWidgetAfter(pageID int, sourceID string, widget Widget) error
@@ -1726,6 +1770,10 @@ type Store interface {
 	// saves one back and always keeps the layout it replaces (see layout_history.go).
 	LayoutHistory(pageID int) []LayoutSnapshot
 	RestoreLayout(pageID int, widgets []Widget, order []string) error
+	// PageHistory is a page's earlier link states (page_history.go);
+	// RestorePageHistory puts one back, checked against expectRev.
+	PageHistory(pageID int) PageHistoryView
+	RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string) (PageHistoryRestore, error)
 	SavePage(page Page) error
 	// EnsureUnsortedPage returns the reserved hidden "Unsorted" page, creating it on first use.
 	EnsureUnsortedPage() (Page, error)
@@ -1787,6 +1835,8 @@ type Store interface {
 
 	// Trash (deleted bookmarks, pages and categories, restorable for 30 days)
 	GetTrashItems() []TrashedBookmark
+	// TrashLimits is how long a deleted item waits, and how many the trash holds.
+	TrashLimits() (days, maxItems int)
 	RestorePage(snapshot TrashedPage) error
 	AddTrashedBookmarks(entries []TrashedBookmark) error
 	TakeTrashItem(id string) (TrashedBookmark, error)
@@ -1829,6 +1879,18 @@ type FileStore struct {
 	// next settings write.
 	lastGoodSettings   Settings
 	lastGoodSettingsOK bool
+	// revTrace is set only while a write that reports page revisions holds
+	// the lock: each page file it writes, with the revision from before
+	// (page_rev.go, lockReportingRevs).
+	revTrace map[int]string
+	// Page history (page_history.go), all under the store lock: when each
+	// page last had a snapshot filed; a write that files one whatever the
+	// burst rule says (a restore); the group id a write across pages files
+	// under; and a write that files none at all (delete-all).
+	historyLast  map[int]time.Time
+	historyForce bool
+	historyGroup string
+	historyOff   bool
 }
 
 func NewStore() Store {
@@ -1882,6 +1944,13 @@ func (fs *FileStore) initializeDefaultFiles() {
 		stampAt := time.Now()
 		for _, seedPage := range seedPages {
 			stampDefaultBookmarkCreatedAt(seedPage.Bookmarks, stampAt)
+			// Examples until used (bookmark_example.go). Only on a fresh
+			// install: main re-seeded on its own sits among pages someone
+			// made. Not the test suite's minimal set either, which stands in
+			// for the starter page as it was before examples were told apart.
+			if fresh && !minimalSeed() {
+				markSeedExamples(seedPage.Bookmarks)
+			}
 			stampAt = stampAt.Add(time.Duration(len(seedPage.Bookmarks)) * time.Millisecond)
 			data, _ := json.MarshalIndent(seedPage, "", "  ")
 			writeFileAtomic(filepath.Join(fs.dataDir, fmt.Sprintf("bookmarks-%d.json", seedPage.Page.ID)), data, 0644)
@@ -1894,6 +1963,9 @@ func (fs *FileStore) initializeDefaultFiles() {
 		}
 		fs.markDefaultBookmarkIconPrefetch()
 	}
+
+	// An existing settings file from before it was private.
+	restrictSettingsFile(fs.settingsFile)
 
 	// Initialize settings if file doesn't exist
 	if _, err := os.Stat(fs.settingsFile); os.IsNotExist(err) {
@@ -1967,6 +2039,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			QuickLaunchGesture:              true,
 			QuickLaunchTurns:                defaultQuickLaunchTurns,
 			QuickLaunchSource:               quickLaunchSourceMix,
+			QuickLaunchCount:                defaultQuickLaunchCount,
 			QuickLaunchAutoClose:            defaultQuickLaunchAutoClose,
 			ShowCollapseAllButton:           true,
 			ShowStatus:                      true,
@@ -2051,6 +2124,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			ActionBarRightMigrated:          true,
 			HeaderClockClassicMigrated:      true,
 			FirstRunInstall:                 true,
+			LanguageFromBrowser:             true,
 			FirstRunAt:                      time.Now().UnixMilli(),
 			HeaderActionsDefaultTwoMigrated: true,
 			PageSwitcherTextMigrated:        true,
@@ -2723,6 +2797,7 @@ func (fs *FileStore) GetBookmarksByPage(pageID int) []Bookmark {
 
 	var pageWithBookmarks PageWithBookmarks
 	if err := json.Unmarshal(data, &pageWithBookmarks); err != nil {
+		logError(logComponentStore, "bookmarks-%d.json could not be parsed, the page shows as empty: %v", pageID, err)
 		return []Bookmark{}
 	}
 
@@ -2764,6 +2839,15 @@ func (fs *FileStore) readPageWithBookmarksLocked(pageID int) (PageWithBookmarks,
 
 func (fs *FileStore) writePageWithBookmarksLocked(pageID int, pageWithBookmarks PageWithBookmarks) error {
 	filePath := fmt.Sprintf("%s/bookmarks-%d.json", fs.dataDir, pageID)
+	// Settled against the page as stored, read again only while it holds an
+	// example: the callers mutate the copy they read (bookmark_example.go).
+	if hasExampleMarker(pageWithBookmarks.Bookmarks) {
+		var stored []Bookmark
+		if current, err := fs.readPageWithBookmarksLocked(pageID); err == nil {
+			stored = current.Bookmarks
+		}
+		settleExampleMarkers(stored, pageWithBookmarks.Bookmarks)
+	}
 	for i := range pageWithBookmarks.Bookmarks {
 		pageWithBookmarks.Bookmarks[i].PageID = pageID
 	}
@@ -2799,6 +2883,8 @@ func (fs *FileStore) TrackBookmarkOpenURL(pageID int, index int, url string) err
 
 	now := time.Now().UnixMilli()
 	opened := &pageWithBookmarks.Bookmarks[index]
+	// Opened, so no longer an example (bookmark_example.go).
+	opened.Example = false
 	opened.OpenCount++
 	opened.LastOpened = now
 	opened.OpenLog = pruneOpenLog(append(opened.OpenLog, now), now)
@@ -2830,12 +2916,23 @@ func (fs *FileStore) MutateBookmarkAt(pageID int, index int, mutate func(*Bookma
 }
 
 func (fs *FileStore) MutateBookmarksOnPage(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) error {
+	return fs.mutateBookmarksOnPage(pageID, mutate, nil)
+}
+
+// MutateBookmarksOnPageRevs is MutateBookmarksOnPage answering what it did to
+// the page revision (page_rev.go).
+func (fs *FileStore) MutateBookmarksOnPageRevs(pageID int, mutate func([]Bookmark) ([]Bookmark, error)) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.mutateBookmarksOnPage(pageID, mutate, moves)
+	return moves, err
+}
+
+func (fs *FileStore) mutateBookmarksOnPage(pageID int, mutate func([]Bookmark) ([]Bookmark, error), moves PageRevMoves) (err error) {
 	if mutate == nil {
 		return fmt.Errorf("bookmarks mutate callback is required")
 	}
 
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	defer fs.lockReportingRevs(moves, &err)()
 
 	pageWithBookmarks, err := fs.readPageWithBookmarksLocked(pageID)
 	if err != nil {
@@ -2882,6 +2979,8 @@ func (fs *FileStore) saveBookmarksByPageLocked(pageID int, bookmarks []Bookmark)
 		if !os.IsNotExist(err) {
 			return err
 		}
+		// Nothing stored to be the same row as: none of these is an example.
+		settleExampleMarkers(nil, bookmarks)
 		pageWithBookmarks := PageWithBookmarks{
 			Page: Page{
 				ID:   pageID,
@@ -2902,6 +3001,9 @@ func (fs *FileStore) saveBookmarksByPageLocked(pageID int, bookmarks []Bookmark)
 	}
 
 	stampBookmarkUpdatedAt(pageWithBookmarks.Bookmarks, bookmarks, time.Now().UnixMilli())
+	// Every page replace goes through here: an example stays one only while
+	// it is the stored row, untouched (bookmark_example.go).
+	settleExampleMarkers(pageWithBookmarks.Bookmarks, bookmarks)
 	pageWithBookmarks.Bookmarks = bookmarks
 	return fs.writeStoreJSONFile(filePath, pageWithBookmarks, pageID)
 }
@@ -3017,6 +3119,13 @@ func (fs *FileStore) DeleteAllBookmarks() error {
 		return err
 	}
 
+	// Asked for in so many words, and confirmed: the history of what was
+	// deleted goes with it rather than keeping every link for 30 days.
+	fs.historyOff = true
+	defer func() {
+		fs.historyOff = false
+		fs.forgetAllPageHistoryLocked()
+	}()
 	for _, file := range files {
 		if file.IsDir() || !strings.HasPrefix(file.Name(), "bookmarks-") || !strings.HasSuffix(file.Name(), ".json") {
 			continue
@@ -3034,8 +3143,22 @@ func (fs *FileStore) DeleteAllBookmarks() error {
 }
 
 func (fs *FileStore) AddBookmarkToPage(pageID int, bookmark Bookmark) error {
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	return fs.addBookmarkToPage(pageID, bookmark, nil)
+}
+
+// AddBookmarkToPageRevs is AddBookmarkToPage answering what it did to the page
+// revisions (page_rev.go).
+func (fs *FileStore) AddBookmarkToPageRevs(pageID int, bookmark Bookmark) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.addBookmarkToPage(pageID, bookmark, moves)
+	return moves, err
+}
+
+func (fs *FileStore) addBookmarkToPage(pageID int, bookmark Bookmark, moves PageRevMoves) (err error) {
+	defer fs.lockReportingRevs(moves, &err)()
+
+	// An added row is somebody's own, whatever the request said.
+	bookmark.Example = false
 
 	fs.ensureDataDir()
 
@@ -3082,8 +3205,19 @@ func (fs *FileStore) AddBookmarkToPage(pageID int, bookmark Bookmark) error {
 }
 
 func (fs *FileStore) DeleteBookmarkFromPage(pageID int, bookmarkToDelete Bookmark) error {
-	fs.mutex.Lock()
-	defer fs.mutex.Unlock()
+	return fs.deleteBookmarkFromPage(pageID, bookmarkToDelete, nil)
+}
+
+// DeleteBookmarkFromPageRevs is DeleteBookmarkFromPage answering what it did to the page
+// revisions (page_rev.go).
+func (fs *FileStore) DeleteBookmarkFromPageRevs(pageID int, bookmarkToDelete Bookmark) (PageRevMoves, error) {
+	moves := PageRevMoves{}
+	err := fs.deleteBookmarkFromPage(pageID, bookmarkToDelete, moves)
+	return moves, err
+}
+
+func (fs *FileStore) deleteBookmarkFromPage(pageID int, bookmarkToDelete Bookmark, moves PageRevMoves) (err error) {
+	defer fs.lockReportingRevs(moves, &err)()
 
 	fs.ensureDataDir()
 
@@ -3258,6 +3392,11 @@ func (fs *FileStore) GetFinders() []Finder {
 
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
+	return fs.findersLocked()
+}
+
+// findersLocked is GetFinders for a caller that holds fs.mutex for writing.
+func (fs *FileStore) findersLocked() []Finder {
 	if fs.readCache.findersOK {
 		return cloneFinders(fs.readCache.finders)
 	}
@@ -3356,7 +3495,10 @@ func (fs *FileStore) readSettingsForBraveSeed() *Settings {
 func (fs *FileStore) SaveFinders(finders []Finder) error {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
+	return fs.saveFindersLocked(finders)
+}
 
+func (fs *FileStore) saveFindersLocked(finders []Finder) error {
 	fs.ensureDataDir()
 
 	// Names arrive unvalidated: nothing trimmed or capped them, so a finder
@@ -4454,9 +4596,15 @@ func (fs *FileStore) resetAllDataLocked() error {
 
 	os.Remove(fs.settingsFile)
 	os.Remove(inboxFilePath(fs.dataDir))
+	// The first start's note goes with the settings that pointed at it.
+	os.Remove(fs.firstStartFile())
 	// A factory reset that left deleted bookmarks behind would hand the next
 	// user the previous one's data through the trash.
 	os.Remove(trashFilePath(fs.dataDir))
+	// The same for the earlier states of the pages: both histories.
+	fs.forgetAllPageHistoryLocked()
+	fs.layoutLast = nil
+	os.Remove(layoutHistoryPath(fs.dataDir))
 
 	fs.noteDataMutation(0)
 	return nil
@@ -4521,6 +4669,7 @@ func (fs *FileStore) MergePrefetchBookmarkIcons(pageID int, updates []PrefetchIc
 				continue
 			}
 			bookmarks[update.Index].Icon = ""
+			bookmarks[update.Index].IconFetched = false
 			bookmarks[update.Index].PageID = pageID
 			applied++
 			continue
@@ -4536,6 +4685,7 @@ func (fs *FileStore) MergePrefetchBookmarkIcons(pageID int, updates []PrefetchIc
 			continue
 		}
 		bookmarks[update.Index].Icon = safeIcon
+		bookmarks[update.Index].IconFetched = true
 		bookmarks[update.Index].PageID = pageID
 		applied++
 	}
@@ -4568,6 +4718,7 @@ func (fs *FileStore) DeletePage(pageID int) error {
 		return err
 	}
 	fs.forgetLayoutHistory(pageID)
+	fs.forgetPageHistoryLocked(pageID)
 	fs.forgetEverywhereSkipLocked(pageID)
 	// Removing bookmarks-N.json changes what GetPages() reports — see the same
 	// note in saveBookmarksByPageLocked.
@@ -4744,6 +4895,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			QuickLaunchGesture:              true,
 			QuickLaunchTurns:                defaultQuickLaunchTurns,
 			QuickLaunchSource:               quickLaunchSourceMix,
+			QuickLaunchCount:                defaultQuickLaunchCount,
 			QuickLaunchAutoClose:            defaultQuickLaunchAutoClose,
 			ShowCollapseAllButton:           true,
 			ShowStatus:                      true,
@@ -4862,6 +5014,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			ActionBarRightMigrated:          true,
 			HeaderClockClassicMigrated:      true,
 			FirstRunInstall:                 true,
+			LanguageFromBrowser:             true,
 			FirstRunAt:                      time.Now().UnixMilli(),
 			HeaderActionsDefaultTwoMigrated: true,
 			PageSwitcherTextMigrated:        true,
@@ -5964,6 +6117,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 	}
 	// Same shape: 0 means the built-in 30 days, anything else is held inside a
 	// range where a renewal reminder is still a reminder.
+	normalizeTrashSettings(&settings)
 	if settings.CertWarnDays != 0 && settings.CertWarnDays != certWarnExpiredOnly {
 		if settings.CertWarnDays < certWarnDaysMin {
 			settings.CertWarnDays = certWarnDaysMin
@@ -6084,6 +6238,9 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			settings.ActionBarRightMigrated = settings.ActionBarRightMigrated || stored.ActionBarRightMigrated
 			settings.HeaderClockClassicMigrated = settings.HeaderClockClassicMigrated || stored.HeaderClockClassicMigrated
 			settings.FirstRunInstall = settings.FirstRunInstall || stored.FirstRunInstall
+			// Spent for good, and by choosing a language as well as by the first visit.
+			settings.LanguageFromBrowser = settings.LanguageFromBrowser && stored.LanguageFromBrowser &&
+				settings.Language == stored.Language
 			if settings.FirstRunAt == 0 {
 				settings.FirstRunAt = stored.FirstRunAt
 			}
@@ -6098,6 +6255,14 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			// next start, and the row comes back.
 			settings.LinkPreviewPartsUpgraded = settings.LinkPreviewPartsUpgraded || stored.LinkPreviewPartsUpgraded
 			settings.LinkPreviewRelatedOffered = settings.LinkPreviewRelatedOffered || stored.LinkPreviewRelatedOffered
+			// The first start's two stamps (first_start.go): once set, a tab
+			// that loaded before them cannot put the question back.
+			if stored.QuickStart.ChoiceAt > 0 {
+				settings.QuickStart.ChoiceAt = stored.QuickStart.ChoiceAt
+			}
+			if stored.QuickStart.OwnLinkAt > 0 {
+				settings.QuickStart.OwnLinkAt = stored.QuickStart.OwnLinkAt
+			}
 		}
 	}
 
@@ -7176,6 +7341,11 @@ type HealthSummary struct {
 	MissingPreviewCount   int `json:"missingPreviewCount"`
 	UnusedCount           int `json:"unusedCount"`
 	ShortcutConflictCount int `json:"shortcutConflictCount"`
+	// ExampleCount is the untouched example links among TotalBookmarks. They
+	// are in the total and in Healthy, Broken and the rest that say whether a
+	// link answers, and left out of the housekeeping counts: unused, stale,
+	// unchecked, missing preview (bookmark_example.go).
+	ExampleCount int `json:"exampleCount,omitempty"`
 	// OrphanedCategoryCount is bookmarks whose Category id matches no category
 	// on their own page — the category was deleted without moving them. They
 	// still work and still open; they have just dropped out of the structure,
@@ -7218,6 +7388,8 @@ type HealthIssue struct {
 	Pinned      bool   `json:"pinned"`
 	CheckStatus bool   `json:"checkStatus"`
 	OpenCount   int    `json:"openCount"`
+	// Example is an untouched example link (HealthSummary.ExampleCount).
+	Example     bool   `json:"example,omitempty"`
 	LastOpened  int64  `json:"lastOpened,omitempty"`
 	LastChecked int64  `json:"lastChecked,omitempty"`
 	LastError   string `json:"lastError,omitempty"`

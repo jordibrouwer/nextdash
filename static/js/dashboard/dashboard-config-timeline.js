@@ -26,7 +26,7 @@
         ['caused', 'config.timelineViewCaused', 'With a cause'],
     ];
     const ICONS = {
-        down: 'warn', crash: 'warn', 'restart-loop': 'warn', unhealthy: 'warn',
+        down: 'warn', crash: 'warn', 'restart-loop': 'warn', unhealthy: 'warn', 'update-interrupted': 'warn',
         update: 'info', rollback: 'info',
         start: 'ok', healthy: 'ok',
     };
@@ -178,6 +178,7 @@
                 unhealthy: ['config.timelineUnhealthy', '{name} unhealthy'], healthy: ['config.timelineHealthy', '{name} healthy again'],
                 pause: ['config.timelinePaused', '{name} paused'], unpause: ['config.timelineUnpaused', '{name} resumed'],
                 'restart-loop': ['config.timelineRestartLoop', '{name} restarting in a loop'],
+                'update-interrupted': ['config.timelineUpdateInterrupted', '{name}: an update was cut off'],
             }[e.kind];
             if (!k) return `${name} ${e.kind}`;
             return fill(t(k[0], k[1])) + detail;

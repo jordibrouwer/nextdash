@@ -7,6 +7,29 @@ import (
 )
 
 /*
+settings.json holds secrets next to the preferences: the alert address (a
+Telegram one carries the bot token), the Pushover token and user key, the
+archive key and a private calendar address. It is this user's only. Decided
+here rather than at the dozen places that write it.
+*/
+const (
+	settingsFileName             = "settings.json"
+	settingsFileMode os.FileMode = 0600
+)
+
+// restrictSettingsFile closes a settings file an earlier release left 0644,
+// without waiting for the next save.
+func restrictSettingsFile(path string) {
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() == settingsFileMode {
+		return
+	}
+	if err := os.Chmod(path, settingsFileMode); err != nil {
+		logWarn(logComponentStore, "%s stays readable for other accounts: %v", filepath.Base(path), err)
+	}
+}
+
+/*
 writeFileAtomic is every write to the data directory, so it is also where a
 failed one is finally said out loud.
 
@@ -16,6 +39,9 @@ of thing a reader needs to hear the first time it happens, not the third time
 something quietly did not save.
 */
 func writeFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
+	if filepath.Base(path) == settingsFileName {
+		perm = settingsFileMode
+	}
 	defer func() {
 		if err != nil {
 			logError(logComponentStore, "%s could not be written: %v", filepath.Base(path), err)

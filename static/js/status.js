@@ -790,7 +790,9 @@ class StatusMonitor {
                 if (window.dashboardInstance && window.dashboardInstance.bookmarks) {
                     this.checkAllBookmarks(window.dashboardInstance.bookmarks, { full: false });
                 }
-            }, minutes * 60 * 1000);
+            }, window.NextdashPace?.every('status', minutes * 60 * 1000) ?? minutes * 60 * 1000);
+        } else {
+            window.NextdashPace?.drop('status');
         }
     }
 

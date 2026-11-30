@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -94,6 +95,9 @@ func Run(files assetFS) {
 		logInfo(logComponentStore, "cleared %s from the trash", plural(removed, "expired item", "expired items"))
 	}
 
+	// Temp files of writes an earlier stop cut off, an hour old or more.
+	cleanStaleTempFiles()
+
 	// Initialize handlers
 	handlers := NewHandlers(store, embeddedFiles)
 	// The sources that reach the network through the handler's own client, so
@@ -120,6 +124,7 @@ func Run(files assetFS) {
 
 	// Routes
 	r.HandleFunc("/version", Version).Methods("GET")
+	r.HandleFunc("/robots.txt", robotsTxt).Methods("GET", "HEAD")
 	r.HandleFunc("/manifest.webmanifest", handlers.WebAppManifest).Methods("GET")
 	// The address bar as a search box; see opensearch.go.
 	r.HandleFunc("/opensearch.xml", handlers.OpenSearchDescription).Methods("GET")
@@ -133,6 +138,8 @@ func Run(files assetFS) {
 	// link is the key, and every failure looks like any unknown address.
 	r.HandleFunc("/s/{token}", handlers.StatusPageView).Methods("GET")
 	r.HandleFunc("/s/{token}/data.json", handlers.StatusPageData).Methods("GET")
+	// The page as a badge, whole or per service (status_page_badge.go).
+	r.HandleFunc("/s/{token}/badge.svg", handlers.StatusPageBadge).Methods("GET")
 	r.HandleFunc("/config", handlers.Config).Methods("GET")
 	r.HandleFunc("/colors", handlers.Colors).Methods("GET")
 	r.HandleFunc("/api/bookmarks", handlers.GetBookmarks).Methods("GET")
@@ -140,8 +147,10 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/bookmarks", handlers.DeleteBookmark).Methods("DELETE")
 	r.HandleFunc("/api/bookmarks", handlers.PatchBookmarks).Methods("PATCH", "OPTIONS")
 	r.HandleFunc("/api/bookmarks/add", handlers.AddBookmark).Methods("POST")
+	r.HandleFunc("/api/bookmarks/quick-check", handlers.QuickCheckBookmark).Methods("GET")
 	r.HandleFunc("/api/bookmarks/move", handlers.MoveBookmarks).Methods("POST")
 	r.HandleFunc("/api/bookmarks/delete", handlers.DeleteHealthBookmarksBulk).Methods("POST")
+	r.HandleFunc("/api/bookmarks/https-upgrade", handlers.HTTPSUpgrade).Methods("POST")
 	r.HandleFunc("/api/tags/rewrite", handlers.RewriteTag).Methods("POST")
 	r.HandleFunc("/api/bookmarks/import-browser", handlers.ImportBrowserBookmarks).Methods("POST")
 	// The file itself rather than the browser's reading of it, so an import
@@ -161,6 +170,7 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/bookmarks/delete-all", handlers.DeleteAllBookmarks).Methods("POST")
 	r.HandleFunc("/api/finders", handlers.GetFinders).Methods("GET")
 	r.HandleFunc("/api/finders", handlers.SaveFinders).Methods("POST")
+	r.HandleFunc("/api/finders/used", handlers.NoteFinderUsed).Methods("POST")
 	r.HandleFunc("/api/status-page", handlers.GetStatusPage).Methods("GET")
 	r.HandleFunc("/api/status-page", handlers.SaveStatusPage).Methods("PUT")
 	r.HandleFunc("/api/status-page/token", handlers.NewStatusPageLink).Methods("POST")
@@ -175,8 +185,9 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/pages/{id:[0-9]+}/blocks", handlers.GetPageBlocksHandler).Methods("GET", "OPTIONS")
 	r.HandleFunc("/api/pages/{id:[0-9]+}/blocks", handlers.SavePageBlocksHandler).Methods("PUT", "OPTIONS")
 	r.HandleFunc("/api/pages/{id:[0-9]+}/widgets/{widget}/duplicate", handlers.DuplicateWidgetHandler).Methods("POST", "OPTIONS")
-	r.HandleFunc("/api/pages/{id:[0-9]+}/layout-history", handlers.LayoutHistoryHandler).Methods("GET", "OPTIONS")
-	r.HandleFunc("/api/pages/{id:[0-9]+}/layout-history/{snapshot}/restore", handlers.RestoreLayoutHandler).Methods("POST", "OPTIONS")
+	// Earlier layouts and earlier states of the links, as one timeline (page_history_handlers.go).
+	r.HandleFunc("/api/pages/{id:[0-9]+}/history", handlers.PageHistoryHandler).Methods("GET", "OPTIONS")
+	r.HandleFunc("/api/pages/{id:[0-9]+}/history/{entry}/restore", handlers.RestorePageHistoryHandler).Methods("POST", "OPTIONS")
 	// Page templates: one page as a file to share, and back in as a new page.
 	r.HandleFunc("/api/pages/{id:[0-9]+}/template/hosts", handlers.PageTemplateHosts).Methods("GET")
 	r.HandleFunc("/api/pages/{id:[0-9]+}/template", handlers.ExportPageTemplate).Methods("POST")
@@ -185,6 +196,8 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/page-templates/bundled/{id:[a-z-]+}", handlers.BundledTemplateFile).Methods("GET")
 	r.HandleFunc("/api/onboarding/template", handlers.ApplyOnboardingTemplate).Methods("POST")
 	r.HandleFunc("/api/onboarding/start-empty", handlers.StartEmptyOnboarding).Methods("POST")
+	r.HandleFunc("/api/onboarding/choice", handlers.FirstStartChoice).Methods("POST")
+	r.HandleFunc("/api/onboarding/own-link", handlers.FirstStartOwnLink).Methods("POST")
 	r.HandleFunc("/api/demo", handlers.DemoStatus).Methods("GET")
 	r.HandleFunc("/api/data-revision", handlers.GetDataRevision).Methods("GET")
 	r.HandleFunc("/static/bundle/dashboard.js", handlers.ServeAssetBundle).Methods("GET")
@@ -225,10 +238,13 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/push/unsubscribe", handlers.UnsubscribePush).Methods("POST")
 	r.HandleFunc("/api/push/test", handlers.TestPushNotification).Methods("POST")
 	r.HandleFunc("/api/backup", handlers.Backup).Methods("GET")
+	r.HandleFunc("/api/emergency-page", handlers.DownloadEmergencyPage).Methods("GET")
 	r.HandleFunc("/api/auto-backups", handlers.ListAutoBackups).Methods("GET")
 	r.HandleFunc("/api/auto-backups/download", handlers.DownloadAutoBackup).Methods("GET")
 	r.HandleFunc("/api/auto-backups", handlers.DeleteAutoBackup).Methods("DELETE")
 	r.HandleFunc("/api/auto-backups/run", handlers.RunAutoBackup).Methods("POST")
+	r.HandleFunc("/api/auto-backups/shrink", handlers.AutoBackupShrink).Methods("GET")
+	r.HandleFunc("/api/auto-backups/shrink-ok", handlers.ConfirmAutoBackupShrink).Methods("POST")
 	r.HandleFunc("/api/auto-backups/restore", handlers.RestoreAutoBackup).Methods("POST")
 	r.HandleFunc("/api/logs", handlers.GetServerLog).Methods("GET")
 	r.HandleFunc("/api/logs", handlers.ClearServerLog).Methods("DELETE")
@@ -327,6 +343,10 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/docker/binds/measure", handlers.DockerBindMeasureHandler).Methods("POST")
 	r.HandleFunc("/api/docker/volumes/{name}", handlers.DockerVolumeRemoveHandler).Methods("DELETE")
 	r.HandleFunc("/api/docker/containers/{id}/{action}", handlers.DockerActionHandler).Methods("POST")
+	// Updates nextDash was stopped in the middle of: listed for the bell, and
+	// put back or finished only when the person picks one (docker_interrupted.go).
+	r.HandleFunc("/api/docker/interrupted", handlers.DockerInterruptedHandler).Methods("GET")
+	r.HandleFunc("/api/docker/interrupted/{action}", handlers.DockerInterruptedActionHandler).Methods("POST")
 	r.HandleFunc("/api/docker/compose/{project}/files", handlers.DockerComposeFilesHandler).Methods("GET")
 	r.HandleFunc("/api/docker/compose/{project}/files/value", handlers.DockerComposeValueHandler).Methods("GET")
 	r.HandleFunc("/api/docker/compose/{project}/files/raw", handlers.DockerComposeRawHandler).Methods("GET")
@@ -476,6 +496,8 @@ func Run(files assetFS) {
 	// share_capture.go.
 	r.HandleFunc("/share", handlers.ShareTargetCapture).Methods("GET")
 	r.HandleFunc("/add", handlers.AddCapture).Methods("GET")
+	// "Never mind" on the /add page: a POST with a one-time key, never a GET.
+	r.HandleFunc("/add/undo", handlers.AddCaptureUndo).Methods("POST")
 	r.HandleFunc("/api/inbox", handlers.GetInbox).Methods("GET")
 	r.HandleFunc("/api/inbox", handlers.AddInboxItem).Methods("POST")
 	r.HandleFunc("/api/inbox", handlers.DeleteInboxItem).Methods("DELETE")
@@ -543,9 +565,14 @@ func Run(files assetFS) {
 		log.Fatalf("%v", err)
 	}
 
+	listenAddr, err := validateListenAddr(os.Getenv("NEXTDASH_LISTEN_ADDR"))
+	if err != nil {
+		log.Fatalf("%v", err)
+	}
+
 	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           requestLogging(gzipMiddleware(securityHeaders(hostGuard(demoGuard(r))))),
+		Addr:              net.JoinHostPort(listenAddr, port),
+		Handler:           serverHandler(r),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
@@ -565,6 +592,8 @@ func Run(files assetFS) {
 	// The last hour of CPU and memory per container, for the drawer's charts.
 	handlers.StartDockerStatsSampler(schedulerStop)
 	handlers.StartDockerAutoUpdater(schedulerStop)
+	// An update an earlier stop cut off halfway: found once the daemon answers.
+	handlers.StartInterruptedUpdateScan(schedulerStop)
 	handlers.StartDockerNotifier(schedulerStop)
 	handlers.StartUnraidWatcher(schedulerStop)
 	// The history of the Glances host, a day of it, while the feature is on.
@@ -597,8 +626,14 @@ func Run(files assetFS) {
 
 	go func() {
 		logInfo(logComponentServer, "starting on port %s", port)
-		logInfo(logComponentServer, "dashboard: http://localhost:%s", port)
-		logInfo(logComponentServer, "configuration: http://localhost:%s/#config", port)
+		shown := net.JoinHostPort(listenAddr, port)
+		if listenAddr == "" {
+			shown = "localhost:" + port
+		} else {
+			logInfo(logComponentServer, "listening on %s only", listenAddr)
+		}
+		logInfo(logComponentServer, "dashboard: http://%s", shown)
+		logInfo(logComponentServer, "configuration: http://%s/#config", shown)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server error: %v", err)
 		}
@@ -609,13 +644,23 @@ func Run(files assetFS) {
 	<-stop
 
 	logInfo(logComponentServer, "shutting down")
+	// One clock for the whole stop: the background tasks save while the HTTP
+	// server drains, and the wait for them ends in time for Docker's SIGKILL.
+	backgroundDeadline := time.Now().Add(shutdownBackgroundWait)
 	close(schedulerStop)
-	handlers.FlushCaches()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	// The same clock for the requests still running: with its own fifteen
+	// seconds a slow one outlived Docker's ten, and the kill came before the
+	// last saves and the cache flush.
+	ctx, cancel := context.WithDeadline(context.Background(), backgroundDeadline)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
 		logError(logComponentServer, "the shutdown did not finish cleanly: %v", err)
 	}
+	// The schedulers write what they hold once the stop channel closed (the
+	// Glances history, a backup under way). Returning before they are done ends
+	// the process in the middle of a write.
+	finishBackgroundWork(backgroundDeadline)
+	// After the drain: a request that finished during it may have changed a cache.
+	handlers.FlushCaches()
 	logInfo(logComponentServer, "stopped")
 }

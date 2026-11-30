@@ -1,14 +1,24 @@
 /**
  * The start guide: what a fresh install opens on.
  *
- * The reader sees the dashboard with its example links first. After a moment a
- * bar slides in at the bottom of the screen, "Quick start", and opens a modal
- * in the middle: what to do with the example links, the language, the weather
- * and the first steps. The modal opens by itself once, three seconds after the
- * bar is up, so a new reader meets it first; after that only the reader opens it. The bar stays on the
- * dashboard, on every page, until every step is done or the reader closes it for
- * good, and it holds the corner for as long as it is there, so no other card
- * competes with it (NoticeCard.cornerIsFree).
+ * A fresh install asks one thing first, in this window: how do you want to
+ * start? Keep the example links, start with an empty page, a ready-made page
+ * (homelab, media server, developer), or import; the language is picked on
+ * the same screen. Closing it without choosing keeps the examples. The answer
+ * is recorded by FirstStart (first-start.js), which keeps the app quiet
+ * afterwards until the reader adds a link of their own.
+ *
+ * Then a bar sits at the bottom of the screen, "Quick start". It opens the
+ * same window, only when clicked: the language, about you, your bookmarks,
+ * look & learn and the next steps. The bar stays on the dashboard, on every
+ * page, until every step is done or the reader closes it for good. It holds
+ * the corner during the first quiet, so no other card competes with it
+ * (NoticeCard.cornerIsFree); after that it yields (sg-yields) and steps aside
+ * while a card is up.
+ *
+ * An install that answered or finished the guide before the first screen
+ * existed keeps the window as it was: the example links block and the
+ * ready-made pages in it, and the window opening by itself once.
  *
  * It replaces two things that used to come one after the other: the
  * first-start card ("What do you want?") and the quick-start checklist in the
@@ -36,10 +46,7 @@
     const FOUND_KEY = 'nextdash:start-guide-found';
     const VISIBLE_STEPS = 3;
     const STARTER_IDS = ['homelab', 'media-server', 'developer'];
-    const LANGUAGES = [
-        ['en', 'English'], ['nl', 'Nederlands'], ['de', 'Deutsch'],
-        ['fr', 'Français'], ['zh', '中文'], ['es', 'Español'],
-    ];
+    const LANGUAGES = global.FirstStart?.LANGUAGES || [['en', 'English']];
 
     function dash() {
         return global.dashboardInstance || null;
@@ -184,6 +191,11 @@
             this.timers = [];
             this.scrollLockToken = null;
             this.keyHandler = (event) => this.onKey(event);
+            // 'first' while the first screen is up, 'guide' for the Quick start.
+            this.mode = 'guide';
+            this.firstPick = '';
+            this.firstError = '';
+            this.firstCleared = false;
         }
 
         // ---- State -------------------------------------------------------------
@@ -230,6 +242,11 @@
 
         // ---- Showing -----------------------------------------------------------
 
+        /** 'ask' (the first screen is due), 'chosen' or 'legacy'; see first-start.js. */
+        phase() {
+            return global.FirstStart?.phase?.(this.dash.settings) || 'legacy';
+        }
+
         async show() {
             try {
                 const res = await fetch('/api/page-templates/bundled');
@@ -249,6 +266,16 @@
                 this.onDone();
                 return;
             }
+            // The question first, on its own: the bar comes once it is answered.
+            if (this.phase() === 'ask') {
+                this.openFirstScreen();
+                return;
+            }
+            this.startBar();
+        }
+
+        startBar() {
+            if (this.bar) return;
             this.buildBar();
             this.timers.push(setTimeout(() => this.reveal(), BAR_DELAY_MS));
             this.timers.push(setInterval(() => this.place(), PLACE_MS));
@@ -295,8 +322,13 @@
             try { return localStorage.getItem(FOUND_KEY) === this.installMark(); } catch { return false; }
         }
 
-        /** The first time, the modal grows out of the bar on its own. */
+        /**
+         * The first time, the modal grows out of the bar on its own -- only on
+         * an install from before the first screen. After the first screen the
+         * window opens when the bar is clicked, never by itself.
+         */
         scheduleAutoOpen(attempt = 0) {
+            if (this.phase() !== 'legacy') return;
             if (this.hasBeenFound()) return;
             const wanted = global.__e2eStartGuideAutoOpenMs;
             const wait = Number.isFinite(wanted) ? wanted : AUTO_OPEN_MS;
@@ -322,7 +354,12 @@
                 this.onDone();
                 return;
             }
-            const visible = this.revealed && this.atHome();
+            // Not on a phone: a tablet or window narrowed (or turned) to the
+            // phone layout has the tab bar there, and its own first steps.
+            const phone = global.MobileExperience?.isPhoneLayout?.() === true;
+            const visible = this.revealed && this.atHome() && !phone;
+            // Past the first start's quiet the bar stops holding the corner.
+            bar.classList.toggle(global.FirstStart?.BAR_YIELDS_CLASS || 'sg-yields', global.FirstStart?.quiet?.(this.dash.settings) === false);
             bar.classList.toggle('show', visible);
             bar.toggleAttribute('inert', !visible);
             if (!visible && this.overlay) this.close({ land: false, via: 'view' });
@@ -419,7 +456,7 @@
         open(via = 'bar') {
             if (this.overlay) return;
             track('start-guide:open', { via, done: doneBand(this.progress().count) });
-            this.markFound();
+            if (this.mode !== 'first') this.markFound();
             const overlay = document.createElement('div');
             overlay.className = 'start-guide-overlay';
             overlay.setAttribute('data-start-guide-overlay', '');
@@ -441,7 +478,7 @@
             requestAnimationFrame(() => {
                 overlay.classList.add('show');
                 this.flyFromBar(overlay, 'out');
-                overlay.querySelector('[data-sg-keep], [data-sg-step] button, button')?.focus({ preventScroll: true });
+                overlay.querySelector('[data-sg-keep], [data-sg-first="keep"], [data-sg-step] button, button')?.focus({ preventScroll: true });
             });
         }
 
@@ -496,6 +533,11 @@
         close({ land = true, via = 'other' } = {}) {
             const overlay = this.overlay;
             if (!overlay) return;
+            // The first screen closed without an answer: that keeps the examples.
+            if (this.mode === 'first' && via !== 'answered' && via !== 'teardown') {
+                void this.answerFirst('keep', via);
+                return;
+            }
             // Closing as part of taking the guide down says nothing of its own.
             if (via !== 'teardown') track('start-guide:close', { via, done: doneBand(this.progress().count) });
             this.overlay = null;
@@ -570,6 +612,7 @@
         renderModal() {
             const panel = this.overlay?.querySelector('[data-start-guide-modal]');
             if (!panel) return;
+            if (this.mode === 'first') { this.renderFirstScreen(panel); return; }
             const d = this.dash;
             // What had focus, so it can be given back to the same control (or the
             // nearest thing) once the content is drawn again.
@@ -589,8 +632,11 @@
             const city = d.settings?.weatherLocation || '';
             const name = d.settings?.greetingName || '';
             const answered = ['keep', 'empty'].includes(this.state().templatePicked);
-            const hasChoice = this.replacesMain && !answered;
-            const starter = this.renderStarter();
+            // After the first screen the question is answered for good: no
+            // example links block and no ready-made pages, a shorter window.
+            const chosen = this.phase() === 'chosen';
+            const hasChoice = !chosen && this.replacesMain && !answered;
+            const starter = chosen ? '' : this.renderStarter();
             const langHint = this.languageSuggestion();
             if (langHint && !this.langHintTracked) {
                 this.langHintTracked = true;
@@ -619,7 +665,9 @@
                 <div class="sg-head">
                     <div class="sg-head-main">
                         <h2 id="sg-title" data-sg-title>${esc(hasChoice ? tf('titleWant', 'Welcome to nextDash') : tq('title', 'Quick start'))}</h2>
-                        <p class="sg-sub">${esc(hasChoice ? tf('introWant', 'Your start page comes with example links. Keep them to look around, or clear them first and make it yours.') : tq('guideIntroPicked', 'Pick a ready-made page to add, or go on with your own.'))}</p>
+                        <p class="sg-sub">${esc(chosen
+        ? tq('guideIntroChosen', 'Set the language and the weather, bring your bookmarks, and take the next steps when you like.')
+        : (hasChoice ? tf('introWant', 'Your start page comes with example links. Keep them to look around, or clear them first and make it yours.') : tq('guideIntroPicked', 'Pick a ready-made page to add, or go on with your own.')))}</p>
                     </div>
                     <div class="sg-head-side">
                         <label class="sg-lang">
@@ -683,6 +731,9 @@
             panel.addEventListener('click', (event) => {
                 const target = event.target.closest('button');
                 if (!target) return;
+                if (this.onFirstClick(target)) return;
+                const switchLang = target.getAttribute('data-sg-lang-switch');
+                if (switchLang && this.mode === 'first') { this.acceptLanguage(switchLang); return; }
                 if (target.hasAttribute('data-sg-keep')) { void this.answer('keep'); return; }
                 if (target.hasAttribute('data-sg-empty')) {
                     this.emptyAsk = true;
@@ -753,6 +804,217 @@
                     if (event.key === 'Enter') { event.preventDefault(); void this.createStarter(); }
                 });
             }
+        }
+
+        // ---- The first screen ----------------------------------------------------
+
+        /** The first screen: one question, in this same window. */
+        openFirstScreen() {
+            this.mode = 'first';
+            this.firstPick = '';
+            this.firstError = '';
+            this.open('first');
+        }
+
+        renderLanguageSide() {
+            const lang = this.dash.settings?.language || 'en';
+            const langHint = this.languageSuggestion();
+            if (langHint && !this.langHintTracked) {
+                this.langHintTracked = true;
+                global.nextdashTrack?.('language-suggest', { action: 'shown', to: langHint[0] });
+            }
+            return `
+                    <div class="sg-head-side">
+                        <label class="sg-lang">
+                            <span>${esc(tq('guideLanguage', 'Language'))}</span>
+                            <select data-sg-language aria-label="${esc(tq('guideLanguage', 'Language'))}">
+                                ${LANGUAGES.map(([code, name]) => `<option value="${code}"${code === lang ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+                            </select>
+                        </label>
+                        ${langHint ? `<p class="sg-lang-hint" data-sg-lang-hint>${esc(tq('guideLanguageDetected', '{language} detected', { language: langHint[1] }))} <button type="button" class="sg-link" data-sg-lang-switch="${esc(langHint[0])}">${esc(tq('guideLanguageSwitch', 'Switch'))}</button></p>` : ''}
+                    </div>`;
+        }
+
+        renderFirstScreen(panel) {
+            const active = document.activeElement;
+            const focusAttr = active && panel.contains(active)
+                ? ['data-sg-language', 'data-sg-starter-server', 'data-sg-starter-create', 'data-sg-lang-switch'].find((attr) => active.hasAttribute?.(attr)) || ''
+                : '';
+            const focusFirst = active && panel.contains(active) ? active.getAttribute?.('data-sg-first') || '' : '';
+            const card = (pick, title, hint, primary = false) => `
+                        <button type="button" class="sg-choice${primary ? ' sg-choice-primary' : ''}" data-sg-first="${esc(pick)}"${this.busy ? ' disabled' : ''}>
+                            <b>${esc(title)}</b>
+                            <span>${esc(hint)}</span>
+                        </button>`;
+            const starters = this.starterTemplates();
+            const picked = starters.find((t) => t.id === this.firstPick);
+            const starterCards = starters.map((t) => `
+                        <button type="button" class="sg-choice${t.id === this.firstPick ? ' sg-choice-primary' : ''}" data-sg-first="${esc(t.id)}" aria-pressed="${t.id === this.firstPick}"${this.busy ? ' disabled' : ''}>
+                            <b>${esc(t.name)}</b>
+                            <span>${(Array.isArray(t.services) ? t.services.slice(0, 3) : []).map((n) => `<i class="sg-chip">${esc(n)}</i>`).join('')}</span>
+                        </button>`).join('');
+            panel.innerHTML = `
+                <div class="sg-head">
+                    <div class="sg-head-main">
+                        <h2 id="sg-title" data-sg-title>${esc(tf('welcome', 'Welcome'))}</h2>
+                    </div>
+                    ${this.renderLanguageSide()}
+                </div>
+                <div class="sg-mid" data-sg-first-screen>
+                    <p class="sg-label sg-label-top">${esc(tf('howToStart', 'How do you want to start?'))}</p>
+                    <div class="sg-choices">
+                        ${card('keep', tf('keepExamples', 'Keep these example links'), tq('guideKeepHint', 'Look around first'), true)}
+                        ${this.replacesMain ? card('empty', tf('startEmpty', 'Start with an empty page'), tf('startEmptyHint', 'Remove the example links and add your own')) : ''}
+                    </div>
+                    ${starters.length ? `
+                    <p class="sg-label sg-label-top">${esc(tf('readyMade', 'Or a ready-made page'))}</p>
+                    <div class="sg-choices" data-sg-starters>${starterCards}</div>
+                    <div class="sg-starter-form" data-sg-starter-form${picked ? '' : ' hidden'}>
+                        <label for="sg-starter-server">${esc(tq('guideStarterServer', 'Your server address'))}</label>
+                        <input id="sg-starter-server" type="text" data-sg-starter-server autocomplete="off" value="${esc(this.starterServer)}" placeholder="192.168.1.10">
+                        <button type="button" class="sg-btn sg-btn-primary" data-sg-starter-create${this.busy ? ' disabled' : ''}>${esc(tq('guideStarterCreate', 'Create page'))}</button>
+                        <p class="sg-sub">${esc(this.replacesMain ? tf('readyMadeReplaces', 'Takes the place of the example links. One address fills every service; change single links later.') : tq('guideStarterHint', 'One address fills every service; change single links later.'))}</p>
+                    </div>` : ''}
+                    <div class="sg-choices sg-choices-one">
+                        ${card('import', tf('importChoice', 'Import my bookmarks'), tf('importChoiceHint', 'A CSV file, a browser export or another app'))}
+                    </div>
+                    <p class="sg-error" data-sg-error role="alert"${this.firstError ? '' : ' hidden'}>${esc(this.firstError)}</p>
+                </div>
+                <div class="sg-foot">
+                    <span class="sg-back">${esc(tf('closeKeeps', 'Closing this window keeps the example links.'))}</span>
+                    <button type="button" class="sg-btn" data-sg-first-close${this.busy ? ' disabled' : ''}>${esc(tf('close', 'Keep these links'))}</button>
+                </div>`;
+            this.wireFirstFields(panel);
+            const back = (focusAttr && panel.querySelector(`[${focusAttr}]`))
+                || (focusFirst && panel.querySelector(`[data-sg-first="${CSS.escape(focusFirst)}"]`))
+                || null;
+            if (back && !back.disabled) back.focus({ preventScroll: true });
+            else if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+        }
+
+        wireFirstFields(panel) {
+            panel.querySelector('[data-sg-language]')?.addEventListener('change', (event) => {
+                this.langTouched = true;
+                void this.setLanguage(event.target.value);
+            });
+            const server = panel.querySelector('[data-sg-starter-server]');
+            if (server) {
+                server.addEventListener('input', () => { this.starterServer = server.value; });
+                server.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); void this.answerFirst(this.firstPick, 'choice'); }
+                });
+            }
+        }
+
+        /** A click on the first screen; true when it was one of its own. */
+        onFirstClick(target) {
+            if (this.mode !== 'first') return false;
+            const pick = target.getAttribute('data-sg-first');
+            if (pick) {
+                if (STARTER_IDS.includes(pick) || this.starterTemplates().some((t) => t.id === pick)) {
+                    // A ready-made page asks for the server address first.
+                    this.firstPick = pick;
+                    this.firstError = '';
+                    this.renderFirstScreen(this.overlay.querySelector('[data-start-guide-modal]'));
+                    this.overlay?.querySelector('[data-sg-starter-server]')?.focus({ preventScroll: true });
+                    return true;
+                }
+                void this.answerFirst(pick, 'choice');
+                return true;
+            }
+            if (target.hasAttribute('data-sg-starter-create')) { void this.answerFirst(this.firstPick, 'choice'); return true; }
+            if (target.hasAttribute('data-sg-first-close')) { void this.answerFirst('keep', 'close'); return true; }
+            return false;
+        }
+
+        showFirstError(message) {
+            this.firstError = message;
+            const el = this.overlay?.querySelector('[data-sg-error]');
+            if (el) { el.textContent = message; el.hidden = false; }
+        }
+
+        /**
+         * Do what the answer says, record it (FirstStart.choose), and go on to
+         * the dashboard with the Quick start bar. An empty start and a
+         * ready-made page clear the example links first, the inbox's included;
+         * an import keeps them and opens Config -> Data & backups.
+         */
+        async answerFirst(picked, via) {
+            if (this.busy || this.mode !== 'first' || !picked) return;
+            this.busy = true;
+            this.firstError = '';
+            const isStarter = this.starterTemplates().some((t) => t.id === picked);
+            let pageId = MAIN_PAGE_ID;
+            let replaced = false;
+            const failed = (message) => {
+                this.busy = false;
+                this.renderModal();
+                this.showFirstError(message);
+            };
+            if (via === 'choice' && (picked === 'empty' || isStarter)) this.renderModal();
+            try {
+                if (picked === 'empty' || (isStarter && this.replacesMain)) {
+                    const res = await this.post('/api/onboarding/start-empty', {});
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    this.replacesMain = false;
+                    this.firstCleared = true;
+                    replaced = true;
+                }
+            } catch {
+                failed(tf('startEmptyError', 'Could not clear the page'));
+                return;
+            }
+            if (isStarter) {
+                try {
+                    const res = await this.post('/api/onboarding/template', {
+                        id: picked, server: this.starterServer.trim(), target: this.firstCleared ? 'main' : 'new',
+                    });
+                    if (!res.ok) {
+                        let message = '';
+                        try { message = String((await res.json())?.error || ''); } catch { /* no body */ }
+                        // The examples may be gone already: the empty answer stands
+                        // while the page is tried again.
+                        failed(message || tq('guideStarterFailed', 'Could not create the page'));
+                        return;
+                    }
+                    try { pageId = Number((await res.json())?.result?.pageId) || MAIN_PAGE_ID; } catch { /* main */ }
+                } catch {
+                    failed(tq('guideStarterFailed', 'Could not create the page'));
+                    return;
+                }
+                if (STARTER_IDS.includes(picked)) global.nextdashTrack?.('start-template', { id: picked, replaced });
+            } else if (picked === 'empty') {
+                global.nextdashTrack?.('first-start:empty');
+            } else if (picked === 'keep') {
+                global.nextdashTrack?.('first-start:keep', { via });
+            } else if (picked === 'import') {
+                global.nextdashTrack?.('start-import', { via: 'first-start' });
+            }
+            if (replaced || isStarter) {
+                try {
+                    await this.showPage(MAIN_PAGE_ID);
+                    if (pageId !== MAIN_PAGE_ID) await this.dash.pageNav?.requestPageNavigation?.(pageId);
+                } catch { /* the page catches up on the next revision check */ }
+            }
+            if (global.FirstStart?.choose) await global.FirstStart.choose(picked);
+            else this.recordAnswer(picked);
+            this.busy = false;
+            this.mode = 'guide';
+            this.close({ land: false, via: 'answered' });
+            this.startBar();
+            if (picked === 'import') this.goTo('#config/data-backups');
+            if (isStarter) this.showStarterTips(this.starterServer.trim() !== '');
+            this.starterServer = '';
+            this.firstPick = '';
+        }
+
+        post(path, body) {
+            const api = typeof global.nextDashFetch === 'function' ? global.nextDashFetch : fetch;
+            return api(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body || {}),
+            });
         }
 
         // ---- Ready-made pages and the language hint ------------------------------

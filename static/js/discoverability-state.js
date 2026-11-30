@@ -250,6 +250,7 @@
             state.seenTips = state.seenTips.slice(-200);
         }
         applyToDashboardSettings();
+        global.ViewTours?.refresh?.();
         if (options.persist !== false) {
             schedulePersist();
         }
@@ -272,6 +273,7 @@
         if (next.length === state.seenTips.length) return;
         state.seenTips = next;
         applyToDashboardSettings();
+        global.ViewTours?.refresh?.();
         if (options.persist !== false) {
             schedulePersist();
         }
@@ -296,6 +298,7 @@
         setTipsNotBefore(0, { persist: false });
         state.tipsShownAt = [];
         applyToDashboardSettings();
+        global.ViewTours?.reset?.();
         if (options.persist !== false) {
             schedulePersist();
         }

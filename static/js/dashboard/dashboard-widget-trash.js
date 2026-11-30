@@ -70,7 +70,9 @@
         }
 
         const items = Array.isArray(data?.items) ? data.items : [];
-        const retention = Math.max(Number(data?.retentionDays) || 30, 1);
+        // -1: kept for ever, so nothing is due and nothing counts down.
+        const days = Number(data?.retentionDays) || 30;
+        const retention = days < 0 ? null : days;
         const config = widget?.config || {};
         const warnDays = Math.min(Math.max(Number(config.warnDays) || 7, 1), 30);
         const maxRows = u.rowLimit(widget, 5);
@@ -88,7 +90,7 @@
             (Number(a?.deletedAt) || 0) - (Number(b?.deletedAt) || 0));
         const leftFor = (item) => {
             const age = u.daysSince(item?.deletedAt);
-            return age === null ? null : retention - age;
+            return age === null || retention === null ? null : retention - age;
         };
         const soonest = leftFor(sorted[0]);
         const urgent = sorted.filter((item) => {

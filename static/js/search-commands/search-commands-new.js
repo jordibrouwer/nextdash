@@ -925,6 +925,8 @@ class SearchCommandNew {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
+                // Checked against the read above (write-api.js).
+                pageRev: window.nextDashPageRevs?.of(res) || '',
             });
             if (!save.ok) throw new Error(save.statusText);
 
@@ -1596,6 +1598,8 @@ class SearchCommandNew {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(targetList),
+                    // Each save checked against its own read (write-api.js).
+                    pageRev: window.nextDashPageRevs?.of(targetRes) || '',
                 });
                 if (!saveTarget.ok) throw new Error(`save target HTTP ${saveTarget.status}`);
                 list.splice(index, 1);
@@ -1607,6 +1611,7 @@ class SearchCommandNew {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(list),
+                pageRev: window.nextDashPageRevs?.of(listRes) || '',
             });
             if (!saveRes.ok) throw new Error(`save HTTP ${saveRes.status}`);
 

@@ -338,8 +338,11 @@ func mcpCoreToolDefinitions() []map[string]any {
 				"type": "object",
 				"properties": map[string]any{
 					"query": map[string]any{
-						"type":        "string",
-						"description": "Words to look for. Every word must appear somewhere in the bookmark.",
+						"type": "string",
+						"description": "Words to look for. Every word must appear somewhere in the bookmark. " +
+							"Also takes the search bar's filters: host:github.com (site: is the same; the host contains it), " +
+							"added: and opened: with today, week, month or year, opened:never, or a range such as added:<30d or opened:>90d " +
+							"(< newer, > older; d, w, m, y; opened:>90d includes never opened). A leading minus leaves them out: -opened:never.",
 					},
 					"tag": map[string]any{
 						"type":        "string",
@@ -645,8 +648,9 @@ func (h *Handlers) mcpSearchBookmarks(args json.RawMessage) map[string]any {
 	// Every word has to appear somewhere in the bookmark. Matching any word
 	// instead would make a two-word search broader than a one-word search,
 	// which is the opposite of what typing a second word means.
-	words := strings.Fields(strings.ToLower(strings.TrimSpace(body.Query)))
+	words, filters := splitSearchFilters(body.Query)
 	tag := strings.ToLower(strings.TrimSpace(body.Tag))
+	now := time.Now()
 
 	matches := []map[string]any{}
 	total := 0
@@ -654,7 +658,7 @@ func (h *Handlers) mcpSearchBookmarks(args json.RawMessage) map[string]any {
 		if tag != "" && !bookmarkHasTag(bm, tag) {
 			continue
 		}
-		if !bookmarkMatchesWords(bm, words) {
+		if !bookmarkMatchesWords(bm, words) || !bookmarkMatchesFilters(bm, filters, now) {
 			continue
 		}
 		total++

@@ -126,6 +126,9 @@ type siteNewsFeed struct {
 // does not want the machine talking to nextdash.cc says so once, in the
 // environment, rather than trusting every user to leave a checkbox alone.
 func newsFeedDisabledByEnv() bool {
+	if offlineMode() {
+		return true
+	}
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("DISABLE_NEWS_FEED"))) {
 	case "1", "true", "yes", "on":
 		return true

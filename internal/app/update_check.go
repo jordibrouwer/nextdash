@@ -74,6 +74,9 @@ type updateCheckCacheEntry struct {
 // updateCheckDisabledByEnv reports whether DISABLE_UPDATE_CHECK switches the
 // GitHub release check off server-wide, regardless of user settings.
 func updateCheckDisabledByEnv() bool {
+	if offlineMode() {
+		return true
+	}
 	raw := strings.TrimSpace(os.Getenv("DISABLE_UPDATE_CHECK"))
 	switch strings.ToLower(raw) {
 	case "1", "true", "yes", "on":
@@ -515,7 +518,7 @@ func (h *Handlers) StartUpdateCheckScheduler(stop <-chan struct{}) {
 	}
 
 	ticker := time.NewTicker(updateCheckCacheTTL)
-	go func() {
+	goBackground("release check", func() {
 		defer ticker.Stop()
 		// Inside the goroutine, like every other scheduler here. Called from
 		// main before ListenAndServe it blocked startup for the full 10s GitHub
@@ -530,5 +533,5 @@ func (h *Handlers) StartUpdateCheckScheduler(stop <-chan struct{}) {
 				run()
 			}
 		}
-	}()
+	})
 }

@@ -165,7 +165,10 @@ class SearchCommandNote {
             const write = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)(`/api/bookmarks?page=${pageId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(bookmarks)
+                body: JSON.stringify(bookmarks),
+                // Checked against the read above: a bookmark added elsewhere
+                // since is refused, not written over (write-api.js).
+                pageRev: window.nextDashPageRevs?.of(res) || ''
             });
             if (!write?.ok) return false;
             if (dash.bookmarks && Number(dash.currentPageId) === pageId) {

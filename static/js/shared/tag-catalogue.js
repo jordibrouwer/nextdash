@@ -83,7 +83,9 @@
     function load() {
         if (catalogue) return Promise.resolve(catalogue);
         if (pending) return pending;
-        pending = fetch('/api/tags/catalogue', { cache: 'no-store' })
+        // Revalidated, not refetched: the server sends a content ETag, so an
+        // unchanged catalogue comes back as a 304 from the browser's copy.
+        pending = fetch('/api/tags/catalogue', { cache: 'no-cache' })
             .then((response) => (response.ok ? response.json() : null))
             .then((data) => {
                 catalogue = Array.isArray(data?.tags) ? data.tags : [];

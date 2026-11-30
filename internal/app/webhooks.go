@@ -81,8 +81,17 @@ const (
 	webhookEventBookmarkAdded   = "bookmark.added"
 	webhookEventBookmarkUpdated = "bookmark.updated"
 	webhookEventBookmarkDeleted = "bookmark.deleted"
-	webhookEventHealthDown      = "health.down"
-	webhookEventHealthUp        = "health.up"
+	/*
+	 * An import, as one event with its count.
+	 *
+	 * The importers (a CSV or browser file, a bookmarks.html, a source run)
+	 * sent no event at all, though bookmark.added promises "from any route";
+	 * one bookmark.added per row instead would spend the webhooks' budget of
+	 * 120 a minute on a single file and drop the rest, health alerts included.
+	 */
+	webhookEventBookmarksImported = "bookmark.imported"
+	webhookEventHealthDown        = "health.down"
+	webhookEventHealthUp          = "health.up"
 	/*
 	 * The one alert that arrives with weeks of notice, and the only one that
 	 * could not leave the app.
@@ -106,6 +115,7 @@ var webhookEventNames = []string{
 	webhookEventBookmarkAdded,
 	webhookEventBookmarkUpdated,
 	webhookEventBookmarkDeleted,
+	webhookEventBookmarksImported,
 	webhookEventHealthDown,
 	webhookEventHealthUp,
 	webhookEventHealthCertExpiring,
@@ -280,7 +290,12 @@ func (e WebhookEndpoint) wants(event string) bool {
 	if !e.Enabled || strings.TrimSpace(e.URL) == "" {
 		return false
 	}
-	return len(e.Events) == 0 || containsString(e.Events, event)
+	if len(e.Events) == 0 || containsString(e.Events, event) {
+		return true
+	}
+	// An import adds bookmarks, so a receiver that asked for additions hears
+	// of one, as its own event, even when its list predates the event.
+	return event == webhookEventBookmarksImported && containsString(e.Events, webhookEventBookmarkAdded)
 }
 
 /*
@@ -516,8 +531,9 @@ var webhookOutboundLimiter = newSlidingWindowLimiter(outboundRequestsPerMinute()
 /*
 deliverWebhook posts one delivery, retrying a failure.
 
-Only a transport error or a 5xx is retried. A 4xx is the receiver saying the
-request itself is wrong -- a bad path, a rejected signature -- and sending it
+Only a transport error, a 5xx, a 408 or a 429 is retried; the last two say
+"not now", and a Retry-After in seconds is waited out. Any other 4xx is the
+receiver saying the request itself is wrong -- a bad path, a rejected signature -- and sending it
 again unchanged produces the same answer while looking like an outage.
 */
 // webhookEndpointHost is the part of a receiver's address safe to log.
@@ -526,6 +542,22 @@ func webhookEndpointHost(raw string) string {
 		return u.Host
 	}
 	return "the webhook receiver"
+}
+
+// webhookRetryAfterCap bounds what a receiver's Retry-After can ask for.
+const webhookRetryAfterCap = 30 * time.Second
+
+// webhookWait is the gap before the next attempt: the receiver's Retry-After in
+// seconds when it gave one, and the usual growing gap otherwise.
+func webhookWait(attempt int, retryAfter string) time.Duration {
+	seconds, err := strconv.Atoi(strings.TrimSpace(retryAfter))
+	if err != nil || seconds < 0 {
+		return time.Duration(attempt) * webhookRetryDelay
+	}
+	if seconds > int(webhookRetryAfterCap/time.Second) {
+		return webhookRetryAfterCap
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any) {
@@ -546,8 +578,10 @@ func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any)
 			return
 		}
 		resp, err := client.Do(req)
+		retryAfter := ""
 		if err == nil {
 			status := resp.StatusCode
+			retryAfter = resp.Header.Get("Retry-After")
 			drainAndCloseResponse(resp)
 			cancel()
 			if status < 400 {
@@ -561,7 +595,7 @@ func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any)
 				}
 				return
 			}
-			if status < 500 {
+			if status < 500 && status != http.StatusRequestTimeout && status != http.StatusTooManyRequests {
 				logWarn(logComponentNotify, "%s answered %d and did not accept %s", host, status, event)
 				return
 			}
@@ -588,7 +622,7 @@ func deliverWebhook(endpoint WebhookEndpoint, event string, data map[string]any)
 		// Growing gap: a receiver that is restarting is usually back within
 		// seconds, and hammering it while it boots is how a slow start becomes
 		// a failed one.
-		time.Sleep(time.Duration(attempt) * webhookRetryDelay)
+		time.Sleep(webhookWait(attempt, retryAfter))
 	}
 }
 
@@ -647,6 +681,24 @@ func emitWebhookEvent(event string, data map[string]any) int {
 		sent++
 	}
 	return sent
+}
+
+// emitImportWebhook sends one bookmark.imported for a whole import. Nothing is
+// sent when the import added nothing.
+func emitImportWebhook(pageID int, pages []int, imported, skipped, invalid int) {
+	if imported <= 0 {
+		return
+	}
+	if pages == nil {
+		pages = []int{}
+	}
+	emitWebhookEvent(webhookEventBookmarksImported, map[string]any{
+		"count":   imported,
+		"skipped": skipped,
+		"invalid": invalid,
+		"pageId":  pageID,
+		"pageIds": pages,
+	})
 }
 
 // webhooksConfigured reports whether anything is listening. Used to skip work

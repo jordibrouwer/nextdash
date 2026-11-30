@@ -165,3 +165,89 @@
 .coach-note-skip:hover {
     color: var(--text-primary);
 }
+
+/* The Quick launch note: a ring beside the words, a list behind "More". */
+.coach-note.ql-intro {
+    width: min(28rem, calc(100vw - 16px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+}
+
+.coach-note.ql-intro .coach-note-title::before {
+    content: none;
+}
+
+.ql-intro-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.ql-intro-ring {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 0.6rem;
+}
+
+.ql-intro-track,
+.ql-intro-value {
+    fill: none;
+    stroke-width: 4;
+}
+
+.ql-intro-track { stroke: var(--border-primary); }
+.ql-intro-value { stroke: var(--accent-primary); stroke-linecap: round; }
+.ql-intro-number { fill: var(--text-primary); font-size: 12px; }
+
+.ql-intro-more {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.45rem 0.75rem;
+    margin: 0 0 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-primary);
+    font-size: var(--text-sm, 0.85rem);
+    line-height: 1.45;
+}
+
+.ql-intro-more[hidden] { display: none; }
+.ql-intro-more dt { color: var(--accent-primary); font-weight: 600; }
+.ql-intro-more dd { margin: 0; color: var(--text-secondary); }
+.coach-note-actions .ql-intro-more-button { margin-right: auto; }
+
+/* The stand-in pointer and panel: drawn over the page, never in its way. */
+.ql-intro-demo {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-page-popover, 50);
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.ql-intro-demo[hidden] { display: none; }
+.ql-intro-demo svg { width: 100%; height: 100%; }
+.ql-intro-trail { fill: none; stroke: var(--accent-primary); stroke-width: 3; stroke-linecap: round; opacity: 0; }
+.ql-intro-pointer { fill: var(--text-primary); stroke: var(--background-primary); stroke-width: 1.5; }
+
+.ql-intro-panel {
+    position: absolute;
+    left: 50%;
+    width: min(19rem, 80vw);
+    box-sizing: border-box;
+    padding: 0.75rem;
+    background: var(--background-secondary);
+    border: 1px solid var(--accent-primary);
+    border-radius: var(--layout-radius-md, 14px);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+}
+
+.ql-intro-panel p { margin: 0 0 0.6rem; text-align: center; font-weight: 600; color: var(--text-primary); }
+.ql-intro-panel div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+
+.ql-intro-panel b {
+    height: 3rem;
+    border-radius: var(--radius-4, 0.45rem);
+    background: color-mix(in srgb, var(--accent-primary) 22%, var(--background-primary));
+}

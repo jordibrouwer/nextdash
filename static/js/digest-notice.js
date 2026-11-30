@@ -81,7 +81,7 @@
 
     async function fetchLatest() {
         try {
-            const res = await fetch('/api/digest/latest', { cache: 'no-store' });
+            const res = await (window.nextDashFetchShared || fetch)('/api/digest/latest', { cache: 'no-store' });
             if (res.status !== 200) return null;
             latest = await res.json();
             return latest;

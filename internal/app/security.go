@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/subtle"
 	"html"
+	"io"
 	"math"
 	"net/http"
 	"os"
@@ -378,17 +379,26 @@ func contentSecurityPolicy() string {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("NEXTDASH_CSP")), "off") {
 		return ""
 	}
+	scriptSrc := "script-src 'self' https://stats.nextdash.cc"
+	connectSrc := "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://stats.nextdash.cc"
+	// Offline mode: the browser may not reach the weather service or the
+	// analytics host either, whatever a script would try.
+	if offlineMode() {
+		scriptSrc = "script-src 'self'"
+		connectSrc = "connect-src 'self'"
+	}
 	return strings.Join([]string{
 		"default-src 'self'",
 		"base-uri 'self'",
 		"form-action 'self'",
 		"frame-ancestors 'self'",
 		"object-src 'none'",
-		"script-src 'self' https://cdnjs.cloudflare.com https://stats.nextdash.cc",
-		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+		scriptSrc,
+		// Every font is served from /static/fonts; no font CDN is allowed.
+		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: blob: https: http:",
-		"font-src 'self' data: https://fonts.gstatic.com",
-		"connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://stats.nextdash.cc",
+		"font-src 'self' data:",
+		connectSrc,
 		"manifest-src 'self'",
 		"child-src 'self' blob:",
 		/*
@@ -410,11 +420,19 @@ func contentSecurityPolicy() string {
 	}, "; ")
 }
 
+// robotsTxt tells a crawler that reaches this server to leave all of it alone.
+func robotsTxt(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
+}
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		// A dashboard of private links has no business in a search index.
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		if csp := contentSecurityPolicy(); csp != "" {
 			w.Header().Set("Content-Security-Policy", csp)
 		}

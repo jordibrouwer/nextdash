@@ -144,7 +144,7 @@ last tick and the stop is lost.
 */
 func (h *Handlers) StartPreviewCacheFlushScheduler(stop <-chan struct{}) {
 	ticker := time.NewTicker(previewCacheFlushInterval)
-	go func() {
+	goBackground("preview cache flush", func() {
 		defer ticker.Stop()
 		for {
 			select {
@@ -156,7 +156,7 @@ func (h *Handlers) StartPreviewCacheFlushScheduler(stop <-chan struct{}) {
 				h.previewCacheMu.Unlock()
 			}
 		}
-	}()
+	})
 }
 
 func previewCacheEntryValid(entry BookmarkPreview) bool {

@@ -34,10 +34,20 @@ class SearchComponent {
      * `never` is only meaningful for opened — a bookmark always has a created
      * date — but it costs nothing to accept for both and reads the same way.
      */
-    static matchesAgeFilter(timestamp, word) {
+    static matchesAgeFilter(timestamp, word, field = 'added') {
         const ts = Number(timestamp || 0);
         const key = String(word || '').toLowerCase();
         if (key === 'never') return ts === 0;
+        const range = SearchComponent.parseAgeRange(key);
+        if (range) {
+            // `opened:>90d` is "not opened in 90 days", as :stale and the Stale
+            // collection read it, so a bookmark never opened is in it.
+            // -opened:never takes those out again. A missing added date is
+            // unknown, never old or new.
+            if (ts === 0) return range.older && field === 'opened';
+            const age = Date.now() - ts;
+            return range.older ? age > range.ms : age < range.ms;
+        }
         const windows = {
             today: 86400000,
             week: 7 * 86400000,
@@ -48,6 +58,45 @@ class SearchComponent {
         if (!span) return true;      // an unknown word filters nothing
         if (ts === 0) return false;
         return (Date.now() - ts) <= span;
+    }
+
+    /**
+     * `<30d`, `>90d` (also `<=`, `>=`, and w, m and y for weeks, months of 30
+     * days and years of 365): how long ago, as a range. `<` is newer than that,
+     * `>` older. Null for anything else. The server reads the same words
+     * (search_filters.go), so the MCP search answers alike.
+     */
+    static parseAgeRange(word) {
+        const m = /^([<>])=?(\d{1,5})([dwmy]?)$/.exec(String(word || '').toLowerCase());
+        if (!m) return null;
+        const unit = { '': 1, d: 1, w: 7, m: 30, y: 365 }[m[3]];
+        return { older: m[1] === '>', ms: Number(m[2]) * unit * 86400000 };
+    }
+
+    static isAgeFilterValue(word, field) {
+        const value = String(word || '').toLowerCase();
+        return SearchComponent.AGE_FILTER_VALUES.has(value)
+            || (field === 'opened' && value === 'never')
+            || SearchComponent.parseAgeRange(value) !== null;
+    }
+
+    /**
+     * `host:github.com` and `site:github.com` are one filter: the bookmark's
+     * host contains the value (so gist.github.com is in it), with any scheme,
+     * path or leading www. typed along taken off. Same in search_filters.go.
+     */
+    static hostFilterValue(value) {
+        let v = String(value || '').trim().toLowerCase().replace(/"/g, '');
+        v = v.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '');
+        return v.replace(/^www\./, '');
+    }
+
+    static bookmarkHost(bookmark) {
+        try {
+            return new URL(String(bookmark?.url || '')).hostname.toLowerCase();
+        } catch {
+            return '';
+        }
     }
 
     static STATUS_FILTER_VALUES = new Set([
@@ -69,7 +118,10 @@ class SearchComponent {
      * meaning `opened:week` never counted as a finished filter and autocomplete
      * kept firing over real results.
      */
-    static FILTER_KEYS = ['category', 'status', 'page', 'tag', 'opened', 'added'];
+    static FILTER_KEYS = ['category', 'status', 'page', 'tag', 'opened', 'added', 'host', 'site'];
+
+    /** Keys that are another name for one above: `site:` is `host:`. */
+    static FILTER_KEY_ALIASES = { site: 'host' };
 
     /** Age words shared by `opened:` and `added:` — see matchesAgeFilter. */
     static AGE_FILTER_VALUES = new Set(['today', 'week', 'month', 'year']);
@@ -220,7 +272,6 @@ class SearchComponent {
                 // itself is the badge, and stays in currentQuery.
                 const raw = e.target.value;
                 const prefix = this._hiddenModePrefix();
-                const inCommandMode = this.currentQuery.startsWith(':');
                 const inFinderMode = this.currentQuery.startsWith('!');
                 const inGlobalMode = this.currentQuery.startsWith('@');
                 // Past the space a finder query is search text, so it keeps
@@ -2069,6 +2120,7 @@ class SearchComponent {
             status: '',
             page: '',
             tag: '',
+            host: '',
             // Everything above, in the negative. Custom collections have had an
             // "excludes" operator on every rule field since they were built, so
             // "dev links that are not archived" was expressible in config and
@@ -2102,13 +2154,14 @@ class SearchComponent {
                 return;
             }
             const value = lower.slice(key.length + 1).replace(/"/g, '');
+            const target = SearchComponent.FILTER_KEY_ALIASES[key] || key;
             if (negated) {
                 // An empty value ("-tag:") excludes nothing rather than
                 // everything, which is what a half-typed filter should do.
-                if (value) filters.not[key] = value;
+                if (value) filters.not[target] = value;
                 return;
             }
-            filters[key] = value;
+            filters[target] = value;
         });
 
         return {
@@ -2151,7 +2204,9 @@ class SearchComponent {
             return false;
         }
         if (!token.includes(':')) {
-            return SearchComponent.FILTER_KEYS.some((prefix) => (
+            // An alias (site:) is not offered as a key, so its first letters
+            // are an ordinary word.
+            return SearchComponent.FILTER_KEYS.some((prefix) => !SearchComponent.FILTER_KEY_ALIASES[prefix] && (
                 prefix.startsWith(token) || token.startsWith(prefix)
             ));
         }
@@ -2186,13 +2241,15 @@ class SearchComponent {
                 return pageValue === 'current' || pageValue === 'all' || /^\d+$/.test(pageValue);
             }
             if (lower.startsWith('opened:')) {
-                const value = lower.slice(7);
                 // `never` only says anything about a bookmark that was never
                 // opened, so it is accepted here but not under `added:`.
-                return value === 'never' || SearchComponent.AGE_FILTER_VALUES.has(value);
+                return SearchComponent.isAgeFilterValue(lower.slice(7), 'opened');
             }
             if (lower.startsWith('added:')) {
-                return SearchComponent.AGE_FILTER_VALUES.has(lower.slice(6));
+                return SearchComponent.isAgeFilterValue(lower.slice(6), 'added');
+            }
+            if (lower.startsWith('host:') || lower.startsWith('site:')) {
+                return SearchComponent.hostFilterValue(lower.slice(5)) !== '';
             }
             return false;
         });
@@ -2437,8 +2494,9 @@ class SearchComponent {
                 'Filter by status (online/offline/broken/ok/pinned/unpinned/checked/unchecked/tagged/untagged/noted/unnoted/watched/unwatched)'],
             page: ['filterByPage', 'Filter by page (current/all/number)'],
             tag: ['filterByTag', 'Filter by tag (example: tag:work)'],
-            opened: ['filterByOpened', 'Filter by when it was last opened (never/today/week/month/year)'],
-            added: ['filterByAdded', 'Filter by when it was added (today/week/month/year)'],
+            opened: ['filterByOpened', 'Filter by when it was last opened (never/today/week/month/year, or a range such as >90d)'],
+            added: ['filterByAdded', 'Filter by when it was added (today/week/month/year, or a range such as <30d)'],
+            host: ['filterByHost', 'Filter by web address (example: host:github.com; site: is the same)'],
         };
         const [labelKey, fallback] = hints[key] || [key, key];
         return this.dashboardLabel(labelKey, fallback);
@@ -2446,7 +2504,8 @@ class SearchComponent {
 
     /** The filter keys as completions, after whatever the query already holds. */
     getFilterHintItems(prefix = '') {
-        return SearchComponent.FILTER_KEYS.map((key) => ({
+        // An alias is typed and understood, but its hint is its twin's.
+        return SearchComponent.FILTER_KEYS.filter((key) => !SearchComponent.FILTER_KEY_ALIASES[key]).map((key) => ({
             shortcut: '↳',
             name: this.filterHintText(key),
             completion: `${prefix}${key}: `,
@@ -2681,11 +2740,17 @@ class SearchComponent {
         }
 
         if (key === 'opened') {
-            return SearchComponent.matchesAgeFilter(bookmark.lastOpened, wanted);
+            return SearchComponent.matchesAgeFilter(bookmark.lastOpened, wanted, 'opened');
         }
 
         if (key === 'added') {
-            return SearchComponent.matchesAgeFilter(bookmark.createdAt, wanted);
+            return SearchComponent.matchesAgeFilter(bookmark.createdAt, wanted, 'added');
+        }
+
+        if (key === 'host' || key === 'site') {
+            const host = SearchComponent.hostFilterValue(wanted);
+            if (!host) return true;
+            return SearchComponent.bookmarkHost(bookmark).includes(host);
         }
 
         if (key === 'page') {
@@ -2753,7 +2818,7 @@ class SearchComponent {
         // whole stats page, and were reachable from none of the filters — so
         // "added this month and never opened" was answerable in Config and not
         // from the search bar a keyboard-first user actually lives in.
-        for (const key of ['category', 'status', 'tag', 'opened', 'added', 'page']) {
+        for (const key of ['category', 'status', 'tag', 'opened', 'added', 'host', 'page']) {
             if (!this.matchesFilterKey(bookmark, key, filters[key])) {
                 return false;
             }
@@ -5211,7 +5276,6 @@ class SearchComponent {
         const t = (key, fallback, vars) => this.dashboardLabel(key, fallback, vars);
         const result = [];
         const historyMatches = this.getSearchHistoryMatches();
-        const recentCommandMatches = this.getRecentCommandMatches();
         const commandBadgeMatches = this.getCommandBadgeMatches();
         const savedMatches = this.getSavedSearchMatches();
 

@@ -4,6 +4,11 @@
  * Reuses the location/source/unit already set for the header's own weather
  * line (WeatherSource, WeatherLocation, WeatherUnit) rather than asking for
  * a second location -- one place to point at where the reader lives.
+ *
+ * Up to two more places (WeatherMorePlaces, "Amsterdam; Berlin") add a row of
+ * buttons to switch between them; the header keeps showing the first. Which
+ * button is pressed is this browser's, per widget: a view choice, not data.
+ * Without more places the widget is what it always was.
  */
 (function () {
     'use strict';
@@ -58,13 +63,81 @@
         return span;
     }
 
+    const MAX_PLACES = 3;
+
+    /** The places to switch between: the header's own first, then the extras. */
+    function placesOf(dash, settings) {
+        const first = settings.weatherSource === 'browser'
+            ? { label: label(dash, 'dashboard.widgetWeatherHere', 'Here'), settings }
+            : { label: String(settings.weatherLocation || '').trim(), settings };
+        const extra = String(settings.weatherMorePlaces || '')
+            .split(';')
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .filter((p, i, all) => all.findIndex((q) => q.toLowerCase() === p.toLowerCase()) === i)
+            .filter((p) => p.toLowerCase() !== first.label.toLowerCase())
+            .slice(0, MAX_PLACES - 1)
+            .map((p) => ({ label: p, settings: { ...settings, weatherSource: 'manual', weatherLocation: p } }));
+        return first.label ? [first, ...extra] : extra;
+    }
+
+    function placeKey(widget) {
+        return `nextdash:weather-place:${widget?.id || 'default'}`;
+    }
+
+    function chosenPlace(widget, count) {
+        try {
+            const n = Number(localStorage.getItem(placeKey(widget)));
+            return Number.isInteger(n) && n >= 0 && n < count ? n : 0;
+        } catch (error) {
+            return 0;
+        }
+    }
+
+    function choosePlace(widget, index) {
+        try { localStorage.setItem(placeKey(widget), String(index)); } catch (error) { /* private window */ }
+    }
+
+    /** Short button text: "Paris, TX" reads as "Paris". */
+    function shortPlace(name) {
+        return String(name || '').split(',')[0].trim() || name;
+    }
+
+    function placeButtons(body, widget, dash, places, current) {
+        const row = document.createElement('div');
+        row.className = 'dashboard-widget-weather-places';
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', label(dash, 'dashboard.widgetWeatherPlaces', 'Places'));
+        places.forEach((place, i) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'dashboard-widget-weather-place';
+            btn.dataset.weatherPlace = String(i);
+            btn.setAttribute('aria-pressed', i === current ? 'true' : 'false');
+            btn.title = place.label;
+            btn.textContent = shortPlace(place.label);
+            btn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                if (i === current) return;
+                choosePlace(widget, i);
+                void render(body, widget, dash);
+            });
+            row.appendChild(btn);
+        });
+        return row;
+    }
+
     function forecastRangeOf(widget) {
         const mode = widget?.config?.forecastRange;
         return ['3day', '5day', '24h'].includes(mode) ? mode : '3day';
     }
 
     async function render(body, widget, dash) {
-        const settings = dash?.settings || {};
+        const all = dash?.settings || {};
+        const places = placesOf(dash, all);
+        const placeIndex = places.length > 1 ? chosenPlace(widget, places.length) : 0;
+        const settings = places[placeIndex]?.settings || all;
+        const buttons = () => (places.length > 1 ? placeButtons(body, widget, dash, places, placeIndex) : null);
         if (!dash?.weatherService) {
             say(body, 'dashboard-widget-empty', label(dash, 'dashboard.widgetWeatherUnavailable', 'Weather unavailable'));
             return;
@@ -95,11 +168,17 @@
             say(body, 'dashboard-widget-empty',
                 dash.dateWeather?.getWeatherErrorMessage?.(dash.weatherService.lastFetchError)
                 || label(dash, 'dashboard.widgetWeatherUnavailable', 'Weather unavailable'));
+            // A place that cannot be found must not trap the tile on it.
+            const row = buttons();
+            if (row) body.prepend(row);
             return;
         }
 
         const utils = window.DashboardWidgetUtils;
         const wrap = utils?.panel ? utils.panel(body) : (body.replaceChildren(), body);
+
+        const row = buttons();
+        if (row) wrap.appendChild(row);
 
         const grid = document.createElement('div');
         grid.className = 'dashboard-widget-weather';

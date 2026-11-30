@@ -109,6 +109,95 @@
             return global.DashboardConfig.HEALTH_FILTERS.filter((key) => this.bmHealthMatches(b, key));
         },
 
+        /**
+         * "Also works with https": http:// bookmarks whose own check already
+         * ended on https, on the same host. The same rule as
+         * httpsUpgradeTarget (health_https_upgrade.go), read from the report's
+         * certHost -- the host the last hop's certificate was served for. No
+         * request is made to find them.
+         */
+        bmHttpsCandidates() {
+            const issues = Array.isArray(this._bmHealthReport?.issues) ? this._bmHealthReport.issues : [];
+            const strip = (h) => String(h || '').toLowerCase().replace(/^www\./, '');
+            const seen = new Set();
+            return issues.filter((issue) => {
+                let u;
+                try { u = new URL(String(issue.url || '')); } catch { return false; }
+                if (u.protocol !== 'http:' || (u.port && u.port !== '80')) return false;
+                const cert = strip(issue.certHost);
+                if (!cert || cert !== strip(u.hostname)) return false;
+                const key = `${issue.pageId}\u0000${issue.url}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        },
+
+        /** The rail group: a row per bookmark with Convert, and All in the head. */
+        renderBmHttpsGroup(group) {
+            const list = this.bmHttpsCandidates();
+            if (!list.length || typeof group !== 'function') return '';
+            const esc = (v) => this.dash.escapeHtml(v);
+            const SHOWN = 8;
+            const rows = list.slice(0, SHOWN).map((issue, i) => `
+                <div class="config-bm-https-row">
+                    <span class="config-bm-https-name" title="${esc(issue.url)}">${esc(issue.name || issue.url)}</span>
+                    <button type="button" class="config-bm-rail-more" data-bm-https="${i}">${esc(this.t('config.bmHttpsConvert', 'Convert'))}</button>
+                </div>`).join('');
+            const more = list.length > SHOWN
+                ? `<p class="config-bm-https-more">${esc(this.t('config.bmShowMore', '+{n} more').replace('{n}', String(list.length - SHOWN)))}</p>`
+                : '';
+            const all = `<button type="button" class="config-bm-rail-more" data-bm-https="all">${esc(this.t('config.bmHttpsAll', 'All'))}</button>`;
+            const title = this.t('config.bmHttpsTitle', 'Also works with https ({n})').replace('{n}', String(list.length));
+            return group(title, `<div class="config-bm-https" data-bm-https-group>${rows}${more}<p class="config-bm-https-note">${esc(this.t('config.bmHttpsNote', 'The check of these http:// bookmarks already ends on https, on the same site.'))}</p></div>`, all);
+        },
+
+        /** Convert one candidate (its index) or all of them; Undo puts them back. */
+        async convertBmHttps(which) {
+            const list = this.bmHttpsCandidates();
+            const picked = which === 'all' ? list : [list[Number(which)]].filter(Boolean);
+            if (!picked.length) return;
+            const send = async (items, revert) => {
+                const res = await this.writeFetch('/api/bookmarks/https-upgrade', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ revert, items }),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const body = await res.json().catch(() => ({}));
+                return Array.isArray(body.converted) ? body.converted : [];
+            };
+            const refresh = async () => {
+                await this.refreshBookmarksAfterWrite?.();
+                try { await this._bmHealthModule?.fetchReport?.({ refresh: true }); } catch { /* the next open tries again */ }
+                this.repaintWorkbenchRail?.();
+            };
+            let done = [];
+            try {
+                done = await send(picked.map((issue) => ({ pageId: Number(issue.pageId), url: issue.url })), false);
+            } catch {
+                this.notify(this.t('config.bmHttpsFailed', 'Could not convert to https.'), 'error');
+                return;
+            }
+            await refresh();
+            if (!done.length) {
+                this.notify(this.t('config.bmHttpsNone', 'Nothing was converted: the bookmarks changed in the meantime.'), 'info');
+                return;
+            }
+            this.notify(this.t('config.bmHttpsDone', 'Converted {n} to https.').replace('{n}', String(done.length)), 'success', {
+                duration: 8000,
+                undoCallback: async () => {
+                    try {
+                        await send(done.map((d) => ({ pageId: d.pageId, url: d.to })), true);
+                        this.notify(this.t('config.bmHttpsUndone', 'Back to http.'), 'success');
+                    } catch {
+                        this.notify(this.t('config.bmHttpsFailed', 'Could not convert to https.'), 'error');
+                    }
+                    await refresh();
+                },
+            });
+        },
+
         /** The filter's name as the Health view gives it. */
         bmHealthFilterLabel(key) {
             const label = this._bmHealthModule?.filterLabel?.(key);

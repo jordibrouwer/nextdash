@@ -179,8 +179,12 @@
     function canShowEnvironment(ctx) {
         if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
         const dash = global.dashboardInstance;
-        if (dash?.onboardingStartedInSession) return false;
-        if (dash?.settings && dash.settings.onboardingCompleted === false) return false;
+        // A fresh install: quiet until its first own link, then no longer
+        // waiting for the Quick start to be finished (first-start.js).
+        const quiet = global.FirstStart?.quiet?.(dash?.settings) ?? null;
+        if (quiet === true) return false;
+        if (quiet === null && dash?.onboardingStartedInSession) return false;
+        if (quiet === null && dash?.settings && dash.settings.onboardingCompleted === false) return false;
         if (typeof dash?.isModalOpen === 'function' && dash.isModalOpen()) return false;
         if (isWhatsNewOpen()) return false;
         if (document.body.classList.contains('bookmark-inline-edit-active')) return false;

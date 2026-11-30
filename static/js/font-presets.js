@@ -1,7 +1,9 @@
 /**
  * Preset UI fonts + optional custom upload (via fontPreset "custom" + customFontPath).
  * Sets --font-family-dashboard (the font of the dashboard page; every other screen
- * is Inter, see font-size.css); loads Google Fonts when needed.
+ * is Inter, see font-size.css). Every preset is a local file: css/fonts.css
+ * declares them all from /static/fonts, and a browser fetches one only once the
+ * page uses it. Nothing is loaded from a font CDN.
  */
 (function (global) {
     const PRESET_IDS = [
@@ -13,13 +15,6 @@
         'dm-sans',
         'system'
     ];
-
-    const GOOGLE_QUERY = {
-        'jetbrains-mono': 'family=JetBrains+Mono:wght@400;600;700',
-        'ibm-plex-mono': 'family=IBM+Plex+Mono:wght@400;600;700',
-        'ibm-plex-sans': 'family=IBM+Plex+Sans:wght@400;600;700',
-        'dm-sans': 'family=DM+Sans:wght@400;600;700'
-    };
 
     const CSS_STACK = {
         'source-code-pro': "'Source Code Pro', monospace",
@@ -78,22 +73,6 @@
         return settings?.fontPreset || 'source-code-pro';
     }
 
-    function ensureGoogleStylesheet(queryPart) {
-        if (!queryPart) return;
-        const href = `https://fonts.googleapis.com/css2?${queryPart}&display=swap`;
-        let link = document.getElementById('font-preset-google-fonts');
-        if (!link) {
-            link = document.createElement('link');
-            link.id = 'font-preset-google-fonts';
-            link.rel = 'stylesheet';
-            document.head.appendChild(link);
-        }
-        if (link.getAttribute('data-href-key') !== queryPart) {
-            link.setAttribute('data-href-key', queryPart);
-            link.href = href;
-        }
-    }
-
     function applyCustomFontFile(fontPath) {
         if (!fontPath) return Promise.resolve();
         const fontName = 'CustomFont';
@@ -128,10 +107,6 @@
 
         const preset = normalizePresetId(s.fontPreset, s.customFontPath);
         document.documentElement.setAttribute('data-font-preset', preset);
-        const googlePart = GOOGLE_QUERY[preset];
-        if (googlePart) {
-            ensureGoogleStylesheet(googlePart);
-        }
         const stack = CSS_STACK[preset] || CSS_STACK.inter;
         document.documentElement.style.setProperty('--font-family-dashboard', stack);
         // A sans preset keeps code and URLs on the default mono; a mono preset takes them along.

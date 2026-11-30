@@ -210,11 +210,19 @@ class SearchFindersComponent {
         document.body.removeChild(link);
         finder.useCount = Number(finder.useCount || 0) + 1;
         finder.lastUsed = Date.now();
-        (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/finders', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(this.finders)
-        }).catch(() => {});
+        // Counted on the server, one finder at a time. Posting this tab's whole
+        // list here put back every finder added or edited elsewhere since it
+        // loaded (finders_rev.go).
+        const shortcut = String(finder.shortcut || '').trim();
+        if (shortcut) {
+            (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/finders/used', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ shortcut }),
+                // The finder may open in this tab, which is leaving.
+                keepalive: true
+            }).catch(() => {});
+        }
     }
 }
 

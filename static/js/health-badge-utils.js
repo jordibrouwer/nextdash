@@ -274,7 +274,7 @@
         // report is a row per bookmark — name, tags, score, reasons — and this
         // runs on every dashboard load, so on a large collection it was
         // hundreds of kilobytes fetched to read twelve numbers.
-        const response = await fetch('/api/bookmark-health?view=facts');
+        const response = await (window.nextDashFetchShared || fetch)('/api/bookmark-health?view=facts', { cache: 'no-store' });
         if (!response.ok) return null;
         const data = await response.json();
         // What it does carry is kept rather than dropped on the floor: the

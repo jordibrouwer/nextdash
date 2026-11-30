@@ -1,8 +1,10 @@
 package app
 
-import (
-	"syscall"
-)
+// filesystemStat is what statFilesystem answers, in blocks of BlockBytes.
+// BlocksAvail leaves out root's reserve; BlocksFree includes it.
+type filesystemStat struct {
+	BlockBytes, Blocks, BlocksFree, BlocksAvail, Inodes, InodesFree uint64
+}
 
 /*
 Free space, per filesystem the reader named.
@@ -58,12 +60,11 @@ type DiskMetrics struct {
 // filesystem cannot be read. Shared with the mount listing so both ask the
 // kernel the same question in the same way.
 func statfsBytes(path string) []uint64 {
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
+	st, err := statFilesystem(path)
+	if err != nil {
 		return nil
 	}
-	block := uint64(st.Bsize)
-	return []uint64{block * st.Blocks, block * st.Bavail}
+	return []uint64{st.BlockBytes * st.Blocks, st.BlockBytes * st.BlocksAvail}
 }
 
 func readDisks(paths []string, labels map[string]string) DiskMetrics {
@@ -86,30 +87,30 @@ func readDisks(paths []string, labels map[string]string) DiskMetrics {
 			continue
 		}
 
-		var st syscall.Statfs_t
-		if err := syscall.Statfs(resolved, &st); err != nil {
+		st, err := statFilesystem(resolved)
+		if err != nil {
 			mount.Error = "unreadable"
 			out.Mounts = append(out.Mounts, mount)
 			out.Unreadable++
 			continue
 		}
 
-		block := uint64(st.Bsize)
+		block := st.BlockBytes
 		mount.TotalBytes = block * st.Blocks
 		// Bavail, not Bfree: the difference is reserved for root and is not
 		// free to whoever is filling this disk up.
-		mount.FreeBytes = block * st.Bavail
+		mount.FreeBytes = block * st.BlocksAvail
 		// Some FUSE and union filesystems report more free blocks than
 		// blocks; unguarded, the subtraction wrapped to about 1.8e19.
-		if st.Blocks >= st.Bfree {
-			mount.UsedBytes = block * (st.Blocks - st.Bfree)
+		if st.Blocks >= st.BlocksFree {
+			mount.UsedBytes = block * (st.Blocks - st.BlocksFree)
 		}
-		if st.Bfree >= st.Bavail {
-			mount.ReservedBytes = block * (st.Bfree - st.Bavail)
+		if st.BlocksFree >= st.BlocksAvail {
+			mount.ReservedBytes = block * (st.BlocksFree - st.BlocksAvail)
 		}
 		mount.UsedPercent = diskUsedPercent(mount.UsedBytes, mount.FreeBytes)
-		mount.InodesTotal = st.Files
-		mount.InodesFree = st.Ffree
+		mount.InodesTotal = st.Inodes
+		mount.InodesFree = st.InodesFree
 
 		out.Mounts = append(out.Mounts, mount)
 		out.Readable++

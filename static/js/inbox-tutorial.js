@@ -1,13 +1,12 @@
 /**
- * One-time Inbox tutorial — a guided tour through the inbox, shown the first
- * time the Inbox view opens. Built the same way as the other tutorials and
- * sharing their guards, so a session that has turned session tips off, or is
- * on a phone, never sees it.
+ * The Inbox tour — a guided tour through the inbox, played on request from the
+ * view's Tour button, Help, Config or :tour. Built the same way as the other
+ * tutorials.
  *
  * The ℹ in the inbox toolbar explains the same model on demand, but that is
  * opt-in reading: the inbox looks like a list of links, so nothing about it
  * suggests there is a side panel, a snooze clock or a keyboard to find. This
- * exists to say so once, at the only moment the reader is looking at it.
+ * exists to say so.
  *
  * Four steps, in the order someone meets the loop: a link arrives, it is read
  * or put off, it leaves as a bookmark, a kept link or nothing, and triage
@@ -424,23 +423,6 @@
         global.nextdashTrack?.('inbox-tutorial:finished', { outcome, step: state.index + 1 });
     }
 
-    /** The first visit to the view: once, with the same guards as the dashboard's tour. */
-    function maybeShow() {
-        if (global.DiscoverabilityState?.hasSeenTip?.(TIP_ID)) return false;
-        const d = global.dashboardInstance;
-        if (!d?.settings || d.settings.enableSessionTips === false || d.settings.enableSectionTours === false) return false;
-        if (global.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        if (!global.AppModal?.show) return false;
-
-        state = { index: 0, direction: 'forward' };
-        finished = false;
-        render();
-        global.nextdashTrack?.('inbox-tutorial:shown');
-        return true;
-    }
-
     /** The Tour button in the band, and Config's replay: on request, seen or not. */
     function open() {
         const d = global.dashboardInstance;
@@ -449,9 +431,10 @@
         state = { index: 0, direction: 'forward' };
         finished = false;
         render();
+        global.ViewTours?.opened?.();
         global.nextdashTrack?.('inbox-tutorial:opened');
         return true;
     }
 
-    global.InboxTutorial = { TIP_ID, maybeShow, open };
+    global.InboxTutorial = { TIP_ID, open };
 }(typeof window !== 'undefined' ? window : globalThis));

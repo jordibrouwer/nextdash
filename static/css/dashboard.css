@@ -7309,6 +7309,33 @@ button.dashboard-widget-row--more {
     gap: var(--space-3, 0.75rem);
 }
 
+/* Up to three places to switch between (WeatherMorePlaces). */
+.dashboard-widget-weather-places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1, 0.25rem);
+    margin-bottom: var(--space-2, 0.5rem);
+}
+.dashboard-widget-weather-place {
+    font: inherit;
+    font-size: var(--font-size-small, 0.8rem);
+    max-width: 10em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 10px;
+    border-radius: var(--radius-pill, 999px);
+    border: 1px solid var(--border-primary, rgba(127, 127, 127, 0.35));
+    background: transparent;
+    color: var(--text-secondary, inherit);
+    cursor: pointer;
+}
+.dashboard-widget-weather-place[aria-pressed="true"] {
+    border-color: var(--accent-primary, currentColor);
+    color: var(--text-primary, inherit);
+    background: color-mix(in srgb, var(--accent-primary, #888) 14%, transparent);
+}
+
 .dashboard-widget-weather-current {
     display: flex;
     flex-direction: column;
@@ -10419,23 +10446,37 @@ body[data-action-bar="bottom"] #dashboard-layout {
 /*
  * Pointer targets of at least 24px.
  *
- * The bookmark rows are 19px tall, the ⋮ menu 15px, the "why" mark 11px and
- * the reorder grip 19px. Padding them out would make the dashboard looser, so
- * the hit area runs past the drawn edge instead. ::before on the rows and the
- * buttons whose ::after is already drawn (tooltip, shortcut chip), ::after on
- * the grip, whose ::before is the glyph.
+ * The bookmark rows are 19px tall, the ⋮ menu and the add button 18px, the
+ * "why" mark 11px and the reorder grip 15px. Padding them out would make the
+ * dashboard looser, so the hit area runs past the drawn edge instead: ::before
+ * on the buttons whose ::after is already drawn (tooltip), ::after on the grip,
+ * whose ::before is the glyph.
  */
-.bookmarks-list .bookmark-open,
 .category-sort-menu-btn,
+.category-add-inline-btn,
+.bookmarks-list a.bookmark-icon-slot,
 .smart-collection-why-btn,
 .category-reorder-handle {
     position: relative;
 }
 
-.bookmarks-list .bookmark-open::before {
+/* A row's name cuts its text with overflow: hidden, which cuts an overlay off
+   too, so it grows by padding and gives the space back with the margin. */
+.bookmarks-list .bookmark-open {
+    position: relative;
+    padding-block: 3px;
+    margin-block: -3px;
+}
+
+.bookmarks-list a.bookmark-icon-slot::before,
+.category-add-inline-btn::before {
     content: "";
     position: absolute;
-    inset: -3px 0;
+    inset: -1px;
+}
+
+.category-add-inline-btn::before {
+    inset: -4px;
 }
 
 .category-sort-menu-btn::before {
@@ -10453,7 +10494,16 @@ body[data-action-bar="bottom"] #dashboard-layout {
 .category-reorder-handle::after {
     content: "";
     position: absolute;
-    inset: -3px;
+    inset: -5px -3px;
+    z-index: 1;
+}
+
+/* The title cuts a long name with overflow: hidden, and the grip sits inside
+   it: more of the label's own padding, taken back by the margin, gives the
+   overlay room. */
+.category-title-label:has(> .category-reorder-handle) {
+    padding-block: 5px;
+    margin-block: -5px;
 }
 
 /* Uptime widget: the response time of the last day, beside a row. */
@@ -11293,4 +11343,11 @@ button.bookmark-related-chip:focus-visible {
     .dashboard-timer.is-done .dashboard-timer-figure {
         animation: none;
     }
+}
+
+/* A row far outside the window on a very long page (big-page.js). "auto" keeps
+   the height it had when it was last drawn. */
+#dashboard-layout .bookmark-link.row-far {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--row-far-height, 24px);
 }

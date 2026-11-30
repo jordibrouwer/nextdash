@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>nextDash Bookmark Saver</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;600;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="fonts/fonts.css">
     <link rel="stylesheet" href="popup.css">
     <link rel="stylesheet" href="bookmark-form-preview.css">
 </head>
@@ -15,6 +13,11 @@
         <div class="tabs">
             <button class="tab-button active" type="button" data-tab="save" data-i18n="tabSave">Save</button>
             <button class="tab-button" type="button" data-tab="settings" data-i18n="tabSettings">Settings</button>
+        </div>
+        <p id="quick-save-result" class="quick-save-result" role="status" hidden></p>
+        <div id="access-panel" class="access-panel" role="status" hidden>
+            <p id="access-text"></p>
+            <button type="button" id="access-allow-btn" class="btn-primary" data-i18n="btnAllowAccess">Allow access</button>
         </div>
         <div id="save-tab" class="tab-content active">
             <h2 data-i18n="saveTitle">Save Bookmark</h2>

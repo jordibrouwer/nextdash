@@ -186,7 +186,7 @@ func (h *Handlers) backfillInboxIconsAsync() {
 	if os.Getenv("NEXTDASH_DISABLE_PREFETCH") == "1" {
 		return
 	}
-	go h.backfillInboxIcons(downloadIconFromURL)
+	goBackground("inbox icon backfill", func() { h.backfillInboxIcons(downloadIconFromURL) })
 }
 
 // backfillInboxIcons is the backfill's loop, with the download passed in so a
@@ -267,7 +267,7 @@ func (h *Handlers) enrichInboxPreviewAsync(itemID, url string) {
 	if itemID == "" || url == "" {
 		return
 	}
-	go func() {
+	goBackground("inbox preview", func() {
 		preview := h.fetchBookmarkPreview(context.Background(), url, &PreviewCacheFile{Cache: map[string]BookmarkPreview{}}, true)
 
 		// Download and store the site favicon so the inbox shows the real icon like
@@ -356,7 +356,7 @@ func (h *Handlers) enrichInboxPreviewAsync(itemID, url string) {
 		if errors.Is(err, ErrInboxItemNotFound) && iconFile != "" {
 			h.store.removeUnusedIconFile(iconFile)
 		}
-	}()
+	})
 }
 
 func (h *Handlers) PutInboxItem(w http.ResponseWriter, r *http.Request) {

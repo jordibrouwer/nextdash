@@ -121,7 +121,7 @@
         status: ['dbInfoStatusTitle', 'dbInfoStatusMessage', 'Backups',
             'A backup is one zip with your bookmarks, pages, widgets and settings. Back up now saves it on this machine; Download gives you the file as well. Keep a copy somewhere other than this machine: a backup next to the data it protects does not survive losing the disk.'],
         auto: ['dbInfoAutoTitle', 'dbInfoAutoMessage', 'Automatic backups',
-            'nextDash writes a backup on this machine at the interval you choose and keeps the newest ones. Making another one, or restoring, removes the oldest.'],
+            'nextDash writes a backup on this machine at the interval you choose. It keeps the newest few, and the newest of each of the last 4 weeks and 6 months, so a mistake noticed late still has a backup from before it. A backup with far fewer bookmarks than the last full one is kept apart: it never pushes a full one out, and the bell asks whether that was meant.'],
         archives: ['dbInfoArchivesTitle', 'dbInfoArchivesMessage', 'Local copies of pages',
             'A saved page may be the only copy left, and these are by far the largest thing in a backup.'],
         secrets: ['dbInfoSecretsTitle', 'dbInfoSecretsMessage', 'Tokens and passwords',
@@ -519,8 +519,10 @@
      * ({ new, duplicates }); either may be missing when nothing was counted
      * up front (the CSV import), and the card then leaves the numbers out.
      * Resolves 'page', 'newpage' (where `newPage` offers it), 'inbox', or null for cancel.
+     * `ownPages` says some rows name a page of this install (the CSV's Page
+     * column), and the first card then says they go back there.
      */
-    async chooseImportDestination({ total, pageName, onPage, toInbox, newPage = false } = {}) {
+    async chooseImportDestination({ total, pageName, onPage, toInbox, newPage = false, ownPages = false } = {}) {
         // Asked from the quick start too, where the views' stylesheet has not
         // been needed yet: without it the choices are bare browser buttons.
         await window.ViewStyles?.ensureViewStyles?.();
@@ -539,7 +541,9 @@
             {
                 value: 'page',
                 title: this.t('config.importDestPage', 'Onto the dashboard'),
-                body: this.t('config.importDestPageBody', 'On “{p}”. Folders become categories.').replace('{p}', pageName || ''),
+                body: (ownPages
+                    ? this.t('config.importDestOwnPagesBody', 'Each bookmark back on the page the file names. The rest on “{p}”.')
+                    : this.t('config.importDestPageBody', 'On “{p}”. Folders become categories.')).replace('{p}', pageName || ''),
                 counts: counts(onPage),
             },
             {
@@ -982,6 +986,16 @@
         }
     },
 
+    async downloadEmergencyPage() {
+        try {
+            const res = await this.writeFetch('/api/emergency-page');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            this.triggerDownload(await res.blob(), 'nextdash-emergency.html');
+        } catch {
+            this.notify(this.t('config.emergencyPageError', 'Could not make the emergency page.'), 'error');
+        }
+    },
+
     async exportSettings() {
         const endWait = this.beginWait(this.t('config.waitExportSettingsTitle', 'Preparing the export…'), this.t('config.waitExportSettingsStatus', 'Collecting your settings'));
         try {
@@ -1115,6 +1129,7 @@
             case 'run': void this.runBackupNow(); break;
             case 'import': document.getElementById('config-import-input')?.click(); break;
             case 'html-export': void this.exportBookmarksHTML(); break;
+            case 'emergency-export': void this.downloadEmergencyPage(); break;
             case 'csv-export': void this.exportBookmarksCSV(); break;
             case 'browser-import': document.getElementById('config-browser-import-input')?.click(); break;
             case 'csv-import': document.getElementById('config-csv-import-input')?.click(); break;
@@ -1291,7 +1306,7 @@
                 }),
             });
             if (!res.ok) {
-                say((await res.text()).trim() || this.t('config.webhookSaveFailed', 'Could not save it.'));
+                say((await window.nextDashErrorText(res)) || this.t('config.webhookSaveFailed', 'Could not save it.'));
                 return;
             }
             const data = await res.json();
@@ -1617,11 +1632,15 @@
         // nothing about a fourth pushing the oldest out — which makes "Make a
         // backup now" a destructive button once the rotation is full, and the
         // same is true of the copy taken before a restore.
+        // Generations since G15: the newest few, one per recent week and one per
+        // recent month, and a smaller-than-usual backup apart from them.
         const keep = Number(this._backupData?.keep) || 0;
         const note = keep
-            ? `<p class="config-panel-note">${esc(this.t('config.backupRotationNote',
-                'The newest {keep} are kept. Making another — or restoring, which copies the current data first — removes the oldest.')
-                .replace('{keep}', String(keep)))}</p>`
+            ? `<p class="config-panel-note">${esc(this.t('config.backupGenerationsNote',
+                'Kept: the newest {keep}, and the newest of each of the last {weeks} weeks and {months} months. A backup with far fewer bookmarks than the last full one is kept apart and never pushes a full one out.')
+                .replace('{keep}', String(keep))
+                .replace('{weeks}', String(Number(this._backupData?.keepWeeks) || 4))
+                .replace('{months}', String(Number(this._backupData?.keepMonths) || 6)))}</p>`
             : '';
         /*
          * Where they are, and whether that is a problem.
@@ -1646,7 +1665,9 @@
             <li class="config-backup-row" data-backup-row="${esc(b.name)}">
                 <div class="config-backup-meta">
                     <span class="config-backup-name" title="${esc(this.formatExactTime(b.createdAt))}">${esc(this.formatRelative(b.createdAt) || b.name)}</span>
-                    <span class="config-backup-size">${esc(this.formatBytes(b.size))}${esc(this.backupContentsLabel(b))}</span>
+                    <span class="config-backup-size">${esc(this.formatBytes(b.size))}${esc(this.backupContentsLabel(b))}${b.shrunk
+                        ? ` · <span data-backup-shrunk title="${esc(this.t('config.backupShrunkTitle', 'Far fewer bookmarks than the last full backup before it. Kept apart, so it does not push a full one out.'))}">${esc(this.t('config.backupShrunkMark', 'far fewer bookmarks'))}</span>`
+                        : ''}</span>
                 </div>
                 <div class="config-backup-row-actions">
                     <button type="button" class="config-btn config-btn--small" data-backup-item="restore" data-backup-name="${esc(b.name)}">${esc(this.t('config.autoBackupRestore', 'Restore'))}</button>
@@ -1720,32 +1741,6 @@
 
     renderDataBackups() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const loading = this._backupData == null;
-        const tiles = loading
-            ? `<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>`
-            : `<div class="config-tiles" role="list">${this.dataBackupsTiles().map((t) => this.renderTile(t)).join('')}</div>`;
-
-        const s = this.dash.settings || {};
-        const recheckHours = Number(s.healthAutoRecheckIntervalHours) || 24;
-        const intervalOptions = [6, 12, 24, 48, 168].map((h) => {
-            const label = h < 24
-                ? this.t('config.recheckEveryHours', 'Every {n}h').replace('{n}', String(h))
-                : (h === 24
-                    ? this.t('config.recheckDaily', 'Daily')
-                    : (h === 168
-                        ? this.t('config.recheckWeekly', 'Weekly')
-                        : this.t('config.recheckEveryDays', 'Every {n} days').replace('{n}', String(h / 24))));
-            return `<option value="${h}" ${h === recheckHours ? 'selected' : ''}>${esc(label)}</option>`;
-        }).join('');
-
-        const faviconPolicy = s.faviconRefreshPolicy || 'monthly';
-        const faviconPolicyOptions = [
-            ['never', this.t('config.faviconPolicyNever', 'Never')],
-            ['monthly', this.t('config.faviconPolicyMonthly', 'Monthly')],
-            ['weekly', this.t('config.faviconPolicyWeekly', 'Weekly')],
-            ['always', this.t('config.faviconPolicyAlways', 'Every load')],
-        ].map(([v, label]) => `<option value="${esc(v)}" ${v === faviconPolicy ? 'selected' : ''}>${esc(label)}</option>`).join('');
-
         const tabs = DashboardConfig.DB_TABS.map((tab) => {
             const active = tab === this.dbTab;
             return `<button type="button" class="config-subtab${active ? ' is-active' : ''}" role="tab" aria-selected="${active}" tabindex="${active ? 0 : -1}" aria-controls="config-db-body" data-db-tab="${esc(tab)}">${esc(this.dbTabLabel(tab))}</button>`;
@@ -1825,6 +1820,9 @@
                     this.t('config.dbMoveBookmarksNote', 'Take them out as a browser file or a spreadsheet. Bringing them in is above.'),
                     btn('html-export', this.t('config.htmlExportBtn', 'Export bookmarks (HTML)'))
                     + btn('csv-export', this.t('config.csvExportBtn', 'Export bookmarks (CSV)')))}
+                ${row(this.t('config.emergencyPageTitle', 'Emergency page'), 'emergency',
+                    this.t('config.emergencyPageNote', 'One HTML file with every link, address and note, searchable without the server. A fresh copy is also kept beside the stored backups. It holds no passwords nextDash stored, but your notes go in as written.'),
+                    btn('emergency-export', this.t('config.emergencyPageBtn', 'Download emergency page')))}
                 ${row(this.t('config.settingsSection', 'Settings'), 'settings',
                     this.t('config.settingsExportDescription', 'Move just your settings between instances as a JSON file.'),
                     btn('settings-export', this.t('config.settingsExportBtn', 'Export settings (JSON)')))}
@@ -2022,6 +2020,40 @@
      * Lives beside Reset because both are about data that is on its way out;
      * this is the one that can still be taken back.
      */
+    /** How long a deleted item waits, and how many. Above the list in every state. */
+    renderTrashKeep() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const s = this.dash.settings || {};
+        // -1 is no limit and stands last, whatever its number says.
+        const select = (name, label, current, choices, text) => {
+            const rank = (n) => (n < 0 ? Infinity : n);
+            // A value set by hand or through the API is still shown as chosen.
+            const values = choices.includes(current) ? choices : [...choices, current].sort((x, y) => rank(x) - rank(y));
+            const options = values
+                .map((n) => `<option value="${n}" ${n === current ? 'selected' : ''}>${esc(text(n))}</option>`)
+                .join('');
+            return `
+                <div class="config-field">
+                    <span class="config-field-label">${esc(label)}</span>
+                    <select class="config-select" data-backup-select="${name}" aria-label="${esc(label)}">${options}</select>
+                </div>`;
+        };
+        return `
+            <div class="config-panel">
+                <h3 class="config-panel-title">${esc(this.t('config.trashKeepTitle', 'How long it waits'))}</h3>
+                ${select('trashRetentionDays', this.t('config.trashKeepDaysLabel', 'Keep deleted items'),
+                    Number(s.trashRetentionDays) || 30, [7, 30, 90, 365, -1],
+                    (n) => (n < 0 ? this.t('config.trashKeepForever', 'Forever')
+                        : this.t('config.trashKeepDays', '{n} days').replace('{n}', String(n))))}
+                ${select('trashMaxItems', this.t('config.trashKeepItemsLabel', 'Keep at most'),
+                    Number(s.trashMaxItems) || 500, [100, 500, 1000, 2500, 5000, -1],
+                    (n) => (n < 0 ? this.t('config.trashKeepUnlimited', 'Unlimited')
+                        : this.t('config.trashKeepItems', '{n} items').replace('{n}', String(n))))}
+                <p class="config-panel-note">${esc(this.t('config.trashKeepHint',
+                    'Past either limit the oldest go for good. A lower number applies from the next deletion.'))}</p>
+            </div>`;
+    },
+
     renderDataTrash() {
         const esc = (v) => this.dash.escapeHtml(v);
         const data = this._trashData;
@@ -2031,10 +2063,10 @@
         }
 
         const days = Number(data.retentionDays) || 30;
-        const intro = this.t(
-            'config.trashIntro',
-            'Deleted bookmarks stay here for {days} days, then go for good.'
-        ).replace('{days}', String(days));
+        const intro = days < 0
+            ? this.t('config.trashIntroForever', 'Deleted bookmarks stay here until you delete them for good.')
+            : this.t('config.trashIntro', 'Deleted bookmarks stay here for {days} days, then go for good.')
+                .replace('{days}', String(days));
 
         // A failed load is not an empty trash. Saying "the trash is empty" when
         // the server could not be reached is the one message that stops someone
@@ -2042,6 +2074,7 @@
         if (this._trashLoadFailed) {
             return `
                 <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
                 <p class="config-panel-empty">${esc(this.t('config.trashLoadFailed',
                     'The trash could not be loaded.'))}</p>
                 <div class="config-actions">
@@ -2053,6 +2086,7 @@
         if (!allItems.length) {
             return `
                 <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
                 <p class="config-panel-empty">${esc(this.t('config.trashEmpty', 'The trash is empty.'))}</p>
             `;
         }
@@ -2078,6 +2112,7 @@
         if (!items.length) {
             return `
                 <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
                 <div class="config-panel">
                     <h3 class="config-panel-title">${esc(this.t('config.trashTitle', 'Deleted items'))}</h3>
                     ${toolbar}
@@ -2127,6 +2162,7 @@
 
         return `
             <p class="config-view-intro">${esc(intro)}</p>
+                ${this.renderTrashKeep()}
             <div class="config-panel">
                 <h3 class="config-panel-title">${esc(this.t('config.trashTitle', 'Deleted items'))}</h3>
                 ${toolbar}
@@ -2908,6 +2944,12 @@
             // The tile says when the next one is due, which this changes --
             // read once the new interval is stored.
             void this.saveSettingsWithFeedback().then(() => this.loadBackupData());
+            return;
+        }
+        if (name === 'trashRetentionDays' || name === 'trashMaxItems') {
+            this.dash.settings[name] = Number(value) || 0;
+            // The sentence above the list names the days: read it back.
+            void this.saveSettingsWithFeedback().then(() => this.loadTrash());
             return;
         }
         if (name === 'previewImageCacheMB') {

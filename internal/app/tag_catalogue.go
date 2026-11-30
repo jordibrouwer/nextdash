@@ -320,9 +320,7 @@ func (h *Handlers) TagCatalogue(w http.ResponseWriter, r *http.Request) {
 			unknown = append(unknown, host)
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]any{
+	payload := map[string]any{
 		"version": catalogue.version,
 		"tags":    catalogue.subset(hosts),
 		"apps":    loadTagApps(),
@@ -335,5 +333,15 @@ func (h *Handlers) TagCatalogue(w http.ResponseWriter, r *http.Request) {
 			"yours":    len(seen) + countKnown(catalogue, hosts),
 			"unknown":  len(unknown),
 		},
-	})
+	}
+	// The GET is the same few hundred kilobytes on every page load until the
+	// collection's hosts or the catalogue change, so it carries a content
+	// ETag and the browser revalidates it: an unchanged answer is a 304.
+	if r.Method == http.MethodGet {
+		writeJSONWithETag(w, r, payload)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(payload)
 }

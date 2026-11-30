@@ -34,7 +34,10 @@
         return value && value !== key ? value : fallback;
     }
 
-    const answered = (id) => state()?.hasSeenSettingPromo?.(id) === true;
+    // Seen, or pointless: with only Ctrl/Alt/Cmd shortcuts on, the strip and
+    // the legend would explain keys that do nothing.
+    const answered = (id) => state()?.hasSeenSettingPromo?.(id) === true
+        || dash()?.settings?.shortcutsModifierOnly === true;
 
     /** When the strip tip first showed, written down the first time it is asked for. */
     function startedAt() {

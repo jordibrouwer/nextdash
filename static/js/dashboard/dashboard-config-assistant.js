@@ -305,7 +305,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: method === 'PUT' ? JSON.stringify(body) : undefined,
             });
-            if (!res.ok) throw new Error((await res.text().catch(() => '')).trim() || String(res.status));
+            if (!res.ok) throw new Error((await window.nextDashErrorText(res)) || String(res.status));
             return res.json();
         };
         panel.querySelector('[data-ai-action="save-key"]')?.addEventListener('click', async () => {

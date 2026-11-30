@@ -136,7 +136,9 @@ class DashboardRenderCore {
      */
     _columnsThatFit() {
         const grid = document.getElementById('dashboard-layout');
-        const box = grid?.parentElement;
+        // The container, not the parent: <main> stands between them and has no
+        // padding of its own to count.
+        const box = grid?.closest('.container') || grid?.parentElement;
         if (!grid || !box) return Infinity;
         const boxStyle = getComputedStyle(box);
         const gridStyle = getComputedStyle(grid);
@@ -167,7 +169,7 @@ class DashboardRenderCore {
      */
     _applyContainerCeiling(wanted) {
         const grid = document.getElementById('dashboard-layout');
-        const box = grid?.parentElement;
+        const box = grid?.closest('.container') || grid?.parentElement;
         if (!grid || !box) return;
         const boxStyle = getComputedStyle(box);
         const gridStyle = getComputedStyle(grid);
@@ -780,7 +782,8 @@ class DashboardRenderCore {
 
         const timer = setInterval(() => {
             void this.tickWidget(widget);
-        }, this.widgetPollSeconds(widget) * 1000);
+        }, window.NextdashPace?.every(`widget:${widget.id}`, this.widgetPollSeconds(widget) * 1000,
+            widget.title || widget.config?.title || this.widgetTypeLabel(widget.type)) ?? this.widgetPollSeconds(widget) * 1000);
         this._widgetTimers.set(widget.id, timer);
     }
 
@@ -857,12 +860,16 @@ class DashboardRenderCore {
         if (timer) {
             clearInterval(timer);
             this._widgetTimers.delete(id);
+            window.NextdashPace?.drop(`widget:${id}`);
         }
     }
 
     /* Every clock at once: leaving the dashboard, or rebuilding the grid. */
     stopWidgetTimers() {
-        this._widgetTimers?.forEach((timer) => clearInterval(timer));
+        this._widgetTimers?.forEach((timer, id) => {
+            clearInterval(timer);
+            window.NextdashPace?.drop(`widget:${id}`);
+        });
         this._widgetTimers?.clear();
     }
 
@@ -2736,12 +2743,25 @@ class DashboardRenderCore {
                 const res = await dashFetch(`/api/categories?page=${pageId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    pageRev: true
                 });
+                if (res.status === 409) {
+                    const refusal = await res.clone().json().catch(() => null);
+                    if (refusal?.error === 'stale_page') {
+                        // Its own sentence: the page has been loaded again,
+                        // and "Please try again" is added below.
+                        const stale = new Error(d.persistence?.pageChangedElsewhereMessage?.() || 'This page was changed somewhere else.');
+                        stale.pageStale = true;
+                        throw stale;
+                    }
+                }
                 if (!res.ok) throw new Error('Save failed');
                 d.data?.updatePageDataCache?.(pageId, { categories: payload });
             } catch (err) {
-                d.showErrorNotification(`${err.message || 'Failed to save category order.'} Please try again.`);
+                d.showErrorNotification(err.pageStale
+                    ? err.message
+                    : `${err.message || 'Failed to save category order.'} Please try again.`);
                 throw err;
             }
         })();

@@ -186,7 +186,7 @@
             void this.refresh();
             this._timer = setInterval(() => {
                 if (document.visibilityState !== 'hidden') void this.refresh();
-            }, DashboardGlancesStatus.POLL_MS);
+            }, window.NextdashPace?.every('glances', DashboardGlancesStatus.POLL_MS) ?? DashboardGlancesStatus.POLL_MS);
             this._visibility = () => {
                 if (document.visibilityState !== 'hidden') void this.refresh();
             };

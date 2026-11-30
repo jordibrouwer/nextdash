@@ -96,7 +96,7 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 	}
 
 	var applied Bookmark
-	err := h.store.MutateBookmarksOnPage(req.PageID, func(current []Bookmark) ([]Bookmark, error) {
+	moves, err := h.store.MutateBookmarksOnPageRevs(req.PageID, func(current []Bookmark) ([]Bookmark, error) {
 		// Re-checked under the store lock: the read above is a snapshot and the
 		// bookmark may have moved since.
 		if req.Index >= len(current) {
@@ -170,6 +170,7 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 
 	h.invalidateHealthReportCache()
 
+	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"status":           "success",

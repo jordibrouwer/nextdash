@@ -2,13 +2,6 @@
  * First-run quick start and the post-onboarding what's-new prompt.
  */
 class DashboardPromos {
-    /*
-     * The one-time dashboard tour's tip id, repeated from dashboard-tutorial.js
-     * so the script is only fetched while the tour is still to come. Both must
-     * agree.
-     */
-    static DASHBOARD_TOUR_TIP_ID = 'dashboardTutorialV3';
-
     constructor(dashboard) {
         this.dash = dashboard;
     }
@@ -34,11 +27,15 @@ class DashboardPromos {
     canShowUnpromptedUi(options = {}) {
         const d = this.dash;
         if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (d.onboardingStartedInSession) return false;
-        if (!d.settings?.onboardingCompleted) return false;
+        // A fresh install is quiet until its first own link (first-start.js);
+        // past it, an unfinished Quick start no longer holds anything back.
+        const quiet = window.FirstStart?.quiet?.(d.settings) ?? null;
+        if (quiet === true) return false;
+        if (quiet === null && d.onboardingStartedInSession) return false;
+        if (quiet === null && !d.settings?.onboardingCompleted) return false;
         if (document.body.classList.contains('bookmark-inline-edit-active')) return false;
         if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (!options.ignoreQuickstart && document.querySelector('.quickstart-card')) return false;
+        if (!options.ignoreQuickstart && document.querySelector('.quickstart-card:not(.sg-yields)')) return false;
         return true;
     }
 
@@ -52,7 +49,6 @@ class DashboardPromos {
 
 
     shouldShowWhatsNewPrompt() {
-        const d = this.dash;
         if (typeof window.openWhatsNewModal !== 'function') return false;
         try {
             const release = window.NEXTDASH_WHATS_NEW_RELEASE;
@@ -134,53 +130,6 @@ class DashboardPromos {
         d._postOnboardingPromptsAttempts = 0;
 
         this.maybeShowWhatsNew();
-        // After What's new, never on top of it: the tour waits its turn.
-        this.scheduleDashboardTour({ delay: 1500 });
-    }
-
-    /**
-     * The one-time dashboard tour, once the dashboard is quiet.
-     *
-     * A first run opens on the start guide bar, and two introductions at
-     * once is one too many: the tour waits until the checklist is finished or
-     * dismissed (QuickStart calls this with afterQuickStart), until What's new
-     * has been read, and until no modal, inline edit or other view is in the
-     * way. It asks again every 1.5 s for a while, then gives up until the next
-     * load. The tip is checked before the tour's script is fetched at all.
-     */
-    scheduleDashboardTour(options = {}) {
-        const d = this.dash;
-        clearTimeout(d._dashboardTourTimer);
-        if (window.DiscoverabilityState?.hasSeenTip?.(DashboardPromos.DASHBOARD_TOUR_TIP_ID)) return;
-        if (d.settings?.enableSessionTips === false) return;
-        if (options.afterQuickStart) d._dashboardTourAfterQuickStart = true;
-        const attempt = Number(options.attempt || 0);
-        d._dashboardTourTimer = setTimeout(async () => {
-            if (window.DiscoverabilityState?.hasSeenTip?.(DashboardPromos.DASHBOARD_TOUR_TIP_ID)) return;
-            if (!this.dashboardTourCanShow()) {
-                if (attempt < 40) this.scheduleDashboardTour({ delay: 1500, attempt: attempt + 1 });
-                return;
-            }
-            if (!(await this.loadDashboardTour())) return;
-            if (!this.dashboardTourCanShow()) return;
-            window.DashboardTutorial?.maybeShow?.();
-        }, Number.isFinite(options.delay) ? options.delay : 1500);
-    }
-
-    /** The dashboard itself on screen, and nothing unprompted in the way. */
-    dashboardTourCanShow() {
-        const d = this.dash;
-        if (d.activeView !== 'bookmarks') return false;
-        // A quick-start finished in this session clears the one flag that
-        // otherwise holds back every unprompted card until the next load.
-        if (d.onboardingStartedInSession && !d._dashboardTourAfterQuickStart) return false;
-        if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return false;
-        if (!d.settings?.onboardingCompleted) return false;
-        if (document.body.classList.contains('bookmark-inline-edit-active')) return false;
-        if (typeof d.isModalOpen === 'function' && d.isModalOpen()) return false;
-        if (document.querySelector('.quickstart-card')) return false;
-        if (d.searchComponent?.isActive?.()) return false;
-        return true;
     }
 
     async loadDashboardTour() {
@@ -203,7 +152,6 @@ class DashboardPromos {
 
 
     maybeShowWhatsNew() {
-        const d = this.dash;
         // Every demo visitor is new; release notes for a version they never
         // ran would be the first thing they read.
         if (window.DemoLock?.on) return;
@@ -241,6 +189,22 @@ class DashboardPromos {
         // this flag so they don't overlap with first-run quick-start.
         d.onboardingStartedInSession = quickStart.shouldStart();
         quickStart.start();
+        this.watchFirstStartQuiet();
+    }
+
+    /**
+     * A fresh install's quiet (first-start.js) can end while the page is
+     * open: a link of the reader's own, or the third day. What's new, which
+     * gave up waiting, is asked for again then.
+     */
+    watchFirstStartQuiet() {
+        if (!window.FirstStart || this._watchingQuiet) return;
+        this._watchingQuiet = true;
+        document.addEventListener(window.FirstStart.ENDED_EVENT, () => {
+            if (window.MobileExperience?.shouldShowDiscoverabilityUi?.() === false) return;
+            this.schedulePostOnboardingPrompts({ resetAttempts: true });
+        });
+        window.FirstStart.start();
     }
 
 
