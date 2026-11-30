@@ -54,7 +54,7 @@ jobs:
             fi
           fi
           if [ "$mode" = full ]; then
-            shards='[1,2,3,4,5,6,7,8,9,10,11,12]'; total=12
+            total=32; shards="[$(seq 1 $total | paste -sd, -)]"
           else
             shards='[1]'; total=1
           fi
@@ -203,10 +203,15 @@ jobs:
     # longest shard has been twenty-five since the runners slowed down
     # (shards 5 and 6 of run 43529237952 were cancelled at twenty-five).
     timeout-minutes: 35
-    # Twelve runners for the whole suite (six took ten to fourteen minutes
-    # each, nearly all of it in the tests), one for a push that only changed
-    # tests or a run of named specs; see the changes job. Inside a runner, Playwright runs
-    # four workers (PW_WORKERS defaults to 4 in playwright.config.js), and
+    # The whole suite is cut into 32 shards and at most 16 run at once
+    # (max-parallel below), so the shards queue: a free runner takes the next
+    # one. Runners differ a lot in speed (the same shard cost 3291 seconds of
+    # test time in one run and 5228 in the next), and with twelve fixed shards
+    # the slowest runner set the length of the run, 26 to 34 minutes. Sixteen,
+    # because a free account runs twenty jobs at once and the other jobs of
+    # this workflow need some. One shard for a push that only changed tests or
+    # a run of named specs; see the changes job. Inside a runner, Playwright
+    # runs four workers (PW_WORKERS defaults to 4 in playwright.config.js), and
     # tests/worker-server.js gives each its own server, port and data
     # directory, so the workers cannot touch each other's store.
     #
@@ -232,6 +237,7 @@ jobs:
     # times are changed.
     strategy:
       fail-fast: false
+      max-parallel: 16
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.shards) }}
     name: e2e (${{ matrix.shard }}/${{ needs.changes.outputs.total }})
@@ -274,7 +280,7 @@ jobs:
       - name: Weigh the shards
         id: weights
         if: needs.changes.outputs.mode == 'full'
-        run: echo "weights=$(node scripts/shard-weights.cjs)" >> "$GITHUB_OUTPUT"
+        run: echo "weights=$(node scripts/shard-weights.cjs ${{ needs.changes.outputs.total }})" >> "$GITHUB_OUTPUT"
       - name: Run Playwright tests
         env:
           # From the changes job: nothing, --only-changed=<sha>, or the specs

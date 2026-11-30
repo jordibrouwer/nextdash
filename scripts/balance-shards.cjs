@@ -12,7 +12,7 @@
  * and it ran for 19 minutes. A full CI run uploads a JSON report per shard
  * (playwright-json-N); this reads them, takes the cost of every spec file, lays
  * the files out in the order Playwright does, and cuts that line where the
- * running cost passes 1/12, 2/12 ... of the total. The weight of a shard is
+ * running cost passes 1/32, 2/32 ... of the total. The weight of a shard is
  * then the number of tests in its slice.
  *
  *   gh run download <run id> --pattern 'playwright-json-*' --dir /tmp/pw
@@ -29,9 +29,9 @@ const path = require('path');
 
 const dir = process.argv[2];
 const write = process.argv.includes('--write');
-const shards = Number((process.argv.find((a) => a.startsWith('--shards=')) || '--shards=12').split('=')[1]);
+const shards = Number((process.argv.find((a) => a.startsWith('--shards=')) || '--shards=32').split('=')[1]);
 if (!dir) {
-    console.error('usage: node scripts/balance-shards.cjs <folder with the JSON reports> [--write] [--shards=12]');
+    console.error('usage: node scripts/balance-shards.cjs <folder with the JSON reports> [--write] [--shards=32]');
     process.exit(1);
 }
 

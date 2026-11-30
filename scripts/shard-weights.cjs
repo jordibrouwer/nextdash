@@ -20,7 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const shards = Number(process.argv[2]) || 12;
+const shards = Number(process.argv[2]) || 32;
 const file = path.join(__dirname, '..', 'tests', 'shard-weights.json');
 const { weights } = JSON.parse(fs.readFileSync(file, 'utf8'));
 
