@@ -1,0 +1,58 @@
+{
+  "tag": "v1.35.1",
+  "date": "30 November 2026",
+  "releasedAt": "2026-11-30",
+  "modalLead": "A second release today, because I forgot a few things. A home bar next to the clock, a holiday look for December, a tab of its own for notifications and tips, and a few fixes.",
+  "sections": [
+    {
+      "title": "New",
+      "items": [
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "A home bar next to the clock",
+          "text": "<strong>A home bar next to the clock.</strong> One press takes you to your first page, from anywhere.",
+          "link": "#config/appearance/header",
+          "linkLabel": "Set it up",
+          "media": {
+            "image": "media/v1.35.1-home-bar.jpg",
+            "alt": "The header with the home bar left of the clock"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "A holiday look for December",
+          "text": "<strong>A holiday look for December.</strong> A dashboard you already use gets Christmas Classic once. One card lets you keep it or go back.",
+          "link": "#config/appearance/general",
+          "linkLabel": "See the themes",
+          "media": {
+            "image": "media/v1.35.1-holiday-look.jpg",
+            "alt": "A dashboard in Christmas Classic with the holiday card in the bottom left"
+          }
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Notifications &amp; tips.</strong> The bell, the offers, tips and tours now share one tab under Config → Behavior."
+        }
+      ]
+    },
+    {
+      "title": "Fixed",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>Switching language updates the Config sidebar too.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>The hidden notification bell no longer rings when you widen the window.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>The panels under Tips and tours read as one box.</strong>"
+        }
+      ]
+    }
+  ]
+}

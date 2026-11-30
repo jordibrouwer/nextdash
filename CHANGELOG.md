@@ -156,7 +156,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## v1.35.1 — 30 November 2026
 
-A home bar left of the clock, a holiday look for December, Behavior settings under a tab of their own, two fixes in Config, and faster tests.
+A second release today, because I forgot a few things. A home bar next to the clock, a holiday look for December, a tab of its own for notifications and tips, and a few fixes.
 
 ### Dashboard and Config
 
@@ -179,6 +179,7 @@ A home bar left of the clock, a holiday look for December, Behavior settings und
 
 - **improved — Config → Help covers the new release.** The home bar and the holiday look are described, and two old paths to the tour and offer switches now name Behavior → Notifications & tips.
 - **improved — The manual shows v1.35.1.** MANUAL.md describes the home bar and the holiday look, and its screenshots are taken again.
+- **improved — Help, news and tips for this release.** The Behavior help page names its four tabs in all six languages, and Overview, News & features and Help → Tips gain the home bar and the holiday look.
 
 ---
 

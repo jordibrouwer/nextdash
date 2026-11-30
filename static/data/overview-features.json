@@ -2,6 +2,40 @@
   "_comment": "The New features carousel on Config → Overview, newest first. Moved out of dashboard-config.js, where the same English text also lived as fallbacks beside the locale files — 48 KB of the module, loaded to draw a panel most visits never reach. Keys are unchanged, so every translation still applies.",
   "features": [
     {
+      "titleKey": "config.overviewNewFeatureHomeBarTitle",
+      "titleFallback": "A home bar next to the clock",
+      "whatKey": "config.overviewNewFeatureHomeBarWhat",
+      "whatFallback": "Getting back to the first page took a key you had to know.",
+      "howKey": "config.overviewNewFeatureHomeBarHow",
+      "howFallback": "One press opens the first page from any page or view and scrolls to the top.",
+      "enableKey": "config.overviewNewFeatureHomeBarEnable",
+      "enableFallback": "On by default. Config → Appearance → Header → Show the home bar.",
+      "ctaKey": "config.overviewNewFeatureHomeBarCta",
+      "ctaFallback": "Open Header settings →",
+      "go": {
+        "section": "appearance",
+        "appearanceTab": "header"
+      },
+      "since": "v1.35.1"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureHolidayLookTitle",
+      "titleFallback": "A holiday look for December",
+      "whatKey": "config.overviewNewFeatureHolidayLookWhat",
+      "whatFallback": "Six holiday themes were easy to miss.",
+      "howKey": "config.overviewNewFeatureHolidayLookHow",
+      "howFallback": "From 1 to 31 December 2026 a dashboard already in use is put in Christmas Classic once; a card keeps it or puts the old look back.",
+      "enableKey": "config.overviewNewFeatureHolidayLookEnable",
+      "enableFallback": "Automatic. Other holiday themes: Config → Appearance → Theme.",
+      "ctaKey": "config.overviewNewFeatureHolidayLookCta",
+      "ctaFallback": "Open the themes →",
+      "go": {
+        "section": "appearance",
+        "appearanceTab": "general"
+      },
+      "since": "v1.35.1"
+    },
+    {
       "titleKey": "config.overviewNewFeatureEmergencyTitle",
       "titleFallback": "Your links when the server is down",
       "whatKey": "config.overviewNewFeatureEmergencyWhat",
