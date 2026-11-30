@@ -6085,12 +6085,20 @@ body.no-animations .config-new-features-panel-star {
 }
 
 /* A panel that continues the one above it: the onboarding actions belong to the
-   Onboarding settings, not to a section of their own. */
+   Onboarding settings, not to a section of their own. The panel above gives up
+   its bottom corners, so the two read as one
+   box with the upper border as the divider. !important: the material styles set
+   a panel's radius through #dashboard-layout and would win otherwise. */
 .config-panel--attached {
-    margin-top: -10px;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
+    margin-top: 0;
     border-top: none;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+}
+
+.config-panel:has(+ .config-panel--attached) {
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
 }
 
 /* The inbox source breakdown. Scrolls inside its own box rather than pushing

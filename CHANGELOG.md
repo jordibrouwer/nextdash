@@ -165,6 +165,7 @@ A home bar left of the clock, a holiday look for December, Behavior settings und
 - **fix — The hidden notification bell no longer keeps its animation.** Below 768px the bell is not shown, but it could still be marked as ringing, and then rang again when the window was made wide.
 - **improved — Settings under Behavior stand where you look for them.** A new tab, **Notifications & tips**, holds the bell's sound, the offer notices, tips and tours with their replay buttons, and the two switches that hide notices on phones; they were under Privacy & sync → Onboarding and General. **Hypr mode** moved into Opening links, **Keyboard** is first on Keyboard & search, and the Brave Search key now sits right under Web search. No setting or default changed.
 - **fix — The Config section rail follows a language change.** Switching the language redrew the page but left the navigation column in the old language until a reload.
+- **fix — Joined panels in Config read as one box.** The panel with the replay buttons under Tips and tours overlapped the one above it by a few pixels, which drew a second line through it.
 
 ### Tests and CI
 
