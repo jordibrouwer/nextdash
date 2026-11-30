@@ -50,6 +50,9 @@ func TestDockerUpdateCheckMarksAvailableAndKeepsOldOnFailure(t *testing.T) {
 	}
 
 	status = http.StatusTooManyRequests
+	// A pass keeps any entry stamped in its own millisecond or later, as that
+	// of an update which finished meanwhile; the second pass has to start later.
+	time.Sleep(2 * time.Millisecond)
 	store, _ = h.runDockerUpdateCheck(context.Background())
 	if u := store.Images[ref]; u.Status != "available" || u.Reason != "rate-limited" {
 		t.Fatalf("a busy registry must not erase what was known: %+v", u)

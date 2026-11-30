@@ -41,9 +41,12 @@ var backgroundTasks = &backgroundTracker{running: map[string]int{}}
 // goBackground runs fn in its own goroutine and counts it until it returns.
 // name is what the shutdown log calls it when it does not finish in time.
 func goBackground(name string, fn func()) {
-	backgroundTasks.start(name)
+	// Read once: the goroutine counts itself off the tracker it was counted
+	// on, even when a test has swapped the global meanwhile.
+	tracker := backgroundTasks
+	tracker.start(name)
 	go func() {
-		defer backgroundTasks.done(name)
+		defer tracker.done(name)
 		fn()
 	}()
 }
