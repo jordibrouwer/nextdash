@@ -154,6 +154,12 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
 
+## Unreleased
+
+- **improved — The maker's site is brewedbits.dev.** Config → Help → About and the Unraid maintainer profile name it instead of the old address.
+
+---
+
 ## v1.35.1 — 30 November 2026
 
 A second release today, because I forgot a few things. A home bar next to the clock, a holiday look for December, a tab of its own for notifications and tips, and a few fixes.
