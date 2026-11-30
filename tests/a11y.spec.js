@@ -64,7 +64,7 @@ for (const theme of THEMES) {
             await useTheme(page, theme);
         });
 
-        test('dashboard and search panel', async ({ page }) => {
+        test('dashboard and search panel', { tag: '@effects' }, async ({ page }) => {
             await openDashboard(page);
             await checkA11y(page, `dashboard (${theme})`);
 

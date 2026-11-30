@@ -81,7 +81,8 @@ test('a tile turns plain when its error is ignored, and red again when reported 
     await row.click({ button: 'right' });
     await page.locator('#bookmark-context-menu [data-action="ignore-error"]').click();
     await expect(row).not.toHaveClass(/status-offline/);
-    expect(await page.evaluate(() => window.dashboardInstance.bookmarks[window.__ignoreIndex].healthIgnored))
+    // Polled: the tile can turn plain a moment before the fresh copy of the bookmark is in place.
+    await expect.poll(() => page.evaluate(() => window.dashboardInstance.bookmarks[window.__ignoreIndex].healthIgnored))
         .toEqual([{ flag: 'broken' }]);
 
     await failing();

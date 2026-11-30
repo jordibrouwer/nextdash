@@ -174,6 +174,7 @@ A second release today, because I forgot a few things. A home bar next to the cl
 - **improved — Faster theme sweeps.** The four tour contrast specs hide the page behind the tour (`hideAllBut`) and run in parts.
 - **improved — No effects in CI.** The e2e run draws without blur, shadows or movement (`E2E_FLAT`) and leaves out the tests about them, which carry the `@effects` tag and still run locally.
 - **improved — The manual's screenshot run is whole again.** The holiday card is no longer closed before its picture, the search shots follow the seed's date instead of a fixed one, the page history shot no longer waits for a quiet network, the Tips and tours crop ends at its panel, and `scripts/run-manual-shots.sh` runs the v1.29.2 and later specs it had left out.
+- **improved — Steadier end-to-end tests.** The error-ignore and custom web UI specs wait for what they read, and the accessibility pass over the dashboard and search panel counts as an effects test.
 
 ### Docs
 

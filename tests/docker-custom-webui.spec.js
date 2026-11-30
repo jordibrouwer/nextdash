@@ -46,6 +46,10 @@ async function openOverview(page, container = SONARR) {
 test.describe('a custom web UI address', () => {
     test('Custom sits between Network and Volumes', async ({ page }) => {
         const { drawer } = await openOverview(page);
+        // The sections arrive one render after the drawer's own name.
+        for (const section of ['network', 'custom', 'volumes']) {
+            await expect(drawer.locator(`[data-docker-section="${section}"]`)).toHaveCount(1);
+        }
         const order = await drawer.locator('[data-docker-section]').evaluateAll((els) =>
             els.map((el) => el.getAttribute('data-docker-section')));
         const at = (k) => order.indexOf(k);
