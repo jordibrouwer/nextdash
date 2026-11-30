@@ -156,7 +156,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## v1.35.1 — 30 November 2026
 
-A home bar left of the clock, a holiday look for December, Behavior settings under a tab of their own, and faster tests.
+A home bar left of the clock, a holiday look for December, Behavior settings under a tab of their own, two fixes in Config, and faster tests.
 
 ### Dashboard and Config
 
@@ -173,6 +173,7 @@ A home bar left of the clock, a holiday look for December, Behavior settings und
 - **improved — End-to-end runs in a queue.** CI cuts the e2e suite into 32 shards and runs 16 at once, so a free runner takes the next one (`.github/workflows/ci.yml`, new weights in `tests/shard-weights.json`).
 - **improved — Faster theme sweeps.** The four tour contrast specs hide the page behind the tour (`hideAllBut`) and run in parts.
 - **improved — No effects in CI.** The e2e run draws without blur, shadows or movement (`E2E_FLAT`); specs about the look or movement keep them.
+- **improved — The manual's screenshot run is whole again.** The holiday card is no longer closed before its picture, the search shots follow the seed's date instead of a fixed one, the page history shot no longer waits for a quiet network, the Tips and tours crop ends at its panel, and `scripts/run-manual-shots.sh` runs the v1.29.2 and later specs it had left out.
 
 ### Docs
 
