@@ -26,6 +26,7 @@
                 'tipEverydayArrows',
                 'tipEverydayEsc',
                 'tipEverydayEscHome',
+                'tipEverydayHomeBar',
                 'tipEverydayOverview',
                 'tipEverydayViews',
                 'tipEverydayDensity',

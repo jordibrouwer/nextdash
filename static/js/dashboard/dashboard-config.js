@@ -2844,6 +2844,10 @@ class DashboardConfig {
         // Between Config and the Bookmarks view the shell itself differs.
         const shellIsLibrary = Boolean(container.querySelector('.config-view--library'));
         if (shellIsLibrary !== this.standalone) return false;
+        // The rail is kept between renders, so a language change has to build it
+        // again: it would otherwise stay in the old language.
+        const railHeading = container.querySelector('#config-nav-heading');
+        if (railHeading && railHeading.textContent !== this.t('config.sectionsNavAria', 'Config sections')) return false;
         const esc = (v) => this.dash.escapeHtml(v);
         if (!this.standalone) title.textContent = this.sectionLabel(this.section);
         const main = container.querySelector('.config-view-main');
@@ -9639,6 +9643,7 @@ class DashboardConfig {
         notifyNewsTarget: { def: false },
         pushNotifySubject: { hint: 'pushNotifySubjectHint', def: '' },
         // Toolbar & chrome
+        showHomeBar: { info: ['showHomeBarInfoTitle', 'showHomeBarInfoMessage'], def: true },
         showRecentButton: { info: ['showRecentButtonInfoTitle', 'showRecentButtonInfoMessage'], def: true },
         showCheatSheetButton: { info: ['showCheatSheetButtonInfoTitle', 'showCheatSheetButtonInfoMessage'], def: true },
         showEditModeButton: { info: ['showEditModeButtonInfoTitle', 'showEditModeButtonInfoMessage'], def: true },
@@ -10470,11 +10475,11 @@ class DashboardConfig {
             {
                 // With search since the tabs were redrawn: the keys are how the
                 // search panel is reached, and "Keyboard" under General was a
-                // place nobody looked. After the search panels, which say what
-                // typing does.
+                // place nobody looked. First on the tab, which also leaves web
+                // search last, next to the key panel appended after it.
                 section: 'behavior',
                 tab: 'search',
-                order: 10,
+                order: -10,
                 title: t('config.generalGroupKeyboard', 'Keyboard'),
                 note: t('config.generalGroupKeyboardNote', 'Whether the keyboard works outside the dashboard, and whether it explains itself.'),
                 controls: [
@@ -10495,6 +10500,7 @@ class DashboardConfig {
                 note: t('config.generalGroupLinksNote', 'What a click on a bookmark does, and which addresses are allowed to be one.'),
                 controls: [
                     bool('openInNewTab', 'config.openInNewTab', 'Open links in a new tab'),
+                    chrome('hyprMode', 'config.hyprModeLabel', 'Hypr mode'),
                     bool('allowLocalBookmarks', 'config.allowLocalBookmarks', 'Allow local (non-http) bookmark URLs'),
                 ],
             },
@@ -10505,8 +10511,6 @@ class DashboardConfig {
                 note: t('config.generalGroupPhonesNote', 'Only for a touch screen. On a computer these change nothing.'),
                 controls: [
                     bool('openLinksNewTabMobile', 'config.openLinksNewTabMobile', 'Open links in a new tab on phones'),
-                    bool('hideToastsMobile', 'config.hideToastsMobile', 'Hide notifications on phones (errors stay)'),
-                    bool('hideCornerCardsMobile', 'config.hideCornerCardsMobile', 'Hide corner cards on phones'),
                     // Read by the phone's tab bar (mobile-tabbar.js) only; also in More.
                     { field: 'mobileHome', type: 'select', special: 'chrome', label: t('config.mobileHomeLabel', 'Phone start screen'), options: [
                         opt('search', t('config.mobileHomeSearch', 'Search first')),
@@ -10515,48 +10519,57 @@ class DashboardConfig {
                 ],
             },
             {
-                // The old config kept the tips toggle beside the quick-start and
-                // what's-new actions, which is where people look for it. Split
-                // across two sections it read as a stray General option.
-                //
-                // On Privacy & sync now, after the privacy panel: both answer
-                // "what does this app do without being asked".
+                // Notifications & tips: what turns up without being asked for.
+                // These stood under Privacy & sync as "Onboarding", where
+                // nobody looked for the bell's tone.
                 section: 'behavior',
-                tab: 'privacy',
-                order: 10,
+                tab: 'notices',
                 demoLocked: true,
                 kind: 'privacy',
-                title: t('config.generalGroupOnboarding', 'Onboarding'),
-                note: t('config.generalGroupOnboardingNote', 'The Quick start bar and guide, the occasional keyboard tip, the release summary, and the two review offers.'),
+                title: t('config.generalGroupBell', 'Notifications bell'),
+                note: t('config.generalGroupBellNote', 'The bell in the navigation bar, and the card an update leaves behind.'),
                 controls: [
-                    bool('enableSessionTips', 'config.sessionTipsLabel', 'Show occasional keyboard tips'),
-                    bool('enableSectionTours', 'config.sectionToursLabel', 'Mark tours you have not seen'),
-                    // The two cards that offer a review on their own. Here
-                    // rather than beside the feature each belongs to, because
-                    // this group is where everything that appears unasked is
-                    // answered -- and a reader who wants one of them to stop
-                    // is not thinking about tags or health, they are thinking
-                    // about being interrupted.
-                    bool('enableTagSuggestionNotice', 'config.tagSuggestionNoticeLabel', 'Offer to review tag suggestions'),
-                    bool('enableHealthReviewNotice', 'config.healthReviewNoticeLabel', 'Offer to review links'),
-                    bool('enableDockerUpdateNotice', 'config.dockerUpdateNoticeLabel', 'Offer image update checks'),
-                    bool('enableHealthRecheckNotice', 'config.healthRecheckNoticeLabel', 'Offer to re-check links'),
-                    bool('enableInboxExtensionNotice', 'config.inboxExtensionNoticeLabel', 'Offer the browser extension'),
-                    bool('enableUpdatedNotice', 'config.updatedNoticeLabel', 'Show what changed after an update'),
                     bool('bellSound', 'config.bellSoundLabel', 'Bell sound for new notifications'),
+                    bool('enableUpdatedNotice', 'config.updatedNoticeLabel', 'Show what changed after an update'),
                 ],
             },
             {
-                // Its own section, not a General checkbox: what it does (open in
-                // a new tab, then close the PWA window) is easy to mistake for
-                // openInNewTab above it, so it gets the room to explain itself
-                // the way Onboarding does rather than a one-line label + i-icon.
                 section: 'behavior',
-                tab: 'general',
-                title: t('config.generalGroupHyprMode', 'Hypr mode'),
-                note: t('config.generalGroupHyprModeNote', 'For nextDash installed as a Progressive Web App (PWA). Clicking a bookmark opens it in a new browser tab, then closes the PWA window automatically — the behaviour of a traditional app launcher.'),
+                tab: 'notices',
+                demoLocked: true,
+                kind: 'privacy',
+                title: t('config.generalGroupOffers', 'Offers'),
+                note: t('config.generalGroupOffersNote', 'Suggestions nextDash makes on its own. Switching one off leaves the feature behind it as it is.'),
                 controls: [
-                    chrome('hyprMode', 'config.hyprModeLabel', 'Hypr mode'),
+                    bool('enableTagSuggestionNotice', 'config.tagSuggestionNoticeLabel', 'Offer to review tag suggestions'),
+                    bool('enableHealthReviewNotice', 'config.healthReviewNoticeLabel', 'Offer to review links'),
+                    bool('enableHealthRecheckNotice', 'config.healthRecheckNoticeLabel', 'Offer to re-check links'),
+                    bool('enableDockerUpdateNotice', 'config.dockerUpdateNoticeLabel', 'Offer image update checks'),
+                    bool('enableInboxExtensionNotice', 'config.inboxExtensionNoticeLabel', 'Offer the browser extension'),
+                ],
+            },
+            {
+                section: 'behavior',
+                tab: 'notices',
+                title: t('config.generalGroupPhones', 'On phones and tablets'),
+                note: t('config.generalGroupPhonesNote', 'Only for a touch screen. On a computer these change nothing.'),
+                controls: [
+                    bool('hideToastsMobile', 'config.hideToastsMobile', 'Hide notifications on phones (errors stay)'),
+                    bool('hideCornerCardsMobile', 'config.hideCornerCardsMobile', 'Hide corner cards on phones'),
+                ],
+            },
+            {
+                // Last on the tab: the replay buttons hang under it.
+                section: 'behavior',
+                tab: 'notices',
+                order: 10,
+                demoLocked: true,
+                kind: 'privacy',
+                title: t('config.generalGroupTips', 'Tips and tours'),
+                note: t('config.generalGroupTipsNote', 'The occasional keyboard tip and the dot on tours you have not seen.'),
+                controls: [
+                    bool('enableSessionTips', 'config.sessionTipsLabel', 'Show occasional keyboard tips'),
+                    bool('enableSectionTours', 'config.sectionToursLabel', 'Mark tours you have not seen'),
                 ],
             },
             {
@@ -10956,6 +10969,7 @@ class DashboardConfig {
                             opt('plain', t('config.headerButtonsPlain', 'Plain, underlined when current')),
                             opt('plated', t('config.headerButtonsPlated', 'Each in its own box')),
                         ] },
+                    chrome('showHomeBar', 'config.showHomeBarLabel', 'Show the home bar'),
                     chrome('showPageTabs', 'config.showPageTabsLabel', 'Show page tabs'),
                     chrome('showPageNamesInTabs', 'config.showPageNamesInTabsLabel', 'Show page names in tabs'),
                     { field: 'pageSwitcherStyle', type: 'select', special: 'chrome',
@@ -11144,6 +11158,7 @@ class DashboardConfig {
                 // panel and starts switched off.
                 section: 'behavior',
                 tab: 'search',
+                order: 10,
                 title: t('config.generalGroupWebSearch', 'Web search'),
                 note: t('config.generalGroupWebSearchNote', 'Search the web from the search panel with Shift+Enter. This dashboard\'s server asks the engine, so the engine never sees your browser. Nothing is sent while you type.'),
                 controls: [
@@ -11599,7 +11614,7 @@ class DashboardConfig {
                 order: 5,
                 demoLocked: true,
                 kind: 'privacy',
-                title: t('config.generalGroupSync', 'Sync & feedback'),
+                title: t('config.generalGroupDevice', 'This device'),
                 note: t('config.generalGroupSyncNote', 'Settings normally follow you to every browser. Keep them on this device to give this one its own appearance and layout.'),
                 controls: [
                     bool('deviceSpecificSettings', 'config.deviceSpecificSettingsLabel', 'Keep settings on this device only'),
@@ -13343,7 +13358,7 @@ class DashboardConfig {
     // on its own" is already answered.
     // The inbox's own settings moved to Config → Inbox; Fresh kept the tab.
     // Status & alerts was split in two, then left for Monitoring.
-    static BEHAVIOR_TABS = ['general', 'search', 'privacy'];
+    static BEHAVIOR_TABS = ['general', 'search', 'notices', 'privacy'];
 
     /** Behavior tabs that were folded into another one still open it. */
     static BEHAVIOR_TAB_ALIASES = {};
@@ -13383,6 +13398,7 @@ class DashboardConfig {
             general: ['config.behaviorTabGeneral', 'General'],
             datetime: ['config.behaviorTabDateTime', 'Date & weather'],
             search: ['config.behaviorTabKeyboardSearch', 'Keyboard & search'],
+            notices: ['config.behaviorTabNotices', 'Notifications & tips'],
             privacy: ['config.behaviorTabPrivacySync', 'Privacy & sync'],
         };
         const [key, fallback] = map[tab] || [tab, tab];
@@ -13408,18 +13424,30 @@ class DashboardConfig {
 
     renderBehaviorBody() {
         const panels = this.panelsFor('behavior', this.behaviorTab);
-        // The onboarding buttons are not settings, so they go with the full
-        // view and are dropped when only changed settings are wanted.
-        // The two onboarding actions are buttons rather than settings, so they
-        // cannot come from the schema; they follow the Onboarding panel on
-        // Privacy & sync so the whole of onboarding sits together.
-        const trailing = (this.behaviorTab === 'privacy' && !this.changedOnly && !String(this.settingsFilter || '').trim())
-            ? this.renderOnboardingActions() : '';
-        const webPanel = (this.behaviorTab === 'search' && !this.changedOnly && !String(this.settingsFilter || '').trim())
-            ? this.renderWebSearchPanel() : '';
-        return this.renderControlPanels(panels, 'behavior')
+        // The replay actions are buttons rather than settings, so they cannot
+        // come from the schema; they follow the Tips and tours panel, and are
+        // dropped when only changed or filtered settings are wanted.
+        const full = !this.changedOnly && !String(this.settingsFilter || '').trim();
+        const trailing = (this.behaviorTab === 'notices' && full) ? this.renderOnboardingActions() : '';
+        const elsewhere = (this.behaviorTab === 'notices' && full) ? this.renderNoticesElsewhere() : '';
+        const webPanel = (this.behaviorTab === 'search' && full) ? this.renderWebSearchPanel() : '';
+        return elsewhere
+            + this.renderControlPanels(panels, 'behavior')
             + webPanel
             + trailing;
+    }
+
+    /** The notices that are set beside the feature they report on, linked. */
+    renderNoticesElsewhere() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const links = [
+            ['#config/monitoring/notifications', `${this.sectionLabel('monitoring')} › ${this.monitoringTabLabel('notifications')}`],
+            ['#config/containers/alerts', this.sectionLabel('containers')],
+            ['#config/feed-watch/settings', this.sectionLabel('feed-watch')],
+        ].map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join(' · ');
+        return `
+            <p class="config-field-hint" data-notices-elsewhere>${esc(this.t('config.behaviorNoticesElsewhere',
+                'Alerts about outages, containers and feeds are set beside what they report on:'))} ${links}</p>`;
     }
 
     monitoringTabLabel(tab) {
@@ -13628,7 +13656,7 @@ class DashboardConfig {
                 </div>
                 ${this.renderTourReplayRow()}
                 ${this.renderNoticeCardsRow()}`;
-        // The whole tab is locked in the public demo, this attached panel too.
+        // The settings above are locked in the public demo, these buttons too.
         if (window.DemoLock?.on) {
             return `
             <div class="config-panel config-panel--attached config-panel--demo-locked">
@@ -13926,7 +13954,7 @@ class DashboardConfig {
     }
 
     /**
-     * The onboarding buttons on the General tab.
+     * The replay buttons on Notifications & tips, and the web search key panel.
      *
      * Rebound after a tab switch as well: the body is replaced wholesale, so
      * handlers attached to the previous markup are gone with it.

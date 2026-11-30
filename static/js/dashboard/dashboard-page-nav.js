@@ -36,6 +36,21 @@ class DashboardPageNav {
         });
     }
 
+    /**
+     * The home bar: page 1 -- the page key `1` opens -- from the top. Leaving a
+     * view ends what belonged to it, the tag view's tags included.
+     */
+    async goHome() {
+        const d = this.dash;
+        const first = d.pages?.[0];
+        if (!first) return false;
+        // Home is the top of the page, so the offset kept for it is dropped.
+        d.data?.takeRememberedScroll?.(Number(first.id));
+        if (!(await this.requestPageNavigation(first.id))) return false;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return true;
+    }
+
     async requestPageNavigation(pageId) {
         const d = this.dash;
         const targetPageId = Number(pageId);

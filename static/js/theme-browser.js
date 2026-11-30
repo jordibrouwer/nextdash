@@ -642,7 +642,8 @@
             // two narrow along different axes: light/dark is which half of a
             // family you are looking at, an archetype is what kind of thing it
             // is, and wanting "dark velvet" is an ordinary thing to want.
-            archetype: '',
+            // A caller may open on one (the holiday card opens on Holidays).
+            archetype: ARCHETYPES.includes(opts.archetype) ? opts.archetype : '',
             // Empty means every collection; a second axis beside the archetype.
             collection: '',
             // Whether the character and collection chips are unfolded.

@@ -1315,3 +1315,29 @@ body[data-effects="off"] :is(.hl-flake, .hl-crystal, .hl-sprinkle, .hl-walker, .
 @media print {
     .holiday-layer { display: none; }
 }
+
+/* The card of December 2026 (holiday-look-notice.js): six swatches, the two
+   answers stacked and the way back as a text link under them. */
+.holiday-look-swatches {
+    display: flex;
+    gap: var(--space-1-5, 0.4rem);
+    margin-top: var(--space-3, 0.8rem);
+}
+
+.holiday-look-swatch {
+    flex: 1;
+    height: 2.2rem;
+    border-radius: var(--radius-4, 0.35rem);
+    border: 1px solid var(--border-primary);
+    cursor: pointer;
+    padding: 0;
+}
+
+.holiday-look-swatch[aria-pressed="true"] {
+    border: 2px solid var(--accent-primary);
+}
+
+.holiday-look-card .notice-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+}

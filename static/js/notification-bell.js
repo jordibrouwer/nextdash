@@ -172,11 +172,14 @@
      * cuts every animation to a hundredth of a millisecond; the class is still
      * removed on animationend, so nothing is left behind. The sound is not
      * motion and plays regardless.
+     *
+     * A bell that is not drawn (below 768px it is off) gets no class: nothing
+     * would animate, so nothing would ever end and take it away again.
      */
     function restart(node, className) {
         node.classList.remove(className);
         void node.offsetWidth; // force a reflow so the animation starts over
-        node.classList.add(className);
+        if (node.getClientRects().length) node.classList.add(className);
     }
 
     /** How the bell is used: fixed words and bucketed counts only, never row text. */
@@ -784,6 +787,13 @@
         [redEl, greyEl].forEach((badge) => badge.addEventListener('animationend', (event) => {
             if (event.target === badge) badge.classList.remove('is-pulsing');
         }));
+        // Hidden halfway (the window narrowed): the animation is cancelled, not
+        // ended. A cancel on a bell still drawn is restart() starting over.
+        button.addEventListener('animationcancel', () => {
+            if (button.getClientRects().length) return;
+            button.classList.remove('is-shaking', 'is-news');
+            [redEl, greyEl].forEach((badge) => badge.classList.remove('is-pulsing'));
+        });
         /*
          * A short hover over the bell opens it. Someone who meant to click
          * often clicks just after it opened; that click must not close it

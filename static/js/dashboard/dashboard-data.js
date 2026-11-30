@@ -276,6 +276,7 @@ class DashboardData {
             if (typeof d.settings.showThemeStudioButton === 'undefined') {
                 d.settings.showThemeStudioButton = true;
             }
+            if (typeof d.settings.showHomeBar === 'undefined') d.settings.showHomeBar = true;
             if (typeof d.settings.quickLaunchButton === 'undefined') d.settings.quickLaunchButton = true;
             if (typeof d.settings.quickLaunchGesture === 'undefined') d.settings.quickLaunchGesture = true;
             if (typeof d.settings.quickLaunchAutoClose === 'undefined') d.settings.quickLaunchAutoClose = 5;

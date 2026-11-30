@@ -101,6 +101,10 @@ class DashboardToolbar {
             });
         }
 
+        document.getElementById('home-bar-btn')?.addEventListener('click', () => {
+            void d.pageNav.goHome();
+        });
+
         // The same studio Shift+A opens, without entering Config.
         document.getElementById('theme-studio-button')?.addEventListener('click', () => {
             void Promise.resolve(d.config?.openThemeBrowser?.()).catch(() => {});

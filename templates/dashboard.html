@@ -271,6 +271,8 @@
     <div class="dashboard-section section-controls">
         <div class="container">
             <div class="header-top">
+                <!-- Home: page 1 on the dashboard, from any page or view. -->
+                <button type="button" id="home-bar-btn" class="home-bar skeleton-hide-while-loading" data-i18n-aria="dashboard.homeBarAria" aria-label="Home: go to the first page"></button>
                 <!--
                     The view name and the clock are one block: the name says
                     where you are and the line under it is ambient. They were
@@ -720,6 +722,7 @@
     <script src="{{asset "js/notice-card.js"}}" defer></script>
     <script src="{{asset "js/analytics-notice.js"}}" defer></script>
     <script src="{{asset "js/look-migration-notice.js"}}" defer></script>
+    <script src="{{asset "js/holiday-look-notice.js"}}" defer></script>
     <script src="{{asset "js/new-themes-notice.js"}}" defer></script>
     <script src="{{asset "js/theme-tips-notice.js"}}" defer></script>
     <script src="{{asset "js/shortcuts-changed-modal.js"}}" defer></script>

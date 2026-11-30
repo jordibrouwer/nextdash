@@ -1313,6 +1313,7 @@ func (h *Handlers) Dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.applyHolidayLookOnVisit()
 	settings := h.languageFromFirstVisit(r, h.store.GetSettings())
 
 	var buf bytes.Buffer

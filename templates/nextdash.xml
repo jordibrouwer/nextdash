@@ -28,6 +28,7 @@ Key features:
 • Inbox to collect new links fast: triage them, or keep them under Bookmarks → Unsorted and file whole groups later
 • Bookmarks view with Health built in: finds broken, stale and duplicate links, with uptime monitoring and downtime alerts
 • Network checks on a bookmark: TCP, Ping, DNS, TLS, HTTP and JSON on a schedule or once, with the result in the Tests tab, in the bell and on the dashboard. Ping needs ICMP; if it is blocked nextDash falls back to TCP and says so. To allow it, add --sysctl net.ipv4.ping_group_range="0 2147483647" to Extra Parameters (with Host networking set the sysctl on the Unraid host instead)
+• A Service overview for each service, and a Timeline that puts outages, updates and incidents in one stream with the likely cause
 • Edit mode: change categories, widgets and pages right on the dashboard, and put a widget on every page with one switch
 • A notifications bell: questions, notices and tips wait there, with their age, instead of popping up over your work
 • A checkup and a weekly digest that tell you what needs attention
@@ -58,36 +59,40 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
   </Overview>
 
   <Changes>
-### v1.30.0 (2026-11-16)
-- Containers: up to four more Docker hosts, each as a tab above the list, read-only until you allow actions
-- Widgets: five Immich widgets (photos, slideshow, albums, people, status) and a bell row for failed Immich jobs
-- Widgets: a widget can show on every page, as an ordinary copy you move and resize per page
-- Bookmarks: a link dragged in from another window onto a category opens the bookmark form filled in
-- Phone: a Watch feeds switch in More
-- Themes: three more Christmas themes, Snow Globe, Paper Advent and Nutcracker Theatre
+### v1.35.0 (2026-11-29)
+- Backups: an emergency page, one HTML file with every link that opens without nextDash
+- Pages: restore an earlier state of a page, its links or its layout
+- Server: a bar says when the server is not reachable, and an unexpected error offers Reload and Copy report
+- First start: a new install asks one question, then stays quiet for a few days
+- Keys: a setting turns off single-key shortcuts and keeps those with Ctrl, Alt or Cmd
+- Privacy: NEXTDASH_OFFLINE=1 closes every call nextDash makes on its own
+- Fixes: a second tab no longer overwrites newer changes, and backups no longer have to fit in memory
 
-### v1.29.2 (2026-11-15)
-- Monitoring: network checks draw their response time, a small line per check and a 24 hour, 7 day or 30 day chart in the Tests tab
-- Bookmarks: a suggested name loses a login word or the site's own name, with an arrow to bring the page's own title back
-- Digest: the weekly digest opens with the week in a few plain sentences
-- Feeds: the news badge stays until the news is read, and the news window is an hour by default
-- Inbox: rows that load late still rise in
+### v1.34.0 (2026-11-24)
+- Dashboard: Quick launch, a panel with your bookmarks that opens on Shift+Q, a corner button or circles drawn with the mouse
+- Monitoring: a bookmark can ignore an error, for good or for 30 days, and the tile, the bell, the counts and the alerts stay quiet
+- Monitoring: the Timeline reads at a glance, with a colour and icon per source, a 24 hour strip per day and a chain from cause to outage
+- Keys: o opens the related links of a bookmark and b puts a label above it
+- Containers: the Compose view masks short secret names such as DB_PW
+- Bookmarks: a moved bookmark keeps its reminder
 
-### v1.29.1 (2026-11-14)
-- Phone: search opens at once and keeps the tab bar under it, which lifts above the keyboard
-- Phone: RSS headlines open a preview sheet on a touch screen, with buttons to open the article
-- Phone: the Inbox selects are tall enough on an iPhone
+### v1.33.0 (2026-11-23)
+- Containers: a Service overview per service, with status, uptime, the container, logs and a timeline of what happened
+- Monitoring: Config → Timeline puts outages, updates and incidents in one stream, with the likely cause of each outage
+- Widgets: a Timer widget (kitchen timer and pomodoro), and actions in the Seerr, Sonarr, Radarr, qBittorrent, SABnzbd, Pi-hole and AdGuard Home tiles
+- Monitoring: outages ring the bell at once and show in the tab title, and certificate warnings can be set to only when expired, per host
+- Bookmarks: label rows between bookmarks, and a domain date typed by hand when a registry gives none
 
-### v1.29.0 (2026-11-13)
-- Phone: a tab bar with Home, Search, Inbox, Status and More; Status lists every monitored bookmark and pauses notifications for an hour or until tomorrow morning
-- Phone: two start screens, search first or status first, chosen per device
-- Phone: a compact search sheet, forms made for a thumb, an Inbox made for a thumb, and a press and hold menu on bookmarks
-- Feeds: adding a feed fetches its ten newest posts and opens the news popover on its row, on desktop and phone
-- Layout: a block can show on desktop only or on the phone only, from the edit panel, the block menus and Config → Structure
+### v1.32.0 (2026-11-19)
+- Search: small tools in the search panel for subnets, hashes, base64, UUIDs, passwords, ports, chmod and cron lines
+- Widgets: clean up titles in the RSS widget and in Watch feeds with a pattern
+- Bookmarks: the "This weekend" reminder picks the coming Saturday or Sunday
+- Containers: Compose fixes, such as Apply waiting for a save in progress and the ports of an override file adding up
 
-### v1.28.3 (2026-11-12)
-- Themes: the eight new theme groups also dress Bookmarks, Inbox, Containers, Glances, Tags and Config, not only the dashboard
-- Themes: the pane of every view is filled like a dashboard column, with the same opacity, in all 440 themes
+### v1.31.0 (2026-11-17)
+- Containers: read, edit, check and run a Compose stack from the Containers view, with backups of each file
+- Bookmarks: reminders on bookmarks, and related links on the preview card
+- Keys: Shift+V opens What's new
   </Changes>
 
   <Category>Tools: Productivity: Network:Web</Category>
@@ -95,7 +100,7 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
   <!-- Repository points to Docker Hub (foobar1452/nextdash) rather than GHCR
        so Unraid CA can show Last Update / download stats — GHCR doesn't
        expose the public registry metadata CA relies on for that. -->
-  <Date>2026-11-16</Date>
+  <Date>2026-11-29</Date>
 
   <Config Name="WebUI Port"
           Target="8080"

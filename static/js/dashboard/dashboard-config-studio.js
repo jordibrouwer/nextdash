@@ -262,6 +262,7 @@
                 meta,
                 tab: options.tab,
                 segment: options.segment,
+                archetype: options.archetype,
                 query: options.query,
                 current: () => this.dash.settings?.theme || 'dark',
                 favorites: Array.isArray(settings.favoriteThemes) ? settings.favoriteThemes : [],

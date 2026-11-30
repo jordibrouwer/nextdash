@@ -897,6 +897,13 @@ body.no-animations .config-panel--fold.is-unfolding > .config-panel-body {
     margin: 0;
 }
 
+/* Links inside a hint take its colour: the browser's blue is unreadable on dark themes. */
+.config-field-hint a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
 /* A count that is also a link — it reads as prose, so it is not a button. */
 .config-link-button {
     padding: 0;
@@ -6078,12 +6085,20 @@ body.no-animations .config-new-features-panel-star {
 }
 
 /* A panel that continues the one above it: the onboarding actions belong to the
-   Onboarding settings, not to a section of their own. */
+   Onboarding settings, not to a section of their own. The panel above gives up
+   its bottom corners, so the two read as one
+   box with the upper border as the divider. !important: the material styles set
+   a panel's radius through #dashboard-layout and would win otherwise. */
 .config-panel--attached {
-    margin-top: -10px;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
+    margin-top: 0;
     border-top: none;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+}
+
+.config-panel:has(+ .config-panel--attached) {
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
 }
 
 /* The inbox source breakdown. Scrolls inside its own box rather than pushing

@@ -12,7 +12,7 @@
           "text": "<strong>A notifications bell in the navigation bar.</strong> Questions, urgent notices, update news and two tips a day wait in the bell instead of popping up on the dashboard. It shakes and rings once for something new; you can switch the tone off in Config.",
           "highlight": true,
           "title": "A bell for what needs you",
-          "link": "#config/behavior/privacy",
+          "link": "#config/behavior/notices",
           "linkLabel": "Open Behavior",
           "media": {
             "image": "media/v1.26.0-bell.jpg",

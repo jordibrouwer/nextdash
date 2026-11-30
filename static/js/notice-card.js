@@ -173,6 +173,10 @@
         if (document.querySelector('.whats-new-modal')) return false;
         // The dialog that explains the move to Aurora Glass comes before every card.
         if (global.LookMigrationNotice?.blocking?.()) return false;
+        // The holiday card explains a theme that has already changed, so it goes first; a
+        // report of something that happened does not wait for it.
+        if (!essential && view === 'bookmarks' && selfClass !== 'holiday-look-card'
+            && global.HolidayLookNotice?.blocking?.()) return false;
         // So does the one that introduces the eight new theme groups, while it is still to come.
         if (global.NewThemesNotice?.blocking?.()) return false;
         // The block-move intro (animation, then its card) has the screen until it
