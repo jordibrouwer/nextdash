@@ -66,7 +66,7 @@ test.describe('the state bloom', () => {
         expect(paints(await tokenValue(page, '--bloom')), 'flat drew a bloom').toBe(false);
     });
 
-    test('the keyboard cursor blooms, and the focus outline is left alone', async ({ page }) => {
+    test('the keyboard cursor blooms, and the focus outline is left alone', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page);
 
         const result = await page.evaluate(async () => {

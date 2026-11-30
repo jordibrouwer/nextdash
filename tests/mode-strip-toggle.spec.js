@@ -105,7 +105,7 @@ test('after two quiet seconds the strip fades away; any key brings it back', asy
     await expect(strip(page)).toContainText('Cursor');
 });
 
-test('it fades with a transition, and rises in when it comes back from hidden', async ({ page }) => {
+test('it fades with a transition, and rises in when it comes back from hidden', { tag: '@effects' }, async ({ page }) => {
     await load(page);
     const css = await strip(page).evaluate((el) => {
         const idle = el.cloneNode(false);

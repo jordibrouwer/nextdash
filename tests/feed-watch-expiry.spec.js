@@ -126,7 +126,7 @@ test('the expiry setting rides along with settings', async ({ request }) => {
     await request.post('/api/settings', { data: { feedWatchExpireHours: 24 }, headers });
 });
 
-test('the bell rings for more news, not when the news only shrinks', async ({ page }) => {
+test('the bell rings for more news, not when the news only shrinks', { tag: '@effects' }, async ({ page }) => {
     const { key, state } = await setup(page, 5);
     await page.evaluate(() => window.NotificationBell.refreshAll());
     await page.evaluate(() => {
@@ -173,7 +173,7 @@ test('reading one of more than ten unread items does not ring, nor bring a read 
     expect(await page.evaluate(() => window.__sound)).toBe(1);
 });
 
-test('another source still sounds the plain bell', async ({ page }) => {
+test('another source still sounds the plain bell', { tag: '@effects' }, async ({ page }) => {
     await setup(page, 2);
     await page.evaluate(() => window.NotificationBell.refreshAll());
     await page.evaluate(() => {

@@ -40,7 +40,7 @@ test.afterEach(async ({ request }) => {
     await request.post('/api/settings', { data: { theme: 'aurora-glass-dark', materialStyle: 'signature' }, headers: { 'X-NextDash-Token': WRITE_TOKEN } });
 });
 
-test('a modal rises a few pixels without a zoom under the signature', async ({ page, request }) => {
+test('a modal rises a few pixels without a zoom under the signature', { tag: '@effects' }, async ({ page, request }) => {
     const m = await openSheet(page, request, false);
     expect(m.enter, 'the rise is not the signature one').toMatch(/translateY\(/);
     expect(m.enter, 'the signature rise zooms').not.toMatch(/scale/);

@@ -46,7 +46,7 @@ test.describe('bookmarks view: the band\'s actions', () => {
     await expect(page).toHaveURL(/#bookmarks/);
   });
 
-  test('under glass depth the card is glass, like every other modal', async ({ page }) => {
+  test('under glass depth the card is glass, like every other modal', { tag: '@effects' }, async ({ page }) => {
     // A glass look: Neutral, the fresh install's, is ink.
     await useGlassLook(page);
     await openBookmarksWithHealth(page, undefined, { view: 'library' });

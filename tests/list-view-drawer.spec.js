@@ -64,7 +64,7 @@ test.describe('ListViewDrawer', () => {
     expect(await page.evaluate(() => window.ScrollLock?.holders.size ?? 0)).toBe(start);
   });
 
-  test('status glow comes from the shared attribute', async ({ page }) => {
+  test('status glow comes from the shared attribute', { tag: '@effects' }, async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => window.ViewStyles?.ensureViewStyles?.());
     const shadow = await page.evaluate(() => {

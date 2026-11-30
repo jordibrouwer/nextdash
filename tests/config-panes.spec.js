@@ -99,7 +99,7 @@ test.describe('config reads on its pane', () => {
 test.describe('config is one pane', () => {
     const view = '#dashboard-layout.config-layout > .config-view';
 
-    test('the whole config view is a single pane: glass, card, or a light frame under open', async ({ page }) => {
+    test('the whole config view is a single pane: glass, card, or a light frame under open', { tag: '@effects' }, async ({ page }) => {
         await open(page, '#config/appearance');
         await page.waitForSelector(view, { timeout: 20_000 });
 
@@ -146,7 +146,7 @@ test.describe('config is one pane', () => {
         expect(head.hairline).toBe(false);
     });
 
-    test('a block inside is tinted with a hairline, never a pane of its own', async ({ page }) => {
+    test('a block inside is tinted with a hairline, never a pane of its own', { tag: '@effects' }, async ({ page }) => {
         const readBlocks = () => page.evaluate((v) => [...document.querySelectorAll(`${v} :is(.config-panel, .config-widget, .config-crud-list--table):not(.config-panel--attention, .config-panel--danger)`)]
             .filter((el) => !el.parentElement.closest('.config-panel, .config-widget, .config-crud-list--table'))
             .map((el) => {
@@ -212,7 +212,7 @@ test.describe('a view is one pane', () => {
         ['the bookmarks view', '#bookmarks', '#dashboard-layout.library-layout > .config-view--library'],
     ];
     for (const [name, hash, selector] of cases) {
-        test(`${name} is a single glass pane, and a light frame under open`, async ({ page }) => {
+        test(`${name} is a single glass pane, and a light frame under open`, { tag: '@effects' }, async ({ page }) => {
             await open(page, hash);
             await page.waitForSelector(selector, { timeout: 20_000 });
             // Signature, the default: the view is one plate in the material, a blurred glass

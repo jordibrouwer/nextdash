@@ -74,7 +74,7 @@ test.describe('cartographic theme group', () => {
         }
     });
 
-    test('Nautical numbers the rows as soundings and keeps a compass rose behind the panes', async ({ page }) => {
+    test('Nautical numbers the rows as soundings and keeps a compass rose behind the panes', { tag: '@effects' }, async ({ page }) => {
         await open(page);
         for (const theme of ['cartographic-nautical-dark', 'cartographic-nautical-light']) {
             await use(page, theme);

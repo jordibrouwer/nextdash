@@ -81,21 +81,17 @@ async function resetStore(request) {
 
 /**
  * E2E_FLAT=1: the pages draw without blur, shadows, animations and
- * transitions. Those are much of the CPU a page costs on a runner. CI sets it
- * on every shard (ci.yml); locally it is off. Specs whose file name says they are about the
- * look or about movement keep the real thing; any other spec that needs it asks
- * with test.use({ realEffects: true }).
+ * transitions. Those are much of the CPU a page costs on a runner, and CI does
+ * not test them: it sets this on every shard (ci.yml) and leaves out the tests
+ * tagged @effects (playwright.config.js). Locally it is off and they all run.
+ * A test about the look or about movement carries that tag.
  */
 const flatRun = process.env.E2E_FLAT === '1';
-const NEEDS_EFFECTS = /(a11y|action-bar|anim|appearance|backdrop|contrast|entrance|glass|glow|header|legib|look|material|motion|overlay|start-guide|surface|theme)[^/\\]*\.spec\.js$/;
 const FLAT_CSS = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;'
     + 'box-shadow:none!important;animation-duration:1ms!important;animation-delay:0s!important;'
     + 'animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}';
 
 const test = base.test.extend({
-    /** True keeps blur, shadows and movement in a flat run. */
-    realEffects: [false, { option: true }],
-
     /**
      * The live channel (GET /api/live) is one stream that never ends. Playwright
      * counts it as a request in flight, so a spec that waits for 'networkidle'
@@ -153,8 +149,8 @@ const test = base.test.extend({
      * a fixture is only built when a test asks for it, so a spec that never
      * opens a page does not get one just to be watched.
      */
-    page: async ({ page, realLiveChannel, realEffects }, use, testInfo) => {
-        if (flatRun && !realEffects && !NEEDS_EFFECTS.test(testInfo.file)) {
+    page: async ({ page, realLiveChannel }, use, testInfo) => {
+        if (flatRun) {
             await page.addInitScript((css) => {
                 const add = () => {
                     const style = document.createElement('style');

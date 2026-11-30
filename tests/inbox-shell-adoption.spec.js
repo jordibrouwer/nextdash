@@ -236,7 +236,7 @@ test('arrow keys step past a filter the reader cannot see', async ({ page }) => 
     expect(stillHidden, 'a hidden filter unhid itself after an arrow key').toBe(true);
 });
 
-test('the glass depth still reaches the rail', async ({ page }) => {
+test('the glass depth still reaches the rail', { tag: '@effects' }, async ({ page }) => {
     await openInbox(page);
 
     // Exactly what applyThemeDepth (theme-loader.js:312) writes, and what the
@@ -345,7 +345,7 @@ test('below 720px the secondary actions fold into the overflow menu', async ({ p
     await expect(page.locator('.inbox-explain-modal')).toBeVisible();
 });
 
-test('the row under the cursor is marked inside the row, without a glow', async ({ page }) => {
+test('the row under the cursor is marked inside the row, without a glow', { tag: '@effects' }, async ({ page }) => {
     await openInbox(page);
     // Reached the way a reader reaches it: j moves the cursor onto a row.
     await page.evaluate(() => {

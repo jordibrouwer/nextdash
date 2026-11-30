@@ -50,7 +50,7 @@ test.describe('overlay elevation', () => {
         await request.post('/api/settings', { data: { theme: 'aurora-glass-dark', materialStyle: 'signature' }, headers: { 'X-NextDash-Token': WRITE_TOKEN } });
     });
 
-    test('a single confirm has no level mark and carries the accent bar', async ({ page, request }) => {
+    test('a single confirm has no level mark and carries the accent bar', { tag: '@effects' }, async ({ page, request }) => {
         await setLook(request, 'signature');
         await openDashboard(page);
         await openConfirm(page);
@@ -74,7 +74,7 @@ test.describe('overlay elevation', () => {
         expect(shadow, 'a covered layer kept its accent bar').not.toContain(BAR);
     });
 
-    test('closing the confirm takes both marks away', async ({ page, request }) => {
+    test('closing the confirm takes both marks away', { tag: '@effects' }, async ({ page, request }) => {
         await setLook(request, 'signature');
         await openDashboard(page);
         await openShortcutSearch(page);
@@ -87,7 +87,7 @@ test.describe('overlay elevation', () => {
         expect(shadow, 'the palette did not get its bar back').toContain(BAR);
     });
 
-    test('classic keeps flat panels: a modal still stands higher than a popover', async ({ page, request }) => {
+    test('classic keeps flat panels: a modal still stands higher than a popover', { tag: '@effects' }, async ({ page, request }) => {
         await setLook(request, 'classic');
         await openDashboard(page);
         expect(await page.evaluate(() => document.body.getAttribute('data-material-style'))).toBe('classic');

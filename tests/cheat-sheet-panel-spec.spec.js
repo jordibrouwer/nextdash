@@ -80,7 +80,7 @@ test.describe('the cheat sheet panel', () => {
         expect(state.count, 'the foot does not say how much is in the sheet').toMatch(/\d/);
     });
 
-    test('the cards keep their ring on flat too', async ({ page }) => {
+    test('the cards keep their ring on flat too', { tag: '@effects' }, async ({ page }) => {
         await openCheatSheet(page, 'flat');
         const shadow = await page.evaluate(() => window.getComputedStyle(document.querySelector('.cheat-sheet-group')).boxShadow);
         expect(shadow, 'the card lost its ring').toContain('inset');

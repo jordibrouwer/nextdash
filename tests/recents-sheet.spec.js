@@ -237,7 +237,7 @@ test('one entry drops the bulk buttons, because the row is the action', async ({
  * down and across the sheet is a step sideways -- so the vertical arrows
  * stopped doing anything vertical the moment the entries lay across the page.
  */
-test('the arrows walk the sheet in both directions', async ({ page }) => {
+test('the arrows walk the sheet in both directions', { tag: '@effects' }, async ({ page }) => {
     await openDashboard(page);
     await seedRecent(page, 8);
     await openRecents(page);

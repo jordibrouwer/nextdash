@@ -586,7 +586,7 @@ test.describe('Assistant panel', () => {
         await expect(input).toHaveValue('かな');
     });
 
-    test('the panel is drawn by the shared overlay system: a glass material blurs it, classic does not', async ({ page }) => {
+    test('the panel is drawn by the shared overlay system: a glass material blurs it, classic does not', { tag: '@effects' }, async ({ page }) => {
         await askFromPalette(page);
         const filters = async (material, style) => page.evaluate(([m, st]) => {
             document.body.dataset.materialStyle = st;

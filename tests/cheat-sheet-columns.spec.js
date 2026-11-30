@@ -119,7 +119,7 @@ test.describe('cheat sheet columns', () => {
         await expect(row).not.toHaveAttribute('aria-pressed', /.*/);
     });
 
-    test('a focused row and a selected row look different, and both show together', async ({ page }) => {
+    test('a focused row and a selected row look different, and both show together', { tag: '@effects' }, async ({ page }) => {
         await openSheet(page);
         const a = page.locator('.cheat-sheet-row').nth(1);
         const b = page.locator('.cheat-sheet-row').nth(3);

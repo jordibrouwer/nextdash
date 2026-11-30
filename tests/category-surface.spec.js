@@ -61,7 +61,7 @@ test.describe('category surface', () => {
         await expect(page.locator('body')).toHaveAttribute('data-cat-surface', 'open');
     });
 
-    test('glass is see-through and blurred, card is solid, open has no pane', async ({ page }) => {
+    test('glass is see-through and blurred, card is solid, open has no pane', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page);
 
         await setSurface(page, 'glass');

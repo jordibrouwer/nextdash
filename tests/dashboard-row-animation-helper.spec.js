@@ -70,7 +70,7 @@ test.describe('the shared row animation helper', () => {
         expect(result.stillOn).toBe(false);
     });
 
-    test('restarts an animation that is already running', async ({ page }) => {
+    test('restarts an animation that is already running', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page);
 
         const result = await page.evaluate(async (waitMs) => {
@@ -107,7 +107,7 @@ test.describe('the shared row animation helper', () => {
         expect(result.total).toBe(2);
     });
 
-    test('the copy shortcut flashes the row through it', async ({ page }) => {
+    test('the copy shortcut flashes the row through it', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page);
         await page.evaluate(() => document.activeElement?.blur());
         await page.keyboard.press('ArrowDown');

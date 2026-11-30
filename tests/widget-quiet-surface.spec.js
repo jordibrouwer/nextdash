@@ -79,7 +79,7 @@ for (const depth of ['flat', 'soft', 'rich']) {
     });
 }
 
-test('under glass the tile and its cells are see-through and blurred, with a lit edge', async ({ page }) => {
+test('under glass the tile and its cells are see-through and blurred, with a lit edge', { tag: '@effects' }, async ({ page }) => {
     await dashboard(page);
     // On a theme with no opinion about glass. The fresh-install theme is a
     // terminal theme, whose archetype keeps its surfaces solid on purpose.

@@ -95,7 +95,7 @@ test.describe('theme glow', () => {
         }
     });
 
-    test('a light theme glows as a shadow and a dark one as a halo', async ({ page }) => {
+    test('a light theme glows as a shadow and a dark one as a halo', { tag: '@effects' }, async ({ page }) => {
         await openAppearance(page);
 
         await chooseTheme(page, 'aurora-glass-dark');
@@ -129,7 +129,7 @@ test.describe('theme glow', () => {
         expect(shadow === 'none' || /rgba?\([^)]*,\s*0\)|\/\s*0\)/.test(shadow)).toBe(true);
     });
 
-    test('the classic layout gets the glow the config view used to miss', async ({ page }) => {
+    test('the classic layout gets the glow the config view used to miss', { tag: '@effects' }, async ({ page }) => {
         await openAppearance(page);
         await chooseTheme(page, 'aurora-glass-dark');
 
@@ -140,7 +140,7 @@ test.describe('theme glow', () => {
         expect(shadow).not.toBe('');
     });
 
-    test('flat means flat', async ({ page }) => {
+    test('flat means flat', { tag: '@effects' }, async ({ page }) => {
         await openAppearance(page);
         await chooseTheme(page, 'aurora-glass-dark');
         expect(await panelShadow(page)).not.toBe('none');

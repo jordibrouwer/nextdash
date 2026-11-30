@@ -100,7 +100,7 @@ test('with animations in views and modals off, a popover does not rise', async (
     expect(name, 'the popover still animates').toBe('none');
 });
 
-test('a layer on the bookmark form drops it back to the second level, without the bar', async ({ page, request }) => {
+test('a layer on the bookmark form drops it back to the second level, without the bar', { tag: '@effects' }, async ({ page, request }) => {
     const viewport = await setup(request, 'arctic-cyan-dark');
     await open(page, viewport);
     await page.evaluate(() => window.dashboardInstance.openBookmarkFormModal({ mode: 'create' }));

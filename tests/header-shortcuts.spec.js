@@ -444,7 +444,7 @@ test('an action shows its key and names itself to a screen reader', async ({ pag
  * looked pressed into it and half looked printed on it. Read the three off the
  * page rather than asserting a literal shadow: what matters is that they agree.
  */
-test('the groups in the band are all the same plate', async ({ page }) => {
+test('the groups in the band are all the same plate', { tag: '@effects' }, async ({ page }) => {
     await openDashboard(page);
     await showEveryAction(page);
     await usePlatedHeader(page);

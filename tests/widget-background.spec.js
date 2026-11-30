@@ -67,7 +67,7 @@ const body = (page) => page.evaluate(() => {
 });
 
 test.describe('widget background', () => {
-    test('the default: a title strip on every surface, and a card round it where the surface is open', async ({ page }) => {
+    test('the default: a title strip on every surface, and a card round it where the surface is open', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page);
         await setWidget(page, 'auto');
 

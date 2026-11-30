@@ -78,7 +78,7 @@ test.describe('the dark bottom edge', () => {
         expect(paints(edgeLight), 'flat drew a top edge').toBe(false);
     });
 
-    test('the raised surfaces carry both edges', async ({ page }) => {
+    test('the raised surfaces carry both edges', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page, 'rich');
 
         // A card preset's category: the widget body stepped off the ladder, so
@@ -168,7 +168,7 @@ test.describe('the cast shadow', () => {
         !part.includes('inset') && /rgba?\(0, 0, 0|color\(srgb 0 0 0/.test(part)
         && alphaOf(part) > 0);
 
-    test('a raised surface drops one', async ({ page }) => {
+    test('a raised surface drops one', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page, 'rich');
         const cast = castPart(await widgetShadow(page));
 
@@ -181,7 +181,7 @@ test.describe('the cast shadow', () => {
             `no offset and no blur to fall through: ${cast}`).toBeGreaterThanOrEqual(2);
     });
 
-    test('and it deepens when the depth does', async ({ page }) => {
+    test('and it deepens when the depth does', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page, 'soft');
         const soft = castPart(await widgetShadow(page));
         await page.evaluate(() => document.body.setAttribute('data-depth', 'rich'));
@@ -211,7 +211,7 @@ test.describe('the cast shadow', () => {
  * character sheet composes with it instead of copying it.
  */
 test.describe('the top edge strength', () => {
-    test('is the ladder\'s, not a second copy of it', async ({ page }) => {
+    test('is the ladder\'s, not a second copy of it', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page, 'rich');
         const shadow = await widgetShadow(page);
 

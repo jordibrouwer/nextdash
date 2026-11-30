@@ -61,7 +61,7 @@ test.describe('appearance controls apply live', () => {
         expect(await stillLive(page), 'the page reloaded to apply the depth').toBe(true);
     });
 
-    test('and the surfaces repaint with it', async ({ page }) => {
+    test('and the surfaces repaint with it', { tag: '@effects' }, async ({ page }) => {
         // A look that draws depth: Neutral, the fresh install's, is ink, whose
         // categories cast no shadow at any depth.
         await useGlassLook(page);

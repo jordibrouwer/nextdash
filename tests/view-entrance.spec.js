@@ -85,7 +85,7 @@ const VIEWS = [
 ];
 
 for (const view of VIEWS) {
-    test(`the ${view.name} rises in, then holds still`, async ({ page }) => {
+    test(`the ${view.name} rises in, then holds still`, { tag: '@effects' }, async ({ page }) => {
         if (view.setup) await view.setup(page);
         await openDashboard(page);
         if (view.prepare) {
@@ -288,7 +288,7 @@ test.describe('modals', () => {
     ];
 
     for (const modal of MODALS) {
-        test(`${modal.name} rises in like the tag cloud, at the default pace`, async ({ page }) => {
+        test(`${modal.name} rises in like the tag cloud, at the default pace`, { tag: '@effects' }, async ({ page }) => {
             await openDashboard(page);
             // The 160ms contract below is the Classic one; the signature rise has its own spec (overlay-motion).
             await pinClassic(page);
@@ -369,7 +369,7 @@ test.describe('modals from the action bar move like the add-bookmark form', () =
     // In the header, and docked at the side, where Recent and Pages open as
     // sheets that keep their own centring.
     for (const position of ['header', 'right']) for (const b of BUTTONS) {
-        test(`${b.name}, bar ${position}`, async ({ page }) => {
+        test(`${b.name}, bar ${position}`, { tag: '@effects' }, async ({ page }) => {
             await openDashboard(page);
             // The 160ms contract below is the Classic one; the signature rise has its own spec (overlay-motion).
             await pinClassic(page);

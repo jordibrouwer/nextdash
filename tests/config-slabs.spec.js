@@ -39,7 +39,7 @@ const insetCount = (shadow) => shadow.split(/,(?![^(]*\))/).filter((p) => p.incl
 
 test.describe('config slabs', () => {
     for (const className of ['config-panel', 'config-tile']) {
-        test(`.${className} carries both edges`, async ({ page }) => {
+        test(`.${className} carries both edges`, { tag: '@effects' }, async ({ page }) => {
             await openConfig(page);
             const shadow = await shadowOf(page, className);
 

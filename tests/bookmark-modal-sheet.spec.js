@@ -72,7 +72,7 @@ const radiusPx = (page, token) => page.evaluate((name) => {
 }, token);
 
 test.describe('the bookmark form sheet', () => {
-    test('takes the corner and the drop every overlay takes', async ({ page }) => {
+    test('takes the corner and the drop every overlay takes', { tag: '@effects' }, async ({ page }) => {
         await openForm(page);
         const sheet = await dialog(page, ['borderRadius', 'boxShadow']);
 
@@ -82,7 +82,7 @@ test.describe('the bookmark form sheet', () => {
             .toMatch(/0px 44px 80px/);
     });
 
-    test('and the two edges, once there is depth to draw them with', async ({ page }) => {
+    test('and the two edges, once there is depth to draw them with', { tag: '@effects' }, async ({ page }) => {
         await openForm(page, 'rich');
         const rich = await dialog(page, ['boxShadow']);
         expect(insets(rich.boxShadow), `expected a lit top and a shaded foot: ${rich.boxShadow}`)
@@ -96,7 +96,7 @@ test.describe('the bookmark form sheet', () => {
         expect(flat.boxShadow).toMatch(/0px 44px 80px/);
     });
 
-    test('the glass step reaches it, at the overlay tier', async ({ page }) => {
+    test('the glass step reaches it, at the overlay tier', { tag: '@effects' }, async ({ page }) => {
         await openForm(page, 'rich');
         // On a theme with no opinion about glass. The fresh-install theme is a
         // terminal theme, whose archetype keeps its surfaces solid on purpose.

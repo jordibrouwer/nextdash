@@ -136,7 +136,7 @@ test('every infinite animation in the app is stopped', async ({ page }) => {
     expect(result.offenders).toEqual([]);
 });
 
-test('without the OS preference the animation still runs', async ({ page }) => {
+test('without the OS preference the animation still runs', { tag: '@effects' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await markWhatsNewSeen(page);
     await page.goto('/');

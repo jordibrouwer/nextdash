@@ -49,7 +49,7 @@ const SLABS = ['recent-bookmarks-modal-list', 'tag-cloud-modal-body'];
 
 test.describe('overlay slabs', () => {
     for (const className of SLABS) {
-        test(`.${className} stands on the sheet rather than in it`, async ({ page }) => {
+        test(`.${className} stands on the sheet rather than in it`, { tag: '@effects' }, async ({ page }) => {
             await openDashboard(page);
             const style = await slabStyle(page, className);
 

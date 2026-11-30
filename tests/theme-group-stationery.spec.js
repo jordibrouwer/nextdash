@@ -59,7 +59,7 @@ test.describe('Stationery group', () => {
         expect(shadow).toBe('none');
     });
 
-    test('ledger: the register stays with icons off and a keyboard selection stays visible', async ({ page }) => {
+    test('ledger: the register stays with icons off and a keyboard selection stays visible', { tag: '@effects' }, async ({ page }) => {
         await openWith(page, 'stationery-ledger-dark', { showIcons: false });
         const list = page.locator(LIST).first();
         const second = list.locator('> .bookmark-link').nth(1);
@@ -115,7 +115,7 @@ test.describe('Stationery group', () => {
         await expect.poll(async () => { const c = await colours(); return c.fg === c.bg; }, { message: 'its text is reversed out of it' }).toBe(false);
     });
 
-    test('typewriter: the heading is a ribbon across the top of an index card', async ({ page }) => {
+    test('typewriter: the heading is a ribbon across the top of an index card', { tag: '@effects' }, async ({ page }) => {
         await page.setViewportSize({ width: 1400, height: 900 });
         await openWith(page, 'stationery-typewriter-dark', { columnsPerRow: 2 });
         await expectTheme(page, 'stationery-typewriter-dark');
@@ -151,7 +151,7 @@ test.describe('Stationery group', () => {
         await expect.poll(() => row.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
     });
 
-    test('zen: the heading is a vertical stamp on a scroll, at every width', async ({ page }) => {
+    test('zen: the heading is a vertical stamp on a scroll, at every width', { tag: '@effects' }, async ({ page }) => {
         await page.setViewportSize({ width: 1400, height: 900 });
         await openWith(page, 'stationery-zen-dark', { columnsPerRow: 2 });
         const title = page.locator('.category:not([data-view="tiles"]):not(.dashboard-widget) > .category-title').first();

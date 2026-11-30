@@ -272,7 +272,7 @@ test.describe('the shape of the panel', () => {
         await expect.poll(() => page.evaluate(() => window.dashboardInstance.pages.length)).toBe(count);
     }
 
-    test('the rows are one column, and the current one is marked down its edge', async ({ page }) => {
+    test('the rows are one column, and the current one is marked down its edge', { tag: '@effects' }, async ({ page }) => {
         await openPages(page);
 
         const seen = await page.evaluate(() => {

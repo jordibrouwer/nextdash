@@ -40,7 +40,7 @@ const insetCount = (shadow) => shadow.split(/,(?![^(]*\))/).filter((p) => p.incl
 
 test.describe("what's new slabs", () => {
     for (const className of ['wn-entries', 'wn-earlier']) {
-        test(`.${className} stands on the sheet`, async ({ page }) => {
+        test(`.${className} stands on the sheet`, { tag: '@effects' }, async ({ page }) => {
             await openWhatsNew(page);
             const shadow = await shadowOf(page, className);
 

@@ -17,7 +17,7 @@ test.describe('help on moving categories and widgets', () => {
         await dismissBlockingOverlays(page);
     });
 
-    test('the panel opens with the three moves and the keys', async ({ page }) => {
+    test('the panel opens with the three moves and the keys', { tag: '@effects' }, async ({ page }) => {
         await page.goto('/#config/help/organizing');
         const panel = page.locator('.config-help-panel').filter({ has: page.locator('.setting-art-move') });
         await expect(panel).toHaveCount(1);

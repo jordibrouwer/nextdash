@@ -188,7 +188,7 @@ test.describe('bookmarks view: the side panel closes from outside', () => {
   });
 });
 
-test('the health summary in the rail is the same tile as Health\'s, edges and all', async ({ page }) => {
+test('the health summary in the rail is the same tile as Health\'s, edges and all', { tag: '@effects' }, async ({ page }) => {
   const { openBookmarksWithHealth } = require('./helpers/bookmarks-health');
   await openBookmarksWithHealth(page, undefined, { view: 'library' });
   await page.evaluate(() => { document.body.dataset.depth = 'rich'; });

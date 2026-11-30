@@ -461,7 +461,7 @@ test.describe('review findings', () => {
         expect(await page.evaluate(() => document.querySelector('[data-start-guide-modal]').contains(document.activeElement))).toBe(true);
     });
 
-    test('the landing glow and the pulse ring really run', async ({ page, request }) => {
+    test('the landing glow and the pulse ring really run', { tag: '@effects' }, async ({ page, request }) => {
         await freshInstall(page, request);
         await expect(bar(page)).toBeVisible({ timeout: 10_000 });
         await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el).animationName)).toContain('sg-ring');

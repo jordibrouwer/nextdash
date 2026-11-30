@@ -35,7 +35,7 @@ test.describe('the cursor ring in a widget', () => {
         expect(state.shadow).toBe('none');
     });
 
-    test('the ring is there when the cursor arrived by key', async ({ page }) => {
+    test('the ring is there when the cursor arrived by key', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page);
         const shadow = await page.evaluate(() => {
             const kn = window.dashboardInstance.keyboardNavigation;

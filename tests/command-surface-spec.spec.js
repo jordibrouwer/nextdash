@@ -53,7 +53,7 @@ const radiusPx = (page, token) => page.evaluate((name) => {
 }, token);
 
 test.describe('the command surface', () => {
-    test('is a sheet, not a padded card', async ({ page }) => {
+    test('is a sheet, not a padded card', { tag: '@effects' }, async ({ page }) => {
         await openCommands(page);
         // The draft states the sheet's own numbers; glass is the fresh-install
         // default now and layers its own backdrop-filter on top of them (see
@@ -100,7 +100,7 @@ test.describe('the command surface', () => {
         expect(parseFloat(pill.borderTopWidth), 'the pill has no outline').toBeGreaterThan(0);
     });
 
-    test('a row runs the full width and lights from its edge', async ({ page }) => {
+    test('a row runs the full width and lights from its edge', { tag: '@effects' }, async ({ page }) => {
         await openCommands(page);
 
         const row = await style(page, '.search-match', ['borderRadius', 'padding', 'gap']);
@@ -116,7 +116,7 @@ test.describe('the command surface', () => {
         expect(selected.boxShadow, `no inward bloom: ${selected.boxShadow}`).toContain('inset');
     });
 
-    test('the scopes stand in a rail beside the list, and the one in force carries a bar', async ({ page }) => {
+    test('the scopes stand in a rail beside the list, and the one in force carries a bar', { tag: '@effects' }, async ({ page }) => {
         await openCommands(page);
 
         const rail = await style(page, '.search-scope-rail', ['borderRightWidth', 'flexDirection']);

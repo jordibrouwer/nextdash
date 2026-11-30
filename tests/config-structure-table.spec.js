@@ -124,7 +124,7 @@ test.describe('structure tabs in the list-view look', () => {
     await expect(page.locator('.structure-summary').last()).toContainText('collections');
   });
 
-  test('the collection being edited keeps its accent', async ({ page }) => {
+  test('the collection being edited keeps its accent', { tag: '@effects' }, async ({ page }) => {
     await openStructure(page, 'categories');
     await page.evaluate(() => {
       window.dashboardInstance.settings.collections = [{ id: 'col-a', name: 'A', icon: '', logic: 'and', rules: [{ field: 'tag', operator: 'includes', value: 'x' }] }];

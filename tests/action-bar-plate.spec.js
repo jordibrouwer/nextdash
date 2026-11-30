@@ -61,7 +61,7 @@ const paints = (colour) => colour !== ''
     && !/transparent/.test(colour);
 
 test.describe('the action bar plate', () => {
-    test('carries a plate on a depth step that draws depth', async ({ page }) => {
+    test('carries a plate on a depth step that draws depth', { tag: '@effects' }, async ({ page }) => {
         await openDashboard(page, 'rich');
         await fillBar(page);
         const bar = await barStyle(page);

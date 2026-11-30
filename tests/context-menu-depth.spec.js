@@ -59,7 +59,7 @@ const radiusPx = (page, token) => page.evaluate((name) => {
     return value;
 }, token);
 
-test('a menu carries the theme edges and a real drop', async ({ page }) => {
+test('a menu carries the theme edges and a real drop', { tag: '@effects' }, async ({ page }) => {
     await openMenu(page, 'rich');
     const style = await menuStyle(page);
 

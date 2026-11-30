@@ -315,7 +315,7 @@ test.describe('bookmark panel: scrolling stays in it', () => {
   });
 });
 
-test('the side panel wears the theme like the summary tile: edges, cast and gloss', async ({ page }) => {
+test('the side panel wears the theme like the summary tile: edges, cast and gloss', { tag: '@effects' }, async ({ page }) => {
   // A look with a gloss and a rim to wear: Neutral, the fresh install's, is ink,
   // which draws neither.
   await useGlassLook(page);

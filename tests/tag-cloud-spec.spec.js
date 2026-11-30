@@ -232,7 +232,7 @@ test('the key and the button open it in the same place', async ({ page }) => {
  * tag's view instead of cutting to it. Measured as behaviour, not pixels:
  * there is a transition when animations are on, and none when they are off.
  */
-test('opening is animated, and not when animations are off', async ({ page }) => {
+test('opening is animated, and not when animations are off', { tag: '@effects' }, async ({ page }) => {
     await openCloud(page);
     const moving = await page.evaluate(() => {
         const cs = getComputedStyle(document.getElementById('tag-cloud-modal'));

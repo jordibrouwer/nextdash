@@ -572,7 +572,7 @@ test.describe('Quick launch', () => {
         await expect(page.locator(PANEL)).toBeHidden();
     });
 
-    test('the panel takes its colours from the theme tokens, not from colours of its own', async ({ page }) => {
+    test('the panel takes its colours from the theme tokens, not from colours of its own', { tag: '@effects' }, async ({ page }) => {
         await loadDashboard(page);
         await page.keyboard.press('Shift+Q');
         await expect(page.locator(`${PANEL} .quick-launch-tile`).first()).toBeVisible();

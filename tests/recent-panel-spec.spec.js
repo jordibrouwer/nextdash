@@ -183,7 +183,7 @@ test.describe('the recent bookmarks panel', () => {
         await expect(page.locator('.recent-bookmarks-modal-close')).toBeVisible();
     });
 
-    test('the row the keyboard is on carries the accent bar', async ({ page }) => {
+    test('the row the keyboard is on carries the accent bar', { tag: '@effects' }, async ({ page }) => {
         await openRecent(page);
 
         // Selection in this panel is focus: the arrow keys move it down the list.

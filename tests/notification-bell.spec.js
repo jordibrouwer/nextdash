@@ -485,7 +485,7 @@ test('with bellSound off the bell still moves but stays silent', async ({ page }
     expect(await seen(page)).toMatchObject({ shake: 1, sound: 0 });
 });
 
-test('a reminder pulses every minute without shaking, until the panel is opened', async ({ page }) => {
+test('a reminder pulses every minute without shaking, until the panel is opened', { tag: '@effects' }, async ({ page }) => {
     await page.clock.install();
     await loadDashboard(page);
     await page.clock.runFor(4000); // the first refresh
@@ -682,7 +682,7 @@ test('a panel opened from the keyboard does not close because the mouse is elsew
     await expect(panel).toBeVisible();
 });
 
-test('the panel grows out of the bell and shrinks back into it', async ({ page }) => {
+test('the panel grows out of the bell and shrinks back into it', { tag: '@effects' }, async ({ page }) => {
     await loadDashboard(page);
     const panel = page.locator('.notification-bell-panel');
     await page.locator('.notification-bell-button').click();
@@ -801,7 +801,7 @@ test.describe('the one-time note under the bell', () => {
     });
 });
 
-test('the coloured answer slides its row away, the rows below move up, then the panel shrinks and the action runs', async ({ page }) => {
+test('the coloured answer slides its row away, the rows below move up, then the panel shrinks and the action runs', { tag: '@effects' }, async ({ page }) => {
     await loadDashboard(page);
     await page.evaluate(() => {
         window.__ran = [];
@@ -955,7 +955,7 @@ test('the panel draws over a list view header, also on a theme without backdrop 
     expect(foreign).toEqual([]);
 });
 
-test('while something is unread the bell pulses every 20 seconds and shakes every 90, without a tone', async ({ page }) => {
+test('while something is unread the bell pulses every 20 seconds and shakes every 90, without a tone', { tag: '@effects' }, async ({ page }) => {
     await page.clock.install();
     await loadDashboard(page);
     await refresh(page);

@@ -117,7 +117,7 @@ test.describe('view plates per material', () => {
         await request.post('/api/settings', { data: { theme: 'aurora-glass-dark', materialStyle: 'signature' }, headers: { 'X-NextDash-Token': WRITE_TOKEN } });
     });
 
-    test('every material gives the inbox plate a fill, a surface layer and its corner', async ({ page, request }) => {
+    test('every material gives the inbox plate a fill, a surface layer and its corner', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(180_000);
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openView(page, 'inbox', PLATE.inbox);
@@ -144,7 +144,7 @@ test.describe('view plates per material', () => {
     });
 
     for (const view of ['tags', 'docker', 'config']) {
-        test('the plate rule applies on the ' + view + ' view', async ({ page, request }) => {
+        test('the plate rule applies on the ' + view + ' view', { tag: '@effects' }, async ({ page, request }) => {
             test.setTimeout(90_000);
             await setTheme(request, THEME_PER_MATERIAL.glass);
             await openView(page, view, PLATE[view]);
@@ -161,7 +161,7 @@ test.describe('view plates per material', () => {
         });
     }
 
-    test('the active rail row of the inbox is lit from its edge', async ({ page, request }) => {
+    test('the active rail row of the inbox is lit from its edge', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(90_000);
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openView(page, 'inbox', PLATE.inbox);
@@ -174,7 +174,7 @@ test.describe('view plates per material', () => {
         }
     });
 
-    test('the active rail row of the config view is lit from its edge', async ({ page, request }) => {
+    test('the active rail row of the config view is lit from its edge', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(90_000);
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openView(page, 'config', PLATE.config);
@@ -187,7 +187,7 @@ test.describe('view plates per material', () => {
         }
     });
 
-    test('config blocks take a ring and a small corner, controls the control corner', async ({ page, request }) => {
+    test('config blocks take a ring and a small corner, controls the control corner', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(90_000);
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openView(page, 'config', PLATE.config);
@@ -247,7 +247,7 @@ test.describe('view plates per material', () => {
         expect(hasBar(r.boxShadow), 'the classic rail has an accent bar (' + r.boxShadow + ')').toBe(false);
     });
 
-    test('effects off drop the surface layer of the plate', async ({ page, request }) => {
+    test('effects off drop the surface layer of the plate', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(90_000);
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openView(page, 'inbox', PLATE.inbox);

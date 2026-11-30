@@ -40,7 +40,7 @@ function contrast(a, b) {
 }
 
 for (const viewport of [{ width: 1500, height: 950 }, { width: 375, height: 812 }]) {
-    test(`a row with news has stripe, bold name and a ringed badge at ${viewport.width}px`, async ({ page }) => {
+    test(`a row with news has stripe, bold name and a ringed badge at ${viewport.width}px`, { tag: '@effects' }, async ({ page }) => {
         await page.setViewportSize(viewport);
         await withNews(page, [newsItem(1), newsItem(2)]);
         await openDashboard(page);
@@ -111,7 +111,7 @@ test('a muted feed neither pulses nor takes the accent stripe', async ({ page })
     expect(stripe.bg).not.toBe(accent);
 });
 
-test('the pulse plays three times and then rests', async ({ page }) => {
+test('the pulse plays three times and then rests', { tag: '@effects' }, async ({ page }) => {
     await withNews(page, [newsItem(1)]);
     await openDashboard(page);
     const badge = link(page).locator('.bookmark-news-badge');

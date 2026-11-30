@@ -36,6 +36,8 @@ const mobileProjects = process.env.PW_MOBILE
 
 module.exports = defineConfig({
     testDir: 'tests',
+    // A flat run (CI) draws no effects, so it does not run the tests about them.
+    ...(process.env.E2E_FLAT === '1' ? { grepInvert: /@effects/ } : {}),
     ...(mobileProjects ? { projects: mobileProjects } : {}),
     /*
      * No platform in the snapshot path.

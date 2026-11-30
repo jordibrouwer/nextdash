@@ -56,7 +56,7 @@ test.describe('the action bar', () => {
     }
 
     for (const theme of ['arctic-cyan-dark', 'candlelit-study-dark', 'retro-crt-mk2-dark']) {
-        test(`sits like the categories of the theme under the signature: ${theme}`, async ({ page, request }) => {
+        test(`sits like the categories of the theme under the signature: ${theme}`, { tag: '@effects' }, async ({ page, request }) => {
             await setStyle(request, theme, 'signature');
             const m = await bar(page);
             test.skip(m.side !== 'right', 'the action bar is not on the right in this install');

@@ -121,7 +121,7 @@ test("' and Shift+O move a docked bar out and back", async ({ page }) => {
 // Placed on a load the bar is simply there. Its first transform used to run the
 // slide's transition, which swept a right column some 200px up the screen just
 // as the reader -- or a test's mouse -- aimed at a button on it.
-test('a docked bar does not slide into place on a load, only out and back', async ({ page }) => {
+test('a docked bar does not slide into place on a load, only out and back', { tag: '@effects' }, async ({ page }) => {
     await openDashboard(page, { actionBarPosition: 'right', actionBarAutoHideSeconds: 0 });
     await page.addInitScript(() => {
         window.__barSlides = 0;

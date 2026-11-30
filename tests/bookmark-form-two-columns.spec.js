@@ -121,7 +121,7 @@ test.describe('bookmark form, two columns', () => {
         await expect(card.locator('.bookmark-form-card-desc')).toHaveText('What the page says about itself');
     });
 
-    test('under the signature a field takes the material control corner, Classic does not', async ({ page }) => {
+    test('under the signature a field takes the material control corner, Classic does not', { tag: '@effects' }, async ({ page }) => {
         const form = await openAdd(page);
         const read = () => form.locator('[data-field="url"]').evaluate((el) => {
             const control = getComputedStyle(document.body).getPropertyValue('--ov-r-control').trim();

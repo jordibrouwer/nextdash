@@ -86,7 +86,7 @@ test.describe('glass against rich', () => {
             .toBeLessThan(1);
     });
 
-    test('and the page behind it is blurred', async ({ page }) => {
+    test('and the page behind it is blurred', { tag: '@effects' }, async ({ page }) => {
         await dashboard(page);
         // On a theme with no opinion about glass.
         await onPlainTheme(page);

@@ -8,7 +8,7 @@ const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays } 
  * the settings write it; nothing is saved.
  */
 for (const material of ['glass', 'brushed', 'lacquer']) {
-    test(`the palette on ${material} keeps its mark, ring and cast`, async ({ page }) => {
+    test(`the palette on ${material} keeps its mark, ring and cast`, { tag: '@effects' }, async ({ page }) => {
         await page.setViewportSize({ width: 1400, height: 900 });
         await markWhatsNewSeen(page);
         await page.goto('/');

@@ -250,7 +250,7 @@ test.describe('overlay parts', () => {
     });
 
     // ── 3. What's New ─────────────────────────────────────────────────────────────────────────────
-    test('What\'s New lays its entries and earlier releases on the surface', async ({ page, request }) => {
+    test('What\'s New lays its entries and earlier releases on the surface', { tag: '@effects' }, async ({ page, request }) => {
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openDashboard(page);
         await page.evaluate(() => document.querySelectorAll('.quickstart-card').forEach((c) => c.remove()));
@@ -294,7 +294,7 @@ test.describe('overlay parts', () => {
     });
 
     // ── 4. Save this link ─────────────────────────────────────────────────────────────────────────
-    test('Save this link lies on the surface; hover adds an accent bar', async ({ page, request }) => {
+    test('Save this link lies on the surface; hover adds an accent bar', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(120_000);
         await page.route('**/api/bookmark-preview*', (route) => route.fulfill({
             status: 200,
@@ -359,7 +359,7 @@ test.describe('overlay parts', () => {
     });
 
     // ── 5. The views ──────────────────────────────────────────────────────────────────────────────
-    test('inbox parts: summary ring, search field, opaque select and solid column head', async ({ page, request }) => {
+    test('inbox parts: summary ring, search field, opaque select and solid column head', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(150_000);
         await setTheme(request, THEME_PER_MATERIAL.glass);
         const stamp = Date.now();
@@ -412,7 +412,7 @@ test.describe('overlay parts', () => {
         }
     });
 
-    test('config parts: the tile corner and the lit rail item', async ({ page, request }) => {
+    test('config parts: the tile corner and the lit rail item', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(120_000);
         const plate = '#dashboard-layout.config-layout:not(.library-layout) > .config-view';
         await setTheme(request, THEME_PER_MATERIAL.glass);
@@ -445,7 +445,7 @@ test.describe('overlay parts', () => {
         }
     });
 
-    test('the Bookmarks plate has no second blur layer, and its rail is lit from the edge', async ({ page, request }) => {
+    test('the Bookmarks plate has no second blur layer, and its rail is lit from the edge', { tag: '@effects' }, async ({ page, request }) => {
         test.setTimeout(120_000);
         const plate = '#dashboard-layout.library-layout > .config-view--library';
         await setTheme(request, THEME_PER_MATERIAL.glass);
@@ -474,7 +474,7 @@ test.describe('overlay parts', () => {
     });
 
     // ── 6. Layer fidelity ─────────────────────────────────────────────────────────────────────────
-    test('ink draws corner ticks on the modal and a ring on its small layer', async ({ page, request }) => {
+    test('ink draws corner ticks on the modal and a ring on its small layer', { tag: '@effects' }, async ({ page, request }) => {
         await setTheme(request, THEME_PER_MATERIAL.ink);
         await openDashboard(page);
         await openConfirm(page);
@@ -497,7 +497,7 @@ test.describe('overlay parts', () => {
         expect.soft((small.image.match(/linear-gradient\(/g) || []).length, 'the ink small layer has no ticks').toBeGreaterThanOrEqual(8);
     });
 
-    test('neon glows on the top edge only, in capitals', async ({ page, request }) => {
+    test('neon glows on the top edge only, in capitals', { tag: '@effects' }, async ({ page, request }) => {
         await setTheme(request, THEME_PER_MATERIAL.neon);
         await openDashboard(page);
         await openConfirm(page);

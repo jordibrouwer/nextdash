@@ -51,7 +51,7 @@ test('the theme browser marks and groups your own themes', async ({ page }) => {
     await expect(page.locator('[data-theme-grid] [data-theme-card]')).toHaveCount(1);
 });
 
-test('the Appearance picker lists your themes in a group of their own, first', async ({ page }) => {
+test('the Appearance picker lists your themes in a group of their own, first', { tag: '@effects' }, async ({ page }) => {
     await withOwnTheme(page);
     await page.evaluate(() => window.dashboardInstance.config.openConfigView('appearance'));
     await page.locator('[data-theme-picker-button]').click();

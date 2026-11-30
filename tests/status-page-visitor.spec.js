@@ -110,7 +110,7 @@ test.describe('status page for visitors', () => {
         expect(overflow).toBeLessThanOrEqual(0);
     });
 
-    test('no console errors and no CSP violations', async ({ page, request }) => {
+    test('no console errors and no CSP violations', { tag: '@effects' }, async ({ page, request }) => {
         const errors = [];
         page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
         await openStatusPage(page, request, snapshot('issue'));

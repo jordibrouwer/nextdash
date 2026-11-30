@@ -56,7 +56,7 @@ const blurred = (page) => page.evaluate(() =>
         }).length);
 
 test.describe('an open inline form', () => {
-    test('the glass step composites the cards while nothing is being edited', async ({ page }) => {
+    test('the glass step composites the cards while nothing is being edited', { tag: '@effects' }, async ({ page }) => {
         await dashboard(page);
 
         // The guard: without this the test below passes on a dashboard that
@@ -72,7 +72,7 @@ test.describe('an open inline form', () => {
         expect(await blurred(page), 'a card still composites over the form').toBe(0);
     });
 
-    test('the blur comes back when the form closes', async ({ page }) => {
+    test('the blur comes back when the form closes', { tag: '@effects' }, async ({ page }) => {
         await dashboard(page);
         await page.evaluate(() => document.body.classList.add('bookmark-inline-edit-active'));
         await page.evaluate(() => document.body.classList.remove('bookmark-inline-edit-active'));
@@ -80,7 +80,7 @@ test.describe('an open inline form', () => {
         expect(await blurred(page), 'the dashboard lost its glass for good').toBeGreaterThan(0);
     });
 
-    test('a signature glass card stops blurring while a form is open, and blurs again after', async ({ page }) => {
+    test('a signature glass card stops blurring while a form is open, and blurs again after', { tag: '@effects' }, async ({ page }) => {
         await dashboard(page);
         // The signature of the glass material blurs on its own, whatever the depth.
         await page.evaluate(() => {

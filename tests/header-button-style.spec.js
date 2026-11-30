@@ -131,7 +131,7 @@ test('the rule under it is what says where you are', async ({ page }) => {
     expect(seen.destination.underlineColour).toBe(seen.tab.underlineColour);
 });
 
-test('plated puts every control back in a box', async ({ page }) => {
+test('plated puts every control back in a box', { tag: '@effects' }, async ({ page }) => {
     await openDashboard(page);
     /*
      * Ask for the segmented switcher, which is what has a shell.
@@ -178,7 +178,7 @@ test('the choice is a setting, and it survives a reload', async ({ page }) => {
         () => document.documentElement.getAttribute('data-header-buttons'))).toBe('plated');
 });
 
-test('on a glass theme, plain controls stand on the band with nothing behind them', async ({ page }) => {
+test('on a glass theme, plain controls stand on the band with nothing behind them', { tag: '@effects' }, async ({ page }) => {
     await openDashboard(page);
     await page.evaluate(async () => {
         const d = window.dashboardInstance;
