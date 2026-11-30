@@ -382,7 +382,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/news-moved-notice.js":                                "37498cc1f576",
 	"js/notice-card.js":                                      "bdf4b45a9924",
 	"js/notification-bell-model.js":                          "21959ce53de2",
-	"js/notification-bell.js":                                "c92aed804523",
+	"js/notification-bell.js":                                "e44232c4b870",
 	"js/overlay-layers.js":                                   "3204b5438ddb",
 	"js/pace.js":                                             "5e54792699a1",
 	"js/push-notifications.js":                               "b2b5bee1d186",
