@@ -447,10 +447,14 @@ func compressBrotliBundle(urlPath, hash string, body []byte, quality int) {
 	e.br = buf.Bytes()
 }
 
+// brotliWarmUp is off only in the test binary (main_test.go), where the copies
+// cost processor time nothing asks for; a request still starts one.
+var brotliWarmUp = true
+
 // warmBrotliBundles starts the brotli copies of a fresh build, so the first
 // visitors after a restart are the only ones who get gzip.
 func warmBrotliBundles(set bundleSet) {
-	if !set.open {
+	if !set.open || !brotliWarmUp {
 		return
 	}
 	for _, item := range []struct {

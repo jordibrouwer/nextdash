@@ -29,6 +29,12 @@ func restrictSettingsFile(path string) {
 	}
 }
 
+// syncFile flushes a file or directory to disk. A variable for one reason: the
+// test binary swaps in a no-op (main_test.go), because thousands of tests each
+// seeding a store spent most of their time waiting for the disk. Production
+// code never assigns it.
+var syncFile = (*os.File).Sync
+
 /*
 writeFileAtomic is every write to the data directory, so it is also where a
 failed one is finally said out loud.
@@ -79,7 +85,7 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Sync(); err != nil {
+	if err := syncFile(tmp); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -117,7 +123,7 @@ func stageFileBeside(path string, data []byte, perm os.FileMode) (string, error)
 		err = tmp.Chmod(perm)
 	}
 	if err == nil {
-		err = tmp.Sync()
+		err = syncFile(tmp)
 	}
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr
@@ -135,7 +141,7 @@ func syncDir(dir string) {
 	if err != nil {
 		return
 	}
-	_ = handle.Sync()
+	_ = syncFile(handle)
 	_ = handle.Close()
 }
 

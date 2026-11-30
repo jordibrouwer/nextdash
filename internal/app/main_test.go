@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+// The values the program really runs with, taken before TestMain changes them,
+// so a test can still check that they are the real ones.
+var (
+	productionSyncFile     = syncFile
+	productionBrotliWarmUp = brotliWarmUp
+)
+
 /*
 TestMain gives the whole Go suite a data directory of its own.
 
@@ -25,6 +32,12 @@ t.TempDir is not available here: TestMain has no *testing.T, so the directory
 is made and removed by hand.
 */
 func TestMain(m *testing.M) {
+	// No waiting for the disk: a test's data directory does not have to
+	// survive a power cut. NEXTDASH_TEST_FSYNC=1 keeps the real flush.
+	if os.Getenv("NEXTDASH_TEST_FSYNC") != "1" {
+		syncFile = func(*os.File) error { return nil }
+	}
+	brotliWarmUp = false
 	os.Setenv("NEXTDASH_DISABLE_PREFETCH", "1")
 	// The one-page starter set the suite was written against. Tests about
 	// the demo set clear this themselves (useDemoSeed).

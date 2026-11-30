@@ -149,14 +149,14 @@ jobs:
       - name: Run go vet
         run: go vet ./...
       - name: Run Go tests
-        run: go test ./...
+        run: scripts/go-test-shards.sh 4
 
   # The Go tests again with the race detector: much of the server works in the
   # background (checks, caches, backups, feeds), and a plain run does not see
   # two of those writing the same thing. A job of its own, so it does not slow
   # the quick answer of go-test. The app package alone took nine and a half
-  # minutes with -race on a fast laptop, past go test's default ten-minute
-  # limit on a slower runner, hence -timeout.
+  # minutes with -race on a fast laptop in one process; the script runs it in
+  # four, each allowed 40 minutes.
   go-race:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -166,7 +166,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Run Go tests with the race detector
-        run: go test -race -timeout 40m ./...
+        run: scripts/go-test-shards.sh 4 -race
 
   # Known vulnerabilities in the Go code and the standard library it is built
   # with. govulncheck reports only what the code really calls, so a finding

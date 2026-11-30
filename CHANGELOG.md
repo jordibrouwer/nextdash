@@ -153,6 +153,12 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
 
+## Unreleased
+
+- **improved — The Go tests run much faster.** Tests no longer wait for the disk to flush or compress the script bundles in the background, and CI runs the server tests in four processes (`scripts/go-test-shards.sh`). Nothing changes in how the program works. Two things that made tests fail now and then are fixed: a background task counts itself off the same tracker it was counted on, and a container update test no longer runs both its checks in one millisecond.
+
+---
+
 ## v1.35.0 — 29 November 2026
 
 A backup that no longer has to fit in memory and a `settings.json` only nextDash can read; an emergency page with every link that opens without the server; a quieter first start with tours that wait to be asked; page history, offline mode and an error report; the Inbox code on demand and long pages that answer sooner; and images for 32-bit ARM.
