@@ -103,6 +103,26 @@ async function markWhatsNewSeen(page, options = {}) {
     }, { rel: release, confirmCheatsheet: confirmCheatsheetPromo, extraKeys: extraPromoConfirmedKeys });
 }
 
+/**
+ * Take everything but the element's own branch of <body> out of the page.
+ *
+ * For a sweep that changes data-theme hundreds of times: each change restyles
+ * the whole document, so the dashboard behind a modal is most of the cost (the
+ * dashboard tour sweep went from 70 to 14 seconds, with the same measurements).
+ * The element's colours do not change: its ancestors stay.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} selector
+ */
+async function hideAllBut(page, selector) {
+    await page.evaluate((sel) => {
+        const keep = document.querySelector(sel);
+        if (!keep) throw new Error(`hideAllBut: nothing matches ${sel}`);
+        for (const el of document.body.children) {
+            if (!el.contains(keep)) el.style.setProperty('display', 'none', 'important');
+        }
+    }, selector);
+}
+
 /** @param {import('@playwright/test').Page} page */
 async function dismissAppNotificationIfPresent(page) {
     const toast = page.locator('#app-notification.show');
@@ -781,6 +801,7 @@ async function openHelpTab(page, tab) {
 }
 
 module.exports = {
+    hideAllBut,
     openAllBackdrops,
     pickBackdropFromAll,
     openHelpTab,
