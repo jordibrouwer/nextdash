@@ -79,7 +79,23 @@ async function resetStore(request) {
     }
 }
 
+/**
+ * E2E_FLAT=1: the pages draw without blur, shadows, animations and
+ * transitions. Those are much of the CPU a page costs on a runner. CI sets it
+ * on every shard (ci.yml); locally it is off. Specs whose file name says they are about the
+ * look or about movement keep the real thing; any other spec that needs it asks
+ * with test.use({ realEffects: true }).
+ */
+const flatRun = process.env.E2E_FLAT === '1';
+const NEEDS_EFFECTS = /(a11y|action-bar|anim|appearance|backdrop|contrast|entrance|glass|glow|header|legib|look|material|motion|overlay|start-guide|surface|theme)[^/\\]*\.spec\.js$/;
+const FLAT_CSS = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;'
+    + 'box-shadow:none!important;animation-duration:1ms!important;animation-delay:0s!important;'
+    + 'animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}';
+
 const test = base.test.extend({
+    /** True keeps blur, shadows and movement in a flat run. */
+    realEffects: [false, { option: true }],
+
     /**
      * The live channel (GET /api/live) is one stream that never ends. Playwright
      * counts it as a request in flight, so a spec that waits for 'networkidle'
@@ -137,7 +153,18 @@ const test = base.test.extend({
      * a fixture is only built when a test asks for it, so a spec that never
      * opens a page does not get one just to be watched.
      */
-    page: async ({ page, realLiveChannel }, use, testInfo) => {
+    page: async ({ page, realLiveChannel, realEffects }, use, testInfo) => {
+        if (flatRun && !realEffects && !NEEDS_EFFECTS.test(testInfo.file)) {
+            await page.addInitScript((css) => {
+                const add = () => {
+                    const style = document.createElement('style');
+                    style.textContent = css;
+                    (document.head || document.documentElement).appendChild(style);
+                };
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+                else add();
+            }, FLAT_CSS);
+        }
         if (!realLiveChannel) {
             await page.route('**/api/live', (route) => route.fulfill({
                 status: 200,

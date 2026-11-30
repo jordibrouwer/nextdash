@@ -161,6 +161,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **improved — The Go tests run much faster.** Tests no longer wait for the disk to flush or compress the script bundles in the background, and CI runs the server tests in four processes (`scripts/go-test-shards.sh`). Nothing changes in how the program works. Two things that made tests fail now and then are fixed: a background task counts itself off the same tracker it was counted on, and a container update test no longer runs both its checks in one millisecond.
 - **improved — End-to-end runs in a queue.** CI cuts the e2e suite into 32 shards and runs 16 at once, so a free runner takes the next one (`.github/workflows/ci.yml`, new weights in `tests/shard-weights.json`).
 - **improved — Faster theme sweeps.** The four tour contrast specs hide the page behind the tour (`hideAllBut`) and run in parts.
+- **improved — No effects in CI.** The e2e run draws without blur, shadows or movement (`E2E_FLAT`); specs about the look or movement keep them.
 
 ---
 

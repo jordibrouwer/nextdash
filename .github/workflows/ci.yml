@@ -295,6 +295,9 @@ jobs:
           # A shard starts servers on empty data folders; each would count as a
           # new install in the daily install count. Only the ping, not the analytics.
           NEXTDASH_DISABLE_INSTALL_PING: '1'
+          # No blur, shadows or movement (tests/fixtures.js), in every run, so
+          # a test-only push runs its specs the way the full run does.
+          E2E_FLAT: '1'
         # $ARGS unquoted on purpose: it is a list of words.
         run: xvfb-run npx playwright test --shard="$SHARD" $ARGS
       - name: Upload report
