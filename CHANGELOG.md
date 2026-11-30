@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.35.1 — 30 November 2026](#v1351--30-november-2026)
 - [v1.35.0 — 29 November 2026](#v1350--29-november-2026)
 - [v1.34.0 — 24 November 2026](#v1340--24-november-2026)
 - [v1.33.1 — 24 November 2026](#v1331--24-november-2026)
@@ -153,21 +154,25 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
 
-## Unreleased
+## v1.35.1 — 30 November 2026
+
+A home bar left of the clock, a holiday look for December, Behavior settings under a tab of their own, and faster tests.
+
+### Dashboard and Config
 
 - **new — A home bar left of the clock.** One press opens the first page on the dashboard, from any page or view, and scrolls to the top. It works with `Tab` and `Enter` too, and a phone does not show it. On by default; **Config → Appearance → Header → Show the home bar** switches it off.
+- **new — Holiday look.** From 1 to 31 December 2026 an existing install is put in Christmas Classic once. A card in the bottom left offers the other holiday themes, keeping it, or going back to the look you had.
 - **fix — The hidden notification bell no longer keeps its animation.** Below 768px the bell is not shown, but it could still be marked as ringing, and then rang again when the window was made wide.
 - **improved — Settings under Behavior stand where you look for them.** A new tab, **Notifications & tips**, holds the bell's sound, the offer notices, tips and tours with their replay buttons, and the two switches that hide notices on phones; they were under Privacy & sync → Onboarding and General. **Hypr mode** moved into Opening links, **Keyboard** is first on Keyboard & search, and the Brave Search key now sits right under Web search. No setting or default changed.
+
+### Tests and CI
+
 - **improved — The Go tests run much faster.** Tests no longer wait for the disk to flush or compress the script bundles in the background, and CI runs the server tests in four processes (`scripts/go-test-shards.sh`). Nothing changes in how the program works. Two things that made tests fail now and then are fixed: a background task counts itself off the same tracker it was counted on, and a container update test no longer runs both its checks in one millisecond.
 - **improved — End-to-end runs in a queue.** CI cuts the e2e suite into 32 shards and runs 16 at once, so a free runner takes the next one (`.github/workflows/ci.yml`, new weights in `tests/shard-weights.json`).
 - **improved — Faster theme sweeps.** The four tour contrast specs hide the page behind the tour (`hideAllBut`) and run in parts.
 - **improved — No effects in CI.** The e2e run draws without blur, shadows or movement (`E2E_FLAT`); specs about the look or movement keep them.
 
 ---
-
-## Unreleased
-
-- **new** **Holiday look.** From 1 to 31 December 2026 an existing install is put in Christmas Classic once. A card in the bottom left offers the other holiday themes, keeping it, or going back to the look you had.
 
 ## v1.35.0 — 29 November 2026
 
