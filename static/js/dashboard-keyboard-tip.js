@@ -213,7 +213,7 @@
         tipWatchFeedKey: c('feed-watch'),
         tipWatchPreviewPager: f('news'),
         tipWatchExpiry: c('feed-watch/settings'),
-        tipEverydayBell: c('behavior/privacy'),
+        tipEverydayBell: c('behavior/notices'),
         // Adding bookmarks
         tipAddPaste: c('inbox/collecting'),
         tipAddImportDestination: c('data-backups'),
@@ -325,7 +325,7 @@
         tipTunePreview: c('appearance/previews'),
         tipTuneVideoCard: c('appearance/previews'),
         tipTuneSmartCollections: c('structure/collections'),
-        tipTuneReviewOffers: c('behavior/privacy'),
+        tipTuneReviewOffers: c('behavior/notices'),
         tipTuneWidgets: c('widgets'),
         tipTuneWidgetFold: c('widgets'),
         tipTuneWidgetTabs: c('widgets'),

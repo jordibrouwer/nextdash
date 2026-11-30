@@ -16,8 +16,8 @@ async function openPanel(page) {
     await prepareDashboardInteraction(page);
     stateBefore = await page.evaluate(() => window.DiscoverabilityState.exportState());
     await page.evaluate(() => window.dashboardInstance.config.openConfigView('behavior'));
-    await page.waitForSelector('[data-behavior-tab="privacy"]', { timeout: 15_000 });
-    await page.locator('[data-behavior-tab="privacy"]').click();
+    await page.waitForSelector('[data-behavior-tab="notices"]', { timeout: 15_000 });
+    await page.locator('[data-behavior-tab="notices"]').click();
 }
 
 test.describe('notice cards on the config panel', () => {

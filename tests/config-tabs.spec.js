@@ -36,16 +36,35 @@ test('Appearance opens on its first tab, with the settings already there', async
     await expect(page.locator('.config-preview')).toHaveAttribute('data-preview-focus', 'all');
 });
 
-test('Behavior has three tabs, and the moved settings are where the tabs say', async ({ page }) => {
+test('Behavior has four tabs, and the moved settings are where the tabs say', async ({ page }) => {
     await open(page, '#config/behavior');
     await expect(page.locator('[data-behavior-tab]')).toHaveText(
-        ['General', 'Keyboard & search', 'Privacy & sync']);
+        ['General', 'Keyboard & search', 'Notifications & tips', 'Privacy & sync']);
 
     await page.locator('[data-behavior-tab="search"]').click();
     await expect(page.locator('[data-behavior-field="globalShortcuts"]')).toBeVisible();
-    await page.locator('[data-behavior-tab="privacy"]').click();
+    await page.locator('[data-behavior-tab="notices"]').click();
     await expect(page.locator('[data-behavior-field="enableSessionTips"]')).toBeVisible();
+    await expect(page.locator('[data-behavior-field="bellSound"]')).toBeVisible();
+    await expect(page.locator('[data-behavior-field="hideToastsMobile"]')).toBeVisible();
+    await page.locator('[data-behavior-tab="privacy"]').click();
     await expect(page.locator('[data-behavior-field="deviceSpecificSettings"]')).toBeVisible();
+    await expect(page.locator('[data-behavior-field="bellSound"]')).toHaveCount(0);
+    await page.locator('[data-behavior-tab="general"]').click();
+    await expect(page.locator('[data-behavior-field="hyprMode"]')).toBeVisible();
+});
+
+// The line on Notifications & tips that points at the notices set elsewhere.
+test('the links on Notifications & tips open the places they name', async ({ page }) => {
+    for (const [hash, selector] of [
+        ['#config/monitoring/notifications', '[data-monitoring-tab="notifications"]'],
+        ['#config/containers/alerts', '[data-containers-tab="alerts"]'],
+        ['#config/feed-watch/settings', '[data-fw-tab="settings"]'],
+    ]) {
+        await open(page, '#config/behavior/notices');
+        await page.locator(`[data-notices-elsewhere] a[href="${hash}"]`).click();
+        await expect(page.locator(selector).first()).toHaveAttribute('aria-selected', 'true');
+    }
 });
 
 test('Monitoring has Checks, Notifications and Schedules, each with its settings', async ({ page }) => {

@@ -897,6 +897,13 @@ body.no-animations .config-panel--fold.is-unfolding > .config-panel-body {
     margin: 0;
 }
 
+/* Links inside a hint take its colour: the browser's blue is unreadable on dark themes. */
+.config-field-hint a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
 /* A count that is also a link — it reads as prose, so it is not a button. */
 .config-link-button {
     padding: 0;

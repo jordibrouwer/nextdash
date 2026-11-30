@@ -278,7 +278,7 @@ test.describe('config: sections restored from the old config', () => {
         await loadDashboard(page);
         await openSection(page, 'behavior');
 
-        for (const tab of ['general', 'search']) {
+        for (const tab of ['general', 'search', 'notices']) {
             await page.locator(`[data-behavior-tab="${tab}"]`).click();
             const panels = await page.locator('.config-panel').count();
             const notes = await page.locator('.config-panel-note').count();
@@ -678,7 +678,7 @@ test.describe('onboarding settings', () => {
     test('the tips toggle sits with the onboarding actions and explains itself', async ({ page }) => {
         await loadDashboard(page);
         await openSection(page, 'behavior');
-        await page.locator('[data-behavior-tab="privacy"]').click();
+        await page.locator('[data-behavior-tab="notices"]').click();
 
         const toggle = page.locator('[data-behavior-field="enableSessionTips"]');
         await expect(toggle).toBeVisible();
@@ -694,7 +694,7 @@ test.describe('onboarding settings', () => {
     test('the tips toggle saves and its actions survive a tab switch', async ({ page }) => {
         await loadDashboard(page);
         await openSection(page, 'behavior');
-        await page.locator('[data-behavior-tab="privacy"]').click();
+        await page.locator('[data-behavior-tab="notices"]').click();
         const toggle = page.locator('[data-behavior-field="enableSessionTips"]');
         const start = await toggle.isChecked();
 
@@ -705,7 +705,7 @@ test.describe('onboarding settings', () => {
         // The body is replaced wholesale on a tab switch, so the buttons have to
         // be rebound or they go dead.
         await page.locator('[data-behavior-tab="general"]').click();
-        await page.locator('[data-behavior-tab="privacy"]').click();
+        await page.locator('[data-behavior-tab="notices"]').click();
         // The two onboarding actions, and the notices panel's "Bring back
         // dismissed notifications" since the bell came.
         await expect(page.locator('[data-behavior-action]')).toHaveCount(3);

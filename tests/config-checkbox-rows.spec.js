@@ -44,7 +44,7 @@ test.describe('checkboxes use one row shape', () => {
         const offenders = [];
         for (const [section, tabs, attr] of [
             ['appearance', ['general', 'layout', 'display', 'header', 'buttonbar', 'datetime'], 'data-appearance-tab'],
-            ['behavior', ['general', 'search', 'privacy'], 'data-behavior-tab'],
+            ['behavior', ['general', 'search', 'notices', 'privacy'], 'data-behavior-tab'],
             // Watch feeds is a section without a tab strip: one pass, no click.
             ['feed-watch', [''], ''],
             ['monitoring', ['checks', 'notifications', 'schedules'], 'data-monitoring-tab'],

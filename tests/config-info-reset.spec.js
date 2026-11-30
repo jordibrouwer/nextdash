@@ -204,7 +204,7 @@ test.describe('config info + reset affordances', () => {
         await page.evaluate(() => (window.dashboardInstance.config.behaviorTab = window.dashboardInstance.config.behaviorTab || 'general', window.dashboardInstance.config).openConfigView('behavior'));
         // The inbox's settings moved to Config → Inbox, and Fresh to Bookmarks.
         // Status & alerts left for Monitoring, which has tabs of its own.
-        for (const tab of ['general', 'search', 'privacy']) {
+        for (const tab of ['general', 'search', 'notices', 'privacy']) {
             await expect(page.locator(`[data-behavior-tab="${tab}"]`)).toBeVisible();
         }
         await expect(page.locator('[data-behavior-tab="status"]')).toHaveCount(0);

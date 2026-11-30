@@ -108,7 +108,7 @@ test.describe('Assistant settings', () => {
             c.behaviorTab = 'privacy';
             return c.openConfigView('behavior');
         });
-        await expect(page.locator('[data-behavior-action="reset-onboarding"]')).toBeVisible();
+        await expect(page.locator('[data-behavior-field="analyticsOptIn"]')).toBeVisible();
         await expect(page.locator('[data-fold="assistant"], [data-ai-panel], [data-ai-setting]')).toHaveCount(0);
         expect(await page.evaluate(() => window.dashboardInstance.config._assistantFoldOpen)).toBeUndefined();
     });

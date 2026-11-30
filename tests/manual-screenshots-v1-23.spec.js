@@ -135,7 +135,7 @@ test.describe('onboarding tips picture', () => {
 test('17 onboarding tips', async ({ page }) => {
     await prepare(page);
     await openConfig(page, 'behavior');
-    await page.locator('[data-behavior-tab="privacy"]').first().click();
+    await page.locator('[data-behavior-tab="notices"]').first().click();
     const select = page.locator('[data-behavior-field="enableSessionTips"]');
     await select.waitFor();
     const group = page.locator('#config-section-panel .config-panel', { has: select }).first();

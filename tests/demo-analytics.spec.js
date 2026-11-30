@@ -289,12 +289,11 @@ test.describe('demo analytics', () => {
         await openDemo(page, demoServer);
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('behavior'));
         await page.locator('[data-behavior-tab="privacy"]').first().click();
-        await expect(page.locator('.config-panel-title', { hasText: 'Onboarding' })).toBeVisible();
+        await expect(page.locator('.config-panel-title', { hasText: 'This device' })).toBeVisible();
 
         const panels = await privacyTabState(page);
-        // Onboarding, Sync & feedback and Privacy: the whole tab.
-        expect(panels.map((p) => p.title)).toEqual(expect.arrayContaining(['Onboarding', 'Sync & feedback', 'Privacy']));
-        expect(panels.length).toBeGreaterThanOrEqual(3);
+        // This device and Privacy: the whole tab.
+        expect(panels.map((p) => p.title)).toEqual(expect.arrayContaining(['This device', 'Privacy']));
         for (const panel of panels) {
             expect(panel.chips, `${panel.title} has a lock chip`).toBe(1);
             expect(panel.controls.length, `${panel.title} has controls`).toBeGreaterThan(0);
@@ -303,6 +302,16 @@ test.describe('demo analytics', () => {
         // The chip explains this tab, not the website checks.
         await page.locator('.demo-lock-chip').first().click();
         await expect(page.locator('#demo-lock-popover-privacy')).toContainText('stay as they are in the demo');
+        await page.evaluate(() => document.getElementById('demo-lock-popover-privacy').hidePopover());
+
+        // What moved to Notifications & tips stays locked there; the two
+        // phone switches were never locked and still are not.
+        await page.locator('[data-behavior-tab="notices"]').first().click();
+        await expect(page.locator('[data-behavior-field="bellSound"]')).toBeDisabled();
+        await expect(page.locator('[data-behavior-field="enableSessionTips"]')).toBeDisabled();
+        await expect(page.locator('[data-behavior-field="enableTagSuggestionNotice"]')).toBeDisabled();
+        await expect(page.locator('[data-behavior-action="reset-onboarding"]')).toBeDisabled();
+        await expect(page.locator('[data-behavior-field="hideToastsMobile"]')).toBeEnabled();
     });
 
     test('control: on an ordinary install Privacy & sync is not locked', async ({ page, normalServer }) => {
@@ -314,9 +323,9 @@ test.describe('demo analytics', () => {
         await page.waitForFunction(() => !!window.dashboardInstance?.config, null, { timeout: 20_000 });
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('behavior'));
         await page.locator('[data-behavior-tab="privacy"]').first().click();
-        await expect(page.locator('.config-panel-title', { hasText: 'Onboarding' })).toBeVisible();
+        await expect(page.locator('.config-panel-title', { hasText: 'This device' })).toBeVisible();
         const panels = await privacyTabState(page);
-        expect(panels.length).toBeGreaterThanOrEqual(3);
+        expect(panels.length).toBeGreaterThanOrEqual(2);
         expect(panels.every((p) => p.chips === 0)).toBe(true);
         expect(panels.some((p) => p.controls.some((c) => !c.off))).toBe(true);
     });

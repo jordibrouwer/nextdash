@@ -1054,9 +1054,9 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 
 **The mode strip.** Beside the page name a small strip says what your keys do right now: *Search* while you can just type, *Cursor* with the letters for the bookmark under the cursor, the number of ticked rows, *Edit mode*, or a `g` waiting for its digit. In the other views it says whether the keys browse. With the cursor on a bookmark it suggests up to four keys: one or two that fit the row (it is down, unfiled, untagged, pinned or a video), one that changes with every row, and one you have used less than the others; `Ctrl/Cmd + Z` comes first while a pin or a move can be undone. The strip fades after two seconds without a key. It sits on the page name's line in the classic clock layout and is not drawn below 900 px. `Shift + S` switches it off and on, with a toast, and so does **Show the mode strip** under Behavior → Keyboard & search. A one-time note points it out, with **Got it** and **Turn it off**. Which keys you have used is counted in this browser only.
 
-**Occasional tips.** Tips do not pop up over your work. Two keyboard tips a day wait in the notifications bell ([§4](#the-notifications-bell)), a new pair each calendar day whether or not yesterday's were read, never one you have already read, each with a button to the place it is about. **Show occasional keyboard tips** (Behavior → Privacy & sync → Onboarding) turns them off.
+**Occasional tips.** Tips do not pop up over your work. Two keyboard tips a day wait in the notifications bell ([§4](#the-notifications-bell)), a new pair each calendar day whether or not yesterday's were read, never one you have already read, each with a button to the place it is about. **Show occasional keyboard tips** (Behavior → Notifications & tips → Tips and tours) turns them off.
 
-<p align="center"><img src="screenshots/manual.md/17-onboarding-tips.jpg" alt="Config, Behavior, Privacy and sync, the Onboarding group: the switch Show occasional keyboard tips and the switch Mark tours you have not seen" width="760"></p>
+<p align="center"><img src="screenshots/manual.md/17-onboarding-tips.jpg" alt="Config, Behavior, Notifications and tips, the Tips and tours group: the switch Show occasional keyboard tips and the switch Mark tours you have not seen" width="760"></p>
 
 **Tours start when you ask** (**v1.35.0**). No tour opens by itself, on a new or an existing install. A tour plays from a view's **Tour** button, `:tour`, `Shift + K` for the dashboard, its Quick start step, Config → Help → Inbox → **Guided tours** (every tour, *Seen* or *Not seen*, with **Start**) or the Onboarding list. A dot on a **Tour** button says you have not seen that tour; it goes once you have seen it or visited the view three times (counted per browser). **Mark tours you have not seen** (the same group) switches the dot off, as does switching off the keyboard tips. A tour closes with its view.
 
@@ -1077,7 +1077,7 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 - **Updated**: a row in the bell after an upgrade, once the release notes are closed: *Updated from v1.21.0 to v1.22.0. The notes are under the ★ button.* It reports what happened and never asks anything; it comes once per version and not on a new install.
 - **Others**: browser notifications, the theme studio and the tour of what moved.
 
-Each review card has a switch under Behavior → Privacy & sync → Onboarding, the four above included (*Offer image update checks*, *Offer to re-check links*, *Offer the browser extension*, *Show what changed after an update*) and *Offer to review tag suggestions*. The same place lists the cards (kept links, the theme studio, tag suggestions, health review, the install count, the weekly digest and analytics), each with **Answered** or **Not shown yet**, and **Show again** brings an answered one back the next time its moment arrives.
+Each review card has a switch under Behavior → Notifications & tips, the four above included (*Offer image update checks*, *Offer to re-check links*, *Offer the browser extension*, *Show what changed after an update*) and *Offer to review tag suggestions*. The same place lists the cards (kept links, the theme studio, tag suggestions, health review, the install count, the weekly digest and analytics), each with **Answered** or **Not shown yet**, and **Show again** brings an answered one back the next time its moment arrives.
 
 <a id="the-link-preview-card"></a>
 
@@ -1384,7 +1384,7 @@ The panel has a search field (*Find a bookmark*). The first time the corner butt
 
 ### 🪟 Hypr mode
 
-**Behavior → General → Hypr mode** makes a click open the bookmark in a new browser tab and then close the installed app's window, the way an app launcher works. It pairs with nextDash installed as an app ([§23](#23-phones-tablets-and-the-installed-app)).
+**Behavior → General → Opening links → Hypr mode** makes a click open the bookmark in a new browser tab and then close the installed app's window, the way an app launcher works. It pairs with nextDash installed as an app ([§23](#23-phones-tablets-and-the-installed-app)).
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -2048,7 +2048,7 @@ nextDash proposes tags for bookmarks that lack them. It never tags anything with
 - **In the rows** of the Bookmarks view, the inbox and the tag view: a dashed chip after a row's tags. Click it to add the tag, **×** to turn it down. A suggestion comes first in the row; when there is no room, the row's own tags fold into **+n**, and further suggestions into **+N**. **+N** opens a list of every suggestion for that row, each to add or turn down; **+n** lists the tags the row already carries. A line over the list counts them, *7 tag suggestions in this list · Add all*.
 - **One bookmark at a time**: in the bookmark form, the Bookmarks view's side panel, `t` and the selection's tag picker, under **Suggested** ([§10.1](#101-tags-on-a-bookmark)). In the form and the tag popover, **Read page** reads that one page when nothing else turns up.
 - **Grouped**: Config → Bookmarks → Tag suggestions proposes one tag for a whole group, meaning every bookmark on a site, or every bookmark an app or rule covers. Each row names its source and its count; click the row or its count to open the group and leave single bookmarks out. **Apply** tags the rest (undo in the toast). At most 25 rows show at a time.
-- **A row in the notifications bell** offers a look when ten suggestions are waiting; switch it off with **Offer to review tag suggestions** under Behavior → Privacy & sync → Onboarding.
+- **A row in the notifications bell** offers a look when ten suggestions are waiting; switch it off with **Offer to review tag suggestions** under Behavior → Notifications & tips → Offers.
 
 Opening a view never goes online by itself: the rows show what the catalogue, your rules, your own tags and pages already read can say.
 
@@ -4902,7 +4902,7 @@ Config reopens on the section and tab you left, for five minutes after you leave
 | **Bookmarks** | View · Tags · Tag suggestions · Your rules · Settings · Local copies ([§18.4](#184-config-bookmarks)) |
 | **Watch feeds** | Feeds · Settings: every watched feed with its newest item, and how the news is kept and shown ([§14](#14-watch-feeds)) |
 | **Structure** | Categories · Pages · Collections ([§9](#9-pages-categories-and-collections)) |
-| **Behavior** | General · Keyboard & search · Privacy & sync ([§18.5](#185-behavior)) |
+| **Behavior** | General · Keyboard & search · Notifications & tips · Privacy & sync ([§18.5](#185-behavior)) |
 | **Finders** | Your search shortcuts: name, shortcut and URL ([§8.6](#86-finders)) |
 | **Monitoring** | Checks · Notifications · Schedules ([§18.5](#monitoring)) |
 | **Inbox** | Collecting · List · Panel & clicks · Header icon ([§18.6](#186-config-inbox)) |
@@ -5041,9 +5041,10 @@ The other tabs:
 
 | Tab | Settings |
 |---|---|
-| **General** | Language; remember where you were on a page; **Lock layout**; open links in a new tab; allow localhost and private-network bookmarks; **Hypr mode**; **On phones and tablets** ([§23](#23-phones-tablets-and-the-installed-app)); **Notes widget → Notes are processed**, *On the server* (the default) or *In the browser*, which needs no requests while you type ([§16](#16-widgets)) |
-| **Keyboard & search** | Typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; **Web search** (engine, SearXNG address, Brave key, Test connection); and the keys: **Only shortcuts with Ctrl, Alt or Cmd** ([§7](#7-keyboard)), global shortcuts, shortcut hints on header links, the key legend under the grid |
-| **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **Keep settings on this device only**; **Onboarding**: keyboard tips (they wait in the bell, two a day) and the bell's sound, the dot on tours you have not seen, the review and offer notices, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices, each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)) |
+| **General** | Language; remember where you were on a page; **Lock layout**; open links in a new tab; **Hypr mode**; allow localhost and private-network bookmarks; **On phones and tablets** ([§23](#23-phones-tablets-and-the-installed-app)); **Notes widget → Notes are processed**, *On the server* (the default) or *In the browser*, which needs no requests while you type ([§16](#16-widgets)) |
+| **Keyboard & search** | The keys: **Only shortcuts with Ctrl, Alt or Cmd** ([§7](#7-keyboard)), global shortcuts, shortcut hints on header links, the key legend under the grid, the mode strip; then typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; and **Web search** (engine, SearXNG address, Brave key, Test connection) |
+| **Notifications & tips** | **Notifications bell**: the bell's sound and *Show what changed after an update*; **Offers**: the review, re-check, image-update and browser-extension notices; **On phones and tablets**: hide notifications and corner cards ([§23](#23-phones-tablets-and-the-installed-app)); **Tips and tours**: keyboard tips (they wait in the bell, two a day), the dot on tours you have not seen, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices, each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)). Alerts about outages are under Monitoring, containers and feeds under their own sections; the tab links to them |
+| **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **This device**: **Keep settings on this device only** |
 
 Watch feeds has its own section (Feeds · Settings, [§14](#14-watch-feeds)), and so has Finders; neither is a Behavior tab.
 
@@ -5680,7 +5681,7 @@ On a phone the footer with search and add is replaced by a bar with five tabs. *
 
 **Show a block on desktop only or on the phone only.** A category, widget or collection has a **Show on** choice: *Everywhere*, *Desktop only* or *Phone only* (a tablet counts as a desktop). Set it in the edit panel ([§4](#edit-mode)), in the **⋯** menu of the block's header (also on the phone), or without edit mode under **Config → Structure**, where the Categories and Collection sizes lists have a **Show on** column. In edit mode a block hidden on the screen you are on stays on the grid, dimmed and labelled *Hidden on desktop* or *Hidden on phone*, so nothing gets lost. The settings are `visibleOn` and `collectionVisibleOn`.
 
-**On phones and tablets.** Four switches under **Config → Behavior → General → On phones and tablets** act on a touch screen only; on a computer they change nothing. **Open links in a new tab on phones** (off) opens bookmark and result links in a new tab; without it they open in the same tab, whatever **Open links in a new tab** says. **Hide notifications on phones (errors stay)** (on) keeps the toasts away so nothing covers the page; errors still show. **Hide corner cards on phones** (on) holds back the invitations and reports in the bottom-left corner; they are not dismissed and show again on a computer or when you switch it off. **Phone start screen** chooses what Home opens with ([above](#the-start-screen)).
+**On phones and tablets.** Four switches act on a touch screen only; on a computer they change nothing. The first and the start screen are under **Config → Behavior → General → On phones and tablets**, the two that hide notices under **Behavior → Notifications & tips → On phones and tablets**. **Open links in a new tab on phones** (off) opens bookmark and result links in a new tab; without it they open in the same tab, whatever **Open links in a new tab** says. **Hide notifications on phones (errors stay)** (on) keeps the toasts away so nothing covers the page; errors still show. **Hide corner cards on phones** (on) holds back the invitations and reports in the bottom-left corner; they are not dismissed and show again on a computer or when you switch it off. **Phone start screen** chooses what Home opens with ([above](#the-start-screen)).
 
 <a id="touch-gestures"></a>
 

@@ -157,6 +157,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 - **new — A home bar left of the clock.** One press opens the first page on the dashboard, from any page or view, and scrolls to the top. It works with `Tab` and `Enter` too, and a phone does not show it. On by default; **Config → Appearance → Header → Show the home bar** switches it off.
 - **fix — The hidden notification bell no longer keeps its animation.** Below 768px the bell is not shown, but it could still be marked as ringing, and then rang again when the window was made wide.
+- **improved — Settings under Behavior stand where you look for them.** A new tab, **Notifications & tips**, holds the bell's sound, the offer notices, tips and tours with their replay buttons, and the two switches that hide notices on phones; they were under Privacy & sync → Onboarding and General. **Hypr mode** moved into Opening links, **Keyboard** is first on Keyboard & search, and the Brave Search key now sits right under Web search. No setting or default changed.
 - **improved — The Go tests run much faster.** Tests no longer wait for the disk to flush or compress the script bundles in the background, and CI runs the server tests in four processes (`scripts/go-test-shards.sh`). Nothing changes in how the program works. Two things that made tests fail now and then are fixed: a background task counts itself off the same tracker it was counted on, and a container update test no longer runs both its checks in one millisecond.
 
 ---

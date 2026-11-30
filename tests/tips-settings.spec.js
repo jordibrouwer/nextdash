@@ -35,11 +35,11 @@ test.describe('tips settings', () => {
         expect(await allowed('weekly', 2 * DAY)).toBe(true);
     });
 
-    test('the Onboarding group carries the tips and the tours switches, and no pace', async ({ page }) => {
+    test('the Tips and tours group carries the tips and the tours switches, and no pace', async ({ page }) => {
         await open(page);
         await page.evaluate(async () => {
             const c = window.dashboardInstance.config;
-            c.behaviorTab = 'privacy';
+            c.behaviorTab = 'notices';
             await c.openConfigView('behavior');
         });
         const group = page.locator('#config-section-panel');

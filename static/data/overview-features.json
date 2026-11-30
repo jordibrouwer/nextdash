@@ -258,12 +258,12 @@
       "howKey": "config.overviewNewFeatureNotificationBellHow",
       "howFallback": "New things wait in the bell in the navigation bar. It shakes and rings once, shows two tips a day, and a row you took up stays away.",
       "enableKey": "config.overviewNewFeatureNotificationBellEnable",
-      "enableFallback": "Click the bell in the navigation bar. The tone is Config → Behavior → Privacy & sync → Bell sound.",
+      "enableFallback": "Click the bell in the navigation bar. The tone is Config → Behavior → Notifications & tips → Bell sound.",
       "ctaKey": "config.overviewNewFeatureNotificationBellCta",
       "ctaFallback": "Open Behavior →",
       "go": {
         "section": "behavior",
-        "behaviorTab": "privacy"
+        "behaviorTab": "notices"
       },
       "since": "v1.26.0"
     },
@@ -1525,12 +1525,12 @@
       "howKey": "config.overviewNewFeatureReviewOffersHow",
       "howFallback": "The tag review card offers a round when there is a pile worth accepting, with Not today and Remind me in 30 days beside Start. Both it and the link review card have their own switch now, beside the session tips.",
       "enableKey": "config.overviewNewFeatureReviewOffersEnable",
-      "enableFallback": "Behavior → General → Onboarding.",
+      "enableFallback": "Behavior → Notifications & tips.",
       "ctaKey": "config.overviewNewFeatureReviewOffersCta",
       "ctaFallback": "Open Behavior →",
       "go": {
         "section": "behavior",
-        "behaviorTab": "general"
+        "behaviorTab": "notices"
       },
       "since": "v1.8.0"
     },

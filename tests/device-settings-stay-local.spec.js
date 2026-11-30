@@ -25,6 +25,7 @@ test('device-only changes stay off the server, server-wide ones still reach it',
     const updates = Boolean(before.updateCheckEnabled);
     try {
         await page.locator('[data-behavior-field="deviceSpecificSettings"]').setChecked(true);
+        await page.locator('[data-behavior-tab="notices"]').click();
 
         await page.locator('[data-behavior-field="enableSessionTips"]').setChecked(!tips);
         // The device copy is written once the server has answered the save.
@@ -32,6 +33,7 @@ test('device-only changes stay off the server, server-wide ones still reach it',
             JSON.parse(localStorage.getItem('dashboardSettings') || '{}').enableSessionTips), { timeout: 10_000 }).toBe(!tips);
         expect((await serverSettings(page)).enableSessionTips, 'a device-only toggle reached the server').toBe(tips);
 
+        await page.locator('[data-behavior-tab="privacy"]').click();
         await page.locator('[data-behavior-field="updateCheckEnabled"]').setChecked(!updates);
         await expect.poll(async () => (await serverSettings(page)).updateCheckEnabled, { timeout: 10_000 }).toBe(!updates);
         expect((await serverSettings(page)).enableSessionTips, 'a server-wide save carried the device toggle along').toBe(tips);

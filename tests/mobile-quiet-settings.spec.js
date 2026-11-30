@@ -106,6 +106,7 @@ test.describe('on a phone', () => {
         await expect(box('openLinksNewTabMobile')).not.toBeChecked();
         await box('openLinksNewTabMobile').check();
         await expect.poll(() => saved.some((s) => s.openLinksNewTabMobile === true)).toBe(true);
+        await page.locator('[data-behavior-tab="notices"]').click();
         for (const key of ['hideToastsMobile', 'hideCornerCardsMobile']) {
             await expect(box(key)).toBeChecked();
             await box(key).uncheck();
