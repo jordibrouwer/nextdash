@@ -72,13 +72,14 @@ test.describe('the chrome toggles are grouped', () => {
         // Not one setting lost or duplicated in the split. maxPageTabs, the
         // page switcher's style and the button style ride along in the header
         // panel, which is why this is three more than the toggles named below
+        // (the home bar switch is one of those toggles)
         // (the edit-mode and theme-studio buttons are two of the toggles); the clock's placement sits with the clock, in
         // Behavior → Date & weather.
         const all = panels.flatMap((p) => p.fields);
-        expect(all).toHaveLength(27);
-        expect(new Set(all).size).toBe(27);
+        expect(all).toHaveLength(28);
+        expect(new Set(all).size).toBe(28);
         expect(all).toEqual(expect.arrayContaining([
-            'headerButtonStyle', 'showPageTabs', 'showPageNamesInTabs', 'showTitle', 'showDashboardButton',
+            'headerButtonStyle', 'showHomeBar', 'showPageTabs', 'showPageNamesInTabs', 'showTitle', 'showDashboardButton',
             'showInboxButton', 'showConfigButton', 'showPagesButton',
             'showAddBookmarkButton', 'showSearchButton', 'showCommandsButton', 'showFindersButton',
             'showRecentButton', 'showCheatSheetButton', 'showCollapseAllButton', 'showTagCloudButton',
@@ -231,7 +232,7 @@ test.describe('Show all / Hide all', () => {
         await expect(headerPanel.locator('[data-behavior-bulk="hide"]')).toBeDisabled();
 
         await headerPanel.locator('[data-behavior-bulk="show"]').click();
-        await expect(count).toHaveText(/\b6\D+6\b/);
+        await expect(count).toHaveText(/\b7\D+7\b/);
         await expect(headerPanel.locator('[data-behavior-bulk="show"]')).toBeDisabled();
         await expect(page.locator('[data-behavior-field="showPageTabs"]')).toBeChecked();
         // Let the save land: the next test reads the header from the server.

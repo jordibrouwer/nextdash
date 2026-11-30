@@ -507,6 +507,7 @@ type Settings struct {
 	ShowCheatSheetButton            bool           `json:"showCheatSheetButton"`
 	ShowEditModeButton              bool           `json:"showEditModeButton"`
 	ShowThemeStudioButton           bool           `json:"showThemeStudioButton"`
+	ShowHomeBar                     bool           `json:"showHomeBar"` // the bar left of the clock that opens page 1
 	// Quick launch: a corner element, Shift+Q and a circling mouse open one
 	// centred panel of pinned and most-opened bookmarks. See quick_launch.go.
 	QuickLaunchButton             bool     `json:"quickLaunchButton"`    // the corner element; the key and the gesture work without it
@@ -2035,6 +2036,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			FeedStatsEnabled:                true,
 			FeedStatsKeepDays:               90,
 			ShowThemeStudioButton:           true,
+			ShowHomeBar:                     true,
 			QuickLaunchButton:               true,
 			QuickLaunchGesture:              true,
 			QuickLaunchTurns:                defaultQuickLaunchTurns,
@@ -4891,6 +4893,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			FeedStatsEnabled:                true,
 			FeedStatsKeepDays:               90,
 			ShowThemeStudioButton:           true,
+			ShowHomeBar:                     true,
 			QuickLaunchButton:               true,
 			QuickLaunchGesture:              true,
 			QuickLaunchTurns:                defaultQuickLaunchTurns,
@@ -5129,6 +5132,10 @@ func (fs *FileStore) getSettingsShared() Settings {
 		}
 		if _, ok := rawSettings["showThemeStudioButton"]; !ok {
 			settings.ShowThemeStudioButton = true
+		}
+		// On unless turned off: a file written before the home bar existed never answered.
+		if _, ok := rawSettings["showHomeBar"]; !ok {
+			settings.ShowHomeBar = true
 		}
 		// On unless turned off: a file written before Quick launch existed never answered.
 		if _, ok := rawSettings["quickLaunchButton"]; !ok {

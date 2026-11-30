@@ -9639,6 +9639,7 @@ class DashboardConfig {
         notifyNewsTarget: { def: false },
         pushNotifySubject: { hint: 'pushNotifySubjectHint', def: '' },
         // Toolbar & chrome
+        showHomeBar: { info: ['showHomeBarInfoTitle', 'showHomeBarInfoMessage'], def: true },
         showRecentButton: { info: ['showRecentButtonInfoTitle', 'showRecentButtonInfoMessage'], def: true },
         showCheatSheetButton: { info: ['showCheatSheetButtonInfoTitle', 'showCheatSheetButtonInfoMessage'], def: true },
         showEditModeButton: { info: ['showEditModeButtonInfoTitle', 'showEditModeButtonInfoMessage'], def: true },
@@ -10956,6 +10957,7 @@ class DashboardConfig {
                             opt('plain', t('config.headerButtonsPlain', 'Plain, underlined when current')),
                             opt('plated', t('config.headerButtonsPlated', 'Each in its own box')),
                         ] },
+                    chrome('showHomeBar', 'config.showHomeBarLabel', 'Show the home bar'),
                     chrome('showPageTabs', 'config.showPageTabsLabel', 'Show page tabs'),
                     chrome('showPageNamesInTabs', 'config.showPageNamesInTabsLabel', 'Show page names in tabs'),
                     { field: 'pageSwitcherStyle', type: 'select', special: 'chrome',

@@ -73,6 +73,7 @@ class DashboardSetup {
         document.body.setAttribute('data-show-cheatsheet-button', d.settings.showCheatSheetButton !== false);
         document.body.setAttribute('data-show-edit-mode-button', d.settings.showEditModeButton !== false);
         document.body.setAttribute('data-show-theme-studio-button', d.settings.showThemeStudioButton !== false);
+        document.body.setAttribute('data-show-home-bar', d.settings.showHomeBar !== false);
         // Quick launch: the corner element and the gesture; the key always works.
         window.QuickLaunch?.sync?.();
         document.body.setAttribute('data-show-collapse-all-button', d.settings.showCollapseAllButton !== false);

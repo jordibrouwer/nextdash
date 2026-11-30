@@ -157,6 +157,62 @@ body[data-side-margin="tight"] .container {
 }
 
 /*
+ * The home bar: a stripe left of the clock, as tall as the header's own block.
+ *
+ * Absolute, so it takes no room and moves nothing. It stands in the margin left
+ * of the header's column; where that margin is narrower than the button, it
+ * stops at the edge of the window. 24px of target around a 5px stripe.
+ */
+.header-top {
+    position: relative;
+}
+
+.home-bar {
+    position: absolute;
+    top: 0.625rem;
+    bottom: 0.625rem;
+    left: max(-1.75rem, calc((100% - 100vw) / 2));
+    width: 24px;
+    min-height: 24px;
+    display: flex;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.home-bar::before {
+    content: '';
+    width: 5px;
+    border-radius: 2px;
+    background: var(--border-primary);
+}
+
+.home-bar:hover::before,
+.home-bar:focus-visible::before {
+    width: 8px;
+    background: var(--accent-primary);
+}
+
+.home-bar:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 2px;
+}
+
+body[data-show-home-bar="false"] .home-bar,
+body[data-mobile-layout="true"] .home-bar {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .home-bar {
+        display: none;
+    }
+}
+
+/*
  * Identity: the view name, and the clock under it.
  *
  * These were a 32px strip of clock and buttons with a 60px band under it that

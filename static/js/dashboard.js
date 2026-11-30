@@ -108,6 +108,7 @@ class Dashboard {
             showCheatSheetButton: false,
             showEditModeButton: true,
             showThemeStudioButton: true,
+            showHomeBar: true,
             quickLaunchButton: true,
             quickLaunchGesture: true,
             quickLaunchTurns: 1.5,
