@@ -63,7 +63,7 @@ async function moveFirstToSecond(page) {
 test.describe('moving blocks on the dashboard', () => {
     test('the predicted rectangle is where the block ends up', async ({ page }) => {
         await openDashboard(page);
-        const result = await page.evaluate(async () => {
+        const { id, predicted } = await page.evaluate(async () => {
             const grid = document.getElementById('dashboard-layout');
             const rc = window.dashboardInstance.renderCore;
             const order = rc.blockOrderFromDom();
@@ -71,14 +71,21 @@ test.describe('moving blocks on the dashboard', () => {
             const target = window.BlockMoveModel.insertAt(order, id, 2);
             const predicted = window.DashboardBlockMover.predictRect(grid, target, id, 1);
             await rc.commitBlockMove({ id, order: target, width: null, announce: false });
-            await new Promise((r) => setTimeout(r, 400));
-            const el = grid.querySelector(`.category[data-category-id="${CSS.escape(id)}"]`);
-            const g = grid.getBoundingClientRect();
-            const b = el.getBoundingClientRect();
-            return { predicted, actual: { x: b.left - g.left, y: b.top - g.top, w: b.width, h: b.height } };
+            return { id, predicted };
         });
+        // The block glides to its place. Measure once the glide is over and
+        // nothing moves: after a fixed 400 ms a slow runner was still halfway.
+        await page.waitForFunction(() => [...document.querySelectorAll('#dashboard-layout .category[data-category-id]')]
+            .every((el) => el.getAnimations().every((a) => a.playState !== 'running' && !a.pending)));
+        await layoutSettled(page);
+        const actual = await page.evaluate((blockId) => {
+            const grid = document.getElementById('dashboard-layout');
+            const g = grid.getBoundingClientRect();
+            const b = grid.querySelector(`.category[data-category-id="${CSS.escape(blockId)}"]`).getBoundingClientRect();
+            return { x: b.left - g.left, y: b.top - g.top, w: b.width, h: b.height };
+        }, id);
         for (const k of ['x', 'y', 'w', 'h']) {
-            expect(Math.abs(result.predicted[k] - result.actual[k])).toBeLessThanOrEqual(2);
+            expect(Math.abs(predicted[k] - actual[k])).toBeLessThanOrEqual(2);
         }
     });
 
