@@ -134,6 +134,8 @@ test.describe('onboarding tips picture', () => {
     test.use({ dataTweak: tipsOn });
 test('17 onboarding tips', async ({ page }) => {
     await prepare(page);
+    // Tall, so the whole group is in the window; no padding, the replay buttons start right under it.
+    await page.setViewportSize({ width: 1440, height: 1600 });
     await openConfig(page, 'behavior');
     await page.locator('[data-behavior-tab="notices"]').first().click();
     const select = page.locator('[data-behavior-field="enableSessionTips"]');
@@ -147,6 +149,6 @@ test('17 onboarding tips', async ({ page }) => {
     });
     // Pacing for the capture, not a condition: the section finishes scrolling.
     await page.waitForTimeout(600);
-    await snap(page, group, '17-onboarding-tips.jpg', { pad: 14, maxHeight: 420 });
+    await snap(page, group, '17-onboarding-tips.jpg', { pad: 0 });
 });
 });

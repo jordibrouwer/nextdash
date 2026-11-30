@@ -221,7 +221,9 @@ test.describe('v1.25 pictures', () => {
         await api('PUT', '/api/pages/1/blocks', { widgets: [a] });
         // The entries are stamped by the server's clock; the list words their age by the browser's.
         await page.clock.setFixedTime(new Date(Date.now() + 5_000));
-        await page.reload({ waitUntil: 'networkidle' });
+        // Not 'networkidle': the page's widgets keep asking, so it never comes.
+        await page.reload();
+        await page.locator('.category').first().waitFor();
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('overview'));
         await page.waitForSelector('.config-view', { timeout: 15_000 });
         await page.waitForFunction(() => window.dashboardInstance?.config, null, { timeout: 15_000 });

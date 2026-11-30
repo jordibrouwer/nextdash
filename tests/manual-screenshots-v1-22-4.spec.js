@@ -17,8 +17,7 @@ const {
     snap,
     crop,
     openDashboard,
-    DESKTOP,
-} = require('./helpers/manual-shot-kit');
+    DESKTOP, DAY } = require('./helpers/manual-shot-kit');
 
 test.skip(!process.env.MANUAL_SHOTS, 'manual screenshots run on purpose only');
 test.describe.configure({ mode: 'parallel' });
@@ -55,12 +54,19 @@ test.describe('edit mode', () => {
     });
 });
 
+/** The last weekday at 10:30 on or before the day of the shots: the seed's opens are counted back from there. */
+function weekdayMorning() {
+    const at = new Date(`${DAY}T10:30:00`);
+    while (at.getDay() === 0 || at.getDay() === 6) at.setDate(at.getDate() - 1);
+    return at;
+}
+
 test.describe('search', () => {
     test('08 search: usually now', async ({ page }) => {
         await prepare(page);
         await openDashboard(page);
         // The group is worked out from the time of day the panel opens at: a weekday morning, when the seed's rhythm has its opens.
-        await page.clock.setFixedTime(new Date('2026-10-27T10:30:00'));
+        await page.clock.setFixedTime(weekdayMorning());
         await page.keyboard.press('>');
         await page.locator('#shortcut-search .search-container').waitFor();
         await page.waitForTimeout(900);
@@ -70,15 +76,16 @@ test.describe('search', () => {
     test('08 search: the actions of a result', async ({ page }) => {
         await prepare(page);
         await openDashboard(page);
-        await page.clock.setFixedTime(new Date('2026-10-27T10:30:00'));
+        await page.clock.setFixedTime(weekdayMorning());
         await page.keyboard.press('>');
         await page.locator('#shortcut-search .search-container').waitFor();
         await page.waitForTimeout(900);
-        // Down to the first bookmark row (the "Usually now" group), then Right unfolds its actions.
-        for (let i = 0; i < 12; i += 1) {
+        // Down to the first bookmark row past the recents tiles (Right walks along those), then Right unfolds its actions.
+        for (let i = 0; i < 30; i += 1) {
             const type = await page.evaluate(() => {
                 const s = window.dashboardInstance.searchComponent;
-                return s.selectableMatches[s.selectedMatchIndex]?.type;
+                const tile = s._recentTilesActive() && s.selectedMatchIndex < s.constructor.RECENT_TILE_COUNT;
+                return tile ? 'tile' : s.selectableMatches[s.selectedMatchIndex]?.type;
             });
             if (type === 'bookmark') break;
             await page.keyboard.press('ArrowDown');

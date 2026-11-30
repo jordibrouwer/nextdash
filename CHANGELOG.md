@@ -177,6 +177,7 @@ A home bar left of the clock, a holiday look for December, Behavior settings und
 ### Docs
 
 - **improved — Config → Help covers the new release.** The home bar and the holiday look are described, and two old paths to the tour and offer switches now name Behavior → Notifications & tips.
+- **improved — The manual shows v1.35.1.** MANUAL.md describes the home bar and the holiday look, and its screenshots are taken again.
 
 ---
 

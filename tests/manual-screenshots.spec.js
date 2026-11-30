@@ -637,7 +637,8 @@ test.describe('category count', () => {
     test('04 header and grid parts', async ({ page }) => {
         await prepare(page);
         await openDashboard(page);
-        await snap(page, page.locator('.dashboard-section.section-controls .header-top'), '04-header.jpg');
+        // The home bar stands outside the header's own box, so it is cropped with it.
+        await snap(page, [page.locator('#home-bar-btn'), page.locator('.dashboard-section.section-controls .header-top')], '04-header.jpg');
         await row(page, 'GitHub').scrollIntoViewIfNeeded();
         await snap(page, row(page, 'GitHub'), '04-bookmark-row.jpg', { pad: 8 });
         const header = page.locator('#category-title-tools');
