@@ -1076,3 +1076,25 @@ func TestDecimalsKeepTheFormatsInWords(t *testing.T) {
 		}
 	}
 }
+
+// A service with nothing to report sends null (SiteWatcher's success_percent
+// without samples). That is no value, so a dash; the tile printed "<nil>".
+func TestCustomWidgetNullIsMissing(t *testing.T) {
+	var doc any
+	_ = json.Unmarshal([]byte(`{"percent":null,"samples":0,"list":null}`), &doc)
+	spec := customWidgetSpec{Fields: []customFieldSpec{
+		{Path: "percent", Format: "percent", Shape: "meter"},
+		{Path: "percent", Format: "text"},
+		{Path: "samples", Format: "count"},
+		{Path: "list#", Format: "count"},
+	}}
+	got := customWidgetFigures(customWidgetAnswer{Document: doc}, spec, time.Now(), "").Values
+	for i, want := range []struct {
+		value   string
+		missing bool
+	}{{"—", true}, {"—", true}, {"0", false}, {"0", false}} {
+		if got[i].Value != want.value || got[i].Missing != want.missing {
+			t.Errorf("field %d: got %q missing=%v, want %q missing=%v", i, got[i].Value, got[i].Missing, want.value, want.missing)
+		}
+	}
+}

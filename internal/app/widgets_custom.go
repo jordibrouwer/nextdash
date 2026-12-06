@@ -1386,10 +1386,10 @@ func customWidgetFigures(answer customWidgetAnswer, spec customWidgetSpec, fetch
 			value.Label = field.Path
 		}
 		found, ok := customWidgetLookup(answer.Document, field.Path)
-		if !ok {
+		if !ok || found == nil {
 			// Said rather than hidden: a path that stopped matching after an
 			// upstream change is the thing worth knowing, and a blank row looks
-			// like a zero.
+			// like a zero. A null is the service saying it has no value.
 			value.Missing = true
 			value.Value = "—"
 		} else {
