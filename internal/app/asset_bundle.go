@@ -427,14 +427,32 @@ func brotliBundleQuality() int {
 	return brotli.BestCompression
 }
 
+/*
+brotliTurn lets one brotli copy be made at a time. All four bundles ask for
+theirs at the same moment, on the first page after a start, and together the
+compressors took about 450 MB: a container with a 256 MB limit was killed
+seconds after its first visitor, restarted, and was killed by the next one.
+*/
+var brotliTurn sync.Mutex
+
 func compressBrotliBundle(urlPath, hash string, body []byte, quality int) {
+	brotliTurn.Lock()
+	defer brotliTurn.Unlock()
+	encodedBundlesMu.Lock()
+	e := encodedBundles[urlPath]
+	stale := e == nil || e.hash != hash
+	encodedBundlesMu.Unlock()
+	if stale {
+		return // the bundle changed while this one waited its turn
+	}
+
 	var buf bytes.Buffer
 	bw := brotli.NewWriterLevel(&buf, quality)
 	_, werr := bw.Write(body)
 	cerr := bw.Close()
 	encodedBundlesMu.Lock()
 	defer encodedBundlesMu.Unlock()
-	e := encodedBundles[urlPath]
+	e = encodedBundles[urlPath]
 	if e == nil || e.hash != hash {
 		return // the bundle changed while this one was being compressed
 	}
