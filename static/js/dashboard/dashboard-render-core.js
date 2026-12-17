@@ -1688,6 +1688,14 @@ class DashboardRenderCore {
             ];
         }
 
+        // Stable sort: equal ranks keep the manual order they came in.
+        if (method === 'issues') {
+            const rank = window.DashboardCategorySort.issueRank;
+            const ranked = regular.map((b, i) => ({ b, i, r: rank(d, b) }));
+            ranked.sort((x, y) => (x.r - y.r) || (x.i - y.i));
+            return [...pinned, ...ranked.map((e) => e.b)];
+        }
+
         if (method === 'custom') {
             return [...pinned, ...regular];
         }

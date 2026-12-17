@@ -1,12 +1,12 @@
 /**
- * Per-category bookmark sort modes (order / az / opened / added / opens).
+ * Per-category bookmark sort modes (order / az / opened / added / opens / issues).
  *
  * `opened` was called `recent` and sorted on lastOpened, while Config →
  * Bookmarks used the same word for createdAt and labelled it "Recently added".
  * The old value is still accepted so stored categories keep working.
  */
 (function () {
-    const VALID_MODES = new Set(['order', 'az', 'opened', 'added', 'opens']);
+    const VALID_MODES = new Set(['order', 'az', 'opened', 'added', 'opens', 'issues']);
 
     function normalizeSortMode(mode) {
         const value = String(mode || 'order').toLowerCase();
@@ -221,6 +221,42 @@
             : `${groupLabel} — ${categoryName}`;
     }
 
+    // True when no bookmark can be reported as an issue: checking is off
+    // globally, or no bookmark has it turned on.
+    function issuesNeedChecking(dash) {
+        if (dash?.settings?.showStatus === false) return true;
+        const list = Array.isArray(dash?.bookmarks) ? dash.bookmarks : [];
+        return !list.some((b) => b?.checkStatus || b?.monitor);
+    }
+
+    /**
+     * 0 down, 1 failing or degraded, 2 certificate close to expiry, 3 fine.
+     *
+     * Down is what the row's own dot shows (statusMonitor), so the sort agrees
+     * with what the reader sees; the other two come from the health facts the
+     * dashboard already holds. A bookmark that is not checked is never an issue.
+     */
+    // The same window the health report warns in: certWarnDays (0 is the
+    // built-in 30), overridden per host; -1 is "only once expired", -2 never.
+    function certWarnsAt(dash, url, expiresAt, now) {
+        let host = '';
+        try { host = new URL(url).hostname.toLowerCase(); } catch { /* not a URL */ }
+        const perHost = Number(dash?.settings?.certWarnByHost?.[host]) || 0;
+        const days = perHost || Number(dash?.settings?.certWarnDays) || 30;
+        if (days === -2) return false;
+        if (days === -1) return expiresAt <= now;
+        return expiresAt - now < days * 864e5;
+    }
+
+    function issueRank(dash, bookmark) {
+        if (!bookmark || !(bookmark.checkStatus || bookmark.monitor)) return 3;
+        if (dash?.statusMonitor?.getBookmarkReachability?.(bookmark) === 'offline') return 0;
+        const facts = window.HealthFacts?.get?.(bookmark.url);
+        if (facts && !facts.errorIgnored && (facts.brokenSince > 0 || facts.downSince > 0)) return 1;
+        if (facts?.certExpiresAt && certWarnsAt(dash, bookmark.url, facts.certExpiresAt, Date.now())) return 2;
+        return 3;
+    }
+
     function createSortControls(dash, category, renderCore) {
         const sortMode = getCategorySortMode(dash, category);
         const categoryName = String(category?.name || resolveCategoryDisplayName(dash, category?.id ?? '')).trim();
@@ -252,6 +288,16 @@
                 short: label(dash, 'dashboard.categorySortOpensShort', 'Top'),
                 full: label(dash, 'dashboard.sortModeOpens', 'Most opened'),
                 aria: 'dashboard.categorySortOpensAria',
+            },
+            {
+                mode: 'issues',
+                short: label(dash, 'dashboard.categorySortIssuesShort', 'Issues'),
+                full: label(dash, 'dashboard.sortModeIssues', 'Issues first'),
+                aria: 'dashboard.categorySortIssuesAria',
+                // Without link checking nothing is ever an issue, so the order
+                // would silently stay manual; say why in the menu.
+                hint: issuesNeedChecking(dash)
+                    ? label(dash, 'dashboard.categorySortIssuesHint', 'Needs link checking') : '',
             },
         ];
 
@@ -346,7 +392,7 @@
                   aria: 'dashboard.categorySortManualAria' },
                 ...modes,
             ];
-            entries.forEach(({ mode, full, aria }) => {
+            entries.forEach(({ mode, full, aria, hint }) => {
                 const item = document.createElement('button');
                 item.type = 'button';
                 item.className = 'category-sort-menu-item';
@@ -356,6 +402,7 @@
                 item.setAttribute('aria-checked', on ? 'true' : 'false');
                 if (on) item.classList.add('is-active');
                 item.textContent = full;
+                if (hint) item.title = hint;
                 const itemLabel = label(dash, aria, mode);
                 item.setAttribute('aria-label',
                     categoryName ? `${itemLabel} (${categoryName})` : itemLabel);
@@ -443,6 +490,38 @@
         updateCategorySortUi(dash, categoryEl, category);
     }
 
+    // The issue ranks of the rows as drawn, in one string: when a check comes
+    // back, comparing it with the stamp left at render time says whether the
+    // order could have changed, without redrawing every category each time.
+    function issueSignature(dash, categoryEl) {
+        const byUrl = new Map();
+        (dash.bookmarks || []).forEach((b) => { if (b?.url && !byUrl.has(b.url)) byUrl.set(b.url, b); });
+        return [...categoryEl.querySelectorAll('.bookmark-link[data-bookmark-url]')]
+            .map((row) => issueRank(dash, byUrl.get(row.getAttribute('data-bookmark-url'))))
+            .join('');
+    }
+
+    let resortTimer = null;
+    function resortIssueCategories() {
+        const dash = window.dashboardInstance;
+        if (!dash) return;
+        const stale = [...document.querySelectorAll('.category[data-bookmark-sort="issues"]')]
+            .some((el) => el.getAttribute('data-issue-sig') !== issueSignature(dash, el));
+        if (!stale) return;
+        // A redraw closes an open sort menu under the reader's cursor; wait.
+        if (document.querySelector('.category-sort-menu')) {
+            resortTimer = setTimeout(resortIssueCategories, 1000);
+            return;
+        }
+        dash.renderCore?.renderDashboard?.({ animate: false });
+    }
+
+    // Fired by the status dot (status.js) and by the health facts index.
+    window.addEventListener('nextdash:health-changed', () => {
+        clearTimeout(resortTimer);
+        resortTimer = setTimeout(resortIssueCategories, 400);
+    });
+
     function updateCategorySortUi(dash, categoryEl, category) {
         if (!categoryEl || !category || category.isSmartCollection === true) {
             return;
@@ -452,6 +531,11 @@
         const list = categoryEl.querySelector('.bookmarks-list[data-category-id]');
         if (list) {
             list.classList.toggle('bookmarks-list--sort-active', sortMode !== 'order');
+        }
+        if (sortMode === 'issues') {
+            categoryEl.setAttribute('data-issue-sig', issueSignature(dash, categoryEl));
+        } else {
+            categoryEl.removeAttribute('data-issue-sig');
         }
         const controls = categoryEl.querySelector('.category-sort-controls');
         if (controls) {
@@ -481,6 +565,7 @@
 
     window.DashboardCategorySort = {
         normalizeSortMode,
+        issueRank,
         getCategorySortMode,
         setCategorySortMode,
         resolveFocusedCategoryId,

@@ -233,6 +233,7 @@
         });
         healthFactsAt = Date.now();
         healthFactsGeneratedAt = Number(report?.generatedAt) || 0;
+        window.dispatchEvent(new Event('nextdash:health-changed'));
     }
 
     /**

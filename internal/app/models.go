@@ -385,7 +385,7 @@ type Category struct {
 	Name       string `json:"name"`
 	OriginalID string `json:"originalId,omitempty"` // Track original ID for renames
 	Icon       string `json:"icon,omitempty"`       // Custom icon for category
-	SortMode   string `json:"sortMode,omitempty"`   // Bookmark sort within category: order, az, recent
+	SortMode   string `json:"sortMode,omitempty"`   // Bookmark sort within category: order, az, opened, added, opens, issues; unknown values read as order
 	Spread     bool   `json:"spread,omitempty"`     // May run across several grid columns; how many follows from the item limit
 	View       string `json:"view,omitempty"`       // How the bookmarks are drawn: empty is rows, "tiles" is a grid of icons; see category_view.go
 	VisibleOn  string `json:"visibleOn,omitempty"`  // Where it shows: empty is every screen, "desktop" or "mobile"; see visible_on.go
