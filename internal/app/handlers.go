@@ -2896,6 +2896,7 @@ func (h *Handlers) ResetAllData(w http.ResponseWriter, r *http.Request) {
 	logDataReset(r)
 	h.resetDiscovery()
 	resetDigestState()
+	resetStreaksFile()
 	if h.store.TakeDefaultBookmarkIconPrefetch() {
 		h.startDefaultBookmarkIconPrefetch()
 	}

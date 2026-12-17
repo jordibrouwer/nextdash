@@ -3436,6 +3436,132 @@ body.no-animations .config-panel--fold.is-unfolding > .config-panel-body {
 .config-cleanup-bar-fill--warn { background: var(--accent-warning, #f59e0b); }
 .config-cleanup-bar-fill--crit { background: var(--accent-error, #ef4444); }
 
+/* Streaks: always a row of its own, whatever the panels before it add up to. */
+.config-overview-panels > .config-widget--streaks {
+    grid-column: 1 / -1;
+}
+
+.config-streaks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4, 1rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.config-streak {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.config-streak-label {
+    color: var(--text-secondary);
+    font-size: var(--font-size-controls);
+}
+
+.config-streak-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.config-streak-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+    overflow: hidden;
+}
+
+.config-streak-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent-success, #10b981);
+}
+
+.config-streak-next,
+.config-streak-hint {
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+}
+
+.config-streak-hint {
+    display: block;
+    opacity: 0.85;
+}
+
+.config-emblem-count {
+    margin: 0 0 var(--space-2, 0.5rem);
+    color: var(--text-secondary);
+    font-size: var(--font-size-controls);
+}
+
+.config-emblem-shelf {
+    margin-top: var(--space-4, 1rem);
+    padding-top: var(--space-3, 0.75rem);
+    border-top: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3, 0.75rem) var(--space-5, 1.5rem);
+}
+
+.config-emblem-shelf > .config-emblem-count {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.config-emblem-group {
+    display: grid;
+    gap: 4px;
+}
+
+.config-emblem-caption {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.config-emblems {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.config-emblem-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.4rem;
+    height: 2.4rem;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border: 1.5px dashed color-mix(in srgb, var(--text-primary) 25%, transparent);
+    border-radius: 50%;
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 600;
+    opacity: 0.6;
+}
+
+.config-emblem.is-earned .config-emblem-badge {
+    border-style: solid;
+    border-color: var(--accent-success, #10b981);
+    background: color-mix(in srgb, var(--accent-success, #10b981) 16%, transparent);
+    color: var(--text-primary);
+    opacity: 1;
+}
+
+@media (max-width: 720px) {
+    .config-streaks {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .config-cleanup-reason {
     margin: var(--space-1, 0.25rem) 0 0;
     font-size: var(--font-size-small, 0.68rem);

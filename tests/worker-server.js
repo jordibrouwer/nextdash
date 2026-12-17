@@ -137,6 +137,8 @@ async function startWorkerServerOnce(workerIndex, env) {
 
     return {
         baseURL,
+        // For a spec that has to put a data file in place before the page loads.
+        dataDir,
         discoveryFixture: path.join(dataDir, 'discovery-fixture.json'),
         async stop() {
             child.kill('SIGTERM');

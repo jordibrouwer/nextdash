@@ -84,7 +84,9 @@ test.describe('Config overview — your install', () => {
         const changed = await page.evaluate(() => window.dashboardInstance.config.changedSettings().length);
         for (let i = 0; i < ids.length; i += 1) {
             const go = panels.nth(i).locator('.config-widget-go');
-            if (ids[i] === 'settings' && !changed) await expect(go).toHaveCount(0);
+            // Streaks only reports: there is nowhere to go from it.
+            if (ids[i] === 'streaks') await expect(go).toHaveCount(0);
+            else if (ids[i] === 'settings' && !changed) await expect(go).toHaveCount(0);
             else await expect(go).toBeVisible();
         }
 
