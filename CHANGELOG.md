@@ -156,6 +156,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+- **new — Surprise me.** Each category header has a dice that opens a random bookmark from it, and `:goto cat:<name>` or `:goto #<tag>` does the same from the search palette. Bookmarks that are down are skipped.
 - **new — Issues first.** A category's sort menu has a new "Issues first" order: bookmarks that are down come first, then the ones with a failing check or a certificate about to expire, and it re-sorts when a check comes back. It needs link checking turned on.
 - **new — Pin for a while.** The Pin entry in a bookmark's menu now asks how long: until tonight, until the weekend is over, for a week, or always. Bookmarks pinned for a while also show in a "Pinned for now" block at the top and go back to normal when the time is up.
 - **improved — The maker's site is brewedbits.dev.** Config → Help → About and the Unraid maintainer profile name it instead of the old address.

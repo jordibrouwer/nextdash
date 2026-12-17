@@ -257,6 +257,90 @@
         return 3;
     }
 
+
+    // ─── Surprise me ─────────────────────────────────────────────────────────
+    // One pick for every way in: the dice in a category header and the
+    // `:goto` rows. The last pick per scope lives in memory only; a reload
+    // starting fresh is fine, the point is just not to repeat oneself.
+    const lastSurprisePick = new Map();
+
+    function surpriseOpen(dash, scopeKey, bookmarks) {
+        const pool = (bookmarks || []).filter((b) => b && String(b.url || '').trim());
+        if (pool.length === 0) {
+            dash?.showNotification?.(label(dash, 'dashboard.surpriseNothing', 'Nothing to open.'), 'info');
+            return null;
+        }
+        // A bookmark that is down is a poor surprise; the row's own status dot
+        // is the source (the same one "Issues first" ranks on). When every
+        // candidate is down there is nothing better to offer, so they all stay.
+        const up = pool.filter((b) => dash?.statusMonitor?.getBookmarkReachability?.(b) !== 'offline');
+        let candidates = up.length ? up : pool;
+        const last = lastSurprisePick.get(scopeKey);
+        if (candidates.length > 1) {
+            candidates = candidates.filter((b) => b.url !== last);
+        }
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        lastSurprisePick.set(scopeKey, pick.url);
+        dash.searchComponent.openBookmark(pick, { source: 'surprise' });
+        return pick;
+    }
+
+    // The bookmarks a category shows, read from its rows so that what the
+    // dice picks from is what the reader sees (sorted, filtered, virtual).
+    function categoryRowBookmarks(dash, categoryEl) {
+        const byUrl = new Map();
+        (dash.bookmarks || []).forEach((b) => { if (b?.url && !byUrl.has(b.url)) byUrl.set(b.url, b); });
+        const seen = new Set();
+        const out = [];
+        categoryEl.querySelectorAll('.bookmark-link[data-bookmark-url]').forEach((row) => {
+            const url = row.getAttribute('data-bookmark-url');
+            const bookmark = byUrl.get(url);
+            if (bookmark && !seen.has(url)) {
+                seen.add(url);
+                out.push(bookmark);
+            }
+        });
+        return out;
+    }
+
+    function createSurpriseButton(dash, categoryId) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'category-surprise-btn';
+        // Shown once the rows say there are two to choose between.
+        btn.hidden = true;
+        btn.title = label(dash, 'dashboard.surpriseTitle', 'Surprise me');
+        btn.innerHTML = '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">'
+            + '<rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+            + '<circle cx="5.5" cy="5.5" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/>'
+            + '<circle cx="10.5" cy="10.5" r="1" fill="currentColor"/></svg>';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const categoryEl = btn.closest('.category[data-category-id]');
+            if (!categoryEl) return;
+            surpriseOpen(dash, `page:${dash.currentPageId}:cat:${categoryId}`, categoryRowBookmarks(dash, categoryEl));
+        });
+        return btn;
+    }
+
+    // The dice is a sibling of the sort strip, not part of it: the strip's
+    // width is what the header budgets for (see the sort menu spec), and the
+    // dice only takes room while the header is hovered or focused.
+    function syncSurpriseButton(dash, categoryEl) {
+        const categoryId = String(categoryEl.getAttribute('data-category-id') ?? '');
+        let btn = categoryEl.querySelector('.category-surprise-btn');
+        if (!btn) {
+            const controls = categoryEl.querySelector('.category-sort-controls');
+            if (!controls?.parentNode) return;
+            btn = createSurpriseButton(dash, categoryId);
+            controls.parentNode.insertBefore(btn, controls);
+        }
+        const name = resolveCategoryDisplayName(dash, categoryId);
+        const aria = label(dash, 'dashboard.surpriseAria', 'Surprise me: open a random bookmark from {category}');
+        btn.setAttribute('aria-label', aria.replace('{category}', name));
+        btn.hidden = categoryRowBookmarks(dash, categoryEl).length < 2;
+    }
+
     function createSortControls(dash, category, renderCore) {
         const sortMode = getCategorySortMode(dash, category);
         const categoryName = String(category?.name || resolveCategoryDisplayName(dash, category?.id ?? '')).trim();
@@ -546,6 +630,7 @@
             const rebuilt = createSortControls(dash, { ...category, sortMode }, dash.renderCore);
             controls.replaceWith(rebuilt);
         }
+        syncSurpriseButton(dash, categoryEl);
     }
 
     function refreshAllCategorySortUi(dash, root = document) {
@@ -566,6 +651,7 @@
     window.DashboardCategorySort = {
         normalizeSortMode,
         issueRank,
+        surpriseOpen,
         getCategorySortMode,
         setCategorySortMode,
         resolveFocusedCategoryId,

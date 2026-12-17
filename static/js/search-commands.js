@@ -4104,6 +4104,10 @@ class SearchCommandsComponent {
             }];
         }
 
+        // :goto cat:<name> and :goto #<tag> -- the same random pick, narrowed.
+        const surprise = this._gotoSurpriseRows(dashboard, args.join(' ').trim());
+        if (surprise) return surprise;
+
         // Direct URL/domain navigation: :goto <url-or-domain>
         const rawTarget = args.join(' ').trim();
         if (rawTarget && rawTarget !== 'all' && !('all'.startsWith(rawTarget))) {
@@ -4146,8 +4150,7 @@ class SearchCommandsComponent {
                 shortcut: ':GOTO',
                 type: 'command',
                 action: () => {
-                    const pick = withUrl[Math.floor(Math.random() * withUrl.length)];
-                    dashboard.searchComponent.openBookmark(pick);
+                    window.DashboardCategorySort.surpriseOpen(dashboard, 'all', withUrl);
                     return { refresh: false };
                 }
             }];
@@ -4171,13 +4174,7 @@ class SearchCommandsComponent {
                 shortcut: ':GOTO',
                 type: 'command',
                 action: () => {
-                    const pool = (dashboard.bookmarks || []).filter((b) => b && String(b.url || '').trim());
-                    if (pool.length === 0) {
-                        dashboard.showNotification('No bookmarks on this page.', 'info');
-                        return { refresh: false };
-                    }
-                    const pick = pool[Math.floor(Math.random() * pool.length)];
-                    dashboard.searchComponent.openBookmark(pick);
+                    window.DashboardCategorySort.surpriseOpen(dashboard, `page:${dashboard.currentPageId}`, dashboard.bookmarks);
                     return { refresh: false };
                 }
             }];
@@ -4190,12 +4187,17 @@ class SearchCommandsComponent {
                 });
             }
             rows.push(
+                { name: '', shortcut: ':GOTO', completion: ':goto cat: ', type: 'command-completion' },
+                { name: '', shortcut: ':GOTO', completion: ':goto #', type: 'command-completion' },
                 { name: '', shortcut: ':GOTO', completion: ':goto config ', type: 'command-completion' },
                 { name: '', shortcut: ':GOTO', completion: ':goto stats ', type: 'command-completion' },
                 { name: '', shortcut: ':GOTO', completion: ':goto health ', type: 'command-completion' },
                 { name: '', shortcut: ':GOTO', completion: ':goto docker ', type: 'command-completion' },
             );
             return rows;
+        }
+        if ('cat:'.startsWith(scope) && scope !== 'cat:') {
+            return [{ name: '', shortcut: ':GOTO', completion: ':goto cat:', type: 'command-completion' }];
         }
         if ('config'.startsWith(scope) && scope !== 'config') {
             return [{ name: '', shortcut: ':GOTO', completion: ':goto config ', type: 'command-completion' }];
@@ -4218,6 +4220,85 @@ class SearchCommandsComponent {
             }];
         }
         return [];
+    }
+
+    // Rows for `:goto cat:<prefix>` (this page) and `:goto #<tag>` (all pages),
+    // or null when the text is neither. Completions come first so a category or
+    // tag can be taken with Tab; a fully typed name gives the open row.
+    _gotoSurpriseRows(dashboard, raw) {
+        const countLabel = (n) => (n === 1
+            ? this._t('commands.tagBookmarkCountOne', '1 bookmark')
+            : this._t('commands.tagBookmarkCountMany', '{count} bookmarks').replace('{count}', String(n)));
+        const hasUrl = (b) => b && String(b.url || '').trim();
+        const openRow = (name, scopeKey, pool) => ({
+            name,
+            shortcut: ':GOTO',
+            type: 'command',
+            meta: countLabel(pool.length),
+            action: () => {
+                window.DashboardCategorySort.surpriseOpen(dashboard, scopeKey, pool);
+                return { refresh: false };
+            },
+        });
+
+        const catMatch = raw.match(/^cat:\s*(.*)$/i);
+        if (catMatch) {
+            const q = catMatch[1].trim().toLowerCase();
+            const rows = [];
+            for (const cat of dashboard.categories || []) {
+                const name = String(cat?.name || '').trim();
+                if (!name || !name.toLowerCase().startsWith(q)) continue;
+                const pool = (dashboard.bookmarks || []).filter((b) => hasUrl(b) && String(b.category ?? '') === String(cat.id));
+                if (pool.length === 0) continue;
+                rows.push({ cat, name, pool });
+            }
+            // One match (or the name typed in full) is the answer; several
+            // are offered as completions, since a prefix alone picks nothing.
+            const exact = rows.find((r) => r.name.toLowerCase() === q);
+            const chosen = exact || (rows.length === 1 ? rows[0] : null);
+            if (chosen) {
+                return [openRow(
+                    this._t('commands.gotoRandomFrom', 'Open random bookmark from {name}').replace('{name}', chosen.name),
+                    `page:${dashboard.currentPageId}:cat:${chosen.cat.id}`,
+                    chosen.pool,
+                )];
+            }
+            return rows.map((r) => ({
+                name: r.name,
+                shortcut: ':GOTO',
+                completion: `:goto cat:${r.name}`,
+                type: 'command-completion',
+                meta: countLabel(r.pool.length),
+            }));
+        }
+
+        const tagMatch = raw.match(/^#\s*(.*)$/);
+        if (tagMatch) {
+            const q = tagMatch[1].trim().toLowerCase();
+            const all = (dashboard.allBookmarks && dashboard.allBookmarks.length ? dashboard.allBookmarks : dashboard.bookmarks) || [];
+            const poolFor = (tag) => all.filter((b) => hasUrl(b)
+                && (b.tags || []).some((t) => String(t).trim().toLowerCase() === tag));
+            if (q && poolFor(q).length) {
+                const pool = poolFor(q);
+                return [openRow(
+                    this._t('commands.gotoRandomTagged', 'Open random bookmark tagged #{tag}').replace('{tag}', q),
+                    `tag:${q}`,
+                    pool,
+                )];
+            }
+            // Same ranked tag list the :tag command completes from.
+            return this._getRankedTags()
+                .filter(([tag]) => tag.startsWith(q))
+                .slice(0, 16)
+                .map(([tag, count]) => ({
+                    name: `#${tag}`,
+                    shortcut: ':GOTO',
+                    completion: `:goto #${tag}`,
+                    type: 'command-completion',
+                    meta: countLabel(count),
+                }));
+        }
+        return null;
     }
 
     getStaleBookmarkPaletteRows(dashboard, days) {

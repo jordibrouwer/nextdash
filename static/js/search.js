@@ -4668,7 +4668,9 @@ class SearchComponent {
         // A shortcut that opened as it was typed is not a search, so it leaves
         // nothing in the history or the picks: "gh" was filling the recent
         // searches row and ranking GitHub first for anything starting "gh".
-        if (source !== 'shortcut') {
+        // Nor is a random pick ("Surprise me"): it says nothing about what the
+        // typed words meant, and would teach the ranking a coin toss.
+        if (source !== 'shortcut' && source !== 'surprise') {
             this.recordSearchHistory(this.currentQuery);
             // The other half of the same fact: the history keeps what was
             // typed, this keeps what it turned out to mean.
