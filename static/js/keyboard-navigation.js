@@ -625,7 +625,6 @@ class KeyboardNavigation {
         T: 'Shift+T opens the tags of every bookmark',
         P: 'Shift+P opens the Pages panel',
         C: 'Shift+C opens Containers',
-        R: 'Shift+R does nothing now',
     };
 
     /**
@@ -895,7 +894,7 @@ class KeyboardNavigation {
             return;
         }
         const L = e.code.slice(3);
-        if (L !== 'L' && L !== 'J' && L !== 'M' && L !== 'Q' && !KeyboardNavigation.SHIFT_ON_ROW_NOTES[L]) {
+        if (L !== 'L' && L !== 'J' && L !== 'M' && L !== 'Q' && L !== 'R' && !KeyboardNavigation.SHIFT_ON_ROW_NOTES[L]) {
             return;
         }
         if (!inHand()) {
@@ -908,6 +907,21 @@ class KeyboardNavigation {
             e.stopImmediatePropagation();
             e.stopPropagation();
             if (!e.repeat) window.QuickLaunch?.toggleBookmark?.(this.getSelectedBookmark());
+            return;
+        }
+        if (L === 'R') {
+            // Feature this bookmark at the top of its category, or stop. Only a
+            // bookmark of this page has a category card; with none in hand Shift+R
+            // does nothing (it used to, and said so).
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            e.stopPropagation();
+            const bookmark = this.getSelectedBookmark();
+            const onPage = bookmark && (this.dashboard?.bookmarks || []).includes(bookmark);
+            if (!e.repeat && onPage) {
+                window.nextdashRecordKey?.('Shift + R');
+                void window.DashboardFeatured?.write(bookmark, !bookmark.featured, this.dashboard?.currentPageId);
+            }
             return;
         }
         if (L === 'M') {

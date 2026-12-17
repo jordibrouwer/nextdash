@@ -1636,6 +1636,18 @@ class DashboardRenderCore {
 
 
     sortBookmarks(bookmarks, categoryContext) {
+        // The featured card sits above everything, pinned rows included, and is
+        // not part of the sort. Only a real category has one: a block that lists
+        // bookmarks from elsewhere (Today, Pinned for now, a tag view) passes no
+        // category and shows it as a plain row.
+        const list = Array.isArray(bookmarks) ? bookmarks : [];
+        const card = categoryContext != null ? list.find((bookmark) => bookmark?.featured) : null;
+        if (!card) return this._sortBookmarkRows(list, categoryContext);
+        return [card, ...this._sortBookmarkRows(list.filter((bookmark) => bookmark !== card), categoryContext)];
+    }
+
+
+    _sortBookmarkRows(bookmarks, categoryContext) {
         const d = this.dash;
         const sorted = [...(Array.isArray(bookmarks) ? bookmarks : [])];
         const category = typeof categoryContext === 'object' && categoryContext !== null

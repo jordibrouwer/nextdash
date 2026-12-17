@@ -299,6 +299,15 @@ class DashboardContextMenu {
                 submenu: true,
                 key: 'P',
             },
+            // One card per category. Shift+R on a selected row does the same.
+            ...(bookmarkRef.scope === 'current' && window.DashboardFeatured ? [{
+                id: 'feature',
+                label: bookmarkRef.bookmark?.featured
+                    ? this.t('dashboard.contextMenuUnfeature', 'Stop featuring')
+                    : this.t('dashboard.contextMenuFeature', 'Feature'),
+                icon: '★',
+                key: 'Shift+R',
+            }] : []),
             // Quick launch: in by hand or out, the same key as on the row.
             ...(window.QuickLaunch ? [{
                 id: 'quick-launch',
@@ -1245,6 +1254,9 @@ class DashboardContextMenu {
                 // is DashboardPinUntil.write, the one :pin and the P key use too:
                 // it applies the change itself and reverts it if the write fails.
                 this.showPinMenu(row, bookmarkRef, { parentPoint: options.parentPoint });
+                break;
+            case 'feature':
+                void window.DashboardFeatured?.write(bookmark, !bookmark.featured, bookmarkRef.pageId);
                 break;
             case 'health':
                 void this.revealInHealth(bookmarkRef);

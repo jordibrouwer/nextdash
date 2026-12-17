@@ -79,9 +79,9 @@ test('Shift+Q with a row selected does nothing: no QR code, no mode switch', asy
     expect(await page.evaluate(() => !!window.dashboardInstance.settings.interleaveMode)).toBe(before);
 });
 
-test('Shift+S, Shift+M and Shift+R with a row selected open none of the row popovers', async ({ page }) => {
+test('Shift+S and Shift+M with a row selected open none of the row popovers', async ({ page }) => {
     await load(page);
-    for (const key of ['Shift+S', 'Shift+R']) {
+    for (const key of ['Shift+S']) {
         await page.keyboard.press(key);
     }
     // Guards a check that nothing happens: without the pause the check passes at once.

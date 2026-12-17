@@ -24,6 +24,9 @@ import "time"
 // them. Without this a tab loaded before a check was saved would wipe it on the
 // next edit of any bookmark on the page.
 func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
+	// Last, whichever way this returns: what was carried may have put two
+	// featured rows in one category.
+	defer enforceOneFeatured(next, -1)
 	for i := range next {
 		next[i].Checks = nil
 		// Whether a reminder's push went out is the server's to say.
@@ -92,6 +95,10 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		next[i].RemindAt = previous.RemindAt
 		next[i].RemindSentAt = previous.RemindSentAt
 		carryPinnedUntil(&next[i], previous)
+		// Featuring is set with PATCH like a reminder, so a tab that holds the
+		// page from before it was set cannot undo it by saving. A row that
+		// moved to another category is not the card of the one it left.
+		next[i].Featured = previous.Featured && previous.Category == next[i].Category
 		// A tab loaded before an open elsewhere sends the counts it loaded:
 		// non-zero, so they used to win, and the newer opens were lost. The
 		// three fields move together, and the newer last open decides.
@@ -209,5 +216,25 @@ func carryPinnedUntil(next *Bookmark, previous Bookmark) {
 	}
 	if next.PinnedUntil > 0 && next.PinnedUntil <= time.Now().UnixMilli() {
 		next.Pinned, next.PinnedUntil = false, 0
+	}
+}
+
+// enforceOneFeatured leaves at most one featured row per category. keep is the
+// index that was just featured (a PATCH) and wins; with -1 the first featured
+// row in the list does, which is the page save's rule.
+func enforceOneFeatured(rows []Bookmark, keep int) {
+	owner := make(map[string]int, 4)
+	if keep >= 0 && keep < len(rows) && rows[keep].Featured {
+		owner[rows[keep].Category] = keep
+	}
+	for i := range rows {
+		if !rows[i].Featured {
+			continue
+		}
+		if at, ok := owner[rows[i].Category]; ok && at != i {
+			rows[i].Featured = false
+			continue
+		}
+		owner[rows[i].Category] = i
 	}
 }

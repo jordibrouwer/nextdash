@@ -248,6 +248,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 		for k := range applied {
 			delete(applied, k)
 		}
+		justFeatured := -1
 		next := make([]Bookmark, len(bookmarks))
 		copy(next, bookmarks)
 		keys := make([]string, len(next))
@@ -270,10 +271,15 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 				}
 				merged.UpdatedAt = now
 				next[i] = merged
+				if merged.Featured && !bookmarks[i].Featured {
+					justFeatured = i
+				}
 			}
 			applyBookmarkPatch(&next[i], update)
 			applied[key] = true
 		}
+		// The card just set takes the place; the one it replaces is cleared.
+		enforceOneFeatured(next, justFeatured)
 		// The page as it would be written: one URL per page, one owner per
 		// shortcut across the collection.
 		// Only the rows this patch changed are held to it, so a page that

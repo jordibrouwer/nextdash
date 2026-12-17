@@ -32,6 +32,9 @@ type Bookmark struct {
 	Shortcut string `json:"shortcut"`
 	Category string `json:"category"`
 	Pinned   bool   `json:"pinned,omitempty"`
+	// Featured draws the bookmark as a wide card at the top of its category.
+	// One per category: enforceOneFeatured settles it on every write.
+	Featured bool `json:"featured,omitempty"`
 	// PinnedUntil is when a pin ends (unix ms; 0 is until unpinned). Past it the
 	// bookmark reads as not pinned (expireBookmarkPins) and the next write
 	// stores it that way.

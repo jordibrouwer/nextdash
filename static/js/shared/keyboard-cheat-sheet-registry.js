@@ -119,6 +119,7 @@
                 { keys: 'Shift + S', cheatKey: 'navToggleModeStrip', fallback: 'Show or hide the mode strip on the page-name line, in every view' },
                 { keys: 'Shift + H', cheatKey: 'navToggleGridLegend', fallback: 'Show or hide the key legend under the bookmarks' },
                 { keys: 'Shift + D', cheatKey: 'navUsageHeat', fallback: 'Tint the rows by how often they were opened in the last 90 days; again to turn it off' },
+                { keys: 'Shift + R (on a row)', cheatKey: 'navFeature', fallback: 'Feature the selected bookmark as a card at the top of its category; again to stop' },
                 { keys: 'Shift + E', cheatKey: 'navEditMode', fallback: 'Edit mode — switch the dashboard into an editing state with a panel for categories, widgets and pages (whatever is selected)' },
                 { keys: 'Esc (in edit mode)', cheatKey: 'navEditModeEsc', fallback: 'In edit mode: close a dialog, then leave a panel field, then leave the mode' },
                 { keys: 'Shift + N', cheatKey: 'navNotificationCenter', fallback: 'Open the notification center, the bell; again to close it', print: true, printFallback: 'Open the notification center' },
