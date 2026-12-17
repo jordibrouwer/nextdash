@@ -626,7 +626,6 @@ class KeyboardNavigation {
         P: 'Shift+P opens the Pages panel',
         C: 'Shift+C opens Containers',
         R: 'Shift+R does nothing now',
-        D: 'Shift+D does nothing now',
     };
 
     /**

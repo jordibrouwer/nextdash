@@ -61,6 +61,6 @@ test('the Inbox legend has t for tags and f for triage, and no l', async ({ page
 test('the dashboard legend names the keys of today and no retired key', async ({ page }) => {
     await load(page);
     const keys = await page.evaluate(() => window.KeyboardViewLegends.DASHBOARD_VIEW.map((r) => r.keys));
-    for (const now of ['Shift+W', 'Shift+N', 'Shift+B', 'Shift+I', ',', 'Shift+H', 'e', 'm', 't', 'p', 'd', 's', 'q', 'f', 'Esc']) expect(keys).toContain(now);
-    for (const gone of ['Shift+Y', 'Shift+J', 'Shift+L', 'Shift+Z', 'Shift+Q', 'Shift+M', 'Shift+D']) expect(keys).not.toContain(gone);
+    for (const now of ['Shift+W', 'Shift+N', 'Shift+B', 'Shift+I', ',', 'Shift+H', 'Shift+D', 'e', 'm', 't', 'p', 'd', 's', 'q', 'f', 'Esc']) expect(keys).toContain(now);
+    for (const gone of ['Shift+Y', 'Shift+J', 'Shift+L', 'Shift+Z', 'Shift+Q', 'Shift+M']) expect(keys).not.toContain(gone);
 });

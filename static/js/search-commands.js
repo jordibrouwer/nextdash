@@ -94,7 +94,7 @@ class SearchCommandsComponent {
                     'preview', 'favicons', 'rows', 'title', 'opacity', 'animations', 'status', 'dark', 'lang',
                     'buttons', 'action', 'header', 'glow', 'buttonstyle', 'switcher', 'maxtabs', 'maxactions',
                     'clock', 'time', 'unit', 'weather', 'spacing', 'columngap', 'margins', 'highlight', 'items',
-                    'collapse', 'empty', 'tags', 'shortcuts', 'locklayout', 'legend', 'hypr', 'studio',
+                    'collapse', 'empty', 'tags', 'shortcuts', 'locklayout', 'legend', 'heat', 'hypr', 'studio',
                 ],
             },
             {
@@ -168,6 +168,7 @@ class SearchCommandsComponent {
             'packed': this.handlePackedColumnsCommand.bind(this),
             'locklayout': this.handleLockLayoutCommand.bind(this),
             'legend': this.handleKeyLegendCommand.bind(this),
+            'heat': this.handleHeatCommand.bind(this),
             'hypr': this.handleHyprModeCommand.bind(this),
             'studio': this.handleStudioCommand.bind(this),
             'unsorted': this.handleUnsortedCommand.bind(this),
@@ -5188,6 +5189,26 @@ class SearchCommandsComponent {
             return this._paletteRefresh(value ? 'legend:on' : 'legend:off');
         };
         return this._handleSimpleToggle(args, { shortcut: ':LEGEND', prefix: 'legend', enabled, apply });
+    }
+
+    // Usage heat is a view, not a setting: one row toggles it, `:heat on|off` is explicit.
+    handleHeatCommand(args) {
+        const heat = window.DashboardUsageHeat;
+        if (!heat) return [];
+        const arg = (args[0] || '').toLowerCase();
+        const target = arg && 'on'.startsWith(arg) ? true : arg && 'off'.startsWith(arg) ? false : null;
+        if (arg && target === null) return [];
+        const next = target === null ? !heat.isOn() : target;
+        return [{
+            name: this._t(next ? 'commands.heatOn' : 'commands.heatOff', next ? 'Usage heat on' : 'Usage heat off'),
+            shortcut: ':HEAT',
+            type: 'command',
+            action: () => {
+                this._closeCommandPalette();
+                heat.setOn(next);
+                return { refresh: false };
+            },
+        }];
     }
 
     handleHyprModeCommand(args) {

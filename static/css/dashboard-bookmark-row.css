@@ -414,3 +414,49 @@ body[data-shortcuts-modifier-only="on"] :is(
 ) {
     display: none !important;
 }
+
+/* Usage heat (dashboard-usage-heat.js): a wash of the accent behind the row,
+   stronger the more it was opened. Background only, the text keeps its colour.
+   Rows with their own bar (down) and hover/selection keep their chrome. */
+body.usage-heat .bookmark-link:not(.bookmark-inline-editing):not(.status-offline):not(:hover):not(.keyboard-selected):not(:focus-within) {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent-primary) calc(var(--heat, 0) * 26%), transparent);
+}
+
+.usage-heat-legend {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.75rem;
+    color: var(--text-muted, var(--text-secondary));
+}
+
+.usage-heat-legend-bar {
+    width: 6rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: linear-gradient(to right,
+        color-mix(in srgb, var(--accent-primary) 26%, transparent),
+        color-mix(in srgb, var(--accent-primary) 6%, transparent));
+}
+
+.usage-heat-legend-close {
+    margin-left: auto;
+    padding: 0 0.4rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.usage-heat-intro-keys {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.6rem;
+    font-size: var(--text-sm, 0.85rem);
+    color: var(--text-secondary);
+}

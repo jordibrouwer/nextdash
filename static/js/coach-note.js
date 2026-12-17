@@ -240,10 +240,23 @@
         }
         try { def.decorate?.({ node, title, body }); } catch { /* the plain note still says it */ }
         document.body.appendChild(node);
-        active = { id: def.id, def, node, anchor: null };
+        active = { id: def.id, def, node, anchor: null, returnFocus: null, onOutside: null };
+        // A note the reader asked for (def.focus) takes the keyboard while it is up
+        // and hands it back, and goes with a press anywhere outside it (def.outside).
+        if (def.focus) {
+            active.returnFocus = document.activeElement;
+        }
+        if (def.outside) {
+            const entryRef = active;
+            entryRef.onOutside = (event) => {
+                if (!node.contains(event.target)) dismiss(def.id, 'outside');
+            };
+            document.addEventListener('pointerdown', entryRef.onOutside, true);
+        }
         // Measured while hidden, then shown and grown.
         place(active);
         node.classList.add('is-placed');
+        if (def.focus) node.querySelector('.coach-note-ok')?.focus({ preventScroll: true });
         if (field) field.focus({ preventScroll: true });
         try { def.onShown?.(); } catch { /* a note's analytics never break it */ }
         followTimer = setInterval(schedulePlace, 500);
@@ -294,16 +307,33 @@
         if (!active && !timer) arm(RETRY_MS);
     }
 
+    /**
+     * Show a note now, for a reader who just did the thing it explains. The
+     * queue's waits (the quiet first days, an open modal) are for notes nobody
+     * asked for; this one was asked for. Not shown if seen, if another note is
+     * up, or if its anchor is not drawn -- and then it is not marked seen.
+     */
+    function open(id) {
+        const def = defs.get(id);
+        if (!def || seen(def) || active) return false;
+        queue = queue.filter((e) => e.id !== id);
+        if (!visibleAnchor(def)) return false;
+        show({ id });
+        return true;
+    }
+
     function dismiss(id, via) {
         if (!active || active.id !== id) return;
-        const { def, node, anchor } = active;
+        const { def, node, anchor, returnFocus, onOutside } = active;
         active = null;
+        if (onOutside) document.removeEventListener('pointerdown', onOutside, true);
         clearInterval(followTimer);
         followTimer = null;
         markSeen(def);
         try { def.onDone?.(via); } catch { /* a note's analytics never break it */ }
         node.remove();
         anchor?.classList.remove('coach-note-anchor-ring', 'coach-note-anchor-frame');
+        if (returnFocus?.isConnected && typeof returnFocus.focus === 'function') returnFocus.focus({ preventScroll: true });
         if (queue.length) arm(NEXT_MS);
     }
 
@@ -327,5 +357,5 @@
         if (queue.length && !active && !timer) arm(RETRY_MS);
     });
 
-    global.CoachNote = { define, schedule, dismiss, current };
+    global.CoachNote = { define, schedule, open, dismiss, current };
 })(window);
