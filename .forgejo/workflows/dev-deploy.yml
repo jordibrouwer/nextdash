@@ -1,6 +1,9 @@
 # Builds the dev branch on the Unraid server and (re)starts the nextdash-dev
-# container. Runs on the repo-scoped runner "unraid-dev" (label dev-deploy),
-# which mounts the host Docker socket. Production (container NextDash) is not touched.
+# container. Runs on the repo-scoped runner "unraid-dev" (label dev-deploy).
+# The job has no Docker socket: it sends the source over SSH to a fixed script
+# on the server (forced command, /boot/config/forgejo-deploy/nextdash-dev.sh),
+# which builds nextdash:dev and restarts nextdash-dev. The runner mounts the
+# restricted deploy key at /deploy. Production (container NextDash) is not touched.
 name: Deploy dev
 on:
   push:
@@ -12,23 +15,14 @@ jobs:
     steps:
       - name: Fetch source
         run: |
-          apk add --no-cache git >/dev/null
+          apk add --no-cache git openssh-client >/dev/null
           git clone --quiet --depth 1 --branch dev \
             "http://x-access-token:${{ forgejo.token }}@192.168.0.164:3322/${{ forgejo.repository }}.git" src
           echo "SHA=$(git -C src rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
-      - name: Build image
+      - name: Build and restart nextdash-dev
         run: |
-          docker build --build-arg VERSION="dev-${SHA}" --build-arg COMMIT="${SHA}" -t nextdash:dev src
-
-      - name: Restart nextdash-dev
-        run: |
-          docker rm -f nextdash-dev >/dev/null 2>&1 || true
-          docker run -d --name nextdash-dev --restart unless-stopped \
-            -p 8104:8080 \
-            -v /mnt/user/appdata/nextdash-dev:/app/data \
-            -e PORT=8080 -e TZ=Europe/Amsterdam \
-            -e DISABLE_TELEMETRY=true -e DISABLE_UPDATE_CHECK=true \
-            nextdash:dev
-          sleep 5
-          docker ps --filter name=nextdash-dev --format '{{.Names}} {{.Status}}'
+          tar -C src --exclude=.git -cf - . | ssh \
+            -i /deploy/id_ed25519 -o IdentitiesOnly=yes \
+            -o UserKnownHostsFile=/deploy/known_hosts -o BatchMode=yes \
+            root@192.168.0.164 "deploy ${SHA}"
