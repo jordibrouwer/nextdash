@@ -388,7 +388,7 @@ class DashboardPostcard {
             snapshot = null;
         }
         if (!snapshot) {
-            this.dash.showNotification?.(this.t('postcard.failed', 'There is nothing on this page to make a picture of.'), 'error', { duration: 3500 });
+            this.dash.showNotification?.(this.t('postcard.empty', 'There is nothing on this page to make a picture of.'), 'error', { duration: 3500 });
             return;
         }
 
@@ -495,7 +495,7 @@ class DashboardPostcard {
             // After the download has started, not before.
             setTimeout(() => URL.revokeObjectURL(url), 10_000);
         } catch {
-            this.dash.showNotification?.(this.t('postcard.failed', 'The picture could not be saved.'), 'error', { duration: 3500 });
+            this.dash.showNotification?.(this.t('postcard.saveFailed', 'The picture could not be saved.'), 'error', { duration: 3500 });
         }
     }
 }
