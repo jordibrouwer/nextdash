@@ -367,6 +367,9 @@ class DashboardPageNav {
 
     updateInboxTabBadge() {
         const d = this.dash;
+        // Inbox zero, whatever the badge shows: it counts what is awake, read or not.
+        window.Celebrate?.inboxCount(d.inbox?.activeItems?.().length || 0, d.inbox?._itemsLoaded === true,
+            document.getElementById('page-nav-inbox-btn'));
         const badge = document.getElementById('page-inbox-badge');
         const inboxBtn = document.getElementById('page-nav-inbox-btn');
         if (!badge) {

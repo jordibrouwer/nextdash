@@ -551,6 +551,7 @@ type Settings struct {
 	HeaderClockPlacement          string   `json:"headerClockPlacement"`                    // Where the clock and weather sit in the header: beside the name, or in a zone of their own
 	GreetingName                  string   `json:"greetingName,omitempty"`                  // Name the header greets by ("Good evening, Jordi"); empty greets without one
 	GreetingMode                  string   `json:"greetingMode,omitempty"`                  // "classic" (the time-of-day greeting) or "lively" (birthday, holidays, weekday moments); anything else, empty included, reads as lively (the default)
+	Celebrations                  string   `json:"celebrations"`                            // Small celebrations (inbox zero, all green again, bookmark milestones): "off", "quiet" (a toast, the default) or "confetti" (the toast and a short burst); anything else, empty included, reads as quiet
 	GreetingBirthday              string   `json:"greetingBirthday,omitempty"`              // Optional "MM-DD" the lively greeting wishes a happy birthday on; empty or invalid is none
 	PageSwitcherStyle             string   `json:"pageSwitcherStyle"`                       // How the page tabs are drawn: numbers beside the destinations, one segmented control, plain text, or a single button naming the page
 	ActionBarPosition             string   `json:"actionBarPosition"`                       // Where the action buttons stand: in the header, a dock at the bottom, a column on either side, or one menu
@@ -2078,6 +2079,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			MaxPageTabs:                     defaultMaxPageTabs,
 			MaxHeaderActions:                defaultMaxHeaderActions,
 			HeaderClockPlacement:            defaultHeaderClockPlacement,
+			Celebrations:                    celebrationsQuiet,
 			PageSwitcherStyle:               defaultPageSwitcherStyle,
 			HeaderButtonStyle:               defaultHeaderButtonStyle,
 			ActionBarPosition:               defaultActionBarFresh,
@@ -3996,6 +3998,9 @@ const (
 	maxGreetingNameRunes        = 40
 	greetingModeClassic         = "classic"
 	greetingModeLively          = "lively"
+	celebrationsOff             = "off"
+	celebrationsQuiet           = "quiet"
+	celebrationsConfetti        = "confetti"
 )
 
 /*
@@ -4301,6 +4306,7 @@ func clampBookmarkSettings(s *Settings) {
 		s.GreetingMode = greetingModeLively
 	}
 	s.GreetingBirthday = normalizeGreetingBirthday(s.GreetingBirthday)
+	s.Celebrations = normalizeCelebrations(s.Celebrations)
 	switch s.PageSwitcherStyle {
 	case pageSwitcherClassic, pageSwitcherSegmented, pageSwitcherText, pageSwitcherCompact:
 	default:
@@ -4945,6 +4951,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			MaxPageTabs:                     defaultMaxPageTabs,
 			MaxHeaderActions:                defaultMaxHeaderActions,
 			HeaderClockPlacement:            defaultHeaderClockPlacement,
+			Celebrations:                    celebrationsQuiet,
 			PageSwitcherStyle:               defaultPageSwitcherStyle,
 			HeaderButtonStyle:               defaultHeaderButtonStyle,
 			ActionBarPosition:               defaultActionBarFresh,
@@ -5196,6 +5203,9 @@ func (fs *FileStore) getSettingsShared() Settings {
 			settings.MobileHome = "search"
 		}
 		settings.MobileHome = normalizeMobileHome(settings.MobileHome)
+		// Quiet is the default, and it is not the zero value: a file written
+		// before the setting existed has no key and must read as quiet, not "".
+		settings.Celebrations = normalizeCelebrations(settings.Celebrations)
 		if _, ok := rawSettings["hideToastsMobile"]; !ok {
 			settings.HideToastsMobile = true
 		}
@@ -8048,4 +8058,14 @@ func normalizeGreetingBirthday(v string) string {
 		return ""
 	}
 	return v
+}
+
+// normalizeCelebrations keeps the two other words exactly and turns anything
+// else, a missing key included, into the default, quiet.
+func normalizeCelebrations(v string) string {
+	switch v {
+	case celebrationsOff, celebrationsConfetti:
+		return v
+	}
+	return celebrationsQuiet
 }

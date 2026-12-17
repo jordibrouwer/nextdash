@@ -6434,7 +6434,7 @@ class DashboardConfig {
     /** Twinkling stars around the new-features panel border (decorative). */
     renderNewFeaturesPanelStars() {
         if (this.newLabelsQuiet()) return '';
-        return `<span class="config-new-features-panel-stars" aria-hidden="true">${'<span class="config-new-features-panel-star"></span>'.repeat(8)}</span>`;
+        return window.TwinkleStars.markup();
     }
 
     /**
@@ -9379,6 +9379,7 @@ class DashboardConfig {
         enableInboxExtensionNotice: { hint: 'inboxExtensionNoticeHint', def: true },
         enableUpdatedNotice: { hint: 'updatedNoticeHint', def: true },
         bellSound: { hint: 'bellSoundHint', def: true },
+        celebrations: { def: 'quiet' },
         hyprMode: { info: ['hyprModeInfoTitle', 'hyprModeInfoMessage'], def: false },
         lockLayout: { info: ['lockLayoutInfoTitle', 'lockLayoutInfoMessage'], def: false },
         // Date, time & weather
@@ -10533,6 +10534,15 @@ class DashboardConfig {
                 controls: [
                     bool('bellSound', 'config.bellSoundLabel', 'Bell sound for new notifications'),
                     bool('enableUpdatedNotice', 'config.updatedNoticeLabel', 'Show what changed after an update'),
+                    { field: 'celebrations', type: 'select',
+                        label: t('config.celebrationsLabel', 'Small celebrations'),
+                        options: [
+                            opt('off', t('config.celebrationsOff', 'Off')),
+                            opt('quiet', t('config.celebrationsQuiet', 'Quiet: a short message')),
+                            opt('confetti', t('config.celebrationsConfetti', 'Confetti: the message and a burst')),
+                        ] },
+                    { type: 'note',
+                      text: t('config.celebrationsNote', 'A moment when something goes well: the Inbox reaches zero, everything is back up, or you reach 100, 250, 500 or 1000 bookmarks. Confetti stays away when your system asks for reduced motion.') },
                 ],
             },
             {
