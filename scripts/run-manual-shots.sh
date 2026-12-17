@@ -58,6 +58,7 @@ MANUAL_SHOTS=1 NEXTDASH_DATA_DIR="$SEED" SHOTS_OUT="$OUT" PW_WORKERS=8 \
     tests/manual-screenshots-v1-33.spec.js \
     tests/manual-screenshots-v1-34.spec.js \
     tests/manual-screenshots-v1-35-1.spec.js \
+    tests/manual-screenshots-v1-36.spec.js \
     --reporter=line --retries=2 >"$LOG" 2>&1
 status=$?
 grep -E '^\s+[0-9]+ (passed|failed|flaky|skipped)' "$LOG"
