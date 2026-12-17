@@ -107,3 +107,65 @@ test('Unpin in the submenu takes it out of the block', async ({ page }) => {
     await page.locator('#bookmark-pin-menu [data-pin-choice="unpin"]').click();
     await expect(page.locator(STRIP)).toHaveCount(0);
 });
+
+/** The server's copy of one bookmark. */
+async function stored(page, url) {
+    const rows = await (await page.request.get('/api/bookmarks?page=1')).json();
+    return rows.find((b) => b.url === url);
+}
+
+test('P on a timed pin unpins it, and Undo brings back the pin and the same end time', async ({ page }) => {
+    await open(page);
+    const { url, row } = await firstRow(page);
+    await openRowMenu(page, row);
+    await page.locator('#bookmark-pin-menu [data-pin-choice="week"]').click();
+    await expect(page.locator(STRIP)).toBeVisible();
+    const before = await stored(page, url);
+    expect(before.pinned).toBe(true);
+    expect(before.pinnedUntil).toBeGreaterThan(Date.now());
+
+    // Focus puts the keyboard cursor on the row, as Tab would.
+    const selected = () => page.evaluate(() => window.dashboardInstance.keyboardNavigation.getSelectedBookmark()?.url || '');
+    await page.locator(`${IN_CATEGORY}[data-bookmark-url="${url}"] .bookmark-open`).focus();
+    await expect.poll(selected).toBe(url);
+    await page.keyboard.press('p');
+
+    await expect(page.locator(STRIP)).toHaveCount(0);
+    await expect.poll(async () => (await stored(page, url)).pinned).toBeFalsy();
+    expect((await stored(page, url)).pinnedUntil || 0).toBe(0);
+
+    // The notice offers Undo: the pin comes back with its own end, not "always".
+    const undo = page.locator('#app-notification.show.has-action .app-notification-action');
+    await expect(undo).toBeVisible();
+    await undo.click();
+    await expect(page.locator(STRIP)).toBeVisible();
+    await expect(page.locator(`${STRIP} .bookmark-link[data-bookmark-url="${url}"]`)).toHaveCount(1);
+    await expect.poll(async () => (await stored(page, url)).pinned).toBe(true);
+    expect((await stored(page, url)).pinnedUntil).toBe(before.pinnedUntil);
+});
+
+for (const id of ['tonight', 'weekend', 'week']) {
+    test(`:pin ${id} from the palette pins the selected row until the ${id} end`, async ({ page }) => {
+        await open(page);
+        const { url } = await firstRow(page);
+        const selected = () => page.evaluate(() => window.dashboardInstance.keyboardNavigation.getSelectedBookmark()?.url || '');
+        await page.locator(`${IN_CATEGORY}[data-bookmark-url="${url}"] .bookmark-open`).focus();
+        await expect.poll(selected).toBe(url);
+
+        await page.keyboard.press(':');
+        await page.keyboard.type(`pin ${id}`, { delay: 40 });
+        await expect.poll(() => page.evaluate(() => {
+            const s = window.dashboardInstance.searchComponent;
+            const row = s.selectableMatches?.[s.selectedMatchIndex];
+            return `${s.currentQuery}|${row?.name || row?.label || ''}`;
+        })).toMatch(/^:pin .*\|.*pin/i);
+        await page.keyboard.press('Enter');
+
+        await expect.poll(async () => (await stored(page, url)).pinned, { timeout: 10_000 }).toBe(true);
+        const want = await page.evaluate((w) => window.DashboardPinUntil.choices().find((c) => c.id === w).until, id);
+        expect((await stored(page, url)).pinnedUntil).toBe(want);
+        // Tonight, weekend and week are three different ends unless today is Sunday.
+        expect(want).toBeGreaterThan(Date.now());
+        await expect(page.locator(`${STRIP} .bookmark-link[data-bookmark-url="${url}"]`)).toHaveCount(1);
+    });
+}

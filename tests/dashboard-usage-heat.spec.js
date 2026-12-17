@@ -164,3 +164,108 @@ test(':heat tints rows by opens, shows a legend, and is gone after a second :hea
     await expect(page.locator('#usage-heat-legend')).toHaveCount(0);
 });
 
+
+/** Opens through the endpoint a click reports to, on any page. */
+async function trackOpens(request, pageId, url, times) {
+    for (let i = 0; i < times; i += 1) {
+        const list = await (await request.get(`/api/bookmarks?page=${pageId}`)).json();
+        const index = list.findIndex((b) => b.url === url);
+        const r = await request.post('/api/track-open', { data: { pageId, index, url }, headers });
+        expect(r.ok()).toBeTruthy();
+    }
+}
+
+const heatIn = (page, blockId, url) => page.evaluate(({ id, u }) => {
+    const row = document.querySelector(`#dashboard-layout .category[data-category-id="${id}"] .bookmark-link[data-bookmark-url="${u}"]`);
+    if (!row) return null;
+    const v = row.style.getPropertyValue('--heat');
+    return v ? Number(v) : 0;
+}, { id: blockId, u: url });
+
+test('rows in the Pinned for now and Today blocks are tinted too', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seed(page, 'smart');
+    const pageId = await page.evaluate(() => Number(window.dashboardInstance.currentPageId) || 1);
+    // Both opened rows are pinned for a while, which lists them in "Pinned for now".
+    const until = Date.now() + 3 * 864e5;
+    const pinRes = await page.request.patch('/api/bookmarks', {
+        headers,
+        data: { page: pageId, updates: [URLS.often, URLS.some].map((url) => ({ url, fields: { pinned: true, pinnedUntil: until } })) },
+    });
+    expect(pinRes.ok()).toBeTruthy();
+    await page.goto(`/?_=${Date.now()}`);
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+    await dismissBlockingOverlays(page);
+    const pinned = '__smart_pinned_until__';
+    await expect(page.locator(`.category[data-category-id="${pinned}"] .bookmark-link[data-bookmark-url="${URLS.often}"]`)).toHaveCount(1);
+
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('Shift+D');
+    await expect(page.locator('body')).toHaveClass(/usage-heat/);
+    await expect.poll(() => heatIn(page, pinned, URLS.often)).toBeGreaterThan(0);
+    const often = await heatIn(page, pinned, URLS.often);
+    const some = await heatIn(page, pinned, URLS.some);
+    expect(often).toBeGreaterThan(some);
+    expect(some).toBeGreaterThan(0);
+    // The same row in its own category carries the same tint.
+    expect(await heatOf(page, URLS.often)).toBe(often);
+    await expect(page.locator(`.category[data-category-id="${pinned}"] .bookmark-link[data-bookmark-url="${URLS.often}"]`)).toHaveAttribute('title', '5 opens in 90 days');
+
+    // The Today block: opened rows score there too (if it lists them, it tints them).
+    const today = '__smart_today__';
+    await expect(page.locator(`.category[data-category-id="${today}"] .bookmark-link[data-bookmark-url="${URLS.often}"]`), 'Today block does not list the opened bookmark').toHaveCount(1);
+    expect(await heatIn(page, today, URLS.often)).toBe(often);
+    await page.keyboard.press('Shift+D');
+    await expect(page.locator('body')).not.toHaveClass(/usage-heat/);
+    expect(await heatIn(page, pinned, URLS.often)).toBe(0);
+    expect(await heatIn(page, today, URLS.often)).toBe(0);
+});
+
+test('switching page with heat on tints the new page by its own opens', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seed(page, 'pages');
+    const second = await page.evaluate(async ({ stampName }) => {
+        const api = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
+        const list = await (await api('/api/pages')).json();
+        const id = Math.max(...list.filter((p) => p.id < 999999).map((p) => p.id)) + 1;
+        await api('/api/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([...list, { id, name: stampName }]) });
+        return id;
+    }, { stampName: `Heat Page ${stamp}` });
+    const p2 = {
+        hot: `https://heat-p2-hot-${stamp}.example`,
+        warm: `https://heat-p2-warm-${stamp}.example`,
+        cold: `https://heat-p2-cold-${stamp}.example`,
+    };
+    const saved = await page.request.post(`/api/bookmarks?page=${second}`, {
+        headers,
+        data: Object.values(p2).map((url, i) => ({ name: `P2 ${i}`, url, shortcut: '', category: '', openCount: 0, createdAt: Date.now() })),
+    });
+    expect(saved.ok()).toBeTruthy();
+    await trackOpens(page.request, second, p2.hot, 3);
+    await trackOpens(page.request, second, p2.warm, 1);
+
+    await page.goto(`/?_=${Date.now()}`);
+    await page.waitForSelector(`#dashboard-layout .bookmark-link[data-bookmark-url="${URLS.often}"]`, { timeout: 15_000 });
+    await dismissBlockingOverlays(page);
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('Shift+D');
+    await expect(page.locator('body')).toHaveClass(/usage-heat/);
+    await expect.poll(() => heatOf(page, URLS.often)).toBeGreaterThan(0);
+
+    // The page tab, the way a reader switches.
+    await page.getByRole('tab', { name: new RegExp(`Heat Page ${stamp}`) }).click();
+    await page.waitForSelector(`#dashboard-layout .bookmark-link[data-bookmark-url="${p2.hot}"]`, { timeout: 15_000 });
+    await expect(page.locator('body')).toHaveClass(/usage-heat/);
+    // This page's scale: three opens is its top, one open is the middle of two.
+    await expect.poll(async () => [await heatOf(page, p2.hot), await heatOf(page, p2.warm)]).toEqual([1, 0.5]);
+    expect(await heatOf(page, p2.cold)).toBe(0);
+    await expect(page.locator(`.bookmark-link[data-bookmark-url="${p2.hot}"]`).first()).toHaveAttribute('title', '3 opens in 90 days');
+
+    // And back again.
+    await page.getByRole('tab', { name: /main, page 1|^1$/ }).first().click();
+    await page.waitForSelector(`#dashboard-layout .bookmark-link[data-bookmark-url="${URLS.often}"]`, { timeout: 15_000 });
+    await expect.poll(() => heatOf(page, URLS.often)).toBeGreaterThan(0);
+    expect(await heatOf(page, URLS.never)).toBe(0);
+    await page.keyboard.press('Shift+D');
+    await expect(page.locator('body')).not.toHaveClass(/usage-heat/);
+});

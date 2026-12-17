@@ -84,3 +84,124 @@ test('Issues first lifts a down bookmark and drops it when it recovers', async (
     await page.evaluate(() => window.dashboardInstance.statusMonitor.refreshAllStatuses());
     await expect.poll(order, { timeout: 15_000 }).toEqual(urls);
 });
+
+/**
+ * The four ranks, through the real sort menu: 0 down (the row's own dot),
+ * 1 failing or degraded, 2 certificate close to expiry, 3 fine. The health
+ * facts are mocked the way the all-green celebration test does it: the shared
+ * read is forgotten and the next poll reaches the mock.
+ */
+const DAY = 864e5;
+const ZONE = 'issues-rank-zone';
+const HEADERS = { 'X-NextDash-Token': WRITE_TOKEN, 'Content-Type': 'application/json' };
+
+async function seedRankZone(request, stamp) {
+    const host = (k) => `issues-${k}-${stamp}.example`;
+    const defs = [
+        // Manual order. Pinned is last on purpose: Issues first must still put it on top.
+        { k: 'fine' }, { k: 'certin' }, { k: 'certout' }, { k: 'degraded' }, { k: 'down' },
+        { k: 'hostneg1' }, { k: 'hostexp1' }, { k: 'hostneg2' }, { k: 'pinned', pinned: true },
+    ];
+    const cats = await (await request.get('/api/categories?page=1')).json();
+    await request.post('/api/categories?page=1', { headers: HEADERS, data: [...cats.filter((c) => c.id !== ZONE), { id: ZONE, name: 'Issues rank zone', icon: '' }] });
+    const existing = (await (await request.get('/api/bookmarks?page=1')).json()).filter((b) => b.category !== ZONE);
+    const added = defs.map((d) => ({
+        name: `Rank ${d.k}`, url: `https://${host(d.k)}/`, shortcut: '', category: ZONE, checkStatus: true,
+        openCount: 0, createdAt: Date.now(), pinned: Boolean(d.pinned),
+    }));
+    const res = await request.post('/api/bookmarks?page=1', { headers: HEADERS, data: [...existing, ...added] });
+    expect(res.ok()).toBeTruthy();
+    return { host, urls: Object.fromEntries(defs.map((d) => [d.k, `https://${host(d.k)}/`])) };
+}
+
+async function openWithFacts(page, stamp, host) {
+    const now = Date.now();
+    const rows = [
+        { url: `https://${host('certin')}/`, certHost: host('certin') },
+        { url: `https://${host('certout')}/`, certHost: host('certout') },
+        { url: `https://${host('degraded')}/`, brokenSince: now - 3600_000 },
+        { url: `https://${host('hostneg1')}/`, certHost: host('hostneg1') },
+        { url: `https://${host('hostexp1')}/`, certHost: host('hostexp1') },
+        { url: `https://${host('hostneg2')}/`, certHost: host('hostneg2') },
+    ];
+    const certificates = {
+        [host('certin')]: { expiresAt: now + 10 * DAY },
+        [host('certout')]: { expiresAt: now + 60 * DAY },
+        // -1 ("only once expired"): five days ahead is fine, yesterday is not.
+        [host('hostneg1')]: { expiresAt: now + 5 * DAY },
+        [host('hostexp1')]: { expiresAt: now - DAY },
+        // -2 ("never"): an expired certificate is not an issue either.
+        [host('hostneg2')]: { expiresAt: now - DAY },
+    };
+    await page.route('**/api/bookmark-health*', async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        await route.fulfill({ response, json: { ...data, rows, certificates } });
+    });
+    await page.route('**/api/ping*', (route) => {
+        const bad = decodeURIComponent(route.request().url()).includes(`issues-down-${stamp}`);
+        return route.fulfill({ json: bad ? { status: 'offline', ping: null, errorDetail: 'Timeout' } : { status: 'online', ping: 12 } });
+    });
+    await markWhatsNewSeen(page);
+    await page.goto(`/?_=${Date.now()}`);
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+    await dismissOnboardingIfPresent(page);
+    await dismissBlockingOverlays(page);
+    return page.locator(`#dashboard-layout .category[data-category-id="${ZONE}"]`);
+}
+
+test('Issues first ranks down, failing, certificate soon, fine; per-host -1 and -2 are honoured; a pin stays on top', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const stamp = Date.now();
+    const { host, urls } = await seedRankZone(page.request, stamp);
+    await page.request.post('/api/settings', {
+        headers: HEADERS,
+        data: { showStatus: true, certWarnDays: 0, certWarnByHost: { [host('hostneg1')]: -1, [host('hostexp1')]: -1, [host('hostneg2')]: -2 } },
+    });
+    const category = await openWithFacts(page, stamp, host);
+    await expect(category.locator(`.bookmark-link[data-bookmark-url="${urls.down}"]`)).toHaveClass(/status-offline/, { timeout: 15_000 });
+    // The health facts have arrived when the index holds the degraded row.
+    await expect.poll(() => page.evaluate((u) => Boolean(window.HealthFacts?.get(u)?.brokenSince), urls.degraded), { timeout: 15_000 }).toBe(true);
+
+    const order = () => category.locator('.bookmark-link[data-bookmark-url]').evaluateAll((els) => els.map((e) => e.getAttribute('data-bookmark-url')));
+    // Manual order: a pinned row is on top there too, the rest as they were saved.
+    expect(await order()).toEqual([urls.pinned, ...Object.values(urls).filter((u) => u !== urls.pinned)]);
+
+    await category.locator('.category-sort-menu-btn').click();
+    await category.locator('.category-sort-menu-item[data-sort-mode="issues"]').click();
+    // pinned (always on top), 0 down, 1 degraded, 2 certificate soon (default 30 days) and the
+    // expired one whose host says "only once expired", then 3 in manual order.
+    await expect.poll(order).toEqual([
+        urls.pinned, urls.down, urls.degraded, urls.certin, urls.hostexp1,
+        urls.fine, urls.certout, urls.hostneg1, urls.hostneg2,
+    ]);
+
+    // The ranks themselves, as the sort reads them.
+    const ranks = await page.evaluate((u) => {
+        const d = window.dashboardInstance;
+        const by = (url) => d.bookmarks.find((b) => b.url === url);
+        return Object.fromEntries(Object.entries(u).map(([k, url]) => [k, window.DashboardCategorySort.issueRank(d, by(url))]));
+    }, urls);
+    expect(ranks).toMatchObject({ down: 0, degraded: 1, certin: 2, hostexp1: 2, fine: 3, certout: 3, hostneg1: 3, hostneg2: 3, pinned: 3 });
+});
+
+test('Issues first menu item says it needs link checking when checking is off, and not when it is on', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const stamp = Date.now();
+    const { host } = await seedRankZone(page.request, stamp);
+    const item = (category) => category.locator('.category-sort-menu-item[data-sort-mode="issues"]');
+
+    await page.request.post('/api/settings', { headers: HEADERS, data: { showStatus: false } });
+    let category = await openWithFacts(page, stamp, host);
+    await category.locator('.category-sort-menu-btn').click();
+    await expect(item(category)).toHaveAttribute('title', 'Needs link checking');
+
+    await page.request.post('/api/settings', { headers: HEADERS, data: { showStatus: true } });
+    await page.reload();
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+    category = page.locator(`#dashboard-layout .category[data-category-id="${ZONE}"]`);
+    await category.locator('.category-sort-menu-btn').click();
+    await expect(item(category)).toBeVisible();
+    await expect(item(category)).not.toHaveAttribute('title', /link checking/);
+});

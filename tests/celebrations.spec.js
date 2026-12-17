@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
-const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays,
+const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays, answerNoCategory,
     markInboxTutorialSeen, WRITE_TOKEN } = require('./e2e-helpers');
 
 /**
@@ -74,6 +74,9 @@ const pollHealth = (page) => page.evaluate(() => {
     window.nextDashFetchShared?.invalidate?.(window.nextDashFetchShared.HEALTH_READS);
     return window.dashboardInstance.visual.updateHealthBadge();
 });
+
+/** The form asks about an empty category once; answer it when it does. */
+const answerNoCategoryIfAsked = (page) => answerNoCategory(page);
 
 const said = (page, text) => page.evaluate((t) => window.__said.some((m) => m.includes(t)), text);
 
@@ -226,5 +229,98 @@ test.describe('small celebrations', () => {
         await expect.poll(() => said(page, '500 bookmarks!')).toBe(true);
         expect(await said(page, '250 bookmarks!')).toBe(false);
         await page.evaluate(() => ['100', '250', '500', '1000'].forEach((m) => window.DiscoverabilityState.resetSettingPromoSeen(`celebrate-bookmarks-${m}`, { persist: false })));
+    });
+});
+
+test.describe('celebrations through the real paths', () => {
+    const HEADERS = { 'X-NextDash-Token': WRITE_TOKEN, 'Content-Type': 'application/json' };
+    const FILLER = 'celebrate-filler-';
+
+    /** Non-example bookmarks over every page, as loadAllBookmarks counts them. */
+    async function countAll(request) {
+        const rows = await (await request.get('/api/bookmarks?all=true')).json();
+        return rows.filter((b) => b.example !== true).length;
+    }
+
+    async function dropFiller(request) {
+        const rows = await (await request.get('/api/bookmarks?page=1')).json();
+        const kept = rows.filter((b) => !String(b.url).includes(FILLER));
+        if (kept.length !== rows.length) await request.post('/api/bookmarks?page=1', { headers: HEADERS, data: kept });
+    }
+
+    test('the hundredth bookmark, added in the Add bookmark form, says "100 bookmarks!"', async ({ page }) => {
+        test.setTimeout(60_000);
+        try {
+            // One save carries the filler: the count is 99 before the form is used.
+            await dropFiller(page.request);
+            const have = await countAll(page.request);
+            expect(have, 'the shared data already holds 100 or more').toBeLessThan(100);
+            const rows = await (await page.request.get('/api/bookmarks?page=1')).json();
+            const filler = Array.from({ length: 99 - have }, (_, i) => ({
+                name: `Filler ${i}`, url: `https://${FILLER}${i}.example/`, shortcut: '', category: '', openCount: 0, createdAt: Date.now(),
+            }));
+            const saved = await page.request.post('/api/bookmarks?page=1', { headers: HEADERS, data: [...rows, ...filler] });
+            expect(saved.ok()).toBeTruthy();
+            expect(await countAll(page.request)).toBe(99);
+
+            await open(page, 'quiet');
+            await page.evaluate(() => ['100', '250', '500', '1000'].forEach((m) => window.DiscoverabilityState.resetSettingPromoSeen(`celebrate-bookmarks-${m}`, { persist: false })));
+            await page.evaluate(() => { window.__said = []; });
+
+            // The form, as a person fills it in.
+            await page.evaluate(async () => {
+                const d = window.dashboardInstance;
+                if (d.quickAddWidget?.open) { await d.quickAddWidget.open(); return; }
+                await window.SearchLoader?.ensureReady?.();
+                d.searchComponent?.commandsComponent?.newCommandHandler?.openModal();
+            });
+            await expect(page.locator('#bookmark-form-modal')).toHaveClass(/show/);
+            const form = page.locator('#bookmark-form-modal .bookmark-inline-form');
+            await form.locator('input[type="url"]').fill(`https://${FILLER}hundredth.example/`);
+            await form.locator('[data-field="name"]').fill('The hundredth');
+            await page.locator('#bookmark-form-modal .bookmark-inline-save').click();
+            await answerNoCategoryIfAsked(page);
+            await expect.poll(() => countAll(page.request), { timeout: 10_000 }).toBe(100);
+
+            await expect.poll(() => said(page, '100 bookmarks!'), { timeout: 15_000 }).toBe(true);
+        } finally {
+            await dropFiller(page.request);
+            await page.evaluate(() => ['100', '250', '500', '1000'].forEach((m) => window.DiscoverabilityState?.resetSettingPromoSeen?.(`celebrate-bookmarks-${m}`))).catch(() => {});
+        }
+    });
+
+    // A question, not a verdict: what the dashboard does when the Inbox is emptied
+    // on another device and this one is open. The server-side delete is the other
+    // device; the page's own refresh is what reads the list again.
+    test('an Inbox emptied from another device: what the open dashboard says (documents current behaviour)', async ({ page }) => {
+        test.setTimeout(60_000);
+        await open(page, 'quiet');
+        const id = await page.evaluate(async () => {
+            const api = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
+            const res = await api('/api/inbox', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: `https://celebrate-remote-${Date.now()}.example.com`, title: 'Remote probe' }),
+            });
+            const body = await res.json();
+            await window.dashboardInstance.inbox.refreshBadge();
+            return body?.item?.id || '';
+        });
+        expect(id).toBeTruthy();
+        await expect.poll(() => page.evaluate(() => window.dashboardInstance.inbox.activeItems().length)).toBe(1);
+
+        // The other device removes it.
+        const gone = await page.request.delete(`/api/inbox?id=${encodeURIComponent(id)}`, { headers: HEADERS });
+        expect(gone.ok()).toBeTruthy();
+        await page.waitForTimeout(3000);
+        const idle = await said(page, 'Inbox zero');
+
+        // This device's own refresh: opening the Inbox reads the list again.
+        await page.locator('#page-nav-inbox-btn').click();
+        await expect.poll(() => page.evaluate(() => window.dashboardInstance.inbox.activeItems().length), { timeout: 10_000 }).toBe(0);
+        await page.waitForTimeout(2000);
+        const afterOpen = await said(page, 'Inbox zero');
+        console.log(`REMOTE-INBOX-ZERO idle=${idle} afterOpeningInbox=${afterOpen}`);
+        // Whatever it is, it is said at most once for the one emptying.
+        expect(await page.evaluate(() => window.__said.filter((m) => m.includes('Inbox zero')).length)).toBeLessThanOrEqual(1);
     });
 });

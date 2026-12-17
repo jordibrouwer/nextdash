@@ -104,4 +104,30 @@ test.describe('Config overview streaks', () => {
         await expect(card).toContainText('Counting starts today.');
         await expect(card.locator('.config-streak-value').first()).toHaveText('0 days');
     });
+    test('an outage today ends the uptime run: 0 days, an empty bar, and the hint says so', async ({ page }) => {
+        // Twenty good days behind it, then 42 minutes of outage today.
+        const days = [];
+        for (let offset = -20; offset <= 0; offset += 1) {
+            days.push({ date: dayKey(offset), inboxEmptyAtEnd: true, outageMinutes: offset === 0 ? 42 : 0, bookmarks: 120, inboxSeenAt: Date.now() });
+        }
+        fs.writeFileSync(ledgerPath, JSON.stringify({ days }), { mode: 0o600 });
+        await page.goto('/');
+        await page.waitForFunction(() => window.dashboardInstance?.allBookmarks?.length > 0, null, { timeout: 15_000 });
+        await dismissOnboardingIfPresent(page);
+        await dismissBlockingOverlays(page);
+        await page.locator('.config-link a').click();
+        await page.locator('[data-config-section="overview"]').click();
+
+        const card = page.locator('.config-widget--streaks');
+        await expect(card).toBeVisible();
+        const uptime = card.locator('.config-streak').nth(1);
+        await expect(uptime.locator('.config-streak-value')).toHaveText('0 days');
+        await expect(uptime.locator('.config-streak-hint')).toHaveText('An outage today ended it');
+        await expect(uptime.locator('.config-streak-next')).toContainText('Next mark: 7 days, 7 to go');
+        expect(await uptime.locator('.config-streak-bar-fill').evaluate((el) => el.style.width)).toBe('0%');
+        // The inbox row is untouched by it: twenty days, no today message about outages.
+        await expect(card.locator('.config-streak').nth(0).locator('.config-streak-value')).toHaveText('20 days');
+        // The emblems of the 20 good days stay earned: best streaks count.
+        await expect(card.locator('[data-emblem="uptime-7"]')).toHaveClass(/is-earned/);
+    });
 });

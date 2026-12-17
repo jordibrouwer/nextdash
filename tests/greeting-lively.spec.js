@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
-const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays } = require('./e2e-helpers');
+const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays, WRITE_TOKEN } = require('./e2e-helpers');
 
 /**
  * The lively greeting, through the way a person turns it on: Config →
@@ -95,4 +95,41 @@ test('pickGreeting follows its rule order', async ({ page }) => {
     expect(await pick(2026, 10, 2, 3)).toBe('Still up?');
     // Same inputs, same words: no randomness.
     expect(await pick(2026, 10, 4, 14)).toBe(await pick(2026, 10, 4, 14));
+});
+
+/**
+ * First snow, through the real weather path: the settings say where, the
+ * (stubbed) forecast says snow, and the dashboard writes the day it first saw
+ * snow this season into localStorage. WMO code 71 is "slight snow fall".
+ */
+test('first snow: the line shows on the first snowy day of the season and not on a later one', async ({ context }) => {
+    // The Open-Meteo hosts are stubbed on the whole context, so both pages see snow.
+    await context.route('**/geocoding-api.open-meteo.com/**', (route) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ results: [{ latitude: 59.9, longitude: 10.7, name: 'Oslo' }] }),
+    }));
+    await context.route('**/api.open-meteo.com/**', (route) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ current: { temperature_2m: -2, weather_code: 71 } }),
+    }));
+    const res = await context.request.post('/api/settings', {
+        headers: { 'X-NextDash-Token': WRITE_TOKEN },
+        data: { greetingMode: 'lively', greetingName: '', greetingBirthday: '', showDate: true, showWeatherWithDate: true, weatherSource: 'manual', weatherLocation: 'Oslo' },
+    });
+    expect(res.ok()).toBe(true);
+
+    // Monday 2 November 2026, 09:00: without snow this would be "Fresh week ahead".
+    const first = await openAt(context, new Date(2026, 10, 2, 9, 0));
+    await expect(greeting(first)).toHaveText('First snow — take care', { timeout: 15_000 });
+    // The day is remembered under the season it started in.
+    expect(await first.evaluate(() => localStorage.getItem('nextdash:firstSnow:2026'))).toBe('2026-11-02');
+    // It is still the first-snow day on a later render the same day.
+    await first.reload();
+    await expect(greeting(first)).toHaveText('First snow — take care', { timeout: 15_000 });
+
+    // Thursday 5 November, still snowing: another day, so the ordinary greeting.
+    const later = await openAt(context, new Date(2026, 10, 5, 9, 0));
+    await expect(later.locator('#date-element')).toContainText('-2', { timeout: 15_000 });
+    await expect(greeting(later)).toHaveText('Good morning');
+    expect(await later.evaluate(() => localStorage.getItem('nextdash:firstSnow:2026'))).toBe('2026-11-02');
 });

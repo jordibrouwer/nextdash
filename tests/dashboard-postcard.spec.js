@@ -242,6 +242,66 @@ test.describe('dashboard postcard', () => {
         expect(await page.evaluate(() => document.getElementById('dashboard-layout').innerHTML)).toContain(HOST);
     });
 
+    const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    // A 1x1 PNG: the picture only has to load.
+    const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+    test('a picture from another host, served without CORS headers, does not break Save PNG', async ({ page }) => {
+        // The grid itself draws only same-origin icons, so a foreign picture is put into a row's
+        // icon slot by hand: what matters is how the export treats an image it may not read.
+        const asked = [];
+        await page.route('https://cdn-other.example/**', (route) => {
+            asked.push(route.request().url());
+            return route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG });
+        });
+        const slot = page.locator(`#dashboard-layout .bookmark-link[data-bookmark-url="${URL_}"] .bookmark-icon-slot`).first();
+        await expect(slot).toBeAttached();
+        await slot.evaluate((el) => {
+            el.replaceChildren();
+            const img = document.createElement('img');
+            img.className = 'bookmark-icon';
+            img.alt = '';
+            img.src = 'https://cdn-other.example/favicon.png';
+            el.appendChild(img);
+        });
+        await expect.poll(() => slot.locator('img').evaluate((img) => /** @type {HTMLImageElement} */ (img).naturalWidth)).toBeGreaterThan(0);
+
+        await openFromPageMenu(page);
+        await expect(previewImage(page)).toBeVisible({ timeout: 15_000 });
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.locator('[data-postcard-action="save"]').click(),
+        ]);
+        const bytes = require('fs').readFileSync(await download.path());
+        expect(bytes.length).toBeGreaterThan(1000);
+        expect([...bytes.subarray(0, 8)]).toEqual(PNG_SIGNATURE);
+        // No "could not be saved" notice, and the page asked the foreign host for the picture.
+        await expect(page.locator('#app-notification', { hasText: 'could not be saved' })).toHaveCount(0);
+        expect(asked.length).toBeGreaterThan(0);
+    });
+
+    test('Copy image puts a PNG on the clipboard', async ({ page, context }) => {
+        try {
+            await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        } catch (error) {
+            test.skip(true, `this browser refuses the clipboard permissions: ${String(error).slice(0, 80)}`);
+        }
+        await openFromPageMenu(page);
+        await expect(previewImage(page)).toBeVisible({ timeout: 15_000 });
+        await page.locator('[data-postcard-action="copy"]').click();
+        await expect(page.locator('#app-notification')).toContainText('Image copied.', { timeout: 15_000 });
+        const clip = await page.evaluate(async () => {
+            const items = await navigator.clipboard.read();
+            const type = items[0]?.types.find((t) => t === 'image/png') || '';
+            if (!type) return { types: items.flatMap((i) => i.types), bytes: [] };
+            const blob = await items[0].getType(type);
+            return { types: items[0].types, bytes: [...new Uint8Array(await blob.arrayBuffer()).slice(0, 8)], size: blob.size };
+        });
+        expect(clip.types).toContain('image/png');
+        expect(clip.bytes).toEqual(PNG_SIGNATURE);
+        expect(clip.size).toBeGreaterThan(1000);
+    });
+
     test('nothing of the postcard loads with the page', async ({ page }) => {
         const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name));
         expect(loaded.some((n) => /share-redact|dashboard-postcard/.test(n))).toBe(false);
