@@ -944,6 +944,8 @@ class DashboardUiHelpers {
                     this.formatDashboardLabel('pageSwitcherSharePage', {}, 'Share this page…'))}</button>` : ''}
                 ${d.isBookmarksView?.() && Number(d.currentPageId) !== 999999 ? `<button type="button" class="page-overview-modal-file" id="page-overview-history">${d.escapeHtml(
                     this.formatDashboardLabel('pageSwitcherHistory', {}, 'History…'))}</button>` : ''}
+                ${d.isBookmarksView?.() && Number(d.currentPageId) !== 999999 ? `<button type="button" class="page-overview-modal-file" id="page-overview-postcard">${d.escapeHtml(
+                    this.formatDashboardLabel('pageSwitcherPostcard', {}, 'Share as image…'))}</button>` : ''}
                 <button type="button" class="page-overview-modal-file" id="page-overview-import">${d.escapeHtml(
                     this.formatDashboardLabel('pageSwitcherImportPage', {}, 'Import a page…'))}</button>
             </div>
@@ -1153,6 +1155,8 @@ class DashboardUiHelpers {
         fileAction('page-overview-import', () => d.config?.openPageTemplate?.('import'));
         // Earlier states of the page in view (dashboard-page-history.js).
         fileAction('page-overview-history', () => d.persistence?.openPageHistory?.(Number(d.currentPageId)));
+        // The grid as a picture to share, private things hidden (dashboard-postcard.js).
+        fileAction('page-overview-postcard', () => d.persistence?.openPostcard?.());
 
         listRoot.querySelectorAll('.page-overview-modal-delete').forEach((btn) => {
             btn.setAttribute('aria-pressed', 'false');

@@ -1305,6 +1305,9 @@ class DashboardPageNav {
             // Earlier states of this page, its links and its layout.
             templateRow('page-switcher-history', 'pageSwitcherHistory', 'History…',
                 () => d.persistence?.openPageHistory?.(sharedPageId));
+            // The grid as a picture, private things hidden.
+            templateRow('page-switcher-postcard', 'pageSwitcherPostcard', 'Share as image…',
+                () => d.persistence?.openPostcard?.());
         }
         templateRow('page-switcher-import', 'pageSwitcherImportPage', 'Import a page…',
             () => d.config?.openPageTemplate?.('import'));

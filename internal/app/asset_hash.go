@@ -161,6 +161,10 @@ var lazyLoadedAssets = []string{
 	"js/dashboard/dashboard-config.js",
 	// The confetti of Small celebrations, behind dashboard-celebrate.js.
 	"js/dashboard/dashboard-celebrate-confetti.js",
+	// The page as a picture to share and the module that hides private things in
+	// its copy, behind DashboardPersistence.openPostcard.
+	"js/share-redact.js",
+	"js/dashboard/dashboard-postcard.js",
 	// The history of a page, behind DashboardPersistence.openPageHistory.
 	"js/dashboard/dashboard-page-history.js",
 	// The tag view, behind dashboard-tag-view-loader.js.

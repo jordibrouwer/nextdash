@@ -84,6 +84,25 @@ class DashboardPersistence {
         return this._pageHistory.open(pageId);
     }
 
+    /**
+     * The page as a picture to share (dashboard-postcard.js, with its redaction
+     * module, loaded on first use). The picture is made from a copy of the
+     * page; nothing here touches the live grid.
+     */
+    async openPostcard() {
+        await Promise.resolve(window.ViewStyles?.ensureViewStyles?.()).catch(() => {});
+        const load = window.LazyScript.loadScriptOnce;
+        if (typeof window.ShareRedact?.apply !== 'function') {
+            await load('js/share-redact.js', 'shareRedact', () => typeof window.ShareRedact?.apply === 'function');
+        }
+        if (typeof window.DashboardPostcard !== 'function') {
+            await load('js/dashboard/dashboard-postcard.js', 'dashboardPostcard',
+                () => typeof window.DashboardPostcard === 'function');
+        }
+        if (!this._postcard) this._postcard = new window.DashboardPostcard(this.dash);
+        return this._postcard.open();
+    }
+
     async flushPendingDashboardSaves() {
         const d = this.dash;
         await d.flushPendingBookmarkSave();

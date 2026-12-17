@@ -107,7 +107,7 @@ class SearchCommandsComponent {
                 id: 'settings-tools',
                 label: 'Settings & tools',
                 labelKey: 'commands.groupSettingsTools',
-                commands: ['config', 'backup', 'trash', 'export', 'import', 'share', 'tour', 'metadata', 'health', 'docker', 'service', 'glances', 'monitor', 'reload', 'cheat', 'help', 'whatsnew', 'digest', 'changes', 'telemetry', 'ask'],
+                commands: ['config', 'backup', 'trash', 'export', 'import', 'share', 'postcard', 'tour', 'metadata', 'health', 'docker', 'service', 'glances', 'monitor', 'reload', 'cheat', 'help', 'whatsnew', 'digest', 'changes', 'telemetry', 'ask'],
             },
         ];
         // Which groups the reader has closed. All are open to begin with: a bare
@@ -171,6 +171,7 @@ class SearchCommandsComponent {
             'heat': this.handleHeatCommand.bind(this),
             'hypr': this.handleHyprModeCommand.bind(this),
             'studio': this.handleStudioCommand.bind(this),
+            'postcard': this.handlePostcardCommand.bind(this),
             'unsorted': this.handleUnsortedCommand.bind(this),
             'news': this.handleNewsCommand.bind(this),
             'cloud': this.handleTagCloudCommand.bind(this),
@@ -5233,6 +5234,18 @@ class SearchCommandsComponent {
             shortcut: ':STUDIO',
             type: 'command',
             action: () => this._runOverlayAction(() => { void dashboard.config.openThemeBrowser(); }),
+        }];
+    }
+
+    // The page as a picture to share, private things hidden (dashboard-postcard.js).
+    handlePostcardCommand() {
+        const dashboard = window.dashboardInstance;
+        if (!dashboard?.persistence?.openPostcard || !dashboard.isBookmarksView?.()) return [];
+        return [{
+            name: this._t('commands.postcardLabel', 'Share this page as an image'),
+            shortcut: ':POSTCARD',
+            type: 'command',
+            action: () => this._runOverlayAction(() => { void dashboard.persistence.openPostcard(); }),
         }];
     }
 
