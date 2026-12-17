@@ -212,15 +212,27 @@ class DashboardBookmarkRows {
         // from the tag filter — offered nothing, and a bulk move to the wrong
         // category lost every original category with no way back.
         const previous = refs.map((ref) => ({ ref, category: ref.bookmark.category }));
+        // A featured bookmark is the card of the category it was featured in;
+        // the server drops the flag when the category changes
+        // (bookmark_carry.go), so drop it here too, or the row is drawn as the
+        // card of its new category until the next reload.
+        let droppedCard = false;
         refs.forEach((ref) => {
+            const moved = String(ref.bookmark.category) !== String(categoryId);
             ref.bookmark.category = categoryId;
+            if (moved && ref.bookmark.featured) {
+                delete ref.bookmark.featured;
+                droppedCard = true;
+            }
             if (ref.original) {
                 ref.original.category = categoryId;
+                if (moved) delete ref.original.featured;
             }
         });
 
         d.syncInlineEditCategoryAfterMove(categoryId, refs);
-        const reparented = this.reparentBookmarkRowsInDom(refs, categoryId);
+        // Moving the card's row in the DOM would carry the card look along.
+        const reparented = droppedCard ? false : this.reparentBookmarkRowsInDom(refs, categoryId);
         d.scheduleBookmarkOrderSave();
 
         if (!d.isInlineEditActive() && !reparented) {

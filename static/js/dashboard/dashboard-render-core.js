@@ -2073,6 +2073,8 @@ class DashboardRenderCore {
         const nextBookmarks = [];
         const movedElements = [];
         let bookmarkCursor = 0;
+        // Set when the drop moved a featured card or left it below another row.
+        let cardNeedsRedraw = false;
 
         const categoryLists = this._getCategoryLists();
         categoryLists.forEach((listElement) => {
@@ -2100,7 +2102,20 @@ class DashboardRenderCore {
 
                 const bookmark = previousBookmarks[oldBookmarkIndex];
                 const movedAcrossCategories = (bookmark.category || '') !== categoryId;
-                nextBookmarks.push({ ...bookmark, category: categoryId });
+                const next = { ...bookmark, category: categoryId };
+                if (bookmark.featured) {
+                    if (movedAcrossCategories) {
+                        // The card belongs to the category it was featured in;
+                        // the server drops it on a move (bookmark_carry.go).
+                        delete next.featured;
+                        cardNeedsRedraw = true;
+                    } else if (bookmarkElement !== listBookmarks[0]) {
+                        // Dropped below another row: the card is drawn first
+                        // whatever the order, so the screen has to catch up.
+                        cardNeedsRedraw = true;
+                    }
+                }
+                nextBookmarks.push(next);
                 bookmarkElement.setAttribute('data-bookmark-index', String(bookmarkCursor));
                 bookmarkElement.setAttribute('data-category-id', categoryId);
                 if (movedAcrossCategories) {
@@ -2120,6 +2135,11 @@ class DashboardRenderCore {
         }
 
         d.bookmarks = nextBookmarks;
+        if (cardNeedsRedraw) {
+            this.scheduleBookmarkOrderSave();
+            this.renderDashboard({ animate: false });
+            return;
+        }
         movedElements.forEach((element) => {
             element.classList.add('bookmark-move-in');
             setTimeout(() => element.classList.remove('bookmark-move-in'), ANIM.BOOKMARK_MOVE_IN);

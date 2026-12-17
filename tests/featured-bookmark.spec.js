@@ -177,3 +177,155 @@ test('the card keeps the row menu, which now offers Stop featuring', async ({ pa
         await expect(page.locator('#bookmark-context-menu [data-action="feature"]')).toHaveText(/Stop featuring/, { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
 });
+
+/** The cursor on a row: focus puts it there, as Tab would. */
+const cursorOn = (page, category, url) => category.locator(`.bookmark-link[data-bookmark-url="${url}"] .bookmark-open`).first().focus();
+const selectedUrl = (page) => page.evaluate(() => window.dashboardInstance.keyboardNavigation.getSelectedBookmark()?.url || '');
+
+test('j and k walk onto and off the card, and Enter opens it', async ({ page, context }) => {
+    const category = await load(page);
+    await menuAction(page, category, URLS.one, 'feature');
+    await expect(category.locator('.bookmark-link.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+    // The card, then the pinned row, then the rest.
+    expect((await order(category))).toEqual([URLS.one, URLS.three, URLS.two]);
+
+    await cursorOn(page, category, URLS.three);
+    await expect.poll(() => selectedUrl(page)).toBe(URLS.three);
+    // k: up from the first ordinary row, onto the card.
+    await page.keyboard.press('k');
+    await expect.poll(() => selectedUrl(page)).toBe(URLS.one);
+    // j: off the card, onto the next row.
+    await page.keyboard.press('j');
+    await expect.poll(() => selectedUrl(page)).toBe(URLS.three);
+    await page.keyboard.press('j');
+    await expect.poll(() => selectedUrl(page)).toBe(URLS.two);
+    await page.keyboard.press('k');
+    await page.keyboard.press('k');
+    await expect.poll(() => selectedUrl(page)).toBe(URLS.one);
+
+    // Enter on the card opens the bookmark, like Enter on any row.
+    await context.route(/feature-one-\d+\.example/, (route) => route.abort());
+    const [request] = await Promise.all([
+        context.waitForEvent('request', (r) => r.url().includes(`feature-one-${stamp}.example`)),
+        page.keyboard.press('Enter'),
+    ]);
+    expect(request.url()).toBe(URLS.one);
+});
+
+test('moving the featured bookmark to another category: it is a plain row there and the old category has no card', async ({ page }) => {
+    const OTHER = 'feature-zone-2';
+    const OTHER_URL = `https://feature-other-${stamp}.example/`;
+    const cats = await (await page.request.get('/api/categories?page=1')).json();
+    await page.request.post('/api/categories?page=1', {
+        headers: HEADERS,
+        data: [...cats.filter((c) => c.id !== OTHER), { id: OTHER, name: 'Feature Zone Two', icon: '' }],
+    });
+    const rows = (await (await page.request.get('/api/bookmarks?page=1')).json()).filter((b) => b.url !== OTHER_URL);
+    await page.request.post('/api/bookmarks?page=1', {
+        headers: HEADERS,
+        data: [...rows, { name: 'Feature other', url: OTHER_URL, shortcut: '', category: OTHER, createdAt: Date.now() }],
+    });
+
+    const category = await load(page);
+    await menuAction(page, category, URLS.one, 'feature');
+    await expect(category.locator('.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+
+    // The Move popover, from the card's own row, by its key.
+    await cursorOn(page, category, URLS.one);
+    await expect.poll(() => selectedUrl(page)).toBe(URLS.one);
+    await page.keyboard.press('m');
+    await page.locator(`.move-popover-item[data-type="category"][data-id="${OTHER}"]`).click();
+
+    const target = page.locator(`#dashboard-layout .category[data-category-id="${OTHER}"]`);
+    await expect(target.locator(`.bookmark-link[data-bookmark-url="${URLS.one}"]`)).toHaveCount(1);
+    await expect(category.locator(`.bookmark-link[data-bookmark-url="${URLS.one}"]`)).toHaveCount(0);
+    // The old category has no card.
+    await expect(category.locator('.bookmark-featured')).toHaveCount(0);
+    // The server clears the flag on a row that changed category (bookmark_carry.go),
+    // and a reload shows the row plain in its new place.
+    await expect.poll(async () => (await (await page.request.get('/api/bookmarks?page=1')).json())
+        .filter((b) => b.featured).map((b) => b.url)).toEqual([]);
+    await page.reload();
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+    await expect(target.locator(`.bookmark-link[data-bookmark-url="${URLS.one}"]`)).toHaveCount(1);
+    await expect(target.locator('.bookmark-featured')).toHaveCount(0);
+    await expect(category.locator('.bookmark-featured')).toHaveCount(0);
+});
+
+test('right after a move to another category the moved row is not drawn as that category\'s card', async ({ page }) => {
+    // The server drops the flag on a move (bookmark_carry.go); the page must too,
+    // before any reload, or it draws a card the server no longer has.
+    const OTHER = 'feature-zone-2';
+    const OTHER_URL = `https://feature-other-${stamp}.example/`;
+    const cats = await (await page.request.get('/api/categories?page=1')).json();
+    await page.request.post('/api/categories?page=1', {
+        headers: HEADERS,
+        data: [...cats.filter((c) => c.id !== OTHER), { id: OTHER, name: 'Feature Zone Two', icon: '' }],
+    });
+    const rows = (await (await page.request.get('/api/bookmarks?page=1')).json()).filter((b) => b.url !== OTHER_URL);
+    await page.request.post('/api/bookmarks?page=1', {
+        headers: HEADERS,
+        data: [...rows, { name: 'Feature other', url: OTHER_URL, shortcut: '', category: OTHER, createdAt: Date.now() }],
+    });
+    const category = await load(page);
+    await menuAction(page, category, URLS.one, 'feature');
+    await cursorOn(page, category, URLS.one);
+    await page.keyboard.press('m');
+    await page.locator(`.move-popover-item[data-type="category"][data-id="${OTHER}"]`).click();
+    const target = page.locator(`#dashboard-layout .category[data-category-id="${OTHER}"]`);
+    await expect(target.locator(`.bookmark-link[data-bookmark-url="${URLS.one}"]`)).toHaveCount(1);
+    await expect(target.locator('.bookmark-featured')).toHaveCount(0);
+});
+
+/** Drag a row onto the lower part of another row, the way the drag spec does. */
+async function dragBelow(page, from, to) {
+    const fb = await from.boundingBox();
+    const tb = await to.boundingBox();
+    if (!fb || !tb) throw new Error('missing boxes');
+    await page.mouse.move(fb.x + fb.width * 0.6, fb.y + fb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fb.x + fb.width * 0.6, fb.y + fb.height / 2 + 10, { steps: 4 });
+    await page.mouse.move(tb.x + tb.width * 0.5, tb.y + tb.height * 0.85, { steps: 14 });
+    await page.mouse.up();
+}
+
+test('dragging the card below another row in manual order keeps it the card, and a reload puts it back on top', async ({ page }) => {
+    const category = await load(page);
+    await menuAction(page, category, URLS.one, 'feature');
+    await expect(category.locator('.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+
+    await dragBelow(page, category.locator(`.bookmark-link[data-bookmark-url="${URLS.one}"]`), category.locator(`.bookmark-link[data-bookmark-url="${URLS.two}"]`));
+    // The drop happened: the stored order has the card's row below the other one.
+    await expect.poll(async () => {
+        const rows = (await (await page.request.get('/api/bookmarks?page=1')).json()).map((b) => b.url);
+        return rows.indexOf(URLS.one) > rows.indexOf(URLS.two);
+    }, { timeout: 10_000 }).toBe(true);
+
+    // Still the card, still one card, nothing lost.
+    await expect(category.locator('.bookmark-link.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+    expect(await order(category)).toHaveLength(3);
+    const stored = (await (await page.request.get('/api/bookmarks?page=1')).json()).filter((b) => b.featured).map((b) => b.url);
+    expect(stored).toEqual([URLS.one]);
+
+    // A reload draws the card at the top again, whatever the drag did to the saved order.
+    await page.reload();
+    await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+    await expect(category.locator('.bookmark-link.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+    expect((await order(category))[0]).toBe(URLS.one);
+});
+
+test('right after dragging the card below another row it is still drawn at the top of its category', async ({ page }) => {
+    // The card is drawn first whatever the stored order, so a drop below another
+    // row must redraw at once, not leave the wide card where it was dropped.
+    const category = await load(page);
+    await menuAction(page, category, URLS.one, 'feature');
+    await dragBelow(page, category.locator(`.bookmark-link[data-bookmark-url="${URLS.one}"]`), category.locator(`.bookmark-link[data-bookmark-url="${URLS.two}"]`));
+    // The drop happened: the stored order has the card's row below the other one.
+    await expect.poll(async () => {
+        const rows = (await (await page.request.get('/api/bookmarks?page=1')).json()).map((b) => b.url);
+        return rows.indexOf(URLS.one) > rows.indexOf(URLS.two);
+    }, { timeout: 10_000 }).toBe(true);
+    // No reload: the screen already shows it as the card on top.
+    expect((await order(category))[0]).toBe(URLS.one);
+    await expect(category.locator('.bookmark-link.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+});
