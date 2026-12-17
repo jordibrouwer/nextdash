@@ -1,5 +1,7 @@
 package app
 
+import "time"
+
 // carryServerOwnedBookmarkFields puts back what a page-replacing save cannot
 // know about.
 //
@@ -29,6 +31,10 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		// So is whether a row is an example: the stored twin's value is put
 		// back below, and the store then settles it (bookmark_example.go).
 		next[i].Example = false
+		// An end without a pin, or a negative one, is no end.
+		if !next[i].Pinned || next[i].PinnedUntil < 0 {
+			next[i].PinnedUntil = 0
+		}
 	}
 	// The reminder itself is changed by PATCH only (see below), so a row that
 	// has a stored twin takes both fields from it.
@@ -85,6 +91,7 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		// came back is a reminder pushed again.
 		next[i].RemindAt = previous.RemindAt
 		next[i].RemindSentAt = previous.RemindSentAt
+		carryPinnedUntil(&next[i], previous)
 		// A tab loaded before an open elsewhere sends the counts it loaded:
 		// non-zero, so they used to win, and the newer opens were lost. The
 		// three fields move together, and the newer last open decides.
@@ -184,5 +191,23 @@ func carryFetchedIcon(next *Bookmark, previous Bookmark) {
 		next.Icon, next.IconFetched = previous.Icon, true
 	default:
 		next.IconFetched = false
+	}
+}
+
+// carryPinnedUntil keeps the end of a pin out of a page save's hands, as
+// RemindAt is: it is set with PATCH, so a tab that still holds the page from
+// before the pin was changed cannot write the old end time back. A save that
+// unpins clears it; a save that pins a row the store has unpinned (an import,
+// an old client) brings its own end. A pin whose end has passed is stored
+// unpinned, which is how the cleanup reaches the file.
+func carryPinnedUntil(next *Bookmark, previous Bookmark) {
+	switch {
+	case !next.Pinned || next.PinnedUntil < 0:
+		next.PinnedUntil = 0
+	case previous.Pinned:
+		next.PinnedUntil = previous.PinnedUntil
+	}
+	if next.PinnedUntil > 0 && next.PinnedUntil <= time.Now().UnixMilli() {
+		next.Pinned, next.PinnedUntil = false, 0
 	}
 }

@@ -1394,6 +1394,9 @@ class DashboardRenderCore {
             d.setActiveView('bookmarks');
         }
         d.data?.schedulePageBookmarksHealIfNeeded?.();
+        // Before anything is drawn: a pin that has ended is not one, and the
+        // clock for the next end is set from what is on the page now.
+        window.DashboardPinUntil?.sync(d);
         if (blockForInlineEdit) {
             if (options.incremental === 'status') {
                 d.statusMonitor?.refreshAllStatuses?.();
@@ -1642,11 +1645,15 @@ class DashboardRenderCore {
         // In manual order the pinned rows keep the order they were given: sorted
         // A–Z here, a pinned row moved with Alt+arrow or a drag was saved and
         // then drawn straight back where it had been.
-        const pinned = sorted.filter((bookmark) => Boolean(bookmark?.pinned));
+        // A pin with an end time is listed in the "Pinned for now" block and keeps
+        // its place here, so it is not at the top twice.
+        const hoisted = (bookmark) => (window.DashboardPinUntil?.hoists
+            ? window.DashboardPinUntil.hoists(bookmark) : Boolean(bookmark?.pinned));
+        const pinned = sorted.filter(hoisted);
         if (method !== 'order') {
             pinned.sort((a, b) => (a?.name || '').localeCompare(b?.name || '', undefined, { sensitivity: 'base' }));
         }
-        const regular = sorted.filter((bookmark) => !bookmark?.pinned);
+        const regular = sorted.filter((bookmark) => !hoisted(bookmark));
 
         if (method === 'az') {
             return [

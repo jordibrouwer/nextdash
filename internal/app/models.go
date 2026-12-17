@@ -32,6 +32,10 @@ type Bookmark struct {
 	Shortcut    string `json:"shortcut"`
 	Category    string `json:"category"`
 	Pinned      bool   `json:"pinned,omitempty"`
+	// PinnedUntil is when a pin ends (unix ms; 0 is until unpinned). Past it the
+	// bookmark reads as not pinned (expireBookmarkPins) and the next write
+	// stores it that way.
+	PinnedUntil int64  `json:"pinnedUntil,omitempty"`
 	CheckStatus bool   `json:"checkStatus"`
 	Icon        string `json:"icon"`
 	// IconMode is how a bookmark without an icon of its own is drawn: empty

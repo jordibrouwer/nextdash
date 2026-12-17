@@ -128,6 +128,10 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 			next.RemindSentAt = now
 		}
 	}
+	// A pin that ends is a pin; an unpinned row has no end.
+	if next.PinnedUntil < 0 || !next.Pinned {
+		next.PinnedUntil = 0
+	}
 	if strings.TrimSpace(next.URL) == "" {
 		next.URL = bookmark.URL
 	}
@@ -378,4 +382,25 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 			resetURLBoundFields(bookmark)
 		}
 	}
+}
+
+// expireBookmarkPins returns the rows with every pin whose end has passed
+// read as not pinned. It copies only when something expired, so the common
+// read costs one pass and no allocation.
+func expireBookmarkPins(bookmarks []Bookmark, nowMs int64) []Bookmark {
+	var out []Bookmark
+	for i, b := range bookmarks {
+		if b.PinnedUntil <= 0 || b.PinnedUntil > nowMs {
+			continue
+		}
+		if out == nil {
+			out = make([]Bookmark, len(bookmarks))
+			copy(out, bookmarks)
+		}
+		out[i].Pinned, out[i].PinnedUntil = false, 0
+	}
+	if out == nil {
+		return bookmarks
+	}
+	return out
 }

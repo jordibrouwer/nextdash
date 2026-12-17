@@ -1518,6 +1518,13 @@ class SearchCommandsComponent {
 
     // ─── :pin / :unpin ────────────────────────────────────────────────────────
 
+    /** The length named after `:pin` (tonight, weekend, week), or null. */
+    _pinChoice(args) {
+        const word = String((args || [])[0] || '').toLowerCase();
+        if (!word) return null;
+        return window.DashboardPinUntil?.choices?.().find((c) => c.id === word) || null;
+    }
+
     handlePinCommand(args, fullQuery) {
         const dashboard = window.dashboardInstance;
         if (!dashboard) return [];
@@ -1534,7 +1541,10 @@ class SearchCommandsComponent {
         }
 
         const currentlyPinned = Boolean(ctx.pinned);
-        const willPin = isUnpin ? false : !currentlyPinned;
+        // A length ("tonight", "weekend", "week") always pins, or changes the
+        // pin: it is not a toggle.
+        const pinFor = isUnpin ? null : this._pinChoice(args);
+        const willPin = isUnpin ? false : (pinFor ? true : !currentlyPinned);
         const name = ctx.name || ctx.url || '';
         const label = willPin
             ? this._t('commands.pinLabel', 'Pin "{name}"').replace('{name}', name)
@@ -1546,10 +1556,12 @@ class SearchCommandsComponent {
             stateId: 'pin',
             type: 'command',
             action: () => {
-                // No flip here: _persistBookmarkField applies it synchronously
+                // No flip here: DashboardPinUntil.write applies it synchronously
                 // before its first await, so the refresh below still sees the
                 // new value — and a failed write can put it back.
-                this._persistBookmarkField(ctx, { pinned: willPin });
+                // `:pin` pins for good; `:pin tonight|weekend|week` for a while.
+                const until = willPin && pinFor ? pinFor.until : 0;
+                window.DashboardPinUntil?.write(ctx, willPin, until);
                 return this._paletteRefresh('pin');
             }
         }];
