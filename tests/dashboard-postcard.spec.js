@@ -177,7 +177,7 @@ test.describe('dashboard postcard', () => {
         expect(size.h).toBeGreaterThan(50);
         await expect(page.locator('[data-postcard-switch]')).toHaveCount(5);
         for (const box of await page.locator('[data-postcard-switch]').all()) await expect(box).toBeChecked();
-        await expect(page.locator('.postcard-note')).toContainText('your dashboard is not changed');
+        await expect(page.locator('.postcard-note')).toContainText('Your dashboard is not changed');
     });
 
     test('the page switcher menu and :postcard open the same window', async ({ page }) => {

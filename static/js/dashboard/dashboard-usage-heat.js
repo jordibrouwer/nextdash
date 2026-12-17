@@ -176,7 +176,7 @@
         if (on) explain();
         if (notify) {
             window.dashboardInstance?.showNotification?.(on
-                ? t('dashboard.usageHeatOn', 'Usage heat on — opens in the last 90 days')
+                ? t('dashboard.usageHeatOn', 'Usage heat on: opens in the last 90 days')
                 : t('dashboard.usageHeatOff', 'Usage heat off'), 'success', { duration: 2000 });
         }
         return on;
@@ -201,7 +201,7 @@
             focus: true,
             outside: true,
             title: () => t('coachNote.usageHeatIntroTitle', 'Usage heat'),
-            body: () => t('coachNote.usageHeatIntroBody', 'Rows are tinted by how often you opened them in the last 90 days: warm is often, cool is rarely, no tint is never. Nothing is saved \u2014 it is off again after a reload.'),
+            body: () => t('coachNote.usageHeatIntroBody', 'Rows are tinted by how often you opened them in the last 90 days: warm is often, cool is rarely, no tint is never. Nothing is saved, and it is off again after a reload.'),
             okLabel: () => t('coachNote.usageHeatIntroOk', 'Got it'),
             // The key line sits in a flex row, the chip untranslated like the key legends.
             decorate: ({ body }) => {

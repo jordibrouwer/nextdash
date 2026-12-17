@@ -403,7 +403,7 @@ class DashboardPostcard {
             <div class="postcard-preview" data-postcard-preview aria-busy="true">
                 <img class="postcard-image" alt="${this.esc(this.t('postcard.previewAlt', 'Preview of the picture'))}" hidden>
             </div>
-            <p class="config-panel-note postcard-note">${this.esc(this.t('postcard.note', 'Hidden in the image only — your dashboard is not changed.'))}</p>
+            <p class="config-panel-note postcard-note">${this.esc(this.t('postcard.note', 'Hidden in the image only. Your dashboard is not changed.'))}</p>
             <div class="postcard-switches">${switches}</div>
             <div class="postcard-actions">
                 <button type="button" class="config-btn config-btn--primary" data-postcard-action="copy">${this.esc(this.t('postcard.copy', 'Copy image'))}</button>

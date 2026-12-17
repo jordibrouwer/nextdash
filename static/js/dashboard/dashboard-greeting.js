@@ -98,7 +98,7 @@
         // season yet or the record is today (so the line stays all day instead
         // of vanishing the moment the caller writes it down).
         if (c.snowNow && snowSeason(now) && (!c.snowFirstDay || c.snowFirstDay === dayKey(now))) {
-            return t('dashboard.greetingFirstSnow', 'First snow — take care');
+            return t('dashboard.greetingFirstSnow', 'First snow. Take care');
         }
 
         if (dow === 5 && h >= 16) return withName(t('dashboard.greetingFridayEvening', 'Have a good Friday evening'));

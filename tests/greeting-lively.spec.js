@@ -79,7 +79,7 @@ test('pickGreeting follows its rule order', async ({ page }) => {
     expect(await pick(2026, 11, 25, 17, { name: 'Sam' })).toBe('Merry Christmas');
     expect(await pick(2027, 0, 1, 10)).toBe('Happy New Year');
     // First snow beats a Monday morning, but not once another day recorded the first snow.
-    expect(await pick(2026, 10, 2, 9, { snowNow: true })).toBe('First snow — take care');
+    expect(await pick(2026, 10, 2, 9, { snowNow: true })).toBe('First snow. Take care');
     expect(await pick(2026, 10, 2, 9, { snowNow: true, snowFirstDay: '2026-11-01' })).toBe('Fresh week ahead');
     expect(await pick(2026, 6, 6, 9, { snowNow: true })).not.toContain('snow');
     // Monday morning, with and without a name; weekend morning.
@@ -120,12 +120,12 @@ test('first snow: the line shows on the first snowy day of the season and not on
 
     // Monday 2 November 2026, 09:00: without snow this would be "Fresh week ahead".
     const first = await openAt(context, new Date(2026, 10, 2, 9, 0));
-    await expect(greeting(first)).toHaveText('First snow — take care', { timeout: 15_000 });
+    await expect(greeting(first)).toHaveText('First snow. Take care', { timeout: 15_000 });
     // The day is remembered under the season it started in.
     expect(await first.evaluate(() => localStorage.getItem('nextdash:firstSnow:2026'))).toBe('2026-11-02');
     // It is still the first-snow day on a later render the same day.
     await first.reload();
-    await expect(greeting(first)).toHaveText('First snow — take care', { timeout: 15_000 });
+    await expect(greeting(first)).toHaveText('First snow. Take care', { timeout: 15_000 });
 
     // Thursday 5 November, still snowing: another day, so the ordinary greeting.
     const later = await openAt(context, new Date(2026, 10, 5, 9, 0));
