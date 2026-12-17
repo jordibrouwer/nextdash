@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.36.0 — 18 December 2026](#v1360--18-december-2026)
 - [v1.35.1 — 30 November 2026](#v1351--30-november-2026)
 - [v1.35.0 — 29 November 2026](#v1350--29-november-2026)
 - [v1.34.0 — 24 November 2026](#v1340--24-november-2026)
@@ -154,7 +155,11 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
 
-## Unreleased
+## v1.36.0 — 18 December 2026
+
+Nine small things for the dashboard itself: pin a link for a while, put one link in the spotlight, see what you really use, a greeting that notices the day, small celebrations, streaks, and a picture of your page with the private parts hidden.
+
+### Dashboard
 
 - **new — Greeting with character.** Config → Appearance → Date & time has a new greeting style, Lively, and it is on by default. Beside the large clock it wishes you a happy birthday (set it there as month-day), marks the day nextDash was installed, Christmas and New Year, the first snow of the season, and says something different on Friday evenings, Monday mornings, weekend mornings and late nights. Classic brings back the plain good morning, afternoon or evening.
 - **new — Surprise me.** Each category header has a dice that opens a random bookmark from it, and `:goto cat:<name>` or `:goto #<tag>` does the same from the search palette. Bookmarks that are down are skipped.
@@ -165,7 +170,25 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - **new — Small celebrations.** A short moment when something goes well: the Inbox reaches zero (once a day), everything that was down is back up, or you reach 100, 250, 500 or 1000 bookmarks. It is a one-line message with the same twinkle as a new feature; Config → Behavior → Notifications & tips can switch it off or add a short burst of confetti, which stays away when your system asks for reduced motion.
 - **new — Dashboard postcard.** The page menu (All pages, or the page switcher) has Share as image…, and `:postcard` does the same from the search palette. It shows the grid you are looking at as a picture you can copy or save as a PNG, with switches that hide addresses and hosts, IP addresses, notes and the text inside widgets, and one for a small nextDash mark. The hiding is done in the picture only; your dashboard is not changed. The picture is flat: a background image and the blur behind glass panels are not drawn.
 - **new — Usage heat.** `:heat` in the search palette tints every bookmark row by how often it was opened in the last 90 days, per page, so you can see at a glance what you really use. It is only a view: nothing is saved and a reload turns it off.
+
+### Fixes
+
+- **fix — A featured bookmark moved to another category stops being a card at once.** Moving it with the Move popover or by dragging it into another category left it drawn as a card until the next reload, while the server had already dropped it (`applyBookmarkCategoryMove` in `dashboard-bookmark-rows.js`, the drop in `dashboard-render-core.js`).
+- **fix — A featured card dragged below another row stays on top.** The drop left the wide card where it was dropped until a reload; the category is drawn again at once.
+
+### Other
+
 - **improved — The maker's site is brewedbits.dev.** Config → Help → About and the Unraid maintainer profile name it instead of the old address.
+
+### Tests
+
+- **improved — The untested paths of the nine features have tests.** Undo after unpinning a timed pin, `:pin tonight`, the failing and certificate groups of Issues first, `:goto #tag`, usage heat in the smart blocks and across pages, the first-snow greeting, the 100th bookmark through the add form, keyboard and drag on a featured card, an outage today in Streaks, a foreign favicon and Copy image in the postcard.
+
+### Docs
+
+- **improved — Help, tips, Overview and Discover cover the release.** The new strings are translated into all six languages, Config → Help and its tips describe the new keys and menus, Overview and News & features list the nine features, and the Discover catalogue has an entry for each.
+- **improved — The manual and the cheat sheet show v1.36.0.** MANUAL.md describes the nine features with new screenshots, and the cheat sheet lists Shift+D and Shift+R.
+- **improved — What's new for v1.36.0.** The release notes lead the modal; the release tokens in `whats-new-stub.js` moved with it.
 
 ---
 
