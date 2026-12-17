@@ -26,12 +26,12 @@ var ErrBookmarkNotFound = errors.New("bookmark not found")
 var ErrCategoriesStillReferenced = errors.New("categories still referenced by bookmarks")
 
 type Bookmark struct {
-	Name        string `json:"name"`
-	URL         string `json:"url"`
-	PageID      int    `json:"pageId,omitempty"`
-	Shortcut    string `json:"shortcut"`
-	Category    string `json:"category"`
-	Pinned      bool   `json:"pinned,omitempty"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	PageID   int    `json:"pageId,omitempty"`
+	Shortcut string `json:"shortcut"`
+	Category string `json:"category"`
+	Pinned   bool   `json:"pinned,omitempty"`
 	// PinnedUntil is when a pin ends (unix ms; 0 is until unpinned). Past it the
 	// bookmark reads as not pinned (expireBookmarkPins) and the next write
 	// stores it that way.
@@ -550,6 +550,8 @@ type Settings struct {
 	PageSwitcherClassicMigrated   bool     `json:"pageSwitcherClassicMigrated,omitempty"`   // one-time: the page switcher default moved from text to classic
 	HeaderClockPlacement          string   `json:"headerClockPlacement"`                    // Where the clock and weather sit in the header: beside the name, or in a zone of their own
 	GreetingName                  string   `json:"greetingName,omitempty"`                  // Name the header greets by ("Good evening, Jordi"); empty greets without one
+	GreetingMode                  string   `json:"greetingMode,omitempty"`                  // "classic" (the time-of-day greeting) or "lively" (birthday, holidays, weekday moments); anything else, empty included, reads as lively (the default)
+	GreetingBirthday              string   `json:"greetingBirthday,omitempty"`              // Optional "MM-DD" the lively greeting wishes a happy birthday on; empty or invalid is none
 	PageSwitcherStyle             string   `json:"pageSwitcherStyle"`                       // How the page tabs are drawn: numbers beside the destinations, one segmented control, plain text, or a single button naming the page
 	ActionBarPosition             string   `json:"actionBarPosition"`                       // Where the action buttons stand: in the header, a dock at the bottom, a column on either side, or one menu
 	ActionBarEnabled              bool     `json:"actionBarEnabled"`                        // Whether the action buttons are drawn at all; their keys work either way
@@ -3992,6 +3994,8 @@ const (
 	headerClockClassic          = "classic"
 	defaultHeaderClockPlacement = headerClockClassic
 	maxGreetingNameRunes        = 40
+	greetingModeClassic         = "classic"
+	greetingModeLively          = "lively"
 )
 
 /*
@@ -4290,6 +4294,13 @@ func clampBookmarkSettings(s *Settings) {
 	if r := []rune(s.GreetingName); len(r) > maxGreetingNameRunes {
 		s.GreetingName = strings.TrimSpace(string(r[:maxGreetingNameRunes]))
 	}
+	// The lively greeting is the default: only the exact word "classic" keeps
+	// the plain time-of-day greeting, and an install that never saw the
+	// setting (empty) gets the lively one.
+	if s.GreetingMode != greetingModeClassic {
+		s.GreetingMode = greetingModeLively
+	}
+	s.GreetingBirthday = normalizeGreetingBirthday(s.GreetingBirthday)
 	switch s.PageSwitcherStyle {
 	case pageSwitcherClassic, pageSwitcherSegmented, pageSwitcherText, pageSwitcherCompact:
 	default:
@@ -8024,3 +8035,17 @@ func migrateToAuroraGlass(settings *Settings, now int64) {
 // shippedClassicThemes are the themes that once shipped with materialStyle classic and now follow
 // the install-wide choice.
 var shippedClassicThemes = map[string]bool{"look-berry-dark": true, "look-berry-light": true}
+
+// normalizeGreetingBirthday keeps a "MM-DD" that is a real calendar day and
+// drops anything else. 29 February is allowed: the year is a leap one.
+func normalizeGreetingBirthday(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) != 5 {
+		return ""
+	}
+	d, err := time.Parse("2006-01-02", "2000-"+v)
+	if err != nil || d.Format("01-02") != v {
+		return ""
+	}
+	return v
+}

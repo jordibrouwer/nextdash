@@ -113,7 +113,7 @@ test.describe('config info + reset affordances', () => {
             'shortcutsModifierOnly', 'weatherMorePlaces',
             // The bell's sound carries a hint line under the toggle, and the name for the
             // greeting a note above it: the explanation is on screen, so no ℹ.
-            'bellSound', 'greetingName',
+            'bellSound', 'greetingName', 'greetingMode', 'greetingBirthday',
             // Reads as part of the toggle above it, which carries the ℹ.
             'rowTagsMax', 'smartAddedLimit',
             // The category header: the panel's note says what the five do and

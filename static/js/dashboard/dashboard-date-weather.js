@@ -215,16 +215,55 @@ class DashboardDateWeather {
      * cut in four at 6, 12, 18 and midnight.
      */
     formatGreeting(date, t) {
+        const settings = this.dash.settings;
+        if (settings.greetingMode !== 'classic' && window.NextDashGreeting) {
+            return this.formatLivelyGreeting(date, t);
+        }
         const h = date.getHours();
         const greeting = h < 6 ? t('dashboard.greetingNight', 'Good night')
             : h < 12 ? t('dashboard.greetingMorning', 'Good morning')
                 : h < 18 ? t('dashboard.greetingAfternoon', 'Good afternoon')
                     : t('dashboard.greetingEvening', 'Good evening');
-        const name = String(this.dash.settings.greetingName || '').trim();
+        const name = String(settings.greetingName || '').trim();
         if (!name) return greeting;
         return t('dashboard.greetingWithName', '{greeting}, {name}')
             .replace('{greeting}', () => greeting)
             .replace('{name}', () => name);
+    }
+
+
+    /**
+     * The lively greeting: pickGreeting is pure, so the two things it cannot
+     * know are gathered here: whether it is snowing, and which day this browser
+     * first saw snow this season. That day is kept in localStorage (a
+     * per-device convenience, not a setting) and written on the first render
+     * that sees snow.
+     */
+    formatLivelyGreeting(date, t) {
+        const d = this.dash;
+        const G = window.NextDashGreeting;
+        const type = d.weatherData && d.weatherService?.getWeatherType
+            ? d.weatherService.getWeatherType(d.weatherData.weatherCode) : '';
+        const snowNow = type === 'snow';
+        const season = G.snowSeason(date);
+        const storeKey = 'nextdash:firstSnow:' + season;
+        let snowFirstDay = '';
+        if (season) {
+            try { snowFirstDay = localStorage.getItem(storeKey) || ''; } catch (e) { /* storage blocked: no memory */ }
+            if (snowNow && !snowFirstDay) {
+                snowFirstDay = G.dayKey(date);
+                try { localStorage.setItem(storeKey, snowFirstDay); } catch (e) { /* ignore */ }
+                // Written just now, so the day it names is today: the line shows.
+            }
+        }
+        return G.pickGreeting(date, {
+            t,
+            name: d.settings.greetingName,
+            birthday: d.settings.greetingBirthday,
+            firstRunAt: d.settings.firstRunAt,
+            snowNow,
+            snowFirstDay,
+        });
     }
 
 

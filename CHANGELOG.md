@@ -156,6 +156,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Unreleased
 
+- **new — Greeting with character.** Config → Appearance → Date & time has a new greeting style, Lively, and it is on by default. Beside the large clock it wishes you a happy birthday (set it there as month-day), marks the day nextDash was installed, Christmas and New Year, the first snow of the season, and says something different on Friday evenings, Monday mornings, weekend mornings and late nights. Classic brings back the plain good morning, afternoon or evening.
 - **new — Surprise me.** Each category header has a dice that opens a random bookmark from it, and `:goto cat:<name>` or `:goto #<tag>` does the same from the search palette. Bookmarks that are down are skipped.
 - **new — Issues first.** A category's sort menu has a new "Issues first" order: bookmarks that are down come first, then the ones with a failing check or a certificate about to expire, and it re-sorts when a check comes back. It needs link checking turned on.
 - **new — Pin for a while.** The Pin entry in a bookmark's menu now asks how long: until tonight, until the weekend is over, for a week, or always. Bookmarks pinned for a while also show in a "Pinned for now" block at the top and go back to normal when the time is up.

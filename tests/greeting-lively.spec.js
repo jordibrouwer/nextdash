@@ -1,0 +1,98 @@
+// @ts-check
+const { test, expect } = require('./fixtures');
+const { markWhatsNewSeen, dismissOnboardingIfPresent, dismissBlockingOverlays } = require('./e2e-helpers');
+
+/**
+ * The lively greeting, through the way a person turns it on: Config →
+ * Appearance → Date & time. The clock is installed before the page loads, so
+ * the dashboard reads the moment we choose.
+ */
+async function openAt(context, when) {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await markWhatsNewSeen(page);
+    await page.clock.install({ time: when });
+    await page.goto('/');
+    await page.waitForSelector('.bookmark-link', { timeout: 20_000 });
+    await dismissOnboardingIfPresent(page);
+    await dismissBlockingOverlays(page);
+    return page;
+}
+
+async function configure(page, { mode, birthday, name }) {
+    await page.evaluate(() => { location.hash = '#config/appearance/datetime'; });
+    const modeField = page.locator('[data-behavior-field="greetingMode"]');
+    await expect(modeField).toBeVisible({ timeout: 10_000 });
+    const nameField = page.locator('[data-behavior-field="greetingName"]');
+    await nameField.fill(name);
+    await nameField.blur();
+    await modeField.selectOption(mode);
+    const birthdayField = page.locator('[data-behavior-field="greetingBirthday"]');
+    await birthdayField.fill(birthday);
+    await birthdayField.blur();
+    await expect.poll(() => page.evaluate(() => {
+        const s = window.dashboardInstance.settings;
+        return [s.greetingMode, s.greetingBirthday, s.greetingName].join('|');
+    })).toBe([mode, birthday, name].join('|'));
+    await page.evaluate(() => { location.hash = '#1'; });
+}
+
+// Both UI tests write the same settings, so they take turns.
+test.describe.configure({ mode: 'serial' });
+
+const greeting = (page) => page.locator('.date-greeting');
+
+test('lively: the birthday wins over Friday evening, and a plain Friday evening has its own line', async ({ context }) => {
+    // Friday 6 November 2026, 17:00. The birthday is set in Config, not written to the settings.
+    const first = await openAt(context, new Date(2026, 10, 6, 17, 0));
+    await configure(first, { mode: 'lively', birthday: '11-06', name: 'Sam' });
+    await expect(greeting(first)).toHaveText('Happy birthday, Sam!');
+    await first.reload();
+    await expect(greeting(first)).toHaveText('Happy birthday, Sam!');
+
+    // The next Friday, same hour: no birthday, so the Friday line carries the name.
+    const next = await openAt(context, new Date(2026, 10, 13, 17, 0));
+    await expect(greeting(next)).toHaveText('Have a good Friday evening, Sam');
+});
+
+test('classic keeps the old text whatever the day', async ({ context }) => {
+    const page = await openAt(context, new Date(2026, 10, 6, 17, 0));
+    await configure(page, { mode: 'classic', birthday: '11-06', name: 'Sam' });
+    await expect(greeting(page)).toHaveText('Good afternoon, Sam');
+});
+
+test('pickGreeting follows its rule order', async ({ page }) => {
+    await markWhatsNewSeen(page);
+    await page.goto('/');
+    await page.waitForSelector('.bookmark-link', { timeout: 20_000 });
+    const pick = (y, m, d, h, ctx) => page.evaluate(([yy, mm, dd, hh, c]) =>
+        window.NextDashGreeting.pickGreeting(new Date(yy, mm, dd, hh, 0), c), [y, m, d, h, ctx || {}]);
+
+    // Anniversary (a Monday morning in 2026 that is also 3 years since install) beats the weekday line.
+    const installed = new Date(2023, 5, 15, 9, 0).getTime();
+    expect(await pick(2026, 5, 15, 9, { firstRunAt: installed })).toBe('3 years of nextDash today');
+    expect(await pick(2024, 5, 15, 9, { firstRunAt: installed })).toBe('1 year of nextDash today');
+    expect(await pick(2023, 5, 15, 9, { firstRunAt: installed })).not.toContain('nextDash today');
+    // Birthday beats the anniversary.
+    expect(await pick(2026, 5, 15, 9, { firstRunAt: installed, birthday: '06-15' })).toBe('Happy birthday!');
+    // Christmas beats a Friday evening (25 Dec 2026 is a Friday), and New Year's Day is covered.
+    expect(await pick(2026, 11, 25, 17, { name: 'Sam' })).toBe('Merry Christmas');
+    expect(await pick(2027, 0, 1, 10)).toBe('Happy New Year');
+    // First snow beats a Monday morning, but not once another day recorded the first snow.
+    expect(await pick(2026, 10, 2, 9, { snowNow: true })).toBe('First snow — take care');
+    expect(await pick(2026, 10, 2, 9, { snowNow: true, snowFirstDay: '2026-11-01' })).toBe('Fresh week ahead');
+    expect(await pick(2026, 6, 6, 9, { snowNow: true })).not.toContain('snow');
+    // Monday morning, with and without a name; weekend morning.
+    expect(await pick(2026, 10, 2, 9)).toBe('Fresh week ahead');
+    expect(await pick(2026, 10, 2, 9, { name: 'Sam' })).toBe('Fresh week ahead, Sam');
+    expect(await pick(2026, 10, 7, 9)).toBe('Easy weekend morning');
+    // Early or late, then the classic greeting.
+    expect(await pick(2026, 10, 4, 3)).toBe('Still up?');
+    expect(await pick(2026, 10, 4, 5)).toBe('Up early');
+    expect(await pick(2026, 10, 4, 23)).toBe('Late one tonight');
+    expect(await pick(2026, 10, 4, 14, { name: 'Sam' })).toBe('Good afternoon, Sam');
+    // A Monday at 3 in the morning is still the night, not "Fresh week ahead".
+    expect(await pick(2026, 10, 2, 3)).toBe('Still up?');
+    // Same inputs, same words: no randomness.
+    expect(await pick(2026, 10, 4, 14)).toBe(await pick(2026, 10, 4, 14));
+});

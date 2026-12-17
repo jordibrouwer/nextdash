@@ -17,6 +17,8 @@ async function open(page) {
     await page.evaluate(async () => {
         const d = window.dashboardInstance;
         d.settings.headerClockPlacement = 'classic';
+        // This spec is about the classic greeting; lively is the default now.
+        d.settings.greetingMode = 'classic';
         d.settings.showTime = true;
         d.settings.greetingName = 'Jordi';
         d.setupDOM?.();
