@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T17:46:50.512Z",
+  "generatedAt": "2026-12-17T23:42:54.983Z",
   "groups": [
     {
       "name": "Go modules",
@@ -30,15 +30,15 @@
         },
         {
           "name": "golang.org/x/net",
-          "version": "v0.62.0",
+          "version": "v0.64.0",
           "license": "BSD-3-Clause",
-          "url": "https://pkg.go.dev/golang.org/x/net@v0.62.0"
+          "url": "https://pkg.go.dev/golang.org/x/net@v0.64.0"
         },
         {
           "name": "golang.org/x/sys",
-          "version": "v0.49.0",
+          "version": "v0.50.0",
           "license": "BSD-3-Clause",
-          "url": "https://pkg.go.dev/golang.org/x/sys@v0.49.0"
+          "url": "https://pkg.go.dev/golang.org/x/sys@v0.50.0"
         },
         {
           "name": "gopkg.in/yaml.v3",

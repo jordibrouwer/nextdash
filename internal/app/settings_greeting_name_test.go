@@ -27,7 +27,7 @@ func TestGreetingModeAndBirthdayAreNormalised(t *testing.T) {
 	cases := []struct{ mode, birthday, wantMode, wantBirthday string }{
 		{"lively", "03-14", "lively", "03-14"},
 		{"classic", "", "classic", ""},
-		{"", "", "lively", ""}, // never set: the default
+		{"", "", "lively", ""},                   // never set: the default
 		{"Classic ", "12-31", "lively", "12-31"}, // only the exact word "classic" keeps it plain
 		{"party", "02-30", "lively", ""},
 		{"lively", "2-3", "lively", ""},

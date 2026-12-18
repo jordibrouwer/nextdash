@@ -26,15 +26,20 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go 
     -o main .
 
 # Final stage — binary only; static/templates/locales come from go:embed.
-FROM alpine:3.24 AS runtime
+FROM alpine:3.25 AS runtime
 
 # monolith saves a whole page as one file, for Config -> Data & backups ->
 # Sources -> Local copies. Included because a container is not a place anyone
 # can install something into afterwards: without it that feature is present in
 # the UI and permanently unavailable, which is worse than not offering it.
-# Around 6 MB. Alpine 3.24 ships 2.10, whose quiet flag is -q where 2.8's was
+# Around 6 MB. Alpine 3.25 ships 2.10.1, whose quiet flag is -q where 2.8's was
 # -s -- archive_monolith.go reads --help and uses whichever this build has.
-RUN apk --no-cache add ca-certificates tzdata su-exec monolith \
+# `apk upgrade` first: the alpine:3.24 tag can lag behind its own package
+# repository, and a busybox or openssl fix that is already there would
+# otherwise wait for the next base image. Trivy in CI and the release
+# preflight fail the build on a fixed HIGH, so this keeps a release possible.
+RUN apk --no-cache upgrade \
+    && apk --no-cache add ca-certificates tzdata su-exec monolith \
     && addgroup -S nextdash \
     && adduser -S nextdash -G nextdash
 

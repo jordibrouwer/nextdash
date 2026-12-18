@@ -283,7 +283,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/dashboard/dashboard-title-rewrite-field.js":          "b00366c260b5",
 	"js/dashboard/dashboard-toolbar.js":                      "400f8ebeba7a",
 	"js/dashboard/dashboard-ui-helpers.js":                   "407a086e5676",
-	"js/dashboard/dashboard-usage-heat.js":                   "3363eae2effb",
+	"js/dashboard/dashboard-usage-heat.js":                   "6d09e54e88c5",
 	"js/dashboard/dashboard-visual.js":                       "bccb523e3213",
 	"js/dashboard/dashboard-widget-archive.js":               "f7a328eccf11",
 	"js/dashboard/dashboard-widget-arr.js":                   "24ac606b136c",
