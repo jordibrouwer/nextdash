@@ -13,7 +13,7 @@
       "ctaKey": "config.overviewNewFeatureFeaturedCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.36.0"
     },
@@ -29,7 +29,7 @@
       "ctaKey": "config.overviewNewFeaturePinForAWhileCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.36.0"
     },
@@ -45,7 +45,7 @@
       "ctaKey": "config.overviewNewFeatureUsageHeatCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.36.0"
     },
@@ -61,7 +61,7 @@
       "ctaKey": "config.overviewNewFeatureSurpriseMeCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.36.0"
     },
@@ -77,7 +77,7 @@
       "ctaKey": "config.overviewNewFeatureIssuesFirstCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.36.0"
     },
@@ -143,7 +143,7 @@
       "ctaKey": "config.overviewNewFeaturePostcardCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.36.0"
     },
@@ -311,7 +311,7 @@
       "ctaKey": "config.overviewNewFeatureSearchToolsCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.32.0"
     },
@@ -409,7 +409,7 @@
       "ctaKey": "config.overviewNewFeaturePaletteTagsCta",
       "ctaFallback": "Go to the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.27.0"
     },
@@ -573,7 +573,7 @@
       "ctaKey": "config.overviewNewFeatureSearchSumsCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.25.0"
     },
@@ -2152,7 +2152,7 @@
       "ctaKey": "config.overviewNewFeatureBrowserHistoryCta",
       "ctaFallback": "Open the inbox →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.4.2.4"
     },
@@ -2168,7 +2168,7 @@
       "ctaKey": "config.overviewNewFeatureTriageFinishCta",
       "ctaFallback": "Open the inbox →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.4.2.4"
     },
@@ -2184,7 +2184,7 @@
       "ctaKey": "config.overviewNewFeatureListHeadersCta",
       "ctaFallback": "Open Health →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.4.2.4"
     },
@@ -2607,7 +2607,7 @@
       "ctaKey": "config.overviewNewFeatureDuplicateWhereCta",
       "ctaFallback": "Back to the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.3.0"
     },
@@ -3584,7 +3584,7 @@
       "ctaKey": "config.overviewNewFeatureLabelsDomainCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.33.0"
     },
@@ -3650,7 +3650,7 @@
       "ctaKey": "config.overviewNewFeatureRowKeysOBCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.34.0"
     }

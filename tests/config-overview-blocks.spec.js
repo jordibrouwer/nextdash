@@ -303,6 +303,9 @@ test.describe('Config overview — from nextDash', () => {
             await expect(page.locator('body[data-edit-mode="on"]')).toHaveCount(1, { timeout: 10_000 });
         } else if (first.go.openBookmarkForm) {
             await expect(page.locator('#bookmark-form-modal')).toHaveClass(/show/, { timeout: 10_000 });
+        } else if (first.go.closeConfig) {
+            // The grid is what closing config reveals; it has no `dashboard-layout` class.
+            await expect(page.locator('#dashboard-layout.config-layout')).toHaveCount(0, { timeout: 10_000 });
         } else if (first.go.view) {
             await expect.poll(() => page.evaluate(() =>
                 document.getElementById('dashboard-layout')?.className || ''), { timeout: 10_000 })

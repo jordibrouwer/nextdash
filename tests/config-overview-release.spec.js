@@ -130,6 +130,9 @@ test.describe('the current release as the reader meets it', () => {
             // A third shape: the feature is the bookmark form itself, so the
             // button leaves config and opens it.
             await expect(page.locator('#bookmark-form-modal')).toHaveClass(/show/, { timeout: 10_000 });
+        } else if (target.closeConfig) {
+            // The grid is what closing config reveals; it has no `dashboard-layout` class.
+            await expect(page.locator('#dashboard-layout.config-layout')).toHaveCount(0, { timeout: 10_000 });
         } else if (target.view) {
             await expect.poll(() => page.evaluate(() =>
                 document.getElementById('dashboard-layout')?.className || ''), { timeout: 10_000 })

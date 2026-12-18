@@ -174,6 +174,7 @@ Nine small things for the dashboard itself: pin a link for a while, put one link
 ### Fixes
 
 - **fix — A featured bookmark moved to another category stops being a card at once.** Moving it with the Move popover or by dragging it into another category left it drawn as a card until the next reload, while the server had already dropped it (`applyBookmarkCategoryMove` in `dashboard-bookmark-rows.js`, the drop in `dashboard-render-core.js`).
+- **fix — Features in Overview that live on the dashboard open it.** Fifteen entries in News & features (six new, nine older) pointed at a dashboard view that Config cannot open, so a click did nothing; they now close Config (`closeConfig` in `static/data/overview-features.json`).
 - **fix — A featured card dragged below another row stays on top.** The drop left the wide card where it was dropped until a reload; the category is drawn again at once.
 
 ### Other
