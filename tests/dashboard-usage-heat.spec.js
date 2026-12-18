@@ -106,6 +106,7 @@ test('Shift+D turns heat on and off, and the first time explains itself once', a
     await expect(page.locator('body')).not.toHaveClass(/usage-heat/);
     await page.keyboard.press('Shift+D');
     await expect(page.locator('body')).toHaveClass(/usage-heat/);
+    // The explainer must not come back: a sleep, because the check is that nothing appears.
     await page.waitForTimeout(500);
     await expect(intro(page)).toHaveCount(0);
     await page.reload();
@@ -114,6 +115,7 @@ test('Shift+D turns heat on and off, and the first time explains itself once', a
     await page.evaluate(() => document.activeElement?.blur?.());
     await page.keyboard.press('Shift+D');
     await expect(page.locator('body')).toHaveClass(/usage-heat/);
+    // The explainer must not come back: a sleep, because the check is that nothing appears.
     await page.waitForTimeout(500);
     await expect(intro(page)).toHaveCount(0);
     await page.keyboard.press('Shift+D');

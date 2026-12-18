@@ -137,7 +137,8 @@ test.describe('the context menu submenu', () => {
         await openDashboard(page);
         await openContextMenu(page);
 
-        const entry = page.locator('#bookmark-context-menu [aria-haspopup="menu"]');
+        // Pin for a while is a submenu too since v1.36.0; this is about the check-mode one.
+        const entry = page.locator('#bookmark-context-menu [data-action="check-mode"][aria-haspopup="menu"]');
         await expect(entry).toHaveCount(1);
         await expect(entry).toHaveAttribute('aria-expanded', 'false');
     });
@@ -146,10 +147,10 @@ test.describe('the context menu submenu', () => {
         await openDashboard(page);
         await openContextMenu(page);
 
-        // Walk down to the entry that has a submenu, then step into it.
+        // Walk down to the check-mode entry (Pin for a while is a submenu too), then step into it.
         const steps = await page.evaluate(() => {
             const items = [...document.querySelectorAll('#bookmark-context-menu [role="menuitem"]')];
-            return items.findIndex((el) => el.getAttribute('aria-haspopup') === 'menu');
+            return items.findIndex((el) => el.getAttribute('aria-haspopup') === 'menu' && el.getAttribute('data-action') === 'check-mode');
         });
         expect(steps).toBeGreaterThanOrEqual(0);
         for (let i = 0; i < steps; i += 1) {
@@ -168,7 +169,7 @@ test.describe('the context menu submenu', () => {
 
         const steps = await page.evaluate(() => {
             const items = [...document.querySelectorAll('#bookmark-context-menu [role="menuitem"]')];
-            return items.findIndex((el) => el.getAttribute('aria-haspopup') === 'menu');
+            return items.findIndex((el) => el.getAttribute('aria-haspopup') === 'menu' && el.getAttribute('data-action') === 'check-mode');
         });
         for (let i = 0; i < steps; i += 1) {
             await page.keyboard.press('ArrowDown');

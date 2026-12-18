@@ -41,14 +41,17 @@ module.exports = {
                 const row = rowOf(page, 'https://gitlab.com/').locator('.bookmark-open');
                 await openRowMenu(page, row, 'pin');
                 await page.locator('#bookmark-context-menu [data-action="pin"]').hover();
+                // Pacing for the capture, not a condition: the hover state gets time to show before the click.
                 await page.waitForTimeout(500);
                 await page.locator('#bookmark-context-menu [data-action="pin"]').click();
                 const tonight = page.locator('#bookmark-pin-menu [data-pin-choice="tonight"]');
                 await tonight.waitFor();
                 await tonight.hover();
+                // Pacing for the capture, not a condition: the hover state gets time to show before the click.
                 await page.waitForTimeout(900);
                 await tonight.click();
                 await page.locator('.category[data-category-id="__smart_pinned_until__"]').waitFor();
+                // Pacing for the capture, not a condition: the new section settles before the frame is taken.
                 await page.waitForTimeout(1_200);
             },
         },
@@ -69,6 +72,7 @@ module.exports = {
                 await page.waitForTimeout(1_000);
                 await page.mouse.move(5, 795);
                 await page.evaluate(() => window.scrollTo(0, 0));
+                // Pacing for the capture, not a condition: the page settles after the scroll reset.
                 await page.waitForTimeout(300);
             },
         },
@@ -87,6 +91,7 @@ module.exports = {
                 await intro.waitFor({ state: 'detached' });
                 await page.keyboard.press('Shift+D');
                 await page.locator('#usage-heat-legend').waitFor({ state: 'detached' });
+                // Pacing for the capture, not a condition: the last frame of the setup is a calm page.
                 await page.waitForTimeout(600);
             },
             // The top of the grid, clear of the toast in the corner and of the grey bottom of a Chrome recording.
@@ -99,13 +104,16 @@ module.exports = {
             async act(page) {
                 await page.keyboard.press('Shift+D');
                 await page.locator('#usage-heat-legend').waitFor();
+                // Pacing for the capture, not a condition: the tinted page is on screen long enough to read.
                 await page.waitForTimeout(2_200);
                 await page.keyboard.press('Shift+D');
                 await page.locator('#usage-heat-legend').waitFor({ state: 'detached' });
+                // Pacing for the capture, not a condition: the plain page is on screen before it is tinted again.
                 await page.waitForTimeout(900);
                 // On again, so the last frame (the poster) is the tinted page.
                 await page.keyboard.press('Shift+D');
                 await page.locator('#usage-heat-legend').waitFor();
+                // Pacing for the capture, not a condition: the poster frame is held.
                 await page.waitForTimeout(900);
             },
         },
@@ -121,6 +129,7 @@ module.exports = {
                 await page.locator('#page-overview-postcard').click();
                 await page.locator('.postcard-box').waitFor({ timeout: 15_000 });
                 await page.locator('.postcard-image:not([hidden])').waitFor({ timeout: 15_000 });
+                // Pacing for the capture, not a condition: the preview picture finishes painting.
                 await page.waitForTimeout(800);
             },
         },

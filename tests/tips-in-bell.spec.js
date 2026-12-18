@@ -290,7 +290,10 @@ test.describe('the home-screen hint in the bell', () => {
         expect(await page.evaluate(() => window.__toasts)).toBe(0);
         await row.getByRole('button', { name: 'Install' }).click();
         await expect(row).toHaveCount(0);
-        expect(await page.evaluate(() => window.__prompted)).toBe(1);
+        // A primary action runs after the row has slid away and the panel has
+        // closed (notification-bell.js), so the row being gone is not yet the
+        // prompt having been asked for.
+        await expect.poll(() => page.evaluate(() => window.__prompted)).toBe(1);
     });
 
     test('Mark read lets it go for today; it comes back the next day', async ({ page }) => {

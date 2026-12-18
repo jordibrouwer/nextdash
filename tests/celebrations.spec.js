@@ -98,6 +98,7 @@ test.describe('small celebrations', () => {
         id = await seedAndOpen(page);
         await removeWithKey(page, id);
         await expect(page.locator('#app-notification.show.has-action')).toHaveCount(0, { timeout: 20_000 });
+        // Nothing must be said: a sleep, because the check is that nothing happens.
         await page.waitForTimeout(1000);
         expect(await said(page, 'Inbox zero')).toBe(false);
     });
@@ -114,6 +115,7 @@ test.describe('small celebrations', () => {
         // Once the Undo notice has gone, when a celebration would have come:
         // still nothing said, and the day is not used up.
         await expect(page.locator('#app-notification.show.has-action')).toHaveCount(0, { timeout: 20_000 });
+        // Nothing must be said: a sleep, because the check is that nothing happens.
         await page.waitForTimeout(1000);
         expect(await said(page, 'Inbox zero')).toBe(false);
         expect(await page.evaluate(() => localStorage.getItem('nextdash:celebrate:inbox'))).toBeNull();
@@ -123,6 +125,7 @@ test.describe('small celebrations', () => {
         await open(page, 'quiet');
         await page.reload();
         await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+        // Nothing must appear: a sleep, because the check is that nothing happens.
         await page.waitForTimeout(1500);
         await expect(page.locator('#app-notification .config-new-features-panel-star')).toHaveCount(0);
     });
@@ -160,6 +163,7 @@ test.describe('small celebrations', () => {
         });
         await removeWithKey(page, id);
         await expect.poll(() => said(page, 'Inbox zero'), { timeout: 20_000 }).toBe(true);
+        // No confetti may be drawn: a sleep, because the check is that nothing happens.
         await page.waitForTimeout(1500);
         expect(await page.evaluate(() => window.__canvasSeen)).toBe(false);
     });
@@ -171,6 +175,7 @@ test.describe('small celebrations', () => {
         await removeWithKey(page, id);
         // Past the Undo notice, when a celebration would have come.
         await expect(page.locator('#app-notification.show.has-action')).toHaveCount(0, { timeout: 20_000 });
+        // Nothing must be said: a sleep, because the check is that nothing happens.
         await page.waitForTimeout(1000);
         expect(await said(page, 'Inbox zero')).toBe(false);
         await expect(page.locator('canvas[data-celebrate-confetti]')).toHaveCount(0);
@@ -311,12 +316,14 @@ test.describe('celebrations through the real paths', () => {
         // The other device removes it.
         const gone = await page.request.delete(`/api/inbox?id=${encodeURIComponent(id)}`, { headers: HEADERS });
         expect(gone.ok()).toBeTruthy();
+        // Time itself: the other device's removal is polled for by the app on a timer; wait out a poll to see whether it says anything.
         await page.waitForTimeout(3000);
         const idle = await said(page, 'Inbox zero');
 
         // This device's own refresh: opening the Inbox reads the list again.
         await page.locator('#page-nav-inbox-btn').click();
         await expect.poll(() => page.evaluate(() => window.dashboardInstance.inbox.activeItems().length), { timeout: 10_000 }).toBe(0);
+        // Nothing more may be said: a sleep, because the check is about what does not happen.
         await page.waitForTimeout(2000);
         const afterOpen = await said(page, 'Inbox zero');
         console.log(`REMOTE-INBOX-ZERO idle=${idle} afterOpeningInbox=${afterOpen}`);
