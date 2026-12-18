@@ -82,7 +82,10 @@ test('Issues first lifts a down bookmark and drops it when it recovers', async (
     // Healthy again: a fresh check, no reload.
     down = false;
     await page.evaluate(() => window.dashboardInstance.statusMonitor.refreshAllStatuses());
-    await expect.poll(order, { timeout: 15_000 }).toEqual(urls);
+    // First the dot, then the order: the re-sort follows the status change
+    // (debounced), so on a slow runner the dot is the thing to wait on.
+    await expect(row(urls[2])).not.toHaveClass(/status-offline/, { timeout: 20_000 });
+    await expect.poll(order, { timeout: 20_000 }).toEqual(urls);
 });
 
 /**
