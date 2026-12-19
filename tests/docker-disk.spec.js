@@ -18,15 +18,23 @@ test.describe('docker disk', () => {
   test('measuring shows the progress overlay until the answer arrives', async ({ page }) => {
     await mockDocker(page);
     let release;
+    let asked;
     const hold = () => new Promise((resolve) => { release = resolve; });
+    const waitForAsk = () => new Promise((resolve) => { asked = resolve; });
     let held = hold();
+    let requested = waitForAsk();
     await page.route('**/api/docker/disk', async (route) => {
+      // The overlay comes 300 ms after the request, and a loaded CI runner can
+      // take longer than an expect timeout to get as far as the request, so the
+      // overlay is only looked for once the answer is being held.
+      asked();
       await held;
       await route.fallback();
     });
     const overlay = page.locator('#nextdash-progress-overlay');
 
     await page.goto('/#docker/~disk');
+    await requested;
     await expect(overlay).toBeVisible();
     await expect(overlay.getByRole('progressbar')).toBeVisible();
     release();
@@ -34,7 +42,9 @@ test.describe('docker disk', () => {
     await expect(page.locator('[data-docker-disk-tile="build-cache"]')).toContainText('300 MiB');
 
     held = hold();
+    requested = waitForAsk();
     await page.locator('[data-docker-disk-refresh]').click();
+    await requested;
     await expect(overlay).toBeVisible();
     release();
     await expect(overlay).toBeHidden();

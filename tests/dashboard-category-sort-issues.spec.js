@@ -32,6 +32,16 @@ test('Issues first lifts a down bookmark and drops it when it recovers', async (
             json: bad ? { status: 'offline', ping: null, errorDetail: 'Timeout' } : { status: 'online', ping: 12 },
         });
     });
+    // The server records what the page reports (the mocked "Timeout") as a
+    // broken-since fact, and that read is not refreshed within this test, so
+    // after the dot recovers the facts would still rank the row 1. This test is
+    // about the dot, so the facts for its own rows are left out of the read.
+    await page.route('**/api/bookmark-health*', async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        if (Array.isArray(data.rows)) data.rows = data.rows.filter((r) => !String(r.url).includes('issues-'));
+        await route.fulfill({ response, json: data });
+    });
     await markWhatsNewSeen(page);
     await page.goto(`/?_=${Date.now()}`);
     await page.waitForSelector('#dashboard-layout .category:not([data-smart-collection="true"])', { timeout: 15_000 });

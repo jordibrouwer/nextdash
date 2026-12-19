@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
-const { dismissOnboardingIfPresent, dismissBlockingOverlays, markWhatsNewSeen } = require('./e2e-helpers');
+const { dismissOnboardingIfPresent, dismissBlockingOverlays, markWhatsNewSeen, WRITE_TOKEN } = require('./e2e-helpers');
 
 /**
  * The corner card that introduces edit mode and its key (Shift+M).
@@ -13,6 +13,12 @@ const DAY = 24 * 60 * 60 * 1000;
 
 async function load(page, settings = {}) {
     await page.setViewportSize({ width: 1500, height: 900 });
+    // The analytics question is a corner card and holds the corner against this
+    // one; on a fresh data directory (CI) it is still to be answered.
+    await page.request.post('/api/settings', {
+        data: { quickStart: { dismissed: true, visitedConfig: true, seenCheatsheet: true, seenAnalyticsNotice: true, analyticsChoiceMade: true } },
+        headers: { 'X-NextDash-Token': WRITE_TOKEN },
+    });
     await markWhatsNewSeen(page);
     await page.goto('/');
     await page.waitForFunction(() => window.dashboardInstance?.editMode, null, { timeout: 15_000 });
@@ -43,7 +49,7 @@ test.describe('the edit mode hint', () => {
 
     test('No thanks closes it for good', async ({ page }) => {
         await load(page);
-        await page.evaluate(() => window.DashboardEditModeNotice.render());
+        expect(await page.evaluate(() => window.DashboardEditModeNotice.render())).toBe(true);
         await card(page).locator('[data-em-action="dismiss"]').first().click();
         await expect(card(page)).toHaveCount(0);
         expect(await page.evaluate(() => window.DashboardEditModeNotice.shouldShow())).toBe(false);
