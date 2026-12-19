@@ -280,12 +280,20 @@ test('right after a move to another category the moved row is not drawn as that 
 /** Drag a row onto the lower part of another row, the way the drag spec does. */
 async function dragBelow(page, from, to) {
     const fb = await from.boundingBox();
-    const tb = await to.boundingBox();
-    if (!fb || !tb) throw new Error('missing boxes');
+    if (!fb) throw new Error('missing box');
     await page.mouse.move(fb.x + fb.width * 0.6, fb.y + fb.height / 2);
     await page.mouse.down();
     await page.mouse.move(fb.x + fb.width * 0.6, fb.y + fb.height / 2 + 10, { steps: 4 });
+    // Once the drag has started the wide card is lifted out of the list and the
+    // rows below it move up, so the target is measured only now: a box taken
+    // before the drag sends a slow runner's pointer past the row.
+    await expect.poll(() => page.evaluate(() => Boolean(window.__dragReorderState?.selected)), { timeout: 5_000 }).toBe(true);
+    const tb = await to.boundingBox();
+    if (!tb) throw new Error('missing target box');
     await page.mouse.move(tb.x + tb.width * 0.5, tb.y + tb.height * 0.85, { steps: 14 });
+    // Measured again where the pointer is, in case the placeholder moved the row.
+    const settled = await to.boundingBox();
+    if (settled) await page.mouse.move(settled.x + settled.width * 0.5, settled.y + settled.height * 0.85, { steps: 2 });
     await page.mouse.up();
 }
 

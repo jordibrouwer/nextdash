@@ -185,6 +185,7 @@ Nine small things for the dashboard itself: pin a link for a while, put one link
 
 ### Tests
 
+- **fix — Two more tests that lost to a slow CI runner.** The Featured drag test measures the row to drop on once the drag has started, since the card is lifted out and the rows move up, and the Glances test counts the rise from the click on instead of looking for one still running.
 - **fix — Three tests that lost to a slow CI runner.** The Issues-first test now leaves out the server's own broken-since facts for its rows (the mocked timeout was recorded there and kept ranking the recovered row first), the disk-measuring test waits until its held answer was asked for before it looks for the progress overlay, and the edit-mode hint test answers the analytics card and marks the greeting-name note seen, since an open corner card or coach note made the hint refuse to show.
 - **fix — A race in a sign-in test.** The fake service in `credential_token_login_test.go` took several requests at once without a lock, and `go test -race` failed on it in CI; it now serialises them.
 - **improved — The untested paths of the nine features have tests.** Undo after unpinning a timed pin, `:pin tonight`, the failing and certificate groups of Issues first, `:goto #tag`, usage heat in the smart blocks and across pages, the first-snow greeting, the 100th bookmark through the add form, keyboard and drag on a featured card, an outage today in Streaks, a foreign favicon and Copy image in the postcard.

@@ -705,11 +705,19 @@ test.describe('Glances page: tables, cards and keys', () => {
         await mockGlances(page);
         await openView(page);
         await expect(page.locator('body')).not.toHaveAttribute('data-view-entering', /.+/, { timeout: 3000 });
+        // Counted from the click on: a slow runner can finish the rise before a
+        // poll of the running animations gets to look.
+        await page.evaluate(() => {
+            window.__lvsRiseSeen = 0;
+            document.addEventListener('animationstart', (e) => {
+                if (e.animationName === 'lvsRise' && e.target?.matches?.('.glances-search-bar, .glances-proc-row, .glances-proc-scroll')) window.__lvsRiseSeen += 1;
+            });
+        });
         await page.locator('[data-glances-section="processes"]').click();
         await expect(page.locator(`[data-glances-pid="${FIRST.pid}"]`)).toBeVisible();
         const rising = (sel) => page.evaluate((q) => document.getAnimations()
             .filter((x) => x.animationName === 'lvsRise' && x.effect?.target?.matches?.(q)).length, sel);
-        await expect.poll(() => rising('.glances-search-bar, .glances-proc-row, .glances-proc-scroll'), { timeout: 2000, intervals: [20] }).toBeGreaterThan(0);
+        await expect.poll(() => page.evaluate(() => window.__lvsRiseSeen), { timeout: 2000 }).toBeGreaterThan(0);
         // It is an arrival: a beat later nothing moves.
         await expect.poll(() => rising('.glances-search-bar, .glances-proc-row, .glances-proc-scroll'), { timeout: 3000 }).toBe(0);
         // A poll redraws in place without it.
