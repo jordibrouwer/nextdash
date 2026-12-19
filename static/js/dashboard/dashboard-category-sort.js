@@ -1,12 +1,12 @@
 /**
- * Per-category bookmark sort modes (order / az / opened / added / opens).
+ * Per-category bookmark sort modes (order / az / opened / added / opens / issues).
  *
  * `opened` was called `recent` and sorted on lastOpened, while Config →
  * Bookmarks used the same word for createdAt and labelled it "Recently added".
  * The old value is still accepted so stored categories keep working.
  */
 (function () {
-    const VALID_MODES = new Set(['order', 'az', 'opened', 'added', 'opens']);
+    const VALID_MODES = new Set(['order', 'az', 'opened', 'added', 'opens', 'issues']);
 
     function normalizeSortMode(mode) {
         const value = String(mode || 'order').toLowerCase();
@@ -221,6 +221,126 @@
             : `${groupLabel} — ${categoryName}`;
     }
 
+    // True when no bookmark can be reported as an issue: checking is off
+    // globally, or no bookmark has it turned on.
+    function issuesNeedChecking(dash) {
+        if (dash?.settings?.showStatus === false) return true;
+        const list = Array.isArray(dash?.bookmarks) ? dash.bookmarks : [];
+        return !list.some((b) => b?.checkStatus || b?.monitor);
+    }
+
+    /**
+     * 0 down, 1 failing or degraded, 2 certificate close to expiry, 3 fine.
+     *
+     * Down is what the row's own dot shows (statusMonitor), so the sort agrees
+     * with what the reader sees; the other two come from the health facts the
+     * dashboard already holds. A bookmark that is not checked is never an issue.
+     */
+    // The same window the health report warns in: certWarnDays (0 is the
+    // built-in 30), overridden per host; -1 is "only once expired", -2 never.
+    function certWarnsAt(dash, url, expiresAt, now) {
+        let host = '';
+        try { host = new URL(url).hostname.toLowerCase(); } catch { /* not a URL */ }
+        const perHost = Number(dash?.settings?.certWarnByHost?.[host]) || 0;
+        const days = perHost || Number(dash?.settings?.certWarnDays) || 30;
+        if (days === -2) return false;
+        if (days === -1) return expiresAt <= now;
+        return expiresAt - now < days * 864e5;
+    }
+
+    function issueRank(dash, bookmark) {
+        if (!bookmark || !(bookmark.checkStatus || bookmark.monitor)) return 3;
+        if (dash?.statusMonitor?.getBookmarkReachability?.(bookmark) === 'offline') return 0;
+        const facts = window.HealthFacts?.get?.(bookmark.url);
+        if (facts && !facts.errorIgnored && (facts.brokenSince > 0 || facts.downSince > 0)) return 1;
+        if (facts?.certExpiresAt && certWarnsAt(dash, bookmark.url, facts.certExpiresAt, Date.now())) return 2;
+        return 3;
+    }
+
+
+    // ─── Surprise me ─────────────────────────────────────────────────────────
+    // One pick for every way in: the dice in a category header and the
+    // `:goto` rows. The last pick per scope lives in memory only; a reload
+    // starting fresh is fine, the point is just not to repeat oneself.
+    const lastSurprisePick = new Map();
+
+    function surpriseOpen(dash, scopeKey, bookmarks) {
+        const pool = (bookmarks || []).filter((b) => b && String(b.url || '').trim());
+        if (pool.length === 0) {
+            dash?.showNotification?.(label(dash, 'dashboard.surpriseNothing', 'Nothing to open.'), 'info');
+            return null;
+        }
+        // A bookmark that is down is a poor surprise; the row's own status dot
+        // is the source (the same one "Issues first" ranks on). When every
+        // candidate is down there is nothing better to offer, so they all stay.
+        const up = pool.filter((b) => dash?.statusMonitor?.getBookmarkReachability?.(b) !== 'offline');
+        let candidates = up.length ? up : pool;
+        const last = lastSurprisePick.get(scopeKey);
+        if (candidates.length > 1) {
+            candidates = candidates.filter((b) => b.url !== last);
+        }
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        lastSurprisePick.set(scopeKey, pick.url);
+        dash.searchComponent.openBookmark(pick, { source: 'surprise' });
+        return pick;
+    }
+
+    // The bookmarks a category shows, read from its rows so that what the
+    // dice picks from is what the reader sees (sorted, filtered, virtual).
+    function categoryRowBookmarks(dash, categoryEl) {
+        const byUrl = new Map();
+        (dash.bookmarks || []).forEach((b) => { if (b?.url && !byUrl.has(b.url)) byUrl.set(b.url, b); });
+        const seen = new Set();
+        const out = [];
+        categoryEl.querySelectorAll('.bookmark-link[data-bookmark-url]').forEach((row) => {
+            const url = row.getAttribute('data-bookmark-url');
+            const bookmark = byUrl.get(url);
+            if (bookmark && !seen.has(url)) {
+                seen.add(url);
+                out.push(bookmark);
+            }
+        });
+        return out;
+    }
+
+    function createSurpriseButton(dash, categoryId) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'category-surprise-btn';
+        // Shown once the rows say there are two to choose between.
+        btn.hidden = true;
+        btn.title = label(dash, 'dashboard.surpriseTitle', 'Surprise me');
+        btn.innerHTML = '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">'
+            + '<rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+            + '<circle cx="5.5" cy="5.5" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/>'
+            + '<circle cx="10.5" cy="10.5" r="1" fill="currentColor"/></svg>';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const categoryEl = btn.closest('.category[data-category-id]');
+            if (!categoryEl) return;
+            surpriseOpen(dash, `page:${dash.currentPageId}:cat:${categoryId}`, categoryRowBookmarks(dash, categoryEl));
+        });
+        return btn;
+    }
+
+    // The dice is a sibling of the sort strip, not part of it: the strip's
+    // width is what the header budgets for (see the sort menu spec), and the
+    // dice only takes room while the header is hovered or focused.
+    function syncSurpriseButton(dash, categoryEl) {
+        const categoryId = String(categoryEl.getAttribute('data-category-id') ?? '');
+        let btn = categoryEl.querySelector('.category-surprise-btn');
+        if (!btn) {
+            const controls = categoryEl.querySelector('.category-sort-controls');
+            if (!controls?.parentNode) return;
+            btn = createSurpriseButton(dash, categoryId);
+            controls.parentNode.insertBefore(btn, controls);
+        }
+        const name = resolveCategoryDisplayName(dash, categoryId);
+        const aria = label(dash, 'dashboard.surpriseAria', 'Surprise me: open a random bookmark from {category}');
+        btn.setAttribute('aria-label', aria.replace('{category}', name));
+        btn.hidden = categoryRowBookmarks(dash, categoryEl).length < 2;
+    }
+
     function createSortControls(dash, category, renderCore) {
         const sortMode = getCategorySortMode(dash, category);
         const categoryName = String(category?.name || resolveCategoryDisplayName(dash, category?.id ?? '')).trim();
@@ -252,6 +372,16 @@
                 short: label(dash, 'dashboard.categorySortOpensShort', 'Top'),
                 full: label(dash, 'dashboard.sortModeOpens', 'Most opened'),
                 aria: 'dashboard.categorySortOpensAria',
+            },
+            {
+                mode: 'issues',
+                short: label(dash, 'dashboard.categorySortIssuesShort', 'Issues'),
+                full: label(dash, 'dashboard.sortModeIssues', 'Issues first'),
+                aria: 'dashboard.categorySortIssuesAria',
+                // Without link checking nothing is ever an issue, so the order
+                // would silently stay manual; say why in the menu.
+                hint: issuesNeedChecking(dash)
+                    ? label(dash, 'dashboard.categorySortIssuesHint', 'Needs link checking') : '',
             },
         ];
 
@@ -346,7 +476,7 @@
                   aria: 'dashboard.categorySortManualAria' },
                 ...modes,
             ];
-            entries.forEach(({ mode, full, aria }) => {
+            entries.forEach(({ mode, full, aria, hint }) => {
                 const item = document.createElement('button');
                 item.type = 'button';
                 item.className = 'category-sort-menu-item';
@@ -356,6 +486,7 @@
                 item.setAttribute('aria-checked', on ? 'true' : 'false');
                 if (on) item.classList.add('is-active');
                 item.textContent = full;
+                if (hint) item.title = hint;
                 const itemLabel = label(dash, aria, mode);
                 item.setAttribute('aria-label',
                     categoryName ? `${itemLabel} (${categoryName})` : itemLabel);
@@ -443,6 +574,38 @@
         updateCategorySortUi(dash, categoryEl, category);
     }
 
+    // The issue ranks of the rows as drawn, in one string: when a check comes
+    // back, comparing it with the stamp left at render time says whether the
+    // order could have changed, without redrawing every category each time.
+    function issueSignature(dash, categoryEl) {
+        const byUrl = new Map();
+        (dash.bookmarks || []).forEach((b) => { if (b?.url && !byUrl.has(b.url)) byUrl.set(b.url, b); });
+        return [...categoryEl.querySelectorAll('.bookmark-link[data-bookmark-url]')]
+            .map((row) => issueRank(dash, byUrl.get(row.getAttribute('data-bookmark-url'))))
+            .join('');
+    }
+
+    let resortTimer = null;
+    function resortIssueCategories() {
+        const dash = window.dashboardInstance;
+        if (!dash) return;
+        const stale = [...document.querySelectorAll('.category[data-bookmark-sort="issues"]')]
+            .some((el) => el.getAttribute('data-issue-sig') !== issueSignature(dash, el));
+        if (!stale) return;
+        // A redraw closes an open sort menu under the reader's cursor; wait.
+        if (document.querySelector('.category-sort-menu')) {
+            resortTimer = setTimeout(resortIssueCategories, 1000);
+            return;
+        }
+        dash.renderCore?.renderDashboard?.({ animate: false });
+    }
+
+    // Fired by the status dot (status.js) and by the health facts index.
+    window.addEventListener('nextdash:health-changed', () => {
+        clearTimeout(resortTimer);
+        resortTimer = setTimeout(resortIssueCategories, 400);
+    });
+
     function updateCategorySortUi(dash, categoryEl, category) {
         if (!categoryEl || !category || category.isSmartCollection === true) {
             return;
@@ -453,6 +616,11 @@
         if (list) {
             list.classList.toggle('bookmarks-list--sort-active', sortMode !== 'order');
         }
+        if (sortMode === 'issues') {
+            categoryEl.setAttribute('data-issue-sig', issueSignature(dash, categoryEl));
+        } else {
+            categoryEl.removeAttribute('data-issue-sig');
+        }
         const controls = categoryEl.querySelector('.category-sort-controls');
         if (controls) {
             controls.setAttribute('data-sort-mode', sortMode);
@@ -462,6 +630,7 @@
             const rebuilt = createSortControls(dash, { ...category, sortMode }, dash.renderCore);
             controls.replaceWith(rebuilt);
         }
+        syncSurpriseButton(dash, categoryEl);
     }
 
     function refreshAllCategorySortUi(dash, root = document) {
@@ -481,6 +650,8 @@
 
     window.DashboardCategorySort = {
         normalizeSortMode,
+        issueRank,
+        surpriseOpen,
         getCategorySortMode,
         setCategorySortMode,
         resolveFocusedCategoryId,

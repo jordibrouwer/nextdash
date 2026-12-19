@@ -290,12 +290,24 @@ class DashboardContextMenu {
             // not an entry here — while every other one-bit row action did.
             {
                 id: 'pin',
-                label: bookmarkRef.bookmark?.pinned
-                    ? this.t('dashboard.contextMenuUnpin', 'Unpin')
-                    : this.t('dashboard.contextMenuPin', 'Pin'),
+                label: !bookmarkRef.bookmark?.pinned
+                    ? this.t('dashboard.contextMenuPin', 'Pin') + '…'
+                    : Number(bookmarkRef.bookmark.pinnedUntil) > 0
+                        ? this.t('dashboard.contextMenuPinnedUntil', 'Pinned until {time}…', { time: d.reminders?.formatWhen?.(bookmarkRef.bookmark.pinnedUntil) || '' })
+                        : this.t('dashboard.contextMenuPinned', 'Pinned…'),
                 icon: 'pin',
+                submenu: true,
                 key: 'P',
             },
+            // One card per category. Shift+R on a selected row does the same.
+            ...(bookmarkRef.scope === 'current' && window.DashboardFeatured ? [{
+                id: 'feature',
+                label: bookmarkRef.bookmark?.featured
+                    ? this.t('dashboard.contextMenuUnfeature', 'Stop featuring')
+                    : this.t('dashboard.contextMenuFeature', 'Feature'),
+                icon: '★',
+                key: 'Shift+R',
+            }] : []),
             // Quick launch: in by hand or out, the same key as on the row.
             ...(window.QuickLaunch ? [{
                 id: 'quick-launch',
@@ -547,6 +559,132 @@ class DashboardContextMenu {
             document.addEventListener('contextmenu', onOutside);
         }, 0);
         requestAnimationFrame(() => setFocus(0));
+    }
+
+    /**
+     * The pin submenu: how long. Opened from the Pin entry; Escape and ArrowLeft
+     * go back to the menu it came from, like the check-mode submenu. A pinned
+     * bookmark marks its current choice and gains Unpin.
+     */
+    showPinMenu(row, bookmarkRef, options = {}) {
+        const d = this.dash;
+        const bookmark = bookmarkRef.bookmark;
+        const bookmarkIndex = bookmarkRef.scope === 'current' ? bookmarkRef.index : -1;
+        const pins = window.DashboardPinUntil;
+        if (!bookmark || !pins) return;
+        const parentPoint = options.parentPoint || null;
+        this.close();
+
+        const pinned = Boolean(bookmark.pinned);
+        const end = Number(bookmark.pinnedUntil) || 0;
+        const entries = pins.choices().map((choice) => ({
+            id: choice.id,
+            label: choice.label,
+            until: choice.until,
+            // The stored end is a time, not a choice: tonight and the weekend can
+            // be the same moment, so only "always" and a matching end are marked.
+            current: pinned && (choice.until === 0 ? end === 0 : end === choice.until),
+        }));
+        if (pinned) entries.push({ id: 'unpin', label: this.t('dashboard.contextMenuUnpin', 'Unpin'), divider: true });
+
+        const pop = document.createElement('div');
+        pop.id = 'bookmark-pin-menu';
+        pop.className = 'move-popover bookmark-context-menu';
+        pop.setAttribute('role', 'menu');
+        const title = this.t('dashboard.pinMenuTitle', 'Pin for');
+        pop.setAttribute('aria-label', title);
+        const header = document.createElement('div');
+        header.className = 'move-popover-header';
+        header.textContent = title;
+        pop.appendChild(header);
+
+        const items = [];
+        entries.forEach((entry) => {
+            if (entry.divider) {
+                const rule = document.createElement('div');
+                rule.className = 'move-popover-divider';
+                pop.appendChild(rule);
+            }
+            const item = document.createElement('div');
+            item.className = 'move-popover-item' + (entry.current ? ' is-current' : '');
+            item.setAttribute('role', 'menuitemradio');
+            item.setAttribute('aria-checked', entry.current ? 'true' : 'false');
+            item.setAttribute('data-pin-choice', entry.id);
+            const check = document.createElement('span');
+            check.className = 'move-popover-check';
+            check.textContent = entry.current ? '✓' : '';
+            const label = document.createElement('span');
+            label.textContent = entry.label;
+            item.append(check, label);
+            pop.appendChild(item);
+            items.push(item);
+        });
+
+        document.body.appendChild(pop);
+        this.positionAtPoint(pop, this.pointBelowRow(row));
+        window.FocusTrapUtils?.syncDashboardInert?.();
+
+        const previousFocus = document.activeElement;
+        const initialIdx = Math.max(0, items.findIndex((i) => i.getAttribute('aria-checked') === 'true'));
+        let focusedIdx = initialIdx;
+        const setFocus = (idx) => {
+            d.bookmarkRows?._focusActionPopoverItem?.(items, idx);
+            focusedIdx = idx;
+        };
+
+        let onOutside = null;
+        const close = () => {
+            if (pop.parentNode) pop.remove();
+            document.removeEventListener('keydown', onKey, true);
+            if (onOutside) {
+                document.removeEventListener('click', onOutside);
+                document.removeEventListener('contextmenu', onOutside);
+                onOutside = null;
+            }
+            window.removeEventListener('resize', close);
+            window.removeEventListener('scroll', close, true);
+            if (this._cleanup === close) this._cleanup = null;
+            d.bookmarkRows?._restoreActionPopoverFocus?.(previousFocus, row, bookmarkIndex);
+            window.FocusTrapUtils?.syncDashboardInert?.();
+        };
+        this._cleanup = close;
+
+        const choose = (item) => {
+            const id = item.getAttribute('data-pin-choice');
+            close();
+            const pageId = Number(bookmarkRef.pageId) || 0;
+            if (id === 'unpin') {
+                void pins.write(bookmark, false, 0, pageId);
+                return;
+            }
+            const entry = entries.find((e) => e.id === id);
+            if (entry) void pins.write(bookmark, true, entry.until, pageId);
+        };
+
+        const back = () => {
+            close();
+            if (parentPoint) this.show(row, bookmarkRef, parentPoint);
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); back(); return; }
+            if (e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); setFocus((focusedIdx + 1) % items.length); return; }
+            if (e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); setFocus((focusedIdx - 1 + items.length) % items.length); return; }
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); if (items[focusedIdx]) choose(items[focusedIdx]); }
+        };
+
+        items.forEach((item, idx) => {
+            item.addEventListener('mouseenter', () => setFocus(idx));
+            item.addEventListener('click', () => choose(item));
+        });
+        document.addEventListener('keydown', onKey, true);
+        window.addEventListener('resize', close);
+        window.addEventListener('scroll', close, true);
+        setTimeout(() => {
+            onOutside = (e) => { if (!pop.contains(e.target)) close(); };
+            document.addEventListener('click', onOutside);
+            document.addEventListener('contextmenu', onOutside);
+        }, 0);
+        requestAnimationFrame(() => setFocus(initialIdx));
     }
 
     /**
@@ -1111,18 +1249,15 @@ class DashboardContextMenu {
             case 'quick-launch':
                 window.QuickLaunch?.toggleBookmark?.(bookmarkRef.bookmark);
                 break;
-            case 'pin': {
-                // Through the palette's persistence path, so pin has one writer
-                // whether it comes from :pin, Shift+P or this menu.
-                const target = bookmarkRef.bookmark;
-                const commands = d.searchComponent?.commandsComponent;
-                if (target && typeof commands?._persistBookmarkField === 'function') {
-                    // It applies the flip itself and reverts it if the write
-                    // fails, so the badge cannot end up disagreeing with the file.
-                    void commands._persistBookmarkField(target, { pinned: !target.pinned });
-                }
+            case 'pin':
+                // The length of the pin is a choice, so this opens it. The write
+                // is DashboardPinUntil.write, the one :pin and the P key use too:
+                // it applies the change itself and reverts it if the write fails.
+                this.showPinMenu(row, bookmarkRef, { parentPoint: options.parentPoint });
                 break;
-            }
+            case 'feature':
+                void window.DashboardFeatured?.write(bookmark, !bookmark.featured, bookmarkRef.pageId);
+                break;
             case 'health':
                 void this.revealInHealth(bookmarkRef);
                 break;

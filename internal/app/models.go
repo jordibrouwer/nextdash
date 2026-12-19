@@ -26,12 +26,19 @@ var ErrBookmarkNotFound = errors.New("bookmark not found")
 var ErrCategoriesStillReferenced = errors.New("categories still referenced by bookmarks")
 
 type Bookmark struct {
-	Name        string `json:"name"`
-	URL         string `json:"url"`
-	PageID      int    `json:"pageId,omitempty"`
-	Shortcut    string `json:"shortcut"`
-	Category    string `json:"category"`
-	Pinned      bool   `json:"pinned,omitempty"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	PageID   int    `json:"pageId,omitempty"`
+	Shortcut string `json:"shortcut"`
+	Category string `json:"category"`
+	Pinned   bool   `json:"pinned,omitempty"`
+	// Featured draws the bookmark as a wide card at the top of its category.
+	// One per category: enforceOneFeatured settles it on every write.
+	Featured bool `json:"featured,omitempty"`
+	// PinnedUntil is when a pin ends (unix ms; 0 is until unpinned). Past it the
+	// bookmark reads as not pinned (expireBookmarkPins) and the next write
+	// stores it that way.
+	PinnedUntil int64  `json:"pinnedUntil,omitempty"`
 	CheckStatus bool   `json:"checkStatus"`
 	Icon        string `json:"icon"`
 	// IconMode is how a bookmark without an icon of its own is drawn: empty
@@ -381,7 +388,7 @@ type Category struct {
 	Name       string `json:"name"`
 	OriginalID string `json:"originalId,omitempty"` // Track original ID for renames
 	Icon       string `json:"icon,omitempty"`       // Custom icon for category
-	SortMode   string `json:"sortMode,omitempty"`   // Bookmark sort within category: order, az, recent
+	SortMode   string `json:"sortMode,omitempty"`   // Bookmark sort within category: order, az, opened, added, opens, issues; unknown values read as order
 	Spread     bool   `json:"spread,omitempty"`     // May run across several grid columns; how many follows from the item limit
 	View       string `json:"view,omitempty"`       // How the bookmarks are drawn: empty is rows, "tiles" is a grid of icons; see category_view.go
 	VisibleOn  string `json:"visibleOn,omitempty"`  // Where it shows: empty is every screen, "desktop" or "mobile"; see visible_on.go
@@ -546,6 +553,9 @@ type Settings struct {
 	PageSwitcherClassicMigrated   bool     `json:"pageSwitcherClassicMigrated,omitempty"`   // one-time: the page switcher default moved from text to classic
 	HeaderClockPlacement          string   `json:"headerClockPlacement"`                    // Where the clock and weather sit in the header: beside the name, or in a zone of their own
 	GreetingName                  string   `json:"greetingName,omitempty"`                  // Name the header greets by ("Good evening, Jordi"); empty greets without one
+	GreetingMode                  string   `json:"greetingMode,omitempty"`                  // "classic" (the time-of-day greeting) or "lively" (birthday, holidays, weekday moments); anything else, empty included, reads as lively (the default)
+	Celebrations                  string   `json:"celebrations"`                            // Small celebrations (inbox zero, all green again, bookmark milestones): "off", "quiet" (a toast, the default) or "confetti" (the toast and a short burst); anything else, empty included, reads as quiet
+	GreetingBirthday              string   `json:"greetingBirthday,omitempty"`              // Optional "MM-DD" the lively greeting wishes a happy birthday on; empty or invalid is none
 	PageSwitcherStyle             string   `json:"pageSwitcherStyle"`                       // How the page tabs are drawn: numbers beside the destinations, one segmented control, plain text, or a single button naming the page
 	ActionBarPosition             string   `json:"actionBarPosition"`                       // Where the action buttons stand: in the header, a dock at the bottom, a column on either side, or one menu
 	ActionBarEnabled              bool     `json:"actionBarEnabled"`                        // Whether the action buttons are drawn at all; their keys work either way
@@ -2072,6 +2082,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			MaxPageTabs:                     defaultMaxPageTabs,
 			MaxHeaderActions:                defaultMaxHeaderActions,
 			HeaderClockPlacement:            defaultHeaderClockPlacement,
+			Celebrations:                    celebrationsQuiet,
 			PageSwitcherStyle:               defaultPageSwitcherStyle,
 			HeaderButtonStyle:               defaultHeaderButtonStyle,
 			ActionBarPosition:               defaultActionBarFresh,
@@ -3988,6 +3999,11 @@ const (
 	headerClockClassic          = "classic"
 	defaultHeaderClockPlacement = headerClockClassic
 	maxGreetingNameRunes        = 40
+	greetingModeClassic         = "classic"
+	greetingModeLively          = "lively"
+	celebrationsOff             = "off"
+	celebrationsQuiet           = "quiet"
+	celebrationsConfetti        = "confetti"
 )
 
 /*
@@ -4286,6 +4302,14 @@ func clampBookmarkSettings(s *Settings) {
 	if r := []rune(s.GreetingName); len(r) > maxGreetingNameRunes {
 		s.GreetingName = strings.TrimSpace(string(r[:maxGreetingNameRunes]))
 	}
+	// The lively greeting is the default: only the exact word "classic" keeps
+	// the plain time-of-day greeting, and an install that never saw the
+	// setting (empty) gets the lively one.
+	if s.GreetingMode != greetingModeClassic {
+		s.GreetingMode = greetingModeLively
+	}
+	s.GreetingBirthday = normalizeGreetingBirthday(s.GreetingBirthday)
+	s.Celebrations = normalizeCelebrations(s.Celebrations)
 	switch s.PageSwitcherStyle {
 	case pageSwitcherClassic, pageSwitcherSegmented, pageSwitcherText, pageSwitcherCompact:
 	default:
@@ -4930,6 +4954,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			MaxPageTabs:                     defaultMaxPageTabs,
 			MaxHeaderActions:                defaultMaxHeaderActions,
 			HeaderClockPlacement:            defaultHeaderClockPlacement,
+			Celebrations:                    celebrationsQuiet,
 			PageSwitcherStyle:               defaultPageSwitcherStyle,
 			HeaderButtonStyle:               defaultHeaderButtonStyle,
 			ActionBarPosition:               defaultActionBarFresh,
@@ -5181,6 +5206,9 @@ func (fs *FileStore) getSettingsShared() Settings {
 			settings.MobileHome = "search"
 		}
 		settings.MobileHome = normalizeMobileHome(settings.MobileHome)
+		// Quiet is the default, and it is not the zero value: a file written
+		// before the setting existed has no key and must read as quiet, not "".
+		settings.Celebrations = normalizeCelebrations(settings.Celebrations)
 		if _, ok := rawSettings["hideToastsMobile"]; !ok {
 			settings.HideToastsMobile = true
 		}
@@ -8020,3 +8048,27 @@ func migrateToAuroraGlass(settings *Settings, now int64) {
 // shippedClassicThemes are the themes that once shipped with materialStyle classic and now follow
 // the install-wide choice.
 var shippedClassicThemes = map[string]bool{"look-berry-dark": true, "look-berry-light": true}
+
+// normalizeGreetingBirthday keeps a "MM-DD" that is a real calendar day and
+// drops anything else. 29 February is allowed: the year is a leap one.
+func normalizeGreetingBirthday(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) != 5 {
+		return ""
+	}
+	d, err := time.Parse("2006-01-02", "2000-"+v)
+	if err != nil || d.Format("01-02") != v {
+		return ""
+	}
+	return v
+}
+
+// normalizeCelebrations keeps the two other words exactly and turns anything
+// else, a missing key included, into the default, quiet.
+func normalizeCelebrations(v string) string {
+	switch v {
+	case celebrationsOff, celebrationsConfetti:
+		return v
+	}
+	return celebrationsQuiet
+}

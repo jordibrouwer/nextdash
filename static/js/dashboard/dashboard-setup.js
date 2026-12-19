@@ -630,6 +630,17 @@ class DashboardSetup {
                 return;
             }
 
+            // Shift+D (D for Density of use) turns usage heat on and off, like :heat.
+            // It was a row key once; the retired-key note for it is gone.
+            if (e.shiftKey && e.code === 'KeyD' && !e.ctrlKey && !e.altKey && !e.metaKey
+                && !e.repeat && d.isBookmarksView?.()) {
+                e.preventDefault();
+                e.stopPropagation();
+                window.nextdashRecordKey?.('Shift + D');
+                window.DashboardUsageHeat?.toggle();
+                return;
+            }
+
             // Shift+G opens Glances, when Config → Glances has it on, from every view. The last
             // item of the Inbox, Config and the Bookmarks view is End; it was G, which is
             // Shift+G, and that kept the Glances key from working there.

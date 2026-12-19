@@ -35,6 +35,10 @@ class DashboardSmartCollections {
         if (collection.id === '__smart_today__') {
             return [...collection.bookmarks];
         }
+        // Soonest end first.
+        if (collection.id === '__smart_pinned_until__') {
+            return [...collection.bookmarks].sort((a, b) => Number(a.pinnedUntil) - Number(b.pinnedUntil));
+        }
         return d.sortBookmarks(collection.bookmarks);
     }
 
@@ -137,6 +141,20 @@ class DashboardSmartCollections {
             .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)));
 
         const collections = [];
+
+        // Pinned with an end time, on this page: first, and not a setting, since
+        // the reader asked for each of these one by one.
+        const timedPins = (Array.isArray(d.bookmarks) ? d.bookmarks : [])
+            .filter((bookmark) => window.DashboardPinUntil?.isTimed(bookmark, now));
+        if (timedPins.length > 0) {
+            const label = d.language?.t?.('dashboard.pinnedForNow');
+            collections.push({
+                id: '__smart_pinned_until__',
+                name: `${label && label !== 'dashboard.pinnedForNow' ? label : 'Pinned for now'} (${timedPins.length})`,
+                icon: '\u23F1',
+                bookmarks: timedPins,
+            });
+        }
 
         if (d.settings.showSmartTodayCollection !== false && pageAllowed(d.settings.smartTodayPageIds) && todayBookmarks().length > 0) {
             const today = todayBookmarks();

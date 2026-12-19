@@ -1426,6 +1426,8 @@ class DashboardData {
             }
             const rows = Array.isArray(loaded) ? loaded : [];
             const isUnsorted = (bookmark) => window.UnsortedPage?.isUnsorted?.(bookmark) === true;
+            // The starter links are not the user's own, so they do not count.
+            window.Celebrate?.bookmarkCount(rows.filter((bookmark) => bookmark.example !== true).length);
             d.allBookmarks = rows.filter((bookmark) => !isUnsorted(bookmark));
             d.unsortedBookmarks = rows.filter(isUnsorted);
             window.TagSuggestLive?.autoSearch?.(d);

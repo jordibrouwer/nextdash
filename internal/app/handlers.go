@@ -1579,7 +1579,9 @@ func (h *Handlers) GetBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSONWithETag(w, r, bookmarks)
+	// Here, where every reader (dashboard, API, extension) gets its rows: a pin
+	// that has ended is not shown, whether or not a write has stored that yet.
+	writeJSONWithETag(w, r, expireBookmarkPins(bookmarks, time.Now().UnixMilli()))
 }
 
 func (h *Handlers) GetDataRevision(w http.ResponseWriter, r *http.Request) {
@@ -2894,6 +2896,7 @@ func (h *Handlers) ResetAllData(w http.ResponseWriter, r *http.Request) {
 	logDataReset(r)
 	h.resetDiscovery()
 	resetDigestState()
+	resetStreaksFile()
 	if h.store.TakeDefaultBookmarkIconPrefetch() {
 		h.startDefaultBookmarkIconPrefetch()
 	}

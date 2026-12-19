@@ -2,6 +2,152 @@
   "_comment": "The New features carousel on Config → Overview, newest first. Moved out of dashboard-config.js, where the same English text also lived as fallbacks beside the locale files — 48 KB of the module, loaded to draw a panel most visits never reach. Keys are unchanged, so every translation still applies.",
   "features": [
     {
+      "titleKey": "config.overviewNewFeatureFeaturedTitle",
+      "titleFallback": "Feature a bookmark",
+      "whatKey": "config.overviewNewFeatureFeaturedWhat",
+      "whatFallback": "The one link you open ten times a day sat in the list like all the others.",
+      "howKey": "config.overviewNewFeatureFeaturedHow",
+      "howFallback": "Feature draws a bookmark as a wide card at the top of its category, with its preview picture, name, description and host. It is still the same bookmark and is not listed twice.",
+      "enableKey": "config.overviewNewFeatureFeaturedEnable",
+      "enableFallback": "Right-click a bookmark → Feature, or press Shift+R on it.",
+      "ctaKey": "config.overviewNewFeatureFeaturedCta",
+      "ctaFallback": "Open the dashboard →",
+      "go": {
+        "closeConfig": true
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeaturePinForAWhileTitle",
+      "titleFallback": "Pin for a while",
+      "whatKey": "config.overviewNewFeaturePinForAWhileWhat",
+      "whatFallback": "A pin stayed until you remembered to take it off.",
+      "howKey": "config.overviewNewFeaturePinForAWhileHow",
+      "howFallback": "Pin… asks how long: until tonight, until the weekend is over, for a week or always. Bookmarks pinned for a while also show in a Pinned for now block at the top and go back to normal when the time is up.",
+      "enableKey": "config.overviewNewFeaturePinForAWhileEnable",
+      "enableFallback": "Right-click a bookmark → Pin…, or type :pin tonight.",
+      "ctaKey": "config.overviewNewFeaturePinForAWhileCta",
+      "ctaFallback": "Open the dashboard →",
+      "go": {
+        "closeConfig": true
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureUsageHeatTitle",
+      "titleFallback": "See what you really use",
+      "whatKey": "config.overviewNewFeatureUsageHeatWhat",
+      "whatFallback": "Which bookmarks you open every day and which never was a guess.",
+      "howKey": "config.overviewNewFeatureUsageHeatHow",
+      "howFallback": "Shift+D tints every row by how often it was opened in the last 90 days: warm is often, cool is rarely. It is only a view; nothing is saved and a reload turns it off.",
+      "enableKey": "config.overviewNewFeatureUsageHeatEnable",
+      "enableFallback": "Press Shift+D on the dashboard, or type :heat.",
+      "ctaKey": "config.overviewNewFeatureUsageHeatCta",
+      "ctaFallback": "Open the dashboard →",
+      "go": {
+        "closeConfig": true
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureSurpriseMeTitle",
+      "titleFallback": "Open a random bookmark",
+      "whatKey": "config.overviewNewFeatureSurpriseMeWhat",
+      "whatFallback": "With a long list you keep opening the same few links.",
+      "howKey": "config.overviewNewFeatureSurpriseMeHow",
+      "howFallback": "The dice in a category header opens a random bookmark from it, skipping the ones that are down. :goto cat:name and :goto #tag do the same from the search palette.",
+      "enableKey": "config.overviewNewFeatureSurpriseMeEnable",
+      "enableFallback": "The dice in a category header, or :goto cat:name.",
+      "ctaKey": "config.overviewNewFeatureSurpriseMeCta",
+      "ctaFallback": "Open the dashboard →",
+      "go": {
+        "closeConfig": true
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureIssuesFirstTitle",
+      "titleFallback": "Sort a category with its issues first",
+      "whatKey": "config.overviewNewFeatureIssuesFirstWhat",
+      "whatFallback": "A few failing links hid among the rest of a long category.",
+      "howKey": "config.overviewNewFeatureIssuesFirstHow",
+      "howFallback": "Issues first puts the bookmarks that are down on top, then the ones with a failing check or a certificate about to expire, and sorts again when a check comes back.",
+      "enableKey": "config.overviewNewFeatureIssuesFirstEnable",
+      "enableFallback": "The ⋯ in a category header → Issues first. Needs link checking.",
+      "ctaKey": "config.overviewNewFeatureIssuesFirstCta",
+      "ctaFallback": "Open the dashboard →",
+      "go": {
+        "closeConfig": true
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureStreaksTitle",
+      "titleFallback": "Streaks and emblems",
+      "whatKey": "config.overviewNewFeatureStreaksWhat",
+      "whatFallback": "Nothing told you that your Inbox or your services had been quiet for weeks.",
+      "howKey": "config.overviewNewFeatureStreaksHow",
+      "howFallback": "Overview counts the days in a row your Inbox ended empty, the days without an outage and how long nextDash has been installed, each with a bar to its next mark and a shelf of emblems.",
+      "enableKey": "config.overviewNewFeatureStreaksEnable",
+      "enableFallback": "Automatic. Counting starts the day you update. Config → Overview → Streaks.",
+      "ctaKey": "config.overviewNewFeatureStreaksCta",
+      "ctaFallback": "Open Overview →",
+      "go": {
+        "section": "overview"
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureCelebrationsTitle",
+      "titleFallback": "Small celebrations",
+      "whatKey": "config.overviewNewFeatureCelebrationsWhat",
+      "whatFallback": "Inbox zero or an outage ending passed without a word.",
+      "howKey": "config.overviewNewFeatureCelebrationsHow",
+      "howFallback": "A one-line message with a twinkle when the Inbox reaches zero, everything is back up, or you reach 100, 250, 500 or 1000 bookmarks. A short burst of confetti is optional.",
+      "enableKey": "config.overviewNewFeatureCelebrationsEnable",
+      "enableFallback": "On by default (quiet). Config → Behavior → Notifications & tips.",
+      "ctaKey": "config.overviewNewFeatureCelebrationsCta",
+      "ctaFallback": "Open Notifications & tips →",
+      "go": {
+        "section": "behavior",
+        "behaviorTab": "notices"
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureLivelyGreetingTitle",
+      "titleFallback": "A greeting with character",
+      "whatKey": "config.overviewNewFeatureLivelyGreetingWhat",
+      "whatFallback": "The greeting only knew morning, afternoon and evening.",
+      "howKey": "config.overviewNewFeatureLivelyGreetingHow",
+      "howFallback": "Lively wishes you a happy birthday, marks the day nextDash was installed, Christmas and New Year, the first snow, Fridays, Monday mornings and late nights.",
+      "enableKey": "config.overviewNewFeatureLivelyGreetingEnable",
+      "enableFallback": "On by default, beside the large clock. Config → Appearance → Date & time → Greeting style.",
+      "ctaKey": "config.overviewNewFeatureLivelyGreetingCta",
+      "ctaFallback": "Open Date & time →",
+      "go": {
+        "section": "appearance",
+        "appearanceTab": "datetime"
+      },
+      "since": "v1.36.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeaturePostcardTitle",
+      "titleFallback": "Share your dashboard as an image",
+      "whatKey": "config.overviewNewFeaturePostcardWhat",
+      "whatFallback": "A screenshot of a dashboard shows addresses and notes you may not want to share.",
+      "howKey": "config.overviewNewFeaturePostcardHow",
+      "howFallback": "Share as image… shows the page as a picture to copy or save as a PNG, with switches that hide addresses and hosts, IP addresses, notes and widget text. Your dashboard is not changed.",
+      "enableKey": "config.overviewNewFeaturePostcardEnable",
+      "enableFallback": "The page switcher menu → Share as image…, or type :postcard.",
+      "ctaKey": "config.overviewNewFeaturePostcardCta",
+      "ctaFallback": "Open the dashboard →",
+      "go": {
+        "closeConfig": true
+      },
+      "since": "v1.36.0"
+    },
+    {
       "titleKey": "config.overviewNewFeatureHomeBarTitle",
       "titleFallback": "A home bar next to the clock",
       "whatKey": "config.overviewNewFeatureHomeBarWhat",
@@ -165,7 +311,7 @@
       "ctaKey": "config.overviewNewFeatureSearchToolsCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.32.0"
     },
@@ -263,7 +409,7 @@
       "ctaKey": "config.overviewNewFeaturePaletteTagsCta",
       "ctaFallback": "Go to the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.27.0"
     },
@@ -427,7 +573,7 @@
       "ctaKey": "config.overviewNewFeatureSearchSumsCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.25.0"
     },
@@ -2006,7 +2152,7 @@
       "ctaKey": "config.overviewNewFeatureBrowserHistoryCta",
       "ctaFallback": "Open the inbox →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.4.2.4"
     },
@@ -2022,7 +2168,7 @@
       "ctaKey": "config.overviewNewFeatureTriageFinishCta",
       "ctaFallback": "Open the inbox →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.4.2.4"
     },
@@ -2038,7 +2184,7 @@
       "ctaKey": "config.overviewNewFeatureListHeadersCta",
       "ctaFallback": "Open Health →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.4.2.4"
     },
@@ -2461,7 +2607,7 @@
       "ctaKey": "config.overviewNewFeatureDuplicateWhereCta",
       "ctaFallback": "Back to the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.3.0"
     },
@@ -3438,7 +3584,7 @@
       "ctaKey": "config.overviewNewFeatureLabelsDomainCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.33.0"
     },
@@ -3504,7 +3650,7 @@
       "ctaKey": "config.overviewNewFeatureRowKeysOBCta",
       "ctaFallback": "Open the dashboard →",
       "go": {
-        "view": "dashboard"
+        "closeConfig": true
       },
       "since": "v1.34.0"
     }

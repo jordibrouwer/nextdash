@@ -701,6 +701,8 @@ class StatusMonitor {
             statusElement.style.removeProperty('display');
         }
 
+        // Anything ordering rows by health (sort "Issues first") redraws on this.
+        if (status !== 'checking') window.dispatchEvent(new Event('nextdash:health-changed'));
         // Status indicator dot removed - no longer used
     }
 

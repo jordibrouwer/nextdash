@@ -59,6 +59,12 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
   </Overview>
 
   <Changes>
+### v1.35.1 (2026-11-30)
+- Dashboard: a home bar left of the clock opens the first page from any page or view
+- Themes: from 1 to 31 December an existing install gets Christmas Classic once, with a card to keep it or go back
+- Config: Behavior has a Notifications &amp; tips tab for the bell, offers, tips and tours
+- Fixes: the Config sidebar follows a language change, and the hidden notification bell no longer rings again when the window widens
+
 ### v1.35.0 (2026-11-29)
 - Backups: an emergency page, one HTML file with every link that opens without nextDash
 - Pages: restore an earlier state of a page, its links or its layout
@@ -88,11 +94,6 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
 - Widgets: clean up titles in the RSS widget and in Watch feeds with a pattern
 - Bookmarks: the "This weekend" reminder picks the coming Saturday or Sunday
 - Containers: Compose fixes, such as Apply waiting for a save in progress and the ports of an override file adding up
-
-### v1.31.0 (2026-11-17)
-- Containers: read, edit, check and run a Compose stack from the Containers view, with backups of each file
-- Bookmarks: reminders on bookmarks, and related links on the preview card
-- Keys: Shift+V opens What's new
   </Changes>
 
   <Category>Tools: Productivity: Network:Web</Category>
@@ -100,7 +101,7 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
   <!-- Repository points to Docker Hub (foobar1452/nextdash) rather than GHCR
        so Unraid CA can show Last Update / download stats — GHCR doesn't
        expose the public registry metadata CA relies on for that. -->
-  <Date>2026-11-29</Date>
+  <Date>2026-11-30</Date>
 
   <Config Name="WebUI Port"
           Target="8080"

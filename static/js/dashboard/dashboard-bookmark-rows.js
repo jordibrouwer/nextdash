@@ -212,15 +212,27 @@ class DashboardBookmarkRows {
         // from the tag filter — offered nothing, and a bulk move to the wrong
         // category lost every original category with no way back.
         const previous = refs.map((ref) => ({ ref, category: ref.bookmark.category }));
+        // A featured bookmark is the card of the category it was featured in;
+        // the server drops the flag when the category changes
+        // (bookmark_carry.go), so drop it here too, or the row is drawn as the
+        // card of its new category until the next reload.
+        let droppedCard = false;
         refs.forEach((ref) => {
+            const moved = String(ref.bookmark.category) !== String(categoryId);
             ref.bookmark.category = categoryId;
+            if (moved && ref.bookmark.featured) {
+                delete ref.bookmark.featured;
+                droppedCard = true;
+            }
             if (ref.original) {
                 ref.original.category = categoryId;
+                if (moved) delete ref.original.featured;
             }
         });
 
         d.syncInlineEditCategoryAfterMove(categoryId, refs);
-        const reparented = this.reparentBookmarkRowsInDom(refs, categoryId);
+        // Moving the card's row in the DOM would carry the card look along.
+        const reparented = droppedCard ? false : this.reparentBookmarkRowsInDom(refs, categoryId);
         d.scheduleBookmarkOrderSave();
 
         if (!d.isInlineEditActive() && !reparented) {
@@ -873,6 +885,7 @@ class DashboardBookmarkRows {
             d.attachBookmarkRowLongPress(row, openLink, bookmarkRef, ac.signal);
         }
         this.restoreBookmarkRowStatus(row, bookmark);
+        window.DashboardFeatured?.decorate(d, row, bookmark, categoryId);
         row.setAttribute('data-render-fp', this.bookmarkRenderFingerprint(bookmark));
     }
 
@@ -951,6 +964,8 @@ class DashboardBookmarkRows {
             bookmark.category || '',
             bookmark.icon || '',
             bookmark.pinned ? '1' : '0',
+            // Drawn as a card, so a row that gained or lost it is redrawn.
+            bookmark.featured ? '1' : '0',
             // The mode, not just `checkStatus`: switching Periodic → Monitor
             // clears that flag and sets `monitor`, so a fingerprint reading one
             // flag stayed identical across the change and the incremental
@@ -2716,9 +2731,9 @@ class DashboardBookmarkRows {
         }
         grid.dataset.bookmarkOpenDelegated = '1';
 
-        // The icon is a second anchor to the same address, so it opens,
-        // ticks and records exactly as the name does.
-        const linkSelector = 'a.bookmark-open, a.bookmark-icon-slot';
+        // The icon (and a featured card's picture) is a second anchor to the
+        // same address, so it opens, ticks and records exactly as the name does.
+        const linkSelector = 'a.bookmark-open, a.bookmark-icon-slot, a.bookmark-featured-media';
         const resolve = (e) => {
             const link = e.target instanceof Element
                 ? e.target.closest(linkSelector)

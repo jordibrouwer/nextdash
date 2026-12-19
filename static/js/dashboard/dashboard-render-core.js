@@ -1394,6 +1394,9 @@ class DashboardRenderCore {
             d.setActiveView('bookmarks');
         }
         d.data?.schedulePageBookmarksHealIfNeeded?.();
+        // Before anything is drawn: a pin that has ended is not one, and the
+        // clock for the next end is set from what is on the page now.
+        window.DashboardPinUntil?.sync(d);
         if (blockForInlineEdit) {
             if (options.incremental === 'status') {
                 d.statusMonitor?.refreshAllStatuses?.();
@@ -1633,6 +1636,18 @@ class DashboardRenderCore {
 
 
     sortBookmarks(bookmarks, categoryContext) {
+        // The featured card sits above everything, pinned rows included, and is
+        // not part of the sort. Only a real category has one: a block that lists
+        // bookmarks from elsewhere (Today, Pinned for now, a tag view) passes no
+        // category and shows it as a plain row.
+        const list = Array.isArray(bookmarks) ? bookmarks : [];
+        const card = categoryContext != null ? list.find((bookmark) => bookmark?.featured) : null;
+        if (!card) return this._sortBookmarkRows(list, categoryContext);
+        return [card, ...this._sortBookmarkRows(list.filter((bookmark) => bookmark !== card), categoryContext)];
+    }
+
+
+    _sortBookmarkRows(bookmarks, categoryContext) {
         const d = this.dash;
         const sorted = [...(Array.isArray(bookmarks) ? bookmarks : [])];
         const category = typeof categoryContext === 'object' && categoryContext !== null
@@ -1642,11 +1657,15 @@ class DashboardRenderCore {
         // In manual order the pinned rows keep the order they were given: sorted
         // A–Z here, a pinned row moved with Alt+arrow or a drag was saved and
         // then drawn straight back where it had been.
-        const pinned = sorted.filter((bookmark) => Boolean(bookmark?.pinned));
+        // A pin with an end time is listed in the "Pinned for now" block and keeps
+        // its place here, so it is not at the top twice.
+        const hoisted = (bookmark) => (window.DashboardPinUntil?.hoists
+            ? window.DashboardPinUntil.hoists(bookmark) : Boolean(bookmark?.pinned));
+        const pinned = sorted.filter(hoisted);
         if (method !== 'order') {
             pinned.sort((a, b) => (a?.name || '').localeCompare(b?.name || '', undefined, { sensitivity: 'base' }));
         }
-        const regular = sorted.filter((bookmark) => !bookmark?.pinned);
+        const regular = sorted.filter((bookmark) => !hoisted(bookmark));
 
         if (method === 'az') {
             return [
@@ -1679,6 +1698,14 @@ class DashboardRenderCore {
                 ...pinned,
                 ...regular.sort((a, b) => (b?.openCount || 0) - (a?.openCount || 0))
             ];
+        }
+
+        // Stable sort: equal ranks keep the manual order they came in.
+        if (method === 'issues') {
+            const rank = window.DashboardCategorySort.issueRank;
+            const ranked = regular.map((b, i) => ({ b, i, r: rank(d, b) }));
+            ranked.sort((x, y) => (x.r - y.r) || (x.i - y.i));
+            return [...pinned, ...ranked.map((e) => e.b)];
         }
 
         if (method === 'custom') {
@@ -2046,6 +2073,8 @@ class DashboardRenderCore {
         const nextBookmarks = [];
         const movedElements = [];
         let bookmarkCursor = 0;
+        // Set when the drop moved a featured card or left it below another row.
+        let cardNeedsRedraw = false;
 
         const categoryLists = this._getCategoryLists();
         categoryLists.forEach((listElement) => {
@@ -2073,7 +2102,20 @@ class DashboardRenderCore {
 
                 const bookmark = previousBookmarks[oldBookmarkIndex];
                 const movedAcrossCategories = (bookmark.category || '') !== categoryId;
-                nextBookmarks.push({ ...bookmark, category: categoryId });
+                const next = { ...bookmark, category: categoryId };
+                if (bookmark.featured) {
+                    if (movedAcrossCategories) {
+                        // The card belongs to the category it was featured in;
+                        // the server drops it on a move (bookmark_carry.go).
+                        delete next.featured;
+                        cardNeedsRedraw = true;
+                    } else if (bookmarkElement !== listBookmarks[0]) {
+                        // Dropped below another row: the card is drawn first
+                        // whatever the order, so the screen has to catch up.
+                        cardNeedsRedraw = true;
+                    }
+                }
+                nextBookmarks.push(next);
                 bookmarkElement.setAttribute('data-bookmark-index', String(bookmarkCursor));
                 bookmarkElement.setAttribute('data-category-id', categoryId);
                 if (movedAcrossCategories) {
@@ -2093,6 +2135,11 @@ class DashboardRenderCore {
         }
 
         d.bookmarks = nextBookmarks;
+        if (cardNeedsRedraw) {
+            this.scheduleBookmarkOrderSave();
+            this.renderDashboard({ animate: false });
+            return;
+        }
         movedElements.forEach((element) => {
             element.classList.add('bookmark-move-in');
             setTimeout(() => element.classList.remove('bookmark-move-in'), ANIM.BOOKMARK_MOVE_IN);

@@ -625,8 +625,6 @@ class KeyboardNavigation {
         T: 'Shift+T opens the tags of every bookmark',
         P: 'Shift+P opens the Pages panel',
         C: 'Shift+C opens Containers',
-        R: 'Shift+R does nothing now',
-        D: 'Shift+D does nothing now',
     };
 
     /**
@@ -896,7 +894,7 @@ class KeyboardNavigation {
             return;
         }
         const L = e.code.slice(3);
-        if (L !== 'L' && L !== 'J' && L !== 'M' && L !== 'Q' && !KeyboardNavigation.SHIFT_ON_ROW_NOTES[L]) {
+        if (L !== 'L' && L !== 'J' && L !== 'M' && L !== 'Q' && L !== 'R' && !KeyboardNavigation.SHIFT_ON_ROW_NOTES[L]) {
             return;
         }
         if (!inHand()) {
@@ -909,6 +907,21 @@ class KeyboardNavigation {
             e.stopImmediatePropagation();
             e.stopPropagation();
             if (!e.repeat) window.QuickLaunch?.toggleBookmark?.(this.getSelectedBookmark());
+            return;
+        }
+        if (L === 'R') {
+            // Feature this bookmark at the top of its category, or stop. Only a
+            // bookmark of this page has a category card; with none in hand Shift+R
+            // does nothing (it used to, and said so).
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            e.stopPropagation();
+            const bookmark = this.getSelectedBookmark();
+            const onPage = bookmark && (this.dashboard?.bookmarks || []).includes(bookmark);
+            if (!e.repeat && onPage) {
+                window.nextdashRecordKey?.('Shift + R');
+                void window.DashboardFeatured?.write(bookmark, !bookmark.featured, this.dashboard?.currentPageId);
+            }
             return;
         }
         if (L === 'M') {
@@ -2997,13 +3010,15 @@ class KeyboardNavigation {
     togglePinForCurrent() {
         const bookmark = this.getSelectedBookmark();
         if (!bookmark) return;
-        const commands = this.dashboard?.searchComponent?.commandsComponent;
-        if (typeof commands?._persistBookmarkField !== 'function') return;
+        const pins = window.DashboardPinUntil;
+        if (typeof pins?.write !== 'function') return;
         // Same write the palette's :pin performs, so there is one persistence
         // path rather than a second one that could drift. It applies the flip
-        // itself, optimistically, and reverts it if the write fails.
+        // itself, optimistically, and reverts it if the write fails. P pins
+        // for good; the length of a pin is chosen from the context menu.
         const wasPinned = Boolean(bookmark.pinned);
-        const done = commands._persistBookmarkField(bookmark, { pinned: !wasPinned });
+        const wasUntil = Number(bookmark.pinnedUntil) || 0;
+        const done = pins.write(bookmark, !wasPinned, 0);
         // A stray p must be easy to take back: a notice with Undo, and Ctrl/Cmd+Z
         // while it is up.
         void Promise.resolve(done).then((ok) => {
@@ -3018,7 +3033,7 @@ class KeyboardNavigation {
             this._noteUndoable();
             d.showNotification?.(message, 'success', {
                 duration: 8000,
-                undoCallback: () => { d._keyUndoMessage = null; void commands._persistBookmarkField(bookmark, { pinned: wasPinned }); },
+                undoCallback: () => { d._keyUndoMessage = null; void pins.write(bookmark, wasPinned, wasUntil); },
             });
         });
     }

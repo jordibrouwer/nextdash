@@ -113,7 +113,10 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
 - [Reminders](#bookmark-reminders)
 - [Related links](#related-links)
 - [Editing in place](#editing-in-place)
+- [Pin for a while](#pin-for-a-while)
+- [A featured bookmark](#featured-bookmark)
 - [Usage](#usage)
+- [Usage heat (`Shift + D`)](#usage-heat)
 - [Recent bookmarks (`*`)](#recent-bookmarks)
 - [Quick launch (`Shift + Q`)](#quick-launch)
 - [Hypr mode](#hypr-mode)
@@ -156,6 +159,7 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
 - [Smart collections](#96-smart-collections)
 - [Custom and tag collections](#97-custom-and-tag-collections)
 - [Page templates](#98-page-templates)
+- [Sharing a page as an image](#99-sharing-a-page-as-an-image)
 
 </details>
 
@@ -923,7 +927,7 @@ This manual calls the page of categories and widgets the **dashboard grid**, to 
 The header has three zones.
 
 - **Far left: the home bar** (**v1.35.1**). The narrow bar left of the clock opens the first page on the dashboard, from any page or view, and scrolls to the top. `Tab` and `Enter` work on it too, and a phone does not show it. It is on by default; **Config → Appearance → Header → Show the home bar** switches it off.
-- **Left: clock, weather and name.** The time and date, the weather line, and the name of the page or view (*main*, *config*). Click the date for a week overview; a **Calendar URL** (Appearance → Date & weather) adds an *Open calendar* link. **Clock and weather** chooses where they stand: beside the view name (the default), in a column of their own, or on their own line with the name underneath. A fourth placement, **Large clock, greeting beside it**, draws the time large with a greeting that follows the hour (*Good evening, Jordi*); **Your name**, in the *Greeting* group under Appearance → Date & time, is the name in it, and empty means a greeting without one. The quick start asks for the name once. In that placement the weather is large too: beside the rule stand the weather icon and the temperature in big type, with the day and *place · condition* in two small lines next to them. In a narrower header the place and condition go first (under 1300 px), then the greeting and the day (under 1050 px); the icon and the temperature stay.
+- **Left: clock, weather and name.** The time and date, the weather line, and the name of the page or view (*main*, *config*). Click the date for a week overview; a **Calendar URL** (Appearance → Date & weather) adds an *Open calendar* link. **Clock and weather** chooses where they stand: beside the view name (the default), in a column of their own, or on their own line with the name underneath. A fourth placement, **Large clock, greeting beside it**, draws the time large with a greeting that follows the hour (*Good evening, Jordi*); **Your name**, in the *Greeting* group under Appearance → Date & time, is the name in it, and empty means a greeting without one. **Greeting style** (**v1.36.0**) in the same group is **Lively** by default: beside the large clock it wishes you a happy birthday (**Your birthday**, written month-day, for example `03-14`), marks the day nextDash was installed, Christmas and New Year and the first snow of the season, and says something different on Friday evenings, Monday mornings, weekend mornings and late nights. **Classic** brings back the plain good morning, afternoon or evening. The quick start asks for the name once. In that placement the weather is large too: beside the rule stand the weather icon and the temperature in big type, with the day and *place · condition* in two small lines next to them. In a narrower header the place and condition go first (under 1300 px), then the greeting and the day (under 1050 px); the icon and the temperature stay.
 - **Middle: the page switcher.** See [below](#the-page-switcher).
 - **Right: the destinations.** **Dashboard** (⌂), **Bookmarks** (a badge for a broken link or another problem), **Inbox** (an unread count), **Containers** (a badge for updates waiting) and **config** (the gear). Each destination can be switched off; its key keeps working. There is no Health icon: its badge and its list live on the Bookmarks icon now. At the far right stands the **notifications bell** ([below](#the-notifications-bell)).
 
@@ -1255,7 +1259,8 @@ The form, quick add and the extension all ask. Imports skip duplicates and say h
 | Share… / Copy name + URL | `s` | The system share sheet where the browser offers one (HTTPS only); otherwise copies name and address |
 | QR code | `q` | Shows the address as a QR code, to open it on a phone; drawn in the browser, so the address goes nowhere. **Copy URL** in the window copies it |
 | Edit | `e` | Edit in place |
-| Pin / Unpin | `p` | |
+| Pin… / Unpin | `p` | **Pin…** (**v1.36.0**) asks how long: *Until tonight*, *Until the weekend is over*, *For a week* or *Always* ([below](#pin-for-a-while)). `p` pins for good. A bookmark pinned for a while reads *Pinned until …* |
+| Feature / Stop featuring | `Shift + R` | Draws the bookmark as a wide card at the top of its category, or puts it back ([below](#featured-bookmark)) |
 | Tags… | `t` | The quick tag picker |
 | Move to… | `m` | Another category or page |
 | Remind me… | `z` | Picks a time to be reminded of the link ([Reminders](#bookmark-reminders)). With one set, the item reads *Reminder: tomorrow 09:00…* |
@@ -1280,6 +1285,31 @@ The menu also opens with **`Shift + F10`** or the **Menu** key, beside the row.
 
 <p align="center"><img src="screenshots/manual.md/06-qr-code.jpg" alt="The QR code window for the Encyclopedia bookmark: the code, the address under it and a Copy URL button" width="392"></p>
 <p align="center"><sub>A bookmark as a QR code (<kbd>q</kbd>), ready for the phone's camera.</sub></p>
+
+<a id="pin-for-a-while"></a>
+
+### 📌 Pin for a while
+
+A pin used to stay until you remembered to take it off. **Pin…** in a bookmark's right-click menu (**v1.36.0**) opens a short list under the row, headed *Pin for*: **Until tonight**, **Until the weekend is over**, **For a week** or **Always**. A bookmark pinned for a while also shows in a **Pinned for now** block at the top of the page, and goes back to an ordinary row when the time is up. It keeps its own place in its category too. The menu item then reads *Pinned until …*; open it again to see the choice in force, ticked, and **Unpin** to take the pin off early. Undo in the toast puts it back.
+
+<p align="center"><img src="screenshots/manual.md/06-pin-for-a-while.jpg" alt="The Pin for list under a bookmark: Until tonight, Until the weekend is over, For a week and Always" width="520"></p>
+<p align="center"><sub>Pin… asks how long.</sub></p>
+
+<p align="center"><img src="screenshots/manual.md/06-pinned-for-now.jpg" alt="The Pinned for now block at the top of a page with one bookmark in it, above the categories" width="860"></p>
+<p align="center"><sub>The Pinned for now block lists what is pinned for a while.</sub></p>
+
+`p` and `:pin` still pin for good; `:pin tonight`, `:pin weekend` and `:pin week` pin the selected bookmark for a while ([§8.5](#85-commands)).
+
+<a id="featured-bookmark"></a>
+
+### 🌟 A featured bookmark
+
+The one link you open ten times a day can stand out. **Feature** (**v1.36.0**) in the right-click menu, or **`Shift + R`** on the selected bookmark, draws it as a wide card at the top of its category, above the pinned rows, with its preview picture, name, description and host. It is the same bookmark: it opens, has its shortcut and menu, and is not listed twice. A category has one featured bookmark; featuring another takes the card from the first. **Stop featuring** in the same menu, or `Shift + R` again, puts it back. Moving it to another category also ends the card.
+
+The Launcher layout, which has no room for a card, does not draw one. In a narrow category, and on a phone, the card stacks its picture above the text.
+
+<p align="center"><img src="screenshots/manual.md/06-featured-card.jpg" alt="A category with a featured bookmark drawn as a wide card with its preview picture, name, description and host, above the ordinary rows" width="520"></p>
+<p align="center"><sub>A featured bookmark, above the rest of its category.</sub></p>
 
 <a id="bookmark-reminders"></a>
 
@@ -1337,6 +1367,15 @@ The row is one of the checklist rows under **Config → Appearance → Previews*
 ### 📈 Usage
 
 Every open (from the grid, search, the recent panel or the Bookmarks view) adds one to the bookmark's open count and records the time. This feeds *Recently opened*, *Most used*, *Stale*, statistics and the Bookmarks view's Health tab. Opening the same site from the browser's address bar does not count. The counts are in your data files and travel with backups.
+
+<a id="usage-heat"></a>
+
+### 🔥 Usage heat (`Shift + D`)
+
+To see what you really use, press **`Shift + D`** or type `:heat` (**v1.36.0**). Every bookmark row is tinted by how often it was opened in the last 90 days, counted per page: warm for often, cool for rarely, no tint for never. Hover a row for the count (*5 opens in 90 days*). A small legend, *Often* to *Rarely*, stays on the page with a close button. It is only a view: nothing is saved, and a reload turns it off. The first time, a short note explains it; **Got it** closes it for good. The same key, or **Turn usage heat off** on the legend, turns the tint off.
+
+<p align="center"><img src="screenshots/manual.md/06-usage-heat.jpg" alt="The dashboard with usage heat on: bookmark rows tinted from warm to cool by how often they were opened, and a legend from Often to Rarely" width="860"></p>
+<p align="center"><sub>Usage heat on: the rows that are opened most are the warmest.</sub></p>
 
 <a id="recent-bookmarks"></a>
 
@@ -1428,6 +1467,7 @@ With the cursor on a bookmark, its actions are **plain letters**, as in the Inbo
 | `?` or `F1` | Cheat sheet |
 | `.` | Fold or unfold every category and widget |
 | `Shift + N` | The notification center (the bell), and closes it again |
+| `Shift + D` | Usage heat: tint every bookmark row by how often it was opened in the last 90 days, and again to turn it off ([§6](#usage-heat)) |
 | `Shift + Q` | Quick launch, the panel with your bookmarks ([§6](#quick-launch)). With a bookmark under the cursor it adds that bookmark to the panel, or takes it out |
 | `Shift + W` | With no category or widget under the cursor, the news of the feeds you watch (when at least one feed is watched) |
 | `'` or `Shift + O` | Slide a docked action bar away or back |
@@ -1477,7 +1517,8 @@ With the cursor on a row, a bookmark's own **shortcut** opens it. The letters th
 | `m` | Move to another category or page |
 | `t` | Tags |
 | `d` or `Delete` | Delete (asks first; undo in the toast) |
-| `p` | Pin or unpin |
+| `p` | Pin or unpin (**Pin…** in the menu asks how long: [§6](#pin-for-a-while)) |
+| `Shift + R` | Feature the bookmark as a card at the top of its category, or stop featuring it ([§6](#featured-bookmark)) |
 | `c` | Availability checking: `o` off, `p` periodic, `m` monitor |
 | `s` | Share, or copy name and URL |
 | `q` | The bookmark as a QR code, to open it on a phone |
@@ -1740,6 +1781,7 @@ A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker`
 |---------|--------------|
 | `:new` / `:add` | Full form / quick add |
 | `:edit` · `:move` · `:copy` · `:note` · `:pin` · `:unpin` · `:remove` | On the selected bookmark |
+| `:pin tonight` · `:pin weekend` · `:pin week` | Pin the selected bookmark for a while (**v1.36.0**, [§6](#pin-for-a-while)); `:pin` alone pins for good |
 | `:remind <when>` · `:remind <name> <when>` · `:remind clear` | Set or clear a reminder on a bookmark ([§6](#bookmark-reminders)) |
 | `:related` · `:related <name>` | The links that belong with a bookmark ([§6](#related-links)) |
 | `:service <name>` | The Service overview of a bookmark or a container ([§15.13](#1513-the-service-overview)) |
@@ -1757,6 +1799,9 @@ A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker`
 | `:sort order\|az\|recent` | Sort the focused category |
 | `:stale [days]` · `:duplicates` | Cleanup lists |
 | `:goto <url>` · `:goto config\|stats\|docker` | Go somewhere |
+| `:goto cat:<name>` · `:goto #<tag>` | Surprise me (**v1.36.0**): open a random bookmark from a category on this page, or with a tag on any page. Bookmarks that are down are skipped ([§9.2](#92-categories)) |
+| `:heat` | Usage heat on or off, like `Shift + D` ([§6](#usage-heat)) |
+| `:postcard` | Share the page on screen as an image ([§9.9](#99-sharing-a-page-as-an-image)) |
 | `:inbox` · `:inbox triage` | The inbox |
 | `:health [broken\|duplicate\|stale\|unused\|unchecked\|missing-preview\|shortcut-conflict\|healthy\|all\|refresh]` | Opens the Bookmarks view on that filter, and re-scans on `refresh` |
 | `:health page <name>` | The Bookmarks view on one page |
@@ -1857,6 +1902,7 @@ Page names are unique. Each row in Structure → Pages shows how many bookmarks 
 - **Move**: drag the `//` in the title. The page holds still and a dashed box shows where the category lands; drop it on the line between two columns to make it wide. On the header, `Alt + ←/→` moves it one place and `Shift + Alt + ←/→` to the previous or next page. Without a mouse: `↑` on the block's top row (or `Shift + Home`) steps onto the title, `Tab` goes to the `//`, and `Space` picks the block up. The arrows move the box, `W` switches one column and wide, `Enter` drops, `Esc` cancels. **Move to page** in the right-click menu sends it to any page, where it lands last. Widgets and collections move the same way, except a tag collection, which shows wherever its tag is. Undo is on the notice, or `Ctrl/Cmd + Z` while it shows.
 - **Overview**: Structure → Categories is one table for every page, grouped by page; a page's row folds its categories away. Chips narrow it to some pages or to a view (*Spread*, *With broken links*, *Empty*), and columns show each category's bookmarks, broken links and whether it spreads. The order of categories is set on the dashboard, not here.
 - **Delete**: `Delete` on the header, the right-click menu, or Structure → Categories. The bookmarks are kept and lose their category; the category goes to the trash.
+- **Surprise me**: the dice in a category header (**v1.36.0**) opens a random bookmark from that category, skipping the ones that are down. `:goto cat:<name>` does the same for a category on this page, and `:goto #<tag>` for a tag on any page.
 - **Duplicate**: on the row in Structure → Categories, with its width, icon and sort, and optionally its bookmarks.
 - **Labels**: a long category can be split without making a new one. A label is a small name with a hairline to the right edge, between two bookmarks. Right-click the header and choose **Add label** (it lands at the end), or right-click a bookmark and choose **Add label above**. Type the name where it appears: click it or press `F2`, `Enter` keeps it, `Esc` cancels, and an empty new label goes away again. Move a label with `Alt + ↑/↓` or its menu, and delete it from its menu; **Undo** brings it back. A bookmark dragged across a label joins that group. A sorted category hides its labels and keeps them, and the tiles view shows each one across the whole row. A label is not a bookmark, so no count, search, check or export sees it. A category holds at most 50, and page templates keep their names and positions.
 
@@ -1874,7 +1920,12 @@ A category you just created stays visible even with *hide empty categories* on, 
 
 ### 9.3 Sorting and folding
 
-Each category header has a **⋯** menu with **Manual**, **A–Z**, **Last opened**, **Newest** and **Most opened**. The chosen sort shows as a short chip in front of the ⋯ (*A–Z*, *Rec*, *New*, *Top*); click it to go back to manual order. **Last opened** and **Most opened** put bookmarks never opened last. Pinned bookmarks always stay on top. A sorted category cannot be dragged, and the cursor and a short note say so. Sorting is only a view; the stored order changes when you drag.
+Each category header has a **⋯** menu with **Manual**, **A–Z**, **Last opened**, **Newest**, **Most opened** and **Issues first**. The chosen sort shows as a short chip in front of the ⋯ (*A–Z*, *Rec*, *New*, *Top*, *Issues*); click it to go back to manual order. **Last opened** and **Most opened** put bookmarks never opened last. Pinned bookmarks always stay on top. A sorted category cannot be dragged, and the cursor and a short note say so. Sorting is only a view; the stored order changes when you drag.
+
+**Issues first** (**v1.36.0**) puts the bookmarks that are down on top, then the ones with a failing check or a certificate about to expire, then the rest in their own order. It needs link checking to be on, and it sorts again when a check comes back, without a reload.
+
+<p align="center"><img src="screenshots/manual.md/09-issues-first.jpg" alt="A category header with its sort menu open: Manual, A to Z, Last opened, Newest, Most opened and Issues first, the last one marked as needing link checking" width="520"></p>
+<p align="center"><sub>Issues first in a category's sort menu.</sub></p>
 
 Click a header, or press `Enter` on it, to fold the category. **`.`** folds or unfolds everything on the page, widgets included; the state is kept per page. **Start with categories collapsed** (Appearance → Layout) starts every category folded.
 
@@ -1960,6 +2011,29 @@ A page can be saved as a template file and imported on another install, or kept 
 - **The three that come with nextDash.** The import dialog also offers **Homelab**, **Media server** and **Developer** under *Or start from:*, and the Quick start guide offers them too ([§2](#first-launch)). For these, **Where do these run?** takes one server address and fills in every service's address with its usual port; an address you change by hand stops following it. In the guide the page goes where your answer about the example links says: a new page beside them when you kept them, the emptied first page when you started empty.
 
 A file is at most 2 MB.
+
+<sub>[↑ Contents](#table-of-contents)</sub>
+
+---
+
+<a id="99-sharing-a-page-as-an-image"></a>
+
+### 9.9 Sharing a page as an image
+
+To show a dashboard to someone without handing over the addresses behind it, make a picture of it. **Share as image…** (**v1.36.0**) in the page menu (the page switcher, or *All pages*) or `:postcard` shows the grid you are looking at as a picture in a window, with two buttons: **Copy image** puts it on the clipboard, **Save PNG** downloads it.
+
+Switches under the picture hide what you would rather not share, and the picture is made again at once:
+
+- **Addresses and hosts**: the web addresses and host names in names and rows.
+- **IP addresses**
+- **Notes**
+- **Widget text**: the text inside widgets.
+- **Show nextDash mark**: a small nextDash mark in the corner.
+
+The hiding is done in the picture only; your dashboard is not changed. The picture is flat: a background image and the blur behind glass panels are not drawn. A browser that cannot copy a picture says so and offers **Save PNG**.
+
+<p align="center"><img src="screenshots/manual.md/09-share-as-image.jpg" alt="The Share as image window: a preview of the page, the switches Addresses and hosts, IP addresses, Notes, Widget text and Show nextDash mark, and the buttons Copy image and Save PNG" width="620"></p>
+<p align="center"><sub>Share as image: the preview, the switches and the two buttons.</sub></p>
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -4755,7 +4829,7 @@ Each chip group has **Show all / Hide all**.
 ### 17.8 Date and weather
 
 - **Clock & weather** leads the tab: where they stand (beside the view name, in a column of their own, or on their own line).
-- **Date & time**: show date, show time (chips), date format, 12- or 24-hour clock.
+- **Date & time**: show date, show time (chips), date format, 12- or 24-hour clock. **Greeting style** (**v1.36.0**): **Lively** (the default) or **Classic**, with **Your birthday** (month-day) for the lively one ([§4](#the-header)).
 - **Weather**: on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. In its own panel, **Weather widget**, **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
 - **Calendar**: **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
 
@@ -5048,7 +5122,7 @@ The other tabs:
 |---|---|
 | **General** | Language; remember where you were on a page; **Lock layout**; open links in a new tab; **Hypr mode**; allow localhost and private-network bookmarks; **On phones and tablets** ([§23](#23-phones-tablets-and-the-installed-app)); **Notes widget → Notes are processed**, *On the server* (the default) or *In the browser*, which needs no requests while you type ([§16](#16-widgets)) |
 | **Keyboard & search** | The keys: **Only shortcuts with Ctrl, Alt or Cmd** ([§7](#7-keyboard)), global shortcuts, shortcut hints on header links, the key legend under the grid, the mode strip; then typing a bookmark shortcut, switch search mode, include finders, search unsorted bookmarks, fuzzy suggestions, prefer matches that start with the query, keep search open when empty, the search hint; and **Web search** (engine, SearXNG address, Brave key, Test connection) |
-| **Notifications & tips** | **Notifications bell**: the bell's sound and *Show what changed after an update*; **Offers**: the review, re-check, image-update and browser-extension notices; **On phones and tablets**: hide notifications and corner cards ([§23](#23-phones-tablets-and-the-installed-app)); **Tips and tours**: keyboard tips (they wait in the bell, two a day), the dot on tours you have not seen, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices, each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)). Alerts about outages are under Monitoring, containers and feeds under their own sections; the tab links to them |
+| **Notifications & tips** | **Notifications bell**: the bell's sound and *Show what changed after an update*; **Small celebrations** (**v1.36.0**): *Off*, *Quiet: a short message* (the default) or *Confetti: the message and a burst*, for the moments when the Inbox reaches zero (once a day), everything that was down is back up, or you reach 100, 250, 500 or 1000 bookmarks; confetti stays away when your system asks for reduced motion; **Offers**: the review, re-check, image-update and browser-extension notices; **On phones and tablets**: hide notifications and corner cards ([§23](#23-phones-tablets-and-the-installed-app)); **Tips and tours**: keyboard tips (they wait in the bell, two a day), the dot on tours you have not seen, every tour (replay it with its button), *Show quick start again*, *Bring back dismissed notifications*, and the list of notices, each **Answered** or **Not shown yet**, with **Show again** ([§4](#corner-cards)). Alerts about outages are under Monitoring, containers and feeds under their own sections; the tab links to them |
 | **Privacy & sync** | **Count this install** (on by default, [§24.8](#248-analytics)), analytics, **Check GitHub for new releases**, posts from nextdash.cc; **This device**: **Keep settings on this device only** |
 
 Watch feeds has its own section (Feeds · Settings, [§14](#14-watch-feeds)), and so has Finders; neither is a Behavior tab.
@@ -5116,7 +5190,10 @@ The Unraid server has a section of its own, **Config → Unraid**: the Container
 
 **Overview** is the page config opens on. A slim banner at the top links to the feature overview on nextdash.cc. At the top right, under its own heading **Support nextDash**, a card with a Ko-fi button asks for a coffee for those who want to. At the top, one line says what needs you (broken links, monitors that are down, unread inbox items, duplicates, shortcut conflicts, links never checked, containers with an update, certificates that run out within two weeks, widgets that could not read what they show (counted on the page in view) and a failed automatic backup) as chips that each go where the problem is fixed; with nothing to do it says so. Below it, two columns:
 
-- **Your install**: a panel per part of the app, each with a way in (**Open →**) and its own warning in the foot. **Bookmarks**: the count, pages, categories, tags, shortcuts, pins and when you last edited one. **Inbox**: unread, the links added per day over two weeks, how many wait and how long the oldest has. **Containers**: running, stopped, unhealthy and updates available, and which ones, shown only when nextDash can see Docker. **Health**: the healthy share as a ring and the four states (healthy, broken, monitor down, wrong content). **Statistics**: opens this week with two weeks of bars, the most-opened link, the busiest page and the **cleanup score** with what lowers it most. **Settings**: how many settings differ from the defaults, with the sections that hold most of them, and **What changed**, which opens the list ([§18.3](#183-finding-a-setting)); with nothing changed it says *Everything is as it came out of the box.* The Containers panel is left out while it is switched off.
+- **Your install**: a panel per part of the app, each with a way in (**Open →**) and its own warning in the foot. **Bookmarks**: the count, pages, categories, tags, shortcuts, pins and when you last edited one. **Inbox**: unread, the links added per day over two weeks, how many wait and how long the oldest has. **Containers**: running, stopped, unhealthy and updates available, and which ones, shown only when nextDash can see Docker. **Health**: the healthy share as a ring and the four states (healthy, broken, monitor down, wrong content). **Statistics**: opens this week with two weeks of bars, the most-opened link, the busiest page and the **cleanup score** with what lowers it most. **Settings**: how many settings differ from the defaults, with the sections that hold most of them, and **What changed**, which opens the list ([§18.3](#183-finding-a-setting)); with nothing changed it says *Everything is as it came out of the box.* The Containers panel is left out while it is switched off. **Streaks** (**v1.36.0**) counts, without any setup, how many full days in a row your Inbox ended empty, how many passed without an outage over five minutes among your monitored bookmarks, and how long nextDash has been installed. Each has a bar to its next mark (7, 30, 100 and 365 days; 1, 2 and 3 years), and a shelf of **emblems** shows the marks you have earned, including 100, 500 and 1000 bookmarks. Counting starts the day you update. A day nobody saw, such as one the server was off, neither adds to a streak nor breaks it.
+
+<p align="center"><img src="screenshots/manual.md/18-streaks.jpg" alt="The Streaks card in Config, Overview: Inbox empty, No outage and nextDash, each with its count and a bar to the next mark, and a shelf of emblems" width="520"></p>
+<p align="center"><sub>Streaks and emblems in Overview.</sub></p>
 - **From nextDash**: four panels. **Latest news**: the three newest posts on nextdash.cc (off with **Behavior → Privacy**). **Version**: *You're running v1.x.y of nextDash*, with links to the full changelog on nextdash.cc/changelog and to this manual on nextdash.cc/docs. **New in nextDash**: the three newest features, each a way into what it changed, with **Show what's new**. Last, a **tip of the day** from Help → Tips, with ‹ › to step through the others.
 - **The Version panel** shows up as soon as the update check knows which release you run, also when the posts are switched off. A dot before its title says where you stand: **green** on the newest release, **red** when a newer one is out (a second line then names it, its tag a link to the release on GitHub), and **no dot** when GitHub was not asked or could not be reached. When the check failed, the panel says why ([§25](#the-update-check-fails)). The check is the one under Behavior → Privacy & sync → *Check GitHub for new releases*.
 

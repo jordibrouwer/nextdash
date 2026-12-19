@@ -3003,6 +3003,64 @@ body.is-moving-block-by-pointer { cursor: grabbing; }
     position: relative;
 }
 
+/* The dice sits with the sort controls but, unlike them, stays out of sight
+   until the header is hovered or focused: it is an extra, not a state. Touch
+   has no hover, so it stays visible there. */
+.category-surprise-btn {
+    font: inherit;
+    font-size: 0.8em;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.45em;
+    min-width: 1.45em;
+    padding: 0.15em;
+    border: none;
+    border-radius: 50%;
+    background: var(--action-btn-bg);
+    color: var(--action-btn-color);
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0;
+    /* No width until the header is hovered or focused, so it costs the title nothing at rest. */
+    max-width: 0;
+    min-width: 0;
+    padding: 0;
+    margin-left: 0;
+    overflow: hidden;
+}
+
+.category-surprise-btn[hidden] {
+    display: none;
+}
+
+.category-title:hover .category-surprise-btn,
+.category-title:focus-within .category-surprise-btn {
+    opacity: 0.85;
+    max-width: 1.6em;
+    min-width: 1.45em;
+    padding: 0.15em;
+    margin-left: 0.35em;
+}
+
+.category-surprise-btn:hover,
+.category-surprise-btn:focus-visible {
+    opacity: 1;
+    color: var(--text-primary);
+    background: var(--action-btn-bg-hover);
+}
+
+@media (hover: none) {
+    .category-surprise-btn {
+        opacity: 0.85;
+        max-width: 1.6em;
+        min-width: 1.45em;
+        padding: 0.15em;
+        margin-left: 0.35em;
+    }
+}
+
 .category-sort-menu-btn {
     font: inherit;
     font-size: 0.8em;

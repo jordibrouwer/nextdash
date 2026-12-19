@@ -1,5 +1,7 @@
 package app
 
+import "time"
+
 // carryServerOwnedBookmarkFields puts back what a page-replacing save cannot
 // know about.
 //
@@ -22,6 +24,9 @@ package app
 // them. Without this a tab loaded before a check was saved would wipe it on the
 // next edit of any bookmark on the page.
 func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
+	// Last, whichever way this returns: what was carried may have put two
+	// featured rows in one category.
+	defer enforceOneFeatured(next, -1)
 	for i := range next {
 		next[i].Checks = nil
 		// Whether a reminder's push went out is the server's to say.
@@ -29,6 +34,10 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		// So is whether a row is an example: the stored twin's value is put
 		// back below, and the store then settles it (bookmark_example.go).
 		next[i].Example = false
+		// An end without a pin, or a negative one, is no end.
+		if !next[i].Pinned || next[i].PinnedUntil < 0 {
+			next[i].PinnedUntil = 0
+		}
 	}
 	// The reminder itself is changed by PATCH only (see below), so a row that
 	// has a stored twin takes both fields from it.
@@ -85,6 +94,11 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		// came back is a reminder pushed again.
 		next[i].RemindAt = previous.RemindAt
 		next[i].RemindSentAt = previous.RemindSentAt
+		carryPinnedUntil(&next[i], previous)
+		// Featuring is set with PATCH like a reminder, so a tab that holds the
+		// page from before it was set cannot undo it by saving. A row that
+		// moved to another category is not the card of the one it left.
+		next[i].Featured = previous.Featured && previous.Category == next[i].Category
 		// A tab loaded before an open elsewhere sends the counts it loaded:
 		// non-zero, so they used to win, and the newer opens were lost. The
 		// three fields move together, and the newer last open decides.
@@ -184,5 +198,43 @@ func carryFetchedIcon(next *Bookmark, previous Bookmark) {
 		next.Icon, next.IconFetched = previous.Icon, true
 	default:
 		next.IconFetched = false
+	}
+}
+
+// carryPinnedUntil keeps the end of a pin out of a page save's hands, as
+// RemindAt is: it is set with PATCH, so a tab that still holds the page from
+// before the pin was changed cannot write the old end time back. A save that
+// unpins clears it; a save that pins a row the store has unpinned (an import,
+// an old client) brings its own end. A pin whose end has passed is stored
+// unpinned, which is how the cleanup reaches the file.
+func carryPinnedUntil(next *Bookmark, previous Bookmark) {
+	switch {
+	case !next.Pinned || next.PinnedUntil < 0:
+		next.PinnedUntil = 0
+	case previous.Pinned:
+		next.PinnedUntil = previous.PinnedUntil
+	}
+	if next.PinnedUntil > 0 && next.PinnedUntil <= time.Now().UnixMilli() {
+		next.Pinned, next.PinnedUntil = false, 0
+	}
+}
+
+// enforceOneFeatured leaves at most one featured row per category. keep is the
+// index that was just featured (a PATCH) and wins; with -1 the first featured
+// row in the list does, which is the page save's rule.
+func enforceOneFeatured(rows []Bookmark, keep int) {
+	owner := make(map[string]int, 4)
+	if keep >= 0 && keep < len(rows) && rows[keep].Featured {
+		owner[rows[keep].Category] = keep
+	}
+	for i := range rows {
+		if !rows[i].Featured {
+			continue
+		}
+		if at, ok := owner[rows[i].Category]; ok && at != i {
+			rows[i].Featured = false
+			continue
+		}
+		owner[rows[i].Category] = i
 	}
 }

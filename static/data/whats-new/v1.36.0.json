@@ -1,0 +1,75 @@
+{
+  "tag": "v1.36.0",
+  "date": "18 December 2026",
+  "releasedAt": "2026-12-18",
+  "modalLead": "Nine small things for the dashboard itself: pin a link for a while, put a link in the spotlight, see what you really use, a greeting that notices the day, and a picture of your page that hides what is private.",
+  "sections": [
+    {
+      "title": "New",
+      "items": [
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Pin a link for a while",
+          "text": "<strong>Pin a link for a while.</strong> Right-click a bookmark and choose <strong>Pin…</strong>: until tonight, until the weekend is over, for a week, or always. Links pinned for a while gather in <strong>Pinned for now</strong> at the top of the page and go back to normal when the time is up.",
+          "media": {
+            "image": "media/v1.36.0-pin-for-a-while.jpg",
+            "video": "media/v1.36.0-pin-for-a-while.webm",
+            "alt": "The right-click menu on a bookmark with the Pin choices, and the link then showing in a Pinned for now block at the top of the page"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Feature a bookmark",
+          "text": "<strong>Feature a bookmark.</strong> Right-click it and choose <strong>Feature</strong>, or press <kbd>Shift+R</kbd> on a selected row. It becomes a wide card at the top of its category, with its picture, description and address. One per category.",
+          "media": {
+            "image": "media/v1.36.0-featured-bookmark.jpg",
+            "alt": "A Code category with GitLab as a wide featured card at the top, with its picture, description and address"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "See what you really use",
+          "text": "<strong>See what you really use.</strong> Press <kbd>Shift+D</kbd> or type <code>:heat</code> and every row is tinted by how often you opened it in the last 90 days. Press it again, or reload, and it is gone.",
+          "media": {
+            "image": "media/v1.36.0-usage-heat.jpg",
+            "video": "media/v1.36.0-usage-heat.webm",
+            "alt": "The dashboard with every bookmark tinted by how often it was opened, and the legend from Often to Rarely, switched on and off with Shift+D"
+          }
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Share a page as an image.</strong> <strong>Share as image…</strong> in the page menu, or <code>:postcard</code>, makes a picture of your page with addresses, IP addresses and notes hidden. Copy it or save it as PNG.",
+          "highlight": true,
+          "title": "Share a page as an image",
+          "media": {
+            "image": "media/v1.36.0-share-as-image.jpg",
+            "alt": "The Share as image window with a preview of the page and switches for what to hide"
+          }
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Issues first.</strong> A category's sort menu can put what is down at the top, then failing checks and certificates about to expire. It moves along when a check comes back."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Surprise me.</strong> The dice in a category header opens a random bookmark from it. <code>:goto cat:recipes</code> or <code>:goto #music</code> does the same from search."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>A greeting that notices the day.</strong> The greeting beside the clock wishes you a happy birthday, marks Christmas and New Year, the first snow and Friday evenings. Set your birthday, or go back to the plain greeting, under Config → Appearance → Date &amp; time."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Small celebrations.</strong> Inbox zero, everything back up after an outage, or your 100th bookmark gets a short message with a twinkle. Pick quiet, confetti or off under Config → Behavior → Notifications &amp; tips."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Streaks and emblems.</strong> Config → Overview counts how many days in a row your Inbox ended empty and passed without an outage, and keeps the emblems you have earned."
+        }
+      ]
+    }
+  ]
+}

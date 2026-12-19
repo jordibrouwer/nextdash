@@ -690,7 +690,7 @@ class Dashboard {
         return true;
     }
 
-    showNotification(message, type = 'error', { undoCallback = null, duration = 5000, onAction = null, actionLabel = null, durationMs = null } = {}) {
+    showNotification(message, type = 'error', { undoCallback = null, duration = 5000, onAction = null, actionLabel = null, durationMs = null, allowHtml = false } = {}) {
         return this.notifications.showNotification(...arguments);
     }
 

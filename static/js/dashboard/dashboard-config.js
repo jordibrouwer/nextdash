@@ -5690,6 +5690,7 @@ class DashboardConfig {
                         ${this.renderOverviewDigestWidget()}
                         ${this.renderOverviewStatsWidget()}
                         ${this.renderOverviewSettingsWidget()}
+                        ${this.renderOverviewStreaksWidget()}
                         ${this.renderOverviewFeaturesBanner()}
                     </div>
                 </div>
@@ -6076,6 +6077,143 @@ class DashboardConfig {
     }
 
     /**
+     * Streaks and emblems, from the server's daily ledger (GET /api/streaks).
+     * Fetched when the overview opens, and absent until it lands: the ledger
+     * is cheap to read, but there is no reason to ask for it before this page.
+     */
+    loadOverviewStreaks() {
+        return fetch('/api/streaks', { cache: 'no-store' }).then((res) => (res.ok ? res.json() : null)).then((next) => {
+            const changed = JSON.stringify(next) !== JSON.stringify(this._overviewStreaks ?? null);
+            this._overviewStreaks = next;
+            if (changed) this.repaintOverview();
+            return next;
+        }).catch(() => null);
+    }
+
+    /** "1 day" / "12 days" for the streak rows. */
+    streakDaysText(n) {
+        return n === 1
+            ? this.t('config.overviewStreakDay', '1 day')
+            : this.t('config.overviewStreakDays', '{n} days').replace('{n}', String(n));
+    }
+
+    /** One row of the streaks card: what it is, where it stands, the bar to the next mark. */
+    renderOverviewStreakRow({ label, value, percent, next, hint }) {
+        const esc = (v) => this.dash.escapeHtml(v);
+        return `
+            <li class="config-streak">
+                <span class="config-streak-label">${esc(label)}</span>
+                <span class="config-streak-value">${esc(value)}</span>
+                <span class="config-streak-bar"><span class="config-streak-bar-fill" style="width:${Math.max(0, Math.min(100, percent))}%"></span></span>
+                <span class="config-streak-next">${esc(next)}${hint ? ` <span class="config-streak-hint">${esc(hint)}</span>` : ''}</span>
+            </li>`;
+    }
+
+    /**
+     * Three counted-for-you streaks and the shelf of emblems they earn. A
+     * streak is completed days only; "today" is said in small text because it
+     * still can go either way. Nothing to set up, nothing to switch on.
+     */
+    renderOverviewStreaksWidget() {
+        const data = this._overviewStreaks;
+        if (!data || !Array.isArray(data.emblems)) return '';
+        const esc = (v) => this.dash.escapeHtml(v);
+        const next = (cur, mark) => {
+            if (!mark) return this.t('config.overviewStreakAllMarks', 'Every mark reached');
+            return this.t('config.overviewStreakNext', 'Next mark: {mark} days, {left} to go')
+                .replace('{mark}', String(mark)).replace('{left}', String(mark - cur));
+        };
+        const inbox = data.inbox || {};
+        const uptime = data.uptime || {};
+        const install = data.install || {};
+
+        const inboxHint = ({
+            empty: this.t('config.overviewStreakInboxEmpty', 'Today counts if it stays empty'),
+            waiting: this.t('config.overviewStreakInboxWaiting', 'Empty it tonight and today counts'),
+        })[inbox.today] || '';
+        const uptimeHint = ({
+            clear: this.t('config.overviewStreakUptimeClear', 'Today counts if it stays clear'),
+            outage: this.t('config.overviewStreakUptimeOutage', 'An outage today ended it'),
+            unknown: this.t('config.overviewStreakUptimeNone', 'Needs a monitored bookmark'),
+        })[uptime.today] || '';
+
+        let installValue = '—';
+        let installNext = '';
+        let installPercent = 0;
+        if (install.since) {
+            const years = Number(install.years) || 0;
+            const rest = this.streakDaysText(Number(install.daysIntoYear) || 0);
+            installValue = years > 0
+                ? `${years === 1 ? this.t('config.overviewStreakYear', '1 year') : this.t('config.overviewStreakYears', '{n} years').replace('{n}', String(years))}, ${rest}`
+                : rest;
+            if (install.next) {
+                installNext = (install.next === 1
+                    ? this.t('config.overviewStreakNextOneYear', 'Next mark: 1 year, in {left} days')
+                    : this.t('config.overviewStreakNextYear', 'Next mark: {mark} years, in {left} days'))
+                    .replace('{mark}', String(install.next)).replace('{left}', String(install.nextInDays));
+                installPercent = (((Number(install.years) || 0) * 365 + (Number(install.daysIntoYear) || 0)) / (install.next * 365)) * 100;
+            } else {
+                installNext = this.t('config.overviewStreakAllMarks', 'Every mark reached');
+                installPercent = 100;
+            }
+        }
+
+        const rows = [
+            this.renderOverviewStreakRow({
+                label: this.t('config.overviewStreakInbox', 'Inbox empty'),
+                value: this.streakDaysText(Number(inbox.current) || 0),
+                percent: inbox.next ? ((inbox.current || 0) / inbox.next) * 100 : 100,
+                next: next(inbox.current || 0, inbox.next), hint: inboxHint,
+            }),
+            this.renderOverviewStreakRow({
+                label: this.t('config.overviewStreakUptime', 'No outage'),
+                value: this.streakDaysText(Number(uptime.current) || 0),
+                percent: uptime.next ? ((uptime.current || 0) / uptime.next) * 100 : 100,
+                next: next(uptime.current || 0, uptime.next), hint: uptimeHint,
+            }),
+            this.renderOverviewStreakRow({
+                label: this.t('config.overviewStreakInstall', 'nextDash'),
+                value: installValue, percent: installPercent, next: installNext, hint: '',
+            }),
+        ].join('');
+
+        const groups = [
+            ['inbox', this.t('config.overviewStreakInbox', 'Inbox empty')],
+            ['uptime', this.t('config.overviewStreakUptime', 'No outage')],
+            ['install', this.t('config.overviewStreakInstall', 'nextDash')],
+            ['bookmarks', this.t('config.overviewStreakBookmarks', 'Bookmarks')],
+        ];
+        const earned = data.emblems.filter((e) => e.earned).length;
+        const shelf = groups.map(([kind, caption]) => {
+            const items = data.emblems.filter((e) => e.kind === kind).map((e) => {
+                const title = e.earned
+                    ? `${caption} ${e.label}${e.earnedAt ? ` · ${e.earnedAt}` : ''}`
+                    : `${caption} ${e.label} · ${this.t('config.overviewEmblemNotYet', 'not yet')}`;
+                return `<li class="config-emblem${e.earned ? ' is-earned' : ''}" title="${esc(title)}" data-emblem="${esc(e.id)}"><span class="config-emblem-badge">${esc(e.label)}</span></li>`;
+            }).join('');
+            return items ? `<div class="config-emblem-group"><span class="config-emblem-caption">${esc(caption)}</span><ul class="config-emblems">${items}</ul></div>` : '';
+        }).join('');
+
+        const fresh = !inbox.counted && !uptime.counted;
+        const body = `
+            <ul class="config-streaks">${rows}</ul>
+            <div class="config-emblem-shelf">
+                <p class="config-emblem-count">${esc(this.t('config.overviewEmblemCount', '{n} of {total} emblems').replace('{n}', String(earned)).replace('{total}', String(data.emblems.length)))}</p>
+                ${shelf}
+            </div>`;
+
+        return this.renderOverviewWidget({
+            id: 'streaks',
+            title: this.t('config.overviewStreaksTitle', 'Streaks'),
+            tone: 'good',
+            body,
+            note: esc(fresh
+                ? this.t('config.overviewStreaksFresh', 'Counting starts today.')
+                : this.t('config.overviewStreaksNote', 'Counted automatically, per full day.')),
+        });
+    }
+
+    /**
      * The three newest posts from nextdash.cc.
      *
      * Same stream About → News & features draws (loadNewsStream, started by
@@ -6434,7 +6572,7 @@ class DashboardConfig {
     /** Twinkling stars around the new-features panel border (decorative). */
     renderNewFeaturesPanelStars() {
         if (this.newLabelsQuiet()) return '';
-        return `<span class="config-new-features-panel-stars" aria-hidden="true">${'<span class="config-new-features-panel-star"></span>'.repeat(8)}</span>`;
+        return window.TwinkleStars.markup();
     }
 
     /**
@@ -6753,6 +6891,7 @@ class DashboardConfig {
         void this.loadOverviewContainers();
         void this.loadOverviewBackups();
         void this.loadOverviewDigest();
+        void this.loadOverviewStreaks();
         if (d.settings?.updateCheckEnabled !== false && !document.querySelector('meta[name="nextdash-update-check-locked"]')) {
             jobs.push(this.loadUpdateStatus());
         } else {
@@ -9379,6 +9518,7 @@ class DashboardConfig {
         enableInboxExtensionNotice: { hint: 'inboxExtensionNoticeHint', def: true },
         enableUpdatedNotice: { hint: 'updatedNoticeHint', def: true },
         bellSound: { hint: 'bellSoundHint', def: true },
+        celebrations: { def: 'quiet' },
         hyprMode: { info: ['hyprModeInfoTitle', 'hyprModeInfoMessage'], def: false },
         lockLayout: { info: ['lockLayoutInfoTitle', 'lockLayoutInfoMessage'], def: false },
         // Date, time & weather
@@ -9423,6 +9563,8 @@ class DashboardConfig {
         maxHeaderActions: { info: ['maxHeaderActionsInfoTitle', 'maxHeaderActionsInfoMessage'], def: 2 },
         headerClockPlacement: { hint: 'headerClockPlacementHint', def: 'classic' },
         greetingName: { def: '' },
+        greetingMode: { def: 'lively' },
+        greetingBirthday: { def: '' },
         pageSwitcherStyle: { info: ['pageSwitcherStyleInfoTitle', 'pageSwitcherStyleInfoMessage'], def: 'classic' },
         headerButtonStyle: { info: ['headerButtonStyleInfoTitle', 'headerButtonStyleInfoMessage'], def: 'plain' },
         actionBarPosition: { info: ['actionBarPositionInfoTitle', 'actionBarPositionInfoMessage'], def: 'right' },
@@ -10531,6 +10673,15 @@ class DashboardConfig {
                 controls: [
                     bool('bellSound', 'config.bellSoundLabel', 'Bell sound for new notifications'),
                     bool('enableUpdatedNotice', 'config.updatedNoticeLabel', 'Show what changed after an update'),
+                    { field: 'celebrations', type: 'select',
+                        label: t('config.celebrationsLabel', 'Small celebrations'),
+                        options: [
+                            opt('off', t('config.celebrationsOff', 'Off')),
+                            opt('quiet', t('config.celebrationsQuiet', 'Quiet: a short message')),
+                            opt('confetti', t('config.celebrationsConfetti', 'Confetti: the message and a burst')),
+                        ] },
+                    { type: 'note',
+                      text: t('config.celebrationsNote', 'A moment when something goes well: the Inbox reaches zero, everything is back up, or you reach 100, 250, 500 or 1000 bookmarks. Confetti stays away when your system asks for reduced motion.') },
                 ],
             },
             {
@@ -10622,6 +10773,16 @@ class DashboardConfig {
                         label: t('config.greetingNameLabel', 'Your name') },
                     { type: 'note',
                       text: t('config.greetingNameNote', 'Leave it empty to be greeted without a name. The large clock is the clock placement below; the other two placements keep their single line.') },
+                    { field: 'greetingMode', type: 'select', special: 'datetime',
+                        label: t('config.greetingModeLabel', 'Greeting style'),
+                        options: [
+                            opt('classic', t('config.greetingModeClassic', 'Classic: good morning, afternoon, evening')),
+                            opt('lively', t('config.greetingModeLively', 'Lively: birthdays, holidays, Fridays and more')),
+                        ] },
+                    { field: 'greetingBirthday', type: 'text', special: 'datetime',
+                        label: t('config.greetingBirthdayLabel', 'Your birthday (MM-DD)') },
+                    { type: 'note',
+                      text: t('config.greetingLivelyNote', 'The lively style wishes you a happy birthday on that day, marks the day nextDash was installed and the main holidays, and notices the first snow, Fridays, Monday mornings and late nights. Write the birthday as month-day, for example 03-14.') },
                 ],
             },
             {
