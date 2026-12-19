@@ -1,0 +1,7 @@
+# Accepted findings for the image scan (release-preflight.sh and docker-publish.yml).
+# Each entry needs a reason and an expiry date; remove it once the fix ships.
+
+# busybox wget heap overflow on FTP download resume (Alpine 3.25.1, busybox 1.38.0-r9).
+# nextDash never runs busybox wget, let alone over FTP. Fix 1.38.0-r12 is not in the
+# Alpine repositories yet (19 Dec 2026); drop this line when it is.
+CVE-2026-124747 exp:2027-01-31

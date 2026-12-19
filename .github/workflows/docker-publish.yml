@@ -67,6 +67,8 @@ jobs:
           exit-code: '1'
           format: table
           version: v0.75.0
+          # Accepted findings, each with a reason and an expiry date.
+          trivyignores: .trivyignore
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3

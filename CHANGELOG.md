@@ -181,6 +181,7 @@ Nine small things for the dashboard itself: pin a link for a while, put one link
 
 - **fix — Built with Go 1.26.12.** Five standard-library vulnerabilities in `net/http` and `mime/multipart` (GO-2026-7052, -7051, -7049, -7039, -7037) reach the upload, import and capture handlers; `go.mod` now asks for the patched toolchain.
 - **fix — Patched libraries in the image.** `golang.org/x/net` goes to v0.64.0 (CVE-2026-97044, CVE-2026-97047), and the image is built on Alpine 3.25 and runs `apk upgrade` before installing its packages, so the busybox and OpenSSL fixes (CVE-2026-140044, CVE-2026-38754, CVE-2026-107494, CVE-2026-124709) are in it. monolith stays at 2.10 with the same quiet flag.
+- **fix — One busybox finding accepted until Alpine ships the fix.** CVE-2026-124747 is in busybox's wget when it resumes an FTP download. nextDash never runs that, and the fixed busybox (1.38.0-r12) is not in Alpine 3.25 yet, so the image scan skips it until 31 January 2027 through `.trivyignore`.
 - **improved — The maker's site is brewedbits.dev.** Config → Help → About and the Unraid maintainer profile name it instead of the old address.
 
 ### Tests

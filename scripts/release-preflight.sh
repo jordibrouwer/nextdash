@@ -40,8 +40,15 @@ fi
 echo "Preflight 2/2: building ${IMAGE} and scanning it with Trivy..."
 docker build --pull -q -t "$IMAGE" . >/dev/null
 status=0
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v nextdash-trivy-cache:/root/.cache/trivy "$TRIVY_IMAGE" \
-  image --severity HIGH,CRITICAL --ignore-unfixed --exit-code "$TRIVY_FINDING" --no-progress "$IMAGE" || status=$?
+# .trivyignore holds accepted findings, each with a reason and an expiry; the
+# publish workflow reads the same file.
+ignore_args=()
+if [[ -f .trivyignore ]]; then
+  ignore_args=(-v "$PWD/.trivyignore:/trivyignore:ro")
+fi
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v nextdash-trivy-cache:/root/.cache/trivy "${ignore_args[@]}" "$TRIVY_IMAGE" \
+  image --severity HIGH,CRITICAL --ignore-unfixed --exit-code "$TRIVY_FINDING" --no-progress \
+  ${ignore_args:+--ignorefile /trivyignore} "$IMAGE" || status=$?
 if [[ "$status" -eq "$TRIVY_FINDING" ]]; then
   echo "Preflight: Trivy found HIGH or CRITICAL vulnerabilities that have a fix (see above). Fix them on dev first." >&2
   exit 1
