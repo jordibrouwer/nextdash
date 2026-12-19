@@ -20,6 +20,9 @@ preset names, with or without a prefix.
 */
 
 type tokenService struct {
+	// mu serialises the fake server: "signs in once for all" sends several
+	// requests at once, and the race detector caught them sharing these fields.
+	mu       sync.Mutex
 	logins   int
 	lastBody map[string]any
 	valid    string
@@ -30,6 +33,8 @@ func newTokenService(t *testing.T, loginPath, answer, header, prefix string) *to
 	t.Helper()
 	svc := &tokenService{}
 	svc.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		svc.mu.Lock()
+		defer svc.mu.Unlock()
 		if r.URL.Path == loginPath {
 			svc.logins++
 			svc.lastBody = map[string]any{}

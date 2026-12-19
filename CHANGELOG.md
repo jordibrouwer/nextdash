@@ -185,6 +185,7 @@ Nine small things for the dashboard itself: pin a link for a while, put one link
 
 ### Tests
 
+- **fix — A race in a sign-in test.** The fake service in `credential_token_login_test.go` took several requests at once without a lock, and `go test -race` failed on it in CI; it now serialises them.
 - **improved — The untested paths of the nine features have tests.** Undo after unpinning a timed pin, `:pin tonight`, the failing and certificate groups of Issues first, `:goto #tag`, usage heat in the smart blocks and across pages, the first-snow greeting, the 100th bookmark through the add form, keyboard and drag on a featured card, an outage today in Streaks, a foreign favicon and Copy image in the postcard.
 
 ### Docs
