@@ -216,6 +216,29 @@ test.describe('small celebrations', () => {
         expect(await said(page, 'back up')).toBe(false);
     });
 
+    test('a down bookmark that is deleted is not a recovery', async ({ page }) => {
+        test.setTimeout(60_000);
+        let summary = { monitorDownCount: 1, monitoredCount: 3 };
+        await page.route('**/api/bookmark-health*', async (route) => {
+            const response = await route.fetch();
+            const data = await response.json();
+            data.summary = { ...(data.summary || {}), ...summary };
+            await route.fulfill({ response, json: data });
+        });
+        await open(page, 'quiet');
+        await pollHealth(page);
+        summary = { monitorDownCount: 0, monitoredCount: 2 };
+        await pollHealth(page);
+        expect(await said(page, 'back up')).toBe(false);
+
+        // The next real outage is still celebrated when it ends.
+        summary = { monitorDownCount: 1, monitoredCount: 2 };
+        await pollHealth(page);
+        summary = { monitorDownCount: 0, monitoredCount: 2 };
+        await pollHealth(page);
+        await expect.poll(() => said(page, 'Everything is back up.')).toBe(true);
+    });
+
     // Seeding a hundred bookmarks through the UI is slow; the hook in
     // loadAllBookmarks only passes the count on, so the trigger is driven directly.
     test('a milestone is said once ever, and a big import says only the highest', async ({ page }) => {

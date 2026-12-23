@@ -566,7 +566,7 @@ class DashboardVisual {
             void d.netBadges?.refresh({ maxAgeMs: 5000 });
             this.applyLibraryBadge(library, summary, utils);
             this.maybePulseHealthAlert(utils.summarizeHealthCounts(summary).monitorDown || 0);
-            window.Celebrate?.downCount(Number(summary.monitorDownCount) || 0, library);
+            window.Celebrate?.downCount(Number(summary.monitorDownCount) || 0, library, Number(summary.monitoredCount) || 0);
             // The tab title, the favicon and the installed app's icon.
             window.FeedWatchTabBadge?.setOutage(Number(summary.monitorDownCount) || 0);
             d.updateMiniStatusLine();
