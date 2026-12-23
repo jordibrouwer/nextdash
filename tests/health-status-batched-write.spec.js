@@ -118,3 +118,52 @@ test('results collected during a round leave as a single request', async ({ page
     const grouped = batches.find((b) => (b.results || []).length === sent.count);
     expect(grouped, `${sent.count} results did not arrive as one request`).toBeTruthy();
 });
+
+/** Open the dashboard and run a function against its status monitor. */
+async function drive(page, run) {
+    await markWhatsNewSeen(page);
+    await page.goto('/');
+    await page.waitForSelector('.bookmark-link', { timeout: 15_000 });
+    await dismissOnboardingIfPresent(page);
+    await dismissBlockingOverlays(page);
+    return page.evaluate(run);
+}
+
+test('a check of new bookmarks alone sends its results at the end of the round', async ({ page }) => {
+    const sent = await drive(page, async () => {
+        const sm = window.dashboardInstance.statusMonitor;
+        await sm.flushPendingStatuses();
+        const posts = [];
+        window.nextDashFetch = async (url, init) => { posts.push(JSON.parse(init.body)); return { ok: true }; };
+        sm.isChecking = false;
+        sm.runChecksWithConcurrency = async (rows) => {
+            for (const b of rows) await sm.persistBookmarkStatus(b, 'offline', 'Timed out');
+        };
+        await sm.checkUncachedBookmarks(window.dashboardInstance.bookmarks.slice(0, 1));
+        return { posts: posts.length, left: sm._pendingStatuses?.size || 0 };
+    });
+    expect(sent).toEqual({ posts: 1, left: 0 });
+});
+
+test('one page that keeps failing does not cost another page its retry', async ({ page }) => {
+    const result = await drive(page, async () => {
+        const sm = window.dashboardInstance.statusMonitor;
+        await sm.flushPendingStatuses();
+        sm.scheduleStatusFlush = () => {};
+        window.nextDashFetch = async () => ({ ok: false, status: 500 });
+        const queue = (pageId) => {
+            sm._pendingStatuses = sm._pendingStatuses || new Map();
+            sm._pendingStatuses.set(`k${pageId}`, { pageId, url: `https://p${pageId}.example`, status: 'offline', error: '' });
+        };
+        const pages = () => [...sm._pendingStatuses.values()].map((e) => e.pageId).sort();
+        sm._statusFlushRetried = null;
+        queue(1);
+        queue(2);
+        await sm.flushPendingStatuses();
+        const first = pages();
+        await sm.flushPendingStatuses();
+        return { first, second: pages() };
+    });
+    // Both pages are tried again once, and neither for ever.
+    expect(result).toEqual({ first: [1, 2], second: [] });
+});

@@ -491,8 +491,13 @@ class StatusMonitor {
             } catch (error) {
                 console.warn('Failed to persist bookmark statuses', error);
                 // Put them back for one more try; newer answers for a URL win.
-                if (!this._statusFlushRetried) {
-                    this._statusFlushRetried = true;
+                // Counted per page: one page's success or failure says
+                // nothing about another's.
+                const retried = this._statusFlushRetried || (this._statusFlushRetried = new Set());
+                if (retried.has(pageId)) {
+                    retried.delete(pageId);
+                } else {
+                    retried.add(pageId);
                     if (!this._pendingStatuses) this._pendingStatuses = new Map();
                     pending.forEach((entry, key) => {
                         if (entry.pageId === pageId && !this._pendingStatuses.has(key)) {
@@ -503,7 +508,7 @@ class StatusMonitor {
                 }
                 continue;
             }
-            this._statusFlushRetried = false;
+            this._statusFlushRetried?.delete(pageId);
         }
     }
 
@@ -991,6 +996,8 @@ class StatusMonitor {
         this.applyCachedStatuses(bookmarks);
         this.isChecking = false;
         this.hideLoadingIndicator();
+        // Now, as checkAllBookmarks does, rather than when the next round ends.
+        await this.flushPendingStatuses();
     }
 
     // Cleanup method
