@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Saving a link from outside the dashboard.
@@ -49,7 +50,7 @@ func firstHTTPURL(candidates ...string) string {
 		}
 		if found := urlInText.FindString(trimmed); found != "" {
 			// Trailing punctuation belongs to the sentence, not to the URL.
-			found = strings.TrimRight(found, ".,;:!?)]}\"'")
+			found = trimURLPunctuation(found)
 			if isHTTPURL(found) {
 				return found
 			}
@@ -58,8 +59,32 @@ func firstHTTPURL(candidates ...string) string {
 	return ""
 }
 
+// trimURLPunctuation cuts sentence punctuation off the end. A closing bracket
+// stays when the URL opens it, as in /wiki/Mercury_(planet).
+func trimURLPunctuation(found string) string {
+	for found != "" {
+		last := found[len(found)-1:]
+		switch {
+		case strings.Contains(".,;:!?\"'", last):
+		case last == ")" && strings.Count(found, ")") > strings.Count(found, "("):
+		case last == "]" && strings.Count(found, "]") > strings.Count(found, "["):
+		case last == "}" && strings.Count(found, "}") > strings.Count(found, "{"):
+		default:
+			return found
+		}
+		found = found[:len(found)-1]
+	}
+	return found
+}
+
 func isHTTPURL(candidate string) bool {
-	parsed, err := url.Parse(strings.TrimSpace(candidate))
+	candidate = strings.TrimSpace(candidate)
+	// url.Parse accepts spaces in a path: "https://a.example/x read this"
+	// would pass whole.
+	if strings.IndexFunc(candidate, unicode.IsSpace) >= 0 {
+		return false
+	}
+	parsed, err := url.Parse(candidate)
 	if err != nil {
 		return false
 	}
@@ -75,7 +100,11 @@ func isHTTPURL(candidate string) bool {
 // "Some title https://…" — so the text with the URL taken out of it is usually
 // the better title, and the raw text is never one.
 func titleFromShare(title, text, chosenURL string) string {
-	if t := strings.TrimSpace(title); t != "" && !isHTTPURL(t) {
+	t := strings.TrimSpace(title)
+	if chosenURL != "" && strings.Contains(t, chosenURL) {
+		t = strings.Trim(strings.Replace(t, chosenURL, "", 1), " -–—:|\n\t")
+	}
+	if t != "" && !isHTTPURL(t) {
 		return t
 	}
 	rest := strings.TrimSpace(strings.Replace(strings.TrimSpace(text), chosenURL, "", 1))

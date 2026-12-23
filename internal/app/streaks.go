@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -88,8 +89,37 @@ func readStreaksFile() streaksLedger {
 	if data, err := os.ReadFile(streaksFilePath()); err == nil {
 		_ = json.Unmarshal(data, &l)
 	}
-	sort.SliceStable(l.Days, func(i, j int) bool { return l.Days[i].Date < l.Days[j].Date })
+	l.settle()
 	return l
+}
+
+// readStreaksForWrite is readStreaksFile before a save; see readStateFile.
+func readStreaksForWrite() (streaksLedger, error) {
+	var l streaksLedger
+	err := readStateFile(streaksFilePath(), logComponentStore, &l)
+	l.settle()
+	return l, err
+}
+
+// settle puts the days in order, one entry each. Earlier releases could store
+// a day twice; the later one was the running entry.
+func (l *streaksLedger) settle() {
+	sort.SliceStable(l.Days, func(i, j int) bool { return l.Days[i].Date < l.Days[j].Date })
+	out := l.Days[:0]
+	for _, d := range l.Days {
+		if n := len(out); n > 0 && out[n-1].Date == d.Date {
+			out[n-1] = d
+			continue
+		}
+		out = append(out, d)
+	}
+	l.Days = out
+}
+
+// dayIndex is where a date is in the ledger, or -1. Not simply the last entry:
+// a time zone moved west or a clock set back leaves a later day behind it.
+func (l streaksLedger) dayIndex(date string) int {
+	return slices.IndexFunc(l.Days, func(d streakDay) bool { return d.Date == date })
 }
 
 func writeStreaksFile(l streaksLedger) {
@@ -331,7 +361,11 @@ func (h *Handlers) streaksTick(now time.Time) {
 	settings := h.store.GetSettings()
 	loc := quietLocation(settings)
 	today := streakDateKey(now, loc)
-	ledger := readStreaksFile()
+	ledger, err := readStreaksForWrite()
+	if err != nil {
+		logWarn(logComponentStore, "the streaks ledger could not be read, so this tick is skipped: %v", err)
+		return
+	}
 	samples := h.monitoredSamples()
 	bookmarks := h.streaksCountBookmarks()
 	inboxEmpty := len(h.store.GetInboxItems()) == 0
@@ -357,7 +391,7 @@ func (h *Handlers) streaksTick(now time.Time) {
 	// Days between the last entry and today: the server was off, or this is
 	// the first tick after midnight. Outages come from the health history;
 	// the Inbox of those days is unknown.
-	if n := len(ledger.Days); n > 0 {
+	if n := len(ledger.Days); n > 0 && ledger.dayIndex(today) < 0 {
 		last := ledger.Days[n-1]
 		if from, ok := streakDayStart(last.Date, loc); ok {
 			carry := last.Bookmarks
@@ -388,10 +422,13 @@ func (h *Handlers) streaksTick(now time.Time) {
 	}
 
 	// Today, running.
-	if len(ledger.Days) == 0 || ledger.Days[len(ledger.Days)-1].Date != today {
+	at := ledger.dayIndex(today)
+	if at < 0 {
 		ledger.Days = append(ledger.Days, streakDay{Date: today})
+		ledger.settle()
+		at = ledger.dayIndex(today)
 	}
-	t := &ledger.Days[len(ledger.Days)-1]
+	t := &ledger.Days[at]
 	t.InboxEmptyAtEnd = boolPtr(inboxEmpty)
 	t.InboxSeenAt = now.UnixMilli()
 	t.OutageMinutes = outageFor(today)
@@ -548,8 +585,8 @@ func buildStreaksResponse(l streaksLedger, s Settings, now time.Time) streaksRes
 	resp.Inbox = streakSummary{Current: inboxCur, Best: inboxBest, Next: nextMark(inboxCur, streaksDayMilestones), Today: "unknown", Counted: countSeenDays(inboxStates)}
 	resp.Uptime = streakSummary{Current: upCur, Best: upBest, Today: "unknown", Counted: countSeenDays(outageStates)}
 
-	if n := len(l.Days); n > 0 && l.Days[n-1].Date == today {
-		t := l.Days[n-1]
+	if at := l.dayIndex(today); at >= 0 {
+		t := l.Days[at]
 		switch inboxState(t) {
 		case dayGood:
 			resp.Inbox.Today = "empty"

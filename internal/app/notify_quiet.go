@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -253,6 +254,20 @@ func readHeldFile() heldFile {
 	return f
 }
 
+// readHeldForWrite and readOpenForWrite are the reads before a save; see
+// readStateFile.
+func readHeldForWrite() (heldFile, error) {
+	var f heldFile
+	err := readStateFile(notifyHeldFilePath(), logComponentNotify, &f)
+	return f, err
+}
+
+func readOpenForWrite() (openFile, error) {
+	var f openFile
+	err := readStateFile(notifyOpenFilePath(), logComponentNotify, &f)
+	return f, err
+}
+
 func writeHeldFile(f heldFile) {
 	if len(f.Held) == 0 {
 		_ = os.Remove(notifyHeldFilePath())
@@ -300,6 +315,11 @@ func noticeKey(source string, n monitorNotification) string {
 	if source == noticeSourceContainer && n.Kind != "" {
 		key += "#" + n.Kind
 	}
+	// Every Unraid notice is named "Unraid": by name alone the quiet hours'
+	// summary kept only the last of them.
+	if source == noticeSourceUnraid {
+		key += "#" + n.Event + " " + n.Title
+	}
 	return key
 }
 
@@ -335,7 +355,9 @@ func (h *Handlers) quietGate(source string, notices []monitorNotification, diges
 			}
 		}
 	}
-	h.holdNotices(source, hold, settings, now)
+	if !h.holdNotices(source, hold, settings, now) {
+		return notices
+	}
 	return pass
 }
 
@@ -347,8 +369,7 @@ func (h *Handlers) quietGateBackup(n monitorNotification) bool {
 	if !quietHolds(settings, n, now) {
 		return false
 	}
-	h.holdNotices(noticeSourceBackup, []monitorNotification{n}, settings, now)
-	return true
+	return h.holdNotices(noticeSourceBackup, []monitorNotification{n}, settings, now)
 }
 
 // sinkFlags says which sinks would have carried a notice from this source.
@@ -371,14 +392,21 @@ func sinkFlags(source string, s Settings) (push, webhook bool) {
 	return push, webhook
 }
 
-func (h *Handlers) holdNotices(source string, notices []monitorNotification, s Settings, now time.Time) {
+// holdNotices keeps notices for the end of the quiet hours. False when the file
+// they go in could not be read: the caller sends them now, since a notice at
+// night is better than one that is lost.
+func (h *Handlers) holdNotices(source string, notices []monitorNotification, s Settings, now time.Time) bool {
 	if len(notices) == 0 {
-		return
+		return true
 	}
 	push, webhook := sinkFlags(source, s)
 	quietMu.Lock()
 	defer quietMu.Unlock()
-	file := readHeldFile()
+	file, err := readHeldForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the held notices could not be read, so these are sent now: %v", err)
+		return false
+	}
 	for _, n := range notices {
 		file.Held = append(file.Held, heldNotice{Source: source, Notice: n, HeldAt: now.UnixMilli(), Push: push, Webhook: webhook})
 	}
@@ -386,6 +414,7 @@ func (h *Handlers) holdNotices(source string, notices []monitorNotification, s S
 	writeHeldFile(file)
 	logActivity(activityCategoryMutate, "notify.held", map[string]any{"source": source, "count": len(notices)},
 		fmt.Sprintf("%d held for the quiet hours", len(notices)))
+	return true
 }
 
 // trimHeld keeps the file under quietHeldMax by dropping, oldest first, an
@@ -420,7 +449,11 @@ func (h *Handlers) trackOpenAlerts(source string, notices []monitorNotification)
 	}
 	quietMu.Lock()
 	defer quietMu.Unlock()
-	file := readOpenFile()
+	file, err := readOpenForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the open alerts could not be read: %v", err)
+		return
+	}
 	changed := false
 	for _, n := range notices {
 		key := noticeKey(source, n)
@@ -471,7 +504,11 @@ func (h *Handlers) closeOpenAlerts(keys []string) {
 	}
 	quietMu.Lock()
 	defer quietMu.Unlock()
-	file := readOpenFile()
+	file, err := readOpenForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the open alerts could not be read: %v", err)
+		return
+	}
 	kept := file.Open[:0]
 	for _, alert := range file.Open {
 		if !gone[alert.Key] {
@@ -571,12 +608,45 @@ func quietDigestNotice(sum quietSummary, now time.Time) monitorNotification {
 	}
 }
 
+// dropAnsweredDowns leaves out a held "down" that is no longer true: some
+// recoveries send no "up" (inside a maintenance window), and a bookmark can be
+// deleted or muted since. Only the last word on a service; a "down" that was
+// followed by an "up" is told as recovered.
+func dropAnsweredDowns(held []heldNotice, wanted func(openAlert) bool) []heldNotice {
+	settled := map[string]bool{}
+	drop := map[int]bool{}
+	for i := len(held) - 1; i >= 0; i-- {
+		e := held[i]
+		key := noticeKey(e.Source, e.Notice)
+		if settled[key] {
+			continue
+		}
+		if e.Notice.Event == "down" && !wanted(openAlert{Key: key, Source: e.Source, Name: e.Notice.Name, URL: e.Notice.URL}) {
+			drop[i] = true
+			continue
+		}
+		settled[key] = true
+	}
+	out := make([]heldNotice, 0, len(held))
+	for i, e := range held {
+		if !drop[i] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // flushHeld sends what the quiet hours kept: the notice itself when there is
 // only one, else one summary per sink. Called when the hours end or the
 // feature is switched off, and on the first tick after a restart.
 func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	quietMu.Lock()
-	file := readHeldFile()
+	file, err := readHeldForWrite()
+	if err != nil {
+		quietMu.Unlock()
+		logWarn(logComponentNotify, "the held notices could not be read, and are sent once they can be: %v", err)
+		return
+	}
 	if len(file.Held) == 0 {
 		quietMu.Unlock()
 		return
@@ -586,6 +656,24 @@ func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	writeHeldFile(heldFile{})
 	quietMu.Unlock()
 
+	stillOpen := map[string]bool{}
+	for _, a := range readOpenFile().Open {
+		stillOpen[a.Key] = true
+	}
+	wanted := h.openAlertWanted()
+	file.Held = dropAnsweredDowns(file.Held, func(a openAlert) bool {
+		// A container always sends its "up", so a held failure stands. One that
+		// is gone by now (docker run --rm) did fail, and nobody was told.
+		if a.Source == noticeSourceContainer {
+			// Except its use of the processor or memory: that ends without a
+			// word when the container stops, and is then no longer open.
+			if a.Key == usageAlertKey(a.Name) && !stillOpen[a.Key] {
+				return false
+			}
+			return h.dockerNotifyAllowed(a.Name, "")
+		}
+		return wanted(a)
+	})
 	var pushes, hooks []heldNotice
 	for _, e := range file.Held {
 		if e.Push {
@@ -606,13 +694,16 @@ func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	// interval away rather than due the same minute.
 	sum := summariseHeld(file.Held)
 	quietMu.Lock()
-	open := readOpenFile()
-	for i := range open.Open {
-		if sum.StillKeys[open.Open[i].Key] {
-			open.Open[i].LastAt = now.UnixMilli()
+	if open, err := readOpenForWrite(); err != nil {
+		logWarn(logComponentNotify, "the open alerts could not be read: %v", err)
+	} else {
+		for i := range open.Open {
+			if sum.StillKeys[open.Open[i].Key] {
+				open.Open[i].LastAt = now.UnixMilli()
+			}
 		}
+		writeOpenFile(open)
 	}
-	writeOpenFile(open)
 	quietMu.Unlock()
 	logActivity(activityCategoryMutate, "notify.flushed", map[string]any{"count": len(file.Held)},
 		fmt.Sprintf("%d held notices sent after the quiet hours", len(file.Held)))
@@ -653,7 +744,7 @@ func (h *Handlers) pushNoticeDirect(ctx context.Context, source string, n monito
 	}
 	switch source {
 	case noticeSourceMonitor:
-		msg.Tag, msg.URL = "nextdash-monitor-"+pushSubscriptionID(n.URL), "/health"
+		msg.Tag, msg.URL = monitorPushTag(n), "/health"
 	case noticeSourceContainer:
 		msg.Tag, msg.URL = "nextdash-container-"+n.Name, "/#docker"
 	case noticeSourceUnraid:
@@ -711,6 +802,7 @@ func (h *Handlers) openAlertWanted() func(openAlert) bool {
 		}
 	}
 	var history map[string][]HealthSample
+	present := localContainerNames()
 	return func(alert openAlert) bool {
 		switch alert.Source {
 		case noticeSourceMonitor:
@@ -729,10 +821,40 @@ func (h *Handlers) openAlertWanted() func(openAlert) bool {
 			// kind is read off the bookmark's own failure text, as the report reads it.
 			return !last.Up && !silence[alert.Key].holds(false, failure[alert.Key])
 		case noticeSourceContainer:
+			// A removed container never sends its "up". One nextDash is
+			// replacing right now is only away for a moment.
+			if present != nil && alert.Name != "" && !present[alert.Name] &&
+				now.After(dockerNotifications.expectedUntil(alert.Name)) {
+				return false
+			}
 			return h.dockerNotifyAllowed(alert.Name, "")
 		}
 		return true
 	}
+}
+
+// localContainerNames are the containers of the local daemon, the only one that
+// raises container alerts. Nil when it is not asked (no open container alert)
+// or does not answer: nothing is dropped on a guess. Called outside quietMu.
+func localContainerNames() map[string]bool {
+	if !slices.ContainsFunc(readOpenFile().Open, func(a openAlert) bool { return a.Source == noticeSourceContainer }) {
+		return nil
+	}
+	api, _ := newDockerAPI()
+	if api == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	list, err := api.listContainers(ctx)
+	if err != nil {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, c := range list {
+		names[c.name()] = true
+	}
+	return names
 }
 
 // reminderNotice is the message for an outage that is still going.
@@ -763,7 +885,12 @@ func (h *Handlers) sendReminders(ctx context.Context, now time.Time) {
 
 	wanted := h.openAlertWanted()
 	quietMu.Lock()
-	file := readOpenFile()
+	file, err := readOpenForWrite()
+	if err != nil {
+		quietMu.Unlock()
+		logWarn(logComponentNotify, "the open alerts could not be read, so no reminders went out: %v", err)
+		return
+	}
 	var due []openAlert
 	kept := file.Open[:0]
 	dropped := false

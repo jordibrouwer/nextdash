@@ -191,6 +191,7 @@
         // that replaced the stored groups, title and switch.
         const own = this.statusPage;
         let timer = 0;
+        let revision = 0;
         let saving = Promise.resolve();
         let qrFor = '';
 
@@ -234,6 +235,7 @@
 
         const send = async () => {
             if (!own.config) return;
+            const sent = revision;
             const res = await global.nextDashFetch('/api/status-page', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -241,11 +243,13 @@
             });
             if (!res.ok) throw new Error(String(res.status));
             const body = await res.json();
-            // Typing since this save started is newer than the answer.
-            adopt(body, !timer);
+            // A change since this save started is newer than the answer, also when
+            // its own save is already queued behind this one.
+            adopt(body, revision === sent);
         };
 
         this.statusPageSave = () => {
+            revision += 1;
             clearTimeout(timer);
             timer = setTimeout(() => {
                 timer = 0;
@@ -952,7 +956,11 @@
                 const s = found.service;
                 // A service keeps at least one source.
                 if (!s.monitorUrl || !s.container) return;
-                if (kind === 'monitor') s.monitorUrl = '';
+                if (kind === 'monitor') {
+                    s.monitorUrl = '';
+                    // Its checks go along: without a monitor there is no row to untick them in.
+                    delete s.netChecks;
+                }
                 if (kind === 'container') s.container = '';
                 changed();
                 host.querySelector(`[data-sp-service="${CSS.escape(serviceId)}"] [data-sp-add-source="${kind}"]`)?.focus();

@@ -279,15 +279,23 @@
     }
 
     /** When something is due: "today" or "in 3d". */
-    function whenText(dash, widget, at) {
-        const days = Math.floor((Number(at) - Date.now()) / 86_400_000);
+    function whenText(dash, widget, at, kind) {
+        // Calendar days, not spans of 24 hours: tomorrow morning is not today.
+        const due = new Date(Number(at));
+        const now = new Date();
+        // A film's release is a bare date sent as UTC midnight: read it as that.
+        const dated = kind === 'movie' && Number(at) % 86_400_000 === 0;
+        const dueDay = dated
+            ? Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate())
+            : Date.UTC(due.getFullYear(), due.getMonth(), due.getDate());
+        const days = (dueDay - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000;
         if (days <= 0) return say(dash, widget, 'today');
         return say(dash, widget, 'inDays', { n: days });
     }
 
     /** The time word for an item: how long ago it came, or when it is due. */
     function timeText(dash, widget, item) {
-        if (Number(item.when) > 0) return whenText(dash, widget, item.when);
+        if (Number(item.when) > 0) return whenText(dash, widget, item.when, item.kind);
         return agoText(dash, widget, item.addedAt);
     }
 
@@ -944,11 +952,19 @@
         const signature = list.map((item) => item.id).join(',');
         const saved = slideState.get(widget.id);
         const same = saved && saved.signature === signature;
+        // A new photo in the album is a new list, not a new slideshow: the one
+        // on screen stays, and so does a pause, until Autoplay itself is changed.
+        const kept = same ? saved.index % list.length : list.findIndex((item) => saved && item.id === saved.item);
+        const autoplay = config.autoplay !== false;
+        const wanted = saved && saved.autoplay === autoplay ? saved.wanted : autoplay && !calm;
         const state = {
             signature,
-            index: same ? saved.index % list.length : 0,
-            playing: list.length > 1 && (same ? saved.playing : (config.autoplay !== false && !calm)),
-            moved: same ? saved.moved : Date.now(),
+            index: Math.max(0, kept),
+            item: list[Math.max(0, kept)].id,
+            autoplay,
+            wanted,
+            playing: list.length > 1 && wanted,
+            moved: kept >= 0 ? saved.moved : Date.now(),
         };
         slideState.set(widget.id, state);
         let hovered = false;
@@ -990,6 +1006,7 @@
             const hadFocus = !!leaving && leaving.contains(document.activeElement);
             const forward = first || to >= state.index;
             state.index = (to + list.length) % list.length;
+            state.item = list[state.index].id;
             state.moved = Date.now();
             slideState.set(widget.id, state);
             const entering = slideNode(dash, widget, list[state.index]);
@@ -1020,6 +1037,7 @@
         };
 
         const setPlaying = (on) => {
+            state.wanted = on;
             state.playing = on && list.length > 1;
             state.moved = Date.now();
             toggle.textContent = state.playing ? '❚❚' : '▶';
@@ -1077,7 +1095,8 @@
             item.runtimeMinutes ? `${item.runtimeMinutes} min` : '',
             (item.genres || []).join(', '),
             item.library,
-            item.left || (Number(item.when) > 0 ? whenText(dash, widget, item.when) : ''),
+            // A photo's date is when it was taken, not when it is due.
+            item.left || (Number(item.when) > 0 && !isPhoto(item) ? whenText(dash, widget, item.when, item.kind) : ''),
             Number(item.speed) > 0 ? speedText(dash, widget, item.speed) : '',
             Number(item.size) > 0 ? formatBytes(item.size) : '',
         ].filter(Boolean).join(' · ');

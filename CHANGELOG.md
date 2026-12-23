@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.37.0 — 24 December 2026](#v1370--24-december-2026)
 - [v1.36.0 — 18 December 2026](#v1360--18-december-2026)
 - [v1.35.1 — 30 November 2026](#v1351--30-november-2026)
 - [v1.35.0 — 29 November 2026](#v1350--29-november-2026)
@@ -154,6 +155,323 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [v1.0.0 — 13 August 2026](#v100--13-august-2026)
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
+
+## v1.37.0 — 24 December 2026
+
+A release of fixes only. Claude Opus 5.6 read most of the code in eight rounds, and thanks to that hundreds of bugs have been squashed: settings, themes, notes and history that could get lost, alerts that were wrong or never came, and many small things on the dashboard, in Config, Containers and the widgets. To be continued.
+
+### Your data
+
+- **fix — A damaged file is no longer saved over.** A data file that could not be read counted as empty, and the next save wrote that emptiness back. Saving now stops instead, for the Docker hosts and their certificates and tokens, Glances hosts, history and incidents, streaks, skipped updates, known apps, feed statistics, Inbox statistics, held notices, uptime history, link previews, import tokens, the page order, the container timeline, Unraid events, compose data, folder sizes, Watch feeds and the 90-day health trend (`readJSONForWrite` and `readStateFile`).
+- **fix — Damaged settings, colours or finders are kept aside.** nextDash starts with defaults when one of these files is broken, and the first save used to replace it. The broken file is now kept as `.broken` first.
+- **fix — Your own themes can no longer vanish in one save.** Saving a colour while another tab's change was being read, or Save as theme after the colours had failed to load, sent a list without your themes. Both are refused now.
+- **fix — Copying the data folder without its hidden files keeps your themes.** A one-time clean-up ran again and removed them.
+- **fix — A page that cannot be read keeps its tab.** One failed read hid the tab until the next write or restart, and could be saved as the new page order.
+- **fix — One unreadable page no longer wipes its uptime history.**
+- **fix — A bookmark added on another device stays.** The list and its revision were read separately, so a save in between could drop the new bookmark.
+- **fix — A new page starts clean.** It inherited the page settings of a deleted page that had the same number.
+- **fix — Updating from before v1.0.3 keeps sensible defaults.** Four settings jumped to their minimum, such as 7 days instead of 90.
+- **fix — Streaks keep one entry per day.** After a clock or time zone change the same day was added every five minutes, which pushed the real history out.
+- **fix — Removing an Inbox item keeps an icon the trash still needs.**
+- **fix — Reset all data clears everything it should.** It left the public status page online, kept Watch feeds, statistics and notification files, brought old link previews back at the next save, and left the server log on.
+- **fix — Settings for "this device only" that belong to the server reach it.** Quiet hours, reminders, the weekly digest and network checks looked saved but never took effect.
+- **fix — Turning "this device only" off no longer overwrites your other devices.** The next change sent this device's theme, columns and text size to all of them.
+- **fix — Switching a setting on and off quickly saves the last position.**
+
+### Backups, trash and page history
+
+- **fix — A backup survives files that come and go.** It failed when a temporary file disappeared while it ran, and so did the safety copy before an import.
+- **fix — A partly unreadable backup is not counted as a good one.** The low count could raise a false "shrunk" alarm and decide which backups were kept.
+- **fix — "That's right" for a smaller backup is remembered.** The answer was forgotten once that archive was rotated out, and weekly and monthly backups then disappeared.
+- **fix — A manual backup that succeeds clears the red backup notice.**
+- **fix — Backups include your streaks.** `streaks.json` was in none of them.
+- **fix — A restored backup stays as restored.** Glances history was overwritten from memory again, and notices held for quiet hours in the old copy were sent out once more.
+- **fix — Page history gives a bookmark back whole.** A restored bookmark lost its opens, reminder and checks, and a timed pin came back as a permanent one.
+- **fix — Restoring page history no longer locks pages.** A shortcut that is in use on another page by now is cleared, as the trash already did.
+- **fix — Restoring a page keeps widgets that are on every page up to date.** The old copy came back, and the next edit sent it to all pages, note text included.
+- **fix — A bookmark back from the trash keeps its uptime history.** It is kept until the trash is emptied. A bookmark from another page now goes to the end of its category instead of the top.
+- **fix — Undoing a deleted category puts back only that category.** It restored the whole old list, and with it undid whatever you changed in the meantime. A category restored on another page shows up at once.
+- **fix — Undo after deleting bookmarks brings back their network checks.**
+
+### Bookmarks on the dashboard
+
+- **fix — Moving a bookmark to another page keeps its network checks.** The menu, a bulk move and their Undo dropped them, and reminders already sent went off again.
+- **fix — A failed or refused move is handled properly.** It could put the previous page's list back over the one you had opened, and the bookmarks list in Config opened a different bookmark.
+- **fix — One featured card per category.** Moving, restoring or recategorising a bookmark could leave several, or push out the one already there, and Undo did not bring the card back.
+- **fix — A featured card tries its picture again.** One failed attempt left it without a picture until a reload.
+- **fix — Deleting acts on the bookmark you chose.** After the list had been reloaded, the row number could point at another one.
+- **fix — Selecting takes only what you can see.** Select all, a range and a whole category included rows behind "+N more", in folded categories and hidden by the page filter, and a bulk delete removed those too.
+- **fix — Setting checks for several bookmarks survives a page switch.** The rest was skipped while the message said it was done.
+- **fix — Dragging works with "Phone only" and "Desktop only" categories.**
+- **fix — New bookmarks appear in their category at once.** A smart collection further down could take the row, and the counts in titles stayed old.
+- **fix — A pinned preview card stays put.** Moving over another row took it over, and Refresh reopened a card you had closed.
+- **fix — "Refresh all link previews" keeps good previews.** A site that did not answer replaced its preview with an empty one.
+- **fix — A new preview picture shows up the same day.** It could wait seven to ten days when only the picture or the icon had changed.
+- **fix — Merging duplicates keeps more.** Reminders, pin end dates, "accept certificate" and muted alerts are carried over, an old error no longer replaces a newer good check, and merging across pages picks a category that exists.
+- **fix — Other open devices see a new pin, card or reminder.**
+- **fix — An ended pin no longer counts** in the health report and in page templates.
+- **fix — A greeting on 28 February.** Birthdays and install days on the 29th were only marked in leap years.
+- **fix — "Everything is back up" only when it is.** The celebration also came when you deleted or stopped monitoring the one that was down.
+- **fix — Link checks started from the dashboard are sent right away.** They waited for the next round, and results were lost when two pages failed to save.
+
+### Adding and editing a bookmark
+
+- **fix — A failed save keeps what you typed.** The form closed before the save had finished.
+- **fix — The right category for a bookmark on another page.** Editing it quietly changed the category to the first one.
+- **fix — A corrected address gets its own name and icon.** Saving quickly kept those of the previous address, and the old error stayed with it.
+- **fix — An icon you picked yourself stays.** The favicon replaced it when the page finished loading.
+- **fix — Questions on top of the form listen to Escape,** and Back in the browser asks only once whether to discard.
+- **fix — Unsorted bookmarks are not asked about a category at every edit.** Moving one there says "Unsorted" instead of 999999.
+- **fix — The page and category you pick are kept.** Cancelling New category emptied the choice, Escape dropped it without asking, a name that exists on another page was refused, and the chooser could open after the form had closed.
+- **fix — A slow move no longer closes the next form.**
+- **fix — Create + New clears the icon suggestion of the last site.**
+- **fix — Quick add turns monitoring on when you ask for it,** and "Already saved" answers to Enter and Escape. Pressing Escape while it loads really cancels.
+- **fix — The icon picker waits for your search.** Typing fast and pressing Enter picked an icon from the previous one, and app icons without an SVG could not be chosen.
+- **fix — Names read from pages are cleaner.** `&amp;` and `&#39;` are written out, "Tom's Hardware" is no longer cut to "Tom", and "Sign in to your account" does not become "your account".
+- **fix — Shared text is not saved as an address.** A closing bracket that belongs to the address stays.
+- **fix — "New page…" in the older add window makes a real page.**
+
+### Search and commands
+
+- **fix — Pasting in the search bar no longer opens a bookmark.** The text went in letter by letter, and part of it could be a shortcut.
+- **fix — Letter keys keep working after a failed load.** One failed load of the search code switched them off.
+- **fix — Enter opens the first result** instead of folding "Best matches".
+- **fix — Filters find bookmarks that are on several pages,** and `category:` knows the names on every page.
+- **fix — `:category` does what it says.** The jump no longer springs back, a new category is shown while empty ones are hidden, names are matched instead of internal ids, and a page or category called "New" can be opened. Errors with `:page new` and `:category new` are shown.
+- **fix — `:open category` sees a folded category's bookmarks.**
+- **fix — `:columns`, `:fontsize` and `:theme` stay after opening Config,** and `:depth`, `:glow`, `:surface` and `:effects` always apply to the same thing.
+- **fix — `:items 7.5` no longer blocks saving settings.** Only whole numbers are accepted.
+- **fix — `:width` and `:sort` work on the block you chose,** collections and widgets included.
+- **fix — `:monitor`, `:import`, `:unpin`, `:tag` and `:glances track` give the right result.** They said nothing was monitored before the report was loaded, opened Overview instead of backups, could pin instead of unpin, kept showing a tag that was not saved, and sent a refused item along with the next one.
+- **fix — A decimal comma after a zero.** `0,125` counted as 125 in the calculator.
+
+### Keys, menus and touch
+
+- **fix — Backspace in the filter of the pages panel no longer deletes a page.**
+- **fix — The pages panel opens the page you are on.** Enter after Tab opened another, and the up arrow got stuck in a filtered list.
+- **fix — Copying an address works over plain http.** `Ctrl+C` on a bookmark did nothing there.
+- **fix — Tab leaves the last bookmark** instead of going back to the first.
+- **fix — Alt and the arrow keys skip rows hidden by the page filter.**
+- **fix — Letters shown in the right-click menu do what they say,** and the Collection menu closes on other keys.
+- **fix — Escape closes only what is on top.** With tag suggestions it closed the whole Inbox window, and with Watch feeds for several bookmarks it dropped the selection.
+- **fix — Enter while composing Chinese or Japanese text** no longer picks a bookmark or tag.
+- **fix — Swiping on an open sheet on the phone no longer changes the page behind it,** and the first tap after a long press works.
+- **fix — Compact on and off returns to the density you had.**
+- **fix — A window opened over a wide one no longer makes later ones too wide.**
+
+### Tags
+
+- **fix — Suggested tags go with the right bookmark.** After a move they could land on another one.
+- **fix — Undo of tag changes undoes just that.** It removed tags that were already there, dropped a later refusal, forgot the tag's colour, and mixed up two bookmarks with the same address.
+- **fix — Renaming a tag to "home lab" opens the renamed tag.** It is stored as `home-lab`.
+- **fix — Tags added to part of a selection are reported as such,** with an Undo, and cancelling a delete keeps the selection.
+- **fix — "Read pages of these" reads them all.** It skipped the rest after 60 pages.
+
+### Pages
+
+- **fix — Renaming a page keeps changes made elsewhere.** The whole page list from this tab was saved, so names and order from another device went back, and two quick renames could undo each other. A cancelled rename also drops the colour you had picked.
+- **fix — A copied page is complete at once** and does not send its reminders a second time.
+- **fix — After "Remove all empty pages" you go to a page that exists.**
+- **fix — "Replace the starter links" touches only those links.** It also removed the news page and the starter Inbox, which Undo did not bring back.
+- **fix — The first screen checks an address before it clears the examples.**
+
+### Editing widgets
+
+- **fix — Changing a widget from the dashboard keeps its sign-in.** Saving its settings there dropped the stored key.
+- **fix — Adding a widget after a failed load no longer replaces the others.**
+- **fix — Widget changes from two tabs or devices no longer overwrite each other.** The dashboard now reads the current list before it saves one widget.
+- **fix — Quick changes are all saved.** Two in a row gave a false "changed on another device", one made while switching pages could land on the wrong page, and a refused change was saved later after all.
+- **fix — Moving widgets leaves the rest alone.** A widget on every page was removed from its page, and a move that half failed left the widget on two pages with one shared key.
+- **fix — Emptying a widget setting works.** The old value came back.
+- **fix — Reset to default keeps the text of a note.**
+- **fix — A closed widget can be put back from another page.**
+- **fix — Changes under All pages show on the dashboard,** and a removed sign-in no longer looks set.
+
+### Notes and timers
+
+- **fix — A note you are typing is not lost.** It is saved when the dashboard refreshes, when you go to another page with Back or a swipe, and it stays open with your text when a save fails.
+- **fix — Keys typed in the large note window stay there.** A number switched the page behind it, and text typed after that was not saved.
+- **fix — Ticking a box in a note counts at once,** and a quick second click is kept. Numbered lists keep their number, and links with brackets work.
+- **fix — A timer stops with its widget.** A pomodoro that starts the next round by itself kept ringing after its widget or page was removed.
+- **fix — The countdown says today on the day itself,** not "0 days ago".
+- **fix — Extra places on the clock follow the minute.**
+
+### Widgets
+
+- **fix — The Uptime widget follows the latest checks.** After opening Config → Overview it kept showing the report from that moment.
+- **fix — Bazarr, Prowlarr and Jellystat no longer say all is well when they could not be read.**
+- **fix — Sonarr and Radarr say "today" on the right day,** and their search button no longer reports an error for a search that started.
+- **fix — The detail card dates photos and films correctly.** It said "today" for every photo.
+- **fix — Media widgets keep their schedule.** They could skip a refresh.
+- **fix — Plex "latest" shows every library.** One busy library pushed the others out.
+- **fix — Jellyfin keeps an old series with new episodes near the top.**
+- **fix — Seerr shows the status of a 4K request.**
+- **fix — Immich and qBittorrent keep your album, person or category** when the list cannot be read, and a paused slideshow stays paused.
+- **fix — Home Assistant scenes that were never used can be started.**
+- **fix — Calendars accept `webcal://` addresses** and keep their events after one failed read.
+- **fix — RSS shows new items from feeds that list the oldest first,** and follows relative links.
+- **fix — The weather widget keeps its forecast after a failed refresh.** Today follows the date of the place, and hours that are over are left out.
+- **fix — AdGuard's 24 hours are 24 hours,** also with seven days of statistics.
+- **fix — Beszel looks at every disk.** It said all was fine while an extra disk was nearly full.
+- **fix — The Unraid overview marks old figures as old.**
+- **fix — Opening a bookmark from Neglected counts,** and follows your new tab setting.
+- **fix — Unchecked, Unsorted, Backups and Trash tell it as it is.** Monitored bookmarks were called "off", grouping by tag hid rows without a "more", a server error looked like nothing there, and Trash could say "Kept for null days".
+- **fix — Import sources and Health trend refresh.**
+- **fix — Clearer messages in Glances, CPU, Memory and Network test.** Glances said "not set up" when nextDash did not answer, and an outage of days now shows its date.
+- **fix — An error in a custom widget clears sooner after a refresh.**
+
+### Themes and looks
+
+- **fix — Another tab no longer throws away your draft in the look studio.**
+- **fix — A device whose theme was removed elsewhere gets its colours back.** It uses the other half of the pair, or the default theme.
+- **fix — Your changes to the Unraid themes and the Looks themes stay.** A gloss of 0.8 or more reset Blaze, Ember, Black and Azure, and seven backgrounds could not be chosen.
+- **fix — "Use these for every theme" takes everything along,** card glass, background and calm included.
+- **fix — Setting the grain to 0° no longer turns it to automatic,** and Save as theme keeps the order of your themes.
+- **fix — Changing the theme leaves status colours alone.**
+- **fix — A font that loads late no longer replaces your newer choice,** and a font size you only previewed is dropped on Escape.
+- **fix — Holiday themes follow the Effects switch,** and Paper Advent opens its next window at midnight.
+- **fix — Skywatch stops showing old weather.**
+
+### Inbox
+
+- **fix — Bookmarks made from the Inbox stay.** Dragging something on the open page right after removed them again.
+- **fix — Triage stops at the last card.** A quick second `d` deleted a link you had skipped, skipped cards came back, `p` opened a link that was being deleted, and Keep in Unsorted now shows its real key, `m`.
+- **fix — Export and import keep dates, read and snoozed.**
+- **fix — Notes can be 20,000 characters,** as with bookmarks. They were cut at 2,000 without a word.
+- **fix — The Inbox stays in its own view,** and the unread count is right after ignoring an app.
+
+### Import, sharing and templates
+
+- **fix — Large imports from Raindrop and GitHub stars finish.** They ran into nextDash's own limit on requests, from about 6,000 bookmarks.
+- **fix — Mastodon imports go on where they stopped.** Older bookmarks past the first 1,600 never came in, and the import now says when there is more.
+- **fix — Import to a new page works more than once in every language.**
+- **fix — Importing again no longer makes empty categories.**
+- **fix — Page templates carry what they should.** A page made from one keeps the widgets that are on every page, a page too large to import says so when you export it, and private addresses and keys after `#` are left out.
+- **fix — Forget works for Hacker News and YouTube,** and "Download all" tells you what failed.
+
+### Health and uptime
+
+- **fix — "Back online" only when it is.** A slow round or recheck could put an old result over a newer one.
+- **fix — A long outage is announced once.** With a check every five minutes it came again about every seven days.
+- **fix — Convert to https is safe.** It could create the same address twice, after which the page could not be saved. Watch feeds, the status page, Quick launch and the container link move along, and Undo puts them all back.
+- **fix — Repairing a moved address takes the same things along,** uptime history included.
+- **fix — "Check them now" really checks,** and "Work through" no longer gets stuck or removes the wrong card.
+- **fix — A closed health window stays closed.**
+- **fix — Uptime shows when the same address is also saved without monitoring.**
+- **fix — Local copies belong to their own page.** `/wiki/DNS` was listed under `/wiki/HTTP`, and long addresses on one site were mixed up.
+- **fix — Saving a copy no longer reports an error when it takes over a minute.** Check in Compose had the same problem.
+- **fix — The archive offers the newest good copy** when a page has thousands of them.
+- **fix — A new check address no longer counts as a changed site.**
+- **fix — "Page not found" is recognised further down the page.**
+- **fix — A domain date you typed yourself also warns in offline mode,** and a certificate warning that could not be saved is not saved later.
+- **fix — "Apply redirect?" shows the address** instead of `{url}`.
+
+### Watch feeds
+
+- **fix — Feeds over 1 MB work.** What was read is shown.
+- **fix — Save in the feed picker waits for the list.** Pressing it early stopped following the site.
+- **fix — Sites such as `münchen.de` work fully.** News counted, but the row stayed empty and "read" was not saved.
+- **fix — Articles keep the text after an embedded object.**
+- **fix — A post dated in the future no longer hides newer ones,** and closing the tab during "Check now" is not a failure.
+- **fix — The news window opens the site only when you click it,** and two quick clicks no longer leave one that cannot be closed.
+- **fix — Statistics over 90 days include the older weeks.**
+
+### Notifications and status page
+
+- **fix — Quiet hours pass everything on.** Only the last Unraid notice was kept, and a container that failed at night and was gone by morning was not mentioned.
+- **fix — The summary after quiet hours is about now.** It said "still down" for services that had recovered or were deleted, and reminded you of containers that no longer existed.
+- **fix — A push test tells you when it failed.** A short outage of the push service no longer removes your phone.
+- **fix — A network test that recovers has its own notice.** It said the site was back online while it was still down.
+- **fix — The weekly digest comes once.** Changing the day or the time zone sent it again.
+- **fix — "No" on an outage is about that outage,** and "No" on the last link check lasts longer than a day.
+- **fix — Introductions and cards appear when they should.** The one for edit mode never came by itself, no corner card followed the new themes window, "Your dashboard looks different" could replace an open window, and a failed choice in the tour can be made again.
+- **fix — A dismissed update is still an update.** nextDash said you had the latest version.
+- **fix — Site news comes back after a closed page.** It stayed away for 15 minutes.
+- **fix — The status page does not claim too much.** It says so when services are unknown or none are listed, and a day with an outage stays marked after a week.
+- **fix — The status page keeps private things private.** A long internal address could be shown as a name, and network checks stayed public after you removed the monitor.
+- **fix — A change to the status page made while it is saving is kept.**
+- **fix — The emergency page keeps links whole.** Parts after `#` broke, and `?author=` was hidden as if it were a password.
+- **fix — A webhook's signing key is shown once,** and a new webhook cannot take the name of another.
+
+### Containers
+
+- **fix — A bulk action stays on the server you chose.** Leaving Containers halfway made the rest act on containers with the same name on this machine.
+- **fix — Actions from the search palette look at the right server.**
+- **fix — A container on another server no longer shows Glances figures of this one.**
+- **fix — Updating a container with a volume on a path ending in `/` works.**
+- **fix — Container alerts are right.** "Stable again" came for a stopped container, and a Docker error gave a second usage alert.
+- **fix — Containers stays in its own view** when an answer comes late.
+- **fix — Stack logs keep going.** One container that failed stopped them all, and logs of a stopped stack kept reconnecting.
+
+### Compose
+
+- **fix — A stack can be started again after Down.** nextDash forgot it together with its containers.
+- **fix — Passwords in compose files are masked in more places.** Options in a `command` line and everything after `---` were readable without the write token.
+- **fix — The `.env` editor keeps the right password** when the same name is in the file twice.
+- **fix — Unsaved text asks before it goes,** and two editors can no longer be open at once, which could put text in the wrong file.
+- **fix — Files with Windows line endings open unchanged and keep them.**
+- **fix — Files outside the stack folder are found.** An `env_file`, `extends` or `include` elsewhere made Compose fail.
+- **fix — No false alarm after your own Stop or Down,** and Up on one service leaves the alert of another open.
+- **fix — No warning about `COMPOSE_PROJECT_NAME`.** Compose fills it in itself.
+- **fix — A fresh backup of a compose file is kept** when the clock was ahead before.
+
+### Glances
+
+- **fix — Containers with a health check have history.** Their charts stayed empty and they were missing from Insights.
+- **fix — A host that stays down is reported.** A second outage within ten minutes was never mentioned.
+- **fix — One short temperature peak is not an alert,** and two sensors with the same name no longer cancel each other.
+- **fix — The score ignores disks that are long gone.**
+- **fix — Container network and disk speeds are speeds,** not totals.
+- **fix — With several hosts you see the error** instead of dashes. A push opens the host it is about, and the chart uses a range that host has.
+- **fix — "Record history" keeps the list of followed items,** and a tick set while saving stays.
+
+### Network tests
+
+- **fix — Test no longer records an outage** when it is cancelled or cannot be measured.
+- **fix — "DNS changed" is right.** It came with more than 30 records, and after you changed the host or resolver yourself.
+
+### Assistant and API
+
+- **fix — The assistant reads the end of a long log** instead of the start.
+- **fix — An answer or proposal that was cut off says so.**
+- **fix — Categories made by the assistant or over MCP stay.** Two at the same moment overwrote each other.
+- **fix — An old conversation no longer appears over a new question,** and one that could not be deleted does not break off the answer.
+- **fix — Updating a bookmark over the API applies every change.** Two updates for one bookmark lost the first, and an empty name replaced the old one.
+
+### Config
+
+- **fix — A new collection, or a new rule in one, is really saved.** It said "Saved", but was gone after a reload. An unfinished one no longer overwrites a collection from another device.
+- **fix — Text you are typing survives the save of the field before it.**
+- **fix — Two quick changes to finders no longer give a false conflict.**
+- **fix — A maintenance window keeps its own groups.**
+- **fix — `[` and `]` switch tabs in every section,** and a link to another tab of the open section works.
+- **fix — The bookmarks list sorts, searches and filters properly.** Categories go by name, page order follows a moved page, a network check filter does not stick, and `g` and End reach the whole list.
+- **fix — Unsorted no longer looks empty** when it has bookmarks, and category names no longer turn into codes after one failed read.
+- **fix — A failed bulk action is not followed by a success message,** and a restored trash item leaves the selection.
+- **fix — A trend chart finishes loading** when you switch periods quickly, and charts load on a slow connection.
+- **fix — "Today" keywords can be emptied.**
+- **fix — Statistics count `http://nas:5000` as a home address.**
+
+### Extension and other apps
+
+- **fix — The extension keeps your default page and category** when the server is away, and the page you chose after a visit to Settings.
+- **fix — A second duplicate is asked about too,** and Save anyway is no longer offered where the server refuses it.
+- **fix — A saved link gets the title of its page in Chrome,** and never the icon or preview of the page before it.
+- **fix — In Firefox an open dashboard is told about a saved bookmark.**
+- **fix — `nextdash-add` and Raycast work in every language** and with a `/` after the server address.
+- **fix — Ulauncher and Dropzone keep a closing bracket that belongs to the address.**
+
+### Tests
+
+- **improved — The fixes have tests.** Go tests per round (`internal/app/fixes_review*_test.go` and others) and browser tests (`tests/review*-screen-fixes.spec.js` and others) cover the ones that a later change could quietly undo.
+
+### Docs
+
+- **improved — Three new messages and Help in all six languages.** They say that a source has more to import, that a page is too large for a template, and which album or person a media widget kept. Config → Help names the streaks in a backup and what to do when a source has more.
+- **improved — The manual follows the fixes.** It has the limits of a page template, `webcal://` addresses, saving a link twice from the extension, and a new part about a damaged data file.
+- **improved — What's new for v1.37.0.** The release notes lead the window; the release tokens in `whats-new-stub.js` moved with them.
+
+---
 
 ## v1.36.0 — 18 December 2026
 

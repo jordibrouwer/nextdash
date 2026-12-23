@@ -20,8 +20,9 @@ and a save made from an older list is refused with 409 stale_layout.
 
 Only the widgets count, not the order: a drag sends the order alone and stays
 unchecked, and a drag on another device must not make a Config tab out of
-date. A save without the header is not checked (scripts, the dashboard's own
-writes).
+date. The dashboard changes one widget at a time: it reads the list, patches
+that widget and sends the revision too. A save without the header is not
+checked (scripts, a widget moved to another page).
 */
 const layoutRevHeader = "X-NextDash-Layout-Rev"
 

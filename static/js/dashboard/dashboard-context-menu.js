@@ -542,6 +542,15 @@ class DashboardContextMenu {
                 }
                 return;
             }
+            // The letter on a chip runs its entry. Any other single character is
+            // swallowed: it opened the search over the menu.
+            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (e.repeat) return;
+                const hit = items[phone ? -1 : this.chipIndex(actions, e)];
+                if (hit) confirm(hit);
+            }
         };
 
         items.forEach((item, idx) => {
@@ -559,6 +568,20 @@ class DashboardContextMenu {
             document.addEventListener('contextmenu', onOutside);
         }, 0);
         requestAnimationFrame(() => setFocus(0));
+    }
+
+    /**
+     * Which entry's chip is this key, or -1. A plain letter is the key without
+     * Shift; "Shift+R" is with it, and so is an "X" beside an "x".
+     */
+    chipIndex(actions, e) {
+        const keys = actions.map((action) => action.key || '');
+        const upper = e.key.toUpperCase();
+        const lower = e.key.toLowerCase();
+        const pair = keys.includes(lower);
+        if (!e.shiftKey) return keys.indexOf(pair ? lower : upper);
+        const shifted = keys.indexOf(`Shift+${upper}`);
+        return shifted < 0 && pair && upper !== lower ? keys.indexOf(upper) : shifted;
     }
 
     /**
@@ -816,7 +839,11 @@ class DashboardContextMenu {
                 mode,
                 name: bookmark.name || bookmark.url,
             });
-            if (outcome === 'failed') return;
+            if (outcome === 'stale') {
+                // The message said the list has been refreshed.
+                await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [pageId] });
+            }
+            if (outcome !== 'changed') return;
 
             // Apply the new mode to every in-memory copy, and drop the page cache
             // a later read would be served from. Without it the menu reopened on

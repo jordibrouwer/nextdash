@@ -204,16 +204,19 @@
             return;
         }
         const stamp = (item) => Number(item.publishedAt) || Number(item.foundAt) || 0;
+        // The sites go by the browser's key, and the server makes another one of
+        // an address like münchen.de: made here from the bookmark's own address.
+        const keyOf = (item) => (item.bookmarkUrl && watch.key(item.bookmarkUrl)) || item.bookmarkKey;
         const unread = headlines.items
             .filter((item) => item.unread !== false && !readHere.has(`${item.bookmarkKey}|${item.id}`)
-                && sites.some((site) => site.key === item.bookmarkKey))
+                && sites.some((site) => site.key === keyOf(item)))
             .sort((a, b) => ((Number(b.foundAt) || 0) - (Number(a.foundAt) || 0)) || (stamp(b) - stamp(a)))
             .slice(0, HEADLINES);
 
         const list = document.createElement('div');
         list.className = 'dashboard-widget-rows feed-news-widget-rows';
         unread.forEach((item) => {
-            const site = sites.find((entry) => entry.key === item.bookmarkKey);
+            const site = sites.find((entry) => entry.key === keyOf(item));
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'dashboard-widget-row feed-news-widget-item';
@@ -254,7 +257,7 @@
                 href: item.link || '',
                 run: () => {
                     if (!item.link) {
-                        void window.FeedWatchNews?.open({ focusKey: item.bookmarkKey, focusItemId: item.id, source: 'button' });
+                        void window.FeedWatchNews?.open({ focusKey: keyOf(item), focusItemId: item.id, source: 'button' });
                         return;
                     }
                     window.openUrl(item.link, dash.settings);

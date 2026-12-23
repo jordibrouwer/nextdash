@@ -130,22 +130,29 @@ class SearchCommandColumns {
                 }
             }
         } else {
-            // For server settings, we need to fetch current settings, update columnsPerRow, and save back
-            try {
-                const response = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings');
-                if (response.ok) {
-                    const currentSettings = await response.json();
-                    currentSettings.columnsPerRow = parseInt(columns, 10);
+            // Through saveSettings, so this tab knows what the server now holds;
+            // written around it, changing the value back in Config jumped back.
+            const app = window.dashboardInstance;
+            if (app?.settings && typeof app.saveSettings === 'function') {
+                app.settings.columnsPerRow = parseInt(columns, 10);
+                await app.saveSettings({ keys: ['columnsPerRow'] });
+            } else {
+                try {
+                    const response = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings');
+                    if (response.ok) {
+                        const currentSettings = await response.json();
+                        currentSettings.columnsPerRow = parseInt(columns, 10);
 
-                    // Save updated settings to server
-                    await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(currentSettings)
-                    });
+                        // Save updated settings to server
+                        await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(currentSettings)
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error saving columns to server:', error);
                 }
-            } catch (error) {
-                console.error('Error saving columns to server:', error);
             }
         }
     }

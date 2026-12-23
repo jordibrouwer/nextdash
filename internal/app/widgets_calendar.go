@@ -110,7 +110,13 @@ type calendarFeedEntry struct {
 	events  []CalendarEvent
 	err     string
 	expires time.Time
+	// fetched is when events last came from the feed itself.
+	fetched time.Time
 }
+
+// calendarStaleFor bounds how long a failing feed keeps showing what it last
+// answered, so a dead address does show its error in the end.
+const calendarStaleFor = 24 * time.Hour
 
 func calendarFeedCached(url string, now time.Time) (calendarFeedEntry, bool) {
 	calendarFeedCache.Lock()
@@ -146,17 +152,29 @@ func (h *Handlers) calendarFeed(ctx context.Context, url string, forceRefresh bo
 	}
 
 	events, err := h.fetchCalendarFeed(ctx, url)
-	entry := calendarFeedEntry{events: events, err: err, expires: now.Add(calendarCacheTTL)}
+	entry := calendarFeedEntry{events: events, err: err, expires: now.Add(calendarCacheTTL), fetched: now}
 	if err != "" {
 		// A feed that is down does not become a retry loop for a dashboard
 		// left open: the failure is cached too, just for less long.
 		entry.expires = now.Add(1 * time.Minute)
+		entry.fetched = time.Time{}
+		calendarFeedCache.Lock()
+		previous := calendarFeedCache.at[url]
+		calendarFeedCache.Unlock()
+		// One failed read keeps the last good list rather than emptying the tile.
+		if !previous.fetched.IsZero() && now.Sub(previous.fetched) < calendarStaleFor {
+			entry.events, entry.err, entry.fetched = previous.events, "", previous.fetched
+		}
 	}
 	calendarFeedStore(url, entry, now)
-	return events, err
+	return entry.events, entry.err
 }
 
 func (h *Handlers) fetchCalendarFeed(ctx context.Context, url string) ([]CalendarEvent, string) {
+	// What calendar apps hand out as a subscribe link; the feed is plain https.
+	if scheme, rest, ok := strings.Cut(url, "://"); ok && strings.EqualFold(scheme, "webcal") {
+		url = "https://" + rest
+	}
 	if err := validateHTTPURL(url, h.allowLocalBookmarks()); err != nil {
 		return nil, "that address is not allowed"
 	}

@@ -120,6 +120,9 @@ class SearchComponent {
      */
     static FILTER_KEYS = ['category', 'status', 'page', 'tag', 'opened', 'added', 'host', 'site'];
 
+    /** A category: filter anywhere in the query, negated or not. */
+    static CATEGORY_FILTER = /(?:^|[\s/])-?category:/i;
+
     /** Keys that are another name for one above: `site:` is `host:`. */
     static FILTER_KEY_ALIASES = { site: 'host' };
 
@@ -268,6 +271,7 @@ class SearchComponent {
                 // the value under it reset or doubled what was being typed on
                 // a CJK or predictive keyboard; compositionend syncs instead.
                 if (e.isComposing) return;
+                if (e.inputType === 'insertFromPaste') this._pastedQuery = true;
                 // The field holds what was typed after the mode key; the mode key
                 // itself is the badge, and stays in currentQuery.
                 const raw = e.target.value;
@@ -428,6 +432,9 @@ class SearchComponent {
             const line = text.replace(/\s*[\r\n]+\s*/g, ' ').trim();
             if (!line) return;
             e.preventDefault();
+            // Pasted text is a search: a shortcut inside it does not open, nor
+            // one the next keys complete.
+            this._pastedQuery = true;
             for (const ch of line.slice(0, 500)) {
                 if (SearchComponent.isTypedChar(ch)) this.addToQuery(ch);
             }
@@ -1035,8 +1042,8 @@ class SearchComponent {
         const q = queries[this.selectedChipIndex] || queries[0];
         this.currentQuery = q;
         this.selectedChipIndex = 0;
-        this.updateSearch();
         this.selectedMatchIndex = 0;
+        this.updateSearch();
         this.updateSelectionHighlight();
     }
 
@@ -1138,6 +1145,10 @@ class SearchComponent {
             return true;
         }
         if (document.getElementById('date-popover')) {
+            return true;
+        }
+        // The bookmark's right-click menu and its Pin submenu.
+        if (document.getElementById('bookmark-context-menu') || document.getElementById('bookmark-pin-menu')) {
             return true;
         }
         return false;
@@ -1518,8 +1529,8 @@ class SearchComponent {
             // would land in the box and still switch nothing.
             if (this.searchActive && this.currentQuery && !this._hasModeSwitchPrefix(this.currentQuery)) {
                 this.currentQuery = `/${this.currentQuery}`;
-                this.updateSearch();
                 this.selectedMatchIndex = 0;
+                this.updateSearch();
                 this.updateSelectionHighlight();
                 return;
             }
@@ -1802,7 +1813,7 @@ class SearchComponent {
         if (window.MobileExperience?.isPhoneLayout?.()) return;
         const mode = this.shortcutOpenMode();
         if (mode === 'enter') return;
-        if (this._holdShortcuts) return;
+        if (this._holdShortcuts || this._pastedQuery) return;
 
         const match = this.exactShortcutMatch();
         if (!match) return;
@@ -1981,12 +1992,69 @@ class SearchComponent {
         return this._hasModeSwitchPrefix(text) ? text.slice(1) : text;
     }
 
-    /** The name of a category on the current page, from its id; '' if unknown. */
-    _categoryNameFor(id) {
-        const key = String(id || '');
+    /** The page on screen. settings.currentPage does not follow a page switch. */
+    _shownPageId() {
+        return Number(window.dashboardInstance?.currentPageId || this.currentPageId || 0);
+    }
+
+    /** The page a bookmark is on; one that does not say is on the page on screen. */
+    _bookmarkPageId(bookmark) {
+        return Number(bookmark?.pageId || bookmark?.pageID) || this._shownPageId();
+    }
+
+    /** The categories of a page, as far as they are known here; null if not. */
+    _pageCategoryList(pageId) {
+        const dash = window.dashboardInstance;
+        if (pageId === this._shownPageId()) return dash?.categories || [];
+        return dash?._pageDataCache?.get(pageId)?.categories || this._pageCategories?.get(pageId) || null;
+    }
+
+    /** The name of a bookmark's category, from its id and page; '' if unknown. */
+    _categoryNameFor(bookmark) {
+        const key = String(bookmark?.category || '').trim();
         if (!key) return '';
-        const cat = (window.dashboardInstance?.categories || []).find((c) => String(c?.id) === key);
+        const list = this._pageCategoryList(this._bookmarkPageId(bookmark))
+            || window.dashboardInstance?.categories || [];
+        const cat = list.find((c) => String(c?.id) === key);
         return String(cat?.name || '').trim();
+    }
+
+    /**
+     * Reads the categories of the other pages, once per search session and only
+     * when a category: filter is typed: a bookmark holds its category's id, and
+     * only the page's own list knows the name. The open list is drawn again when
+     * they are in.
+     */
+    async _loadPageCategories() {
+        if (this._pageCategories) return;
+        const known = new Map();
+        this._pageCategories = known;
+        const missing = (this.pages || []).map((page) => Number(page?.id || 0))
+            .filter((id) => id > 0 && !this._pageCategoryList(id));
+        if (!missing.length) return;
+        await Promise.all(missing.map(async (id) => {
+            try {
+                const res = await fetch(`/api/categories?page=${id}`);
+                const list = res.ok ? await res.json() : null;
+                if (Array.isArray(list)) known.set(id, list);
+            } catch {
+                // That page's categories stay unnamed until the next search.
+            }
+        }));
+        if (!known.size || this._pageCategories !== known || !this.searchActive
+            || !SearchComponent.CATEGORY_FILTER.test(this.currentQuery)) return;
+        // A refresh in the background: the row the reader moved to stays selected.
+        const picked = this.selectableMatches[this.selectedMatchIndex];
+        const moved = this.selectedMatchIndex > 0;
+        this.updateSearch();
+        if (!moved || !picked) return;
+        const again = this.selectableMatches.findIndex((m) => (picked.bookmark
+            ? m.bookmark === picked.bookmark
+            : m.type === picked.type && m.shortcut === picked.shortcut && m.name === picked.name));
+        if (again >= 0 && again !== this.selectedMatchIndex) {
+            this.selectedMatchIndex = again;
+            this.updateSelectionHighlight();
+        }
     }
 
     /** A category name as one filter word: lower case, spaces as dashes. */
@@ -2006,7 +2074,9 @@ class SearchComponent {
         const seen = new Set();
         const add = (bookmark) => {
             if (!bookmark) return;
-            const id = bookmark.id ?? bookmark.url;
+            // Per page: the same address may be kept on several, each copy with
+            // its own tags and category.
+            const id = bookmark.url ? `${this._bookmarkPageId(bookmark)}::${bookmark.url}` : null;
             if (id != null && seen.has(id)) return;
             if (id != null) seen.add(id);
             pool.push(bookmark);
@@ -2528,9 +2598,10 @@ class SearchComponent {
             const raw = String(bookmark?.category || '').trim();
             if (!raw) return;
             // A category is stored by id ("cat_mrjjzqik_o2rt0"); offer its name.
-            const name = this._categoryNameFor(raw);
-            const key = name ? SearchComponent.categoryToken(name) : raw.toLowerCase();
-            if (!categoryMap.has(key)) categoryMap.set(key, name || raw);
+            const name = this._categoryNameFor(bookmark);
+            if (!name) return;
+            const key = SearchComponent.categoryToken(name);
+            if (!categoryMap.has(key)) categoryMap.set(key, name);
         });
         const categories = [...categoryMap.keys()].sort();
         const pageIds = Array.from(new Set([
@@ -2700,16 +2771,19 @@ class SearchComponent {
         if (!url) {
             return bookmark;
         }
-        const fromCurrent = this.currentBookmarks?.find((candidate) => candidate?.url === url);
+        // The fresher object of this same copy, never the copy on another page.
+        const pageId = this._bookmarkPageId(bookmark);
+        const same = (candidate) => candidate?.url === url && this._bookmarkPageId(candidate) === pageId;
+        const fromCurrent = this.currentBookmarks?.find(same);
         if (fromCurrent) {
             return fromCurrent;
         }
-        const fromSearch = this.bookmarks?.find((candidate) => candidate?.url === url);
+        const fromSearch = this.bookmarks?.find(same);
         if (fromSearch) {
             return fromSearch;
         }
         const dash = window.dashboardInstance;
-        const fromDash = dash?.bookmarks?.find((candidate) => candidate?.url === url);
+        const fromDash = dash?.bookmarks?.find(same);
         return fromDash || bookmark;
     }
 
@@ -2728,7 +2802,7 @@ class SearchComponent {
             // By name as well as id: ids are generated now, and "category:vps"
             // found nothing while "category:ai" found "zoeken-ai".
             const id = String(bookmark.category || '');
-            const name = this._categoryNameFor(id);
+            const name = this._categoryNameFor(bookmark);
             if (name) {
                 return SearchComponent.categoryToken(name).includes(wanted) || name.toLowerCase().includes(wanted);
             }
@@ -2755,9 +2829,9 @@ class SearchComponent {
 
         if (key === 'page') {
             if (wanted === 'all' || wanted === 'global') return true;
-            const bookmarkPageId = Number(bookmark.pageId || bookmark.pageID || this.currentPageId || 0);
+            const bookmarkPageId = this._bookmarkPageId(bookmark);
             if (wanted === 'current') {
-                return !bookmarkPageId || bookmarkPageId === Number(this.currentPageId || 0);
+                return !bookmarkPageId || bookmarkPageId === this._shownPageId();
             }
             if (/^\d+$/.test(wanted)) {
                 return bookmarkPageId === Number(wanted);
@@ -2865,12 +2939,15 @@ class SearchComponent {
         if (this.currentQuery === ':' || this.currentQuery === '!' || this.currentQuery === '=' || this.currentQuery === '*'
             || this.currentQuery === SearchComponent.TAG_MODE_QUERY) {
             this.currentQuery = '';
+            this._pastedQuery = false;
             this.commandsComponent.resetState();
             this._scheduleUpdateSearch();
             return;
         }
         if (this.currentQuery.length > 0) {
             this.currentQuery = this.currentQuery.slice(0, -1);
+            // Emptied, so what is typed next is typed by hand again.
+            if (!this.currentQuery) this._pastedQuery = false;
             this.commandsComponent.resetState();
             // No resetState for finders needed as they don't have state
             if (this.currentQuery.length === 0 && !this.settings.keepSearchOpenWhenEmpty) {
@@ -2885,6 +2962,7 @@ class SearchComponent {
         this._trackModeOpen();
         // The conversation list is read afresh each time the mode is entered.
         if (!this._isAssistantMode()) this._assistantConversations = null;
+        if (SearchComponent.CATEGORY_FILTER.test(this.currentQuery)) void this._loadPageCategories();
 
         // Find matching shortcuts
         this.searchMatches = [];
@@ -3689,6 +3767,8 @@ class SearchComponent {
         this.cancelPendingShortcutOpen();
         this.searchActive = false;
         this._holdShortcuts = false;
+        // Read again next time: a category may have been renamed by then.
+        this._pageCategories = null;
         // Reset so reopening the same mode counts as a new open.
         this._lastTrackedMode = null;
         this.emptyStateExpandedGroups.clear();
@@ -3860,6 +3940,7 @@ class SearchComponent {
     resetQuery() {
         this.cancelPendingShortcutOpen();
         this.currentQuery = '';
+        this._pastedQuery = false;
         this.searchMatches = [];
         this.selectedMatchIndex = 0;
         this.selectedChipIndex = 0;
@@ -4626,23 +4707,25 @@ class SearchComponent {
                 // Do the thing the hint describes rather than only naming it:
                 // Enter or a click runs the same query the other way.
                 this.currentQuery = `/${selectedMatch.query}`;
-                this.updateSearch();
+                // Reset before the update, which picks the first row that is not a
+                // group header; after it, Enter folded "Best matches".
                 this.selectedMatchIndex = 0;
+                this.updateSearch();
                 this.updateSelectionHighlight();
             } else if (selectedMatch.type === 'history') {
                 this.currentQuery = selectedMatch.completion;
-                this.updateSearch();
                 this.selectedMatchIndex = 0;
+                this.updateSearch();
                 this.updateSelectionHighlight();
             } else if (selectedMatch.type === 'saved-search') {
                 this.currentQuery = selectedMatch.completion;
-                this.updateSearch();
                 this.selectedMatchIndex = 0;
+                this.updateSearch();
                 this.updateSelectionHighlight();
             } else if (selectedMatch.type === 'filter-completion') {
                 this.currentQuery = selectedMatch.completion;
-                this.updateSearch();
                 this.selectedMatchIndex = 0;
+                this.updateSearch();
                 this.updateSelectionHighlight();
             } else if (selectedMatch.type === 'whats-new') {
                 this.closeSearch();

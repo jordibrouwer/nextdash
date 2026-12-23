@@ -50,6 +50,7 @@
         noneIssues: ['dashboard.widgetProwlarrNoneIssues', 'All clear.'],
         nothing: ['dashboard.widgetProwlarrNothing', 'Nothing to show.'],
         noTopics: ['dashboard.widgetProwlarrNoTopics', 'Choose what to show in this widget’s settings.'],
+        topicFailed: ['dashboard.widgetMediaGroupFailed', 'This part could not be read just now. It is tried again shortly.'],
         partial: ['dashboard.widgetProwlarrPartial', 'Part of this could not be read just now. It is tried again shortly.'],
         notSetUp: ['dashboard.widgetMediaNotSetUp', 'Connect {name} in this widget’s settings.'],
     };
@@ -166,7 +167,7 @@
             lines = (data.issues || []).slice(0, rows).map((entry) => issueRow(dash, widget, entry));
         }
         box.appendChild(el('span', 'pw-block-title', say(dash, widget, `title${topic[0].toUpperCase()}${topic.slice(1)}`)));
-        if (!lines.length) box.appendChild(el('span', 'pw-empty', say(dash, widget, topic === 'issues' ? 'noneIssues' : 'noneIndexers')));
+        if (!lines.length) box.appendChild(el('span', 'pw-empty', say(dash, widget, (data.failed || []).includes(topic) ? 'topicFailed' : (topic === 'issues' ? 'noneIssues' : 'noneIndexers'))));
         lines.forEach((line) => box.appendChild(line));
         return box;
     }

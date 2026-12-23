@@ -206,8 +206,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-// tab is the one the save was made from, where the message is shown.
-async function quickSaveBookmark(name, url, tab) {
+// tab is the one the save was made from, where the message is shown. Without a
+// name the bookmark takes the page's own title, else its address.
+async function quickSaveBookmark(givenName, url, tab) {
   const done = async (result, outcome, vars) => {
     await reportQuickSave(tab, outcome, vars);
     return result;
@@ -226,6 +227,8 @@ async function quickSaveBookmark(name, url, tab) {
   }
 
   const saveUrl = (typeof BookmarkUrlUtils !== 'undefined' ? BookmarkUrlUtils.ensureHttpUrl(url) : ensureHttpUrl(url)) || url;
+
+  let name = givenName || saveUrl;
 
   const { lastSaveContext } = await chrome.storage.local.get('lastSaveContext');
 
@@ -250,14 +253,20 @@ async function quickSaveBookmark(name, url, tab) {
     // saved bookmark refers to.
     const extras = await fetchBookmarkExtras(serverUrl, saveUrl);
     const { icon, previewTitle, previewDesc, previewImage } = extras;
-    const add = (shortcut) => postAddBookmark(serverUrl, pageId, name, saveUrl, category, '', [], {
-      shortcut,
+    let shortcut = check?.shortcut || '';
+    if (!givenName && previewTitle) {
+      name = String(previewTitle).slice(0, 500);
+      // The first suggestion was made from the address.
+      shortcut = (await quickCheckBookmark(serverUrl, name, saveUrl).catch(() => null))?.shortcut || '';
+    }
+    const add = (withShortcut) => postAddBookmark(serverUrl, pageId, name, saveUrl, category, '', [], {
+      shortcut: withShortcut,
       icon,
       previewTitle,
       previewDesc,
       previewImage,
     });
-    let res = await add(check?.shortcut || '');
+    let res = await add(shortcut);
     let body = res.status === 409 ? await res.json().catch(() => ({})) : null;
     // Taken between the check and the add: save without one.
     if (body?.error === 'duplicate_shortcut') {
@@ -360,7 +369,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     return;
   }
   if (info.menuItemId === 'nextdash-save-link' && info.linkUrl) {
-    const name = (info.linkText && String(info.linkText).trim()) || info.linkUrl;
+    // Only Firefox gives the link's text.
+    const name = String(info.linkText || '').trim();
     quickSaveBookmark(name.slice(0, 500), info.linkUrl, tab);
     return;
   }

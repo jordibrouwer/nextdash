@@ -67,6 +67,7 @@ func composeMergeMaskedEnv(original, posted []byte) ([]byte, *composeMergeError)
 		byName[e.name] = append(byName[e.name], e)
 	}
 	used := map[string]int{}
+	firstMask := map[string]int{}
 	postLines := strings.Split(string(posted), "\n")
 	out := make([]string, 0, len(postLines))
 	for i := 0; i < len(postLines); i++ {
@@ -90,6 +91,9 @@ func composeMergeMaskedEnv(original, posted []byte) ([]byte, *composeMergeError)
 			return nil, &composeMergeError{Reason: composeMaskUnmatched, Line: i + 1, Name: name}
 		}
 		used[name]++
+		if n == 0 {
+			firstMask[name] = i + 1
+		}
 		e := list[n]
 		raw := append([]string(nil), origLines[e.line-1:e.line+e.extraLines]...)
 		raw[len(raw)-1] = strings.TrimSuffix(raw[len(raw)-1], "\r")
@@ -101,6 +105,17 @@ func composeMergeMaskedEnv(original, posted []byte) ([]byte, *composeMergeError)
 			}
 			i++
 		}
+	}
+	// Lines of one name are told apart by their order only. With one of them
+	// deleted or retyped, which value a remaining mask stands for is a guess.
+	bad := composeMergeError{Reason: composeMaskUnmatched}
+	for name, n := range used {
+		if n < len(byName[name]) && len(byName[name]) > 1 && (bad.Line == 0 || firstMask[name] < bad.Line) {
+			bad.Line, bad.Name = firstMask[name], name
+		}
+	}
+	if bad.Line > 0 {
+		return nil, &bad
 	}
 	merged := []byte(strings.Join(out, "\n"))
 	if composeMaskAdded(original, merged) {

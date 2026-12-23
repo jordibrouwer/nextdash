@@ -188,6 +188,11 @@ class DashboardData {
             }
 
             if (!settingsOutrun) {
+                // Together with the server's settings, so no save in between
+                // can send this device's look to every other one.
+                if (options.leaveDeviceOnly) {
+                    localStorage.setItem('deviceSpecificSettings', 'false');
+                }
                 // Before anything on the page changes them in place.
                 this.rememberServerSettings(serverSettings);
                 // Load settings from localStorage or server based on device-specific flag
@@ -491,6 +496,8 @@ class DashboardData {
                 }
             }
         } catch (error) {
+            // The switch says it itself.
+            if (options.leaveDeviceOnly) throw error;
             const msg = d.language?.t?.('dashboard.loadFailed')
                 || 'Failed to load dashboard. Please reload the page.';
             const translated = (typeof msg === 'string' && msg !== 'dashboard.loadFailed') ? msg : 'Failed to load dashboard. Please reload the page.';
@@ -1274,6 +1281,13 @@ class DashboardData {
         if (quiet && (d._foregroundPageLoads || 0) > 0) {
             return false;
         }
+        // A note being written goes with its page. Left by Back or a swipe, no
+        // click took the focus away first, and by the time the page was drawn
+        // its widgets were gone: the save found nothing to save to.
+        const writing = document.activeElement;
+        if (!quiet && targetPageId !== Number(d.currentPageId) && writing?.matches?.('.dashboard-widget-note-area')) {
+            writing.blur();
+        }
         const loadId = ++d._pageBookmarksLoadId;
         d.renderCore?.forgetBlockMoveOnLeave?.(targetPageId);
         if (!quiet) {
@@ -1430,6 +1444,8 @@ class DashboardData {
             window.Celebrate?.bookmarkCount(rows.filter((bookmark) => bookmark.example !== true).length);
             d.allBookmarks = rows.filter((bookmark) => !isUnsorted(bookmark));
             d.unsortedBookmarks = rows.filter(isUnsorted);
+            // Its answers are kept by position in the list that was just replaced.
+            window.TagSuggestLive?.invalidate?.();
             window.TagSuggestLive?.autoSearch?.(d);
             // Startup skips this whole load when no setting needs other pages'
             // bookmarks; readers of unsortedBookmarks (the Unsorted widget) ask
@@ -1565,6 +1581,26 @@ class DashboardData {
     }
 
     /**
+     * A repaired or converted address moves along in the settings that hold
+     * bookmark addresses, on the server. Read those here too, or this tab goes
+     * on with the old address and a later save of one of them puts it back.
+     */
+    async adoptMovedAddresses() {
+        try {
+            const res = await fetch('/api/settings', { cache: 'no-store' });
+            if (!res.ok) return;
+            const fresh = await res.json();
+            const moved = {};
+            for (const key of ['quickLaunchAdded', 'quickLaunchHidden', 'dockerBookmarkLinks']) {
+                if (fresh?.[key] !== undefined) moved[key] = fresh[key];
+            }
+            this.adoptSettingsAnswer(moved, {}, {
+                partial: true, deviceOnly: window.DeviceSettingsMerge?.isDeviceSpecificEnabled?.() === true,
+            });
+        } catch { /* read again on the next load */ }
+    }
+
+    /**
      * What the server last said each setting was, as JSON, for saveSettings.
      *
      * Kept as strings, not as the object: d.settings is that object on the
@@ -1572,6 +1608,7 @@ class DashboardData {
      */
     rememberServerSettings(settings) {
         this._serverSettingsCopy = new Map();
+        this._refusedSettings = new Map();
         if (!settings || typeof settings !== 'object') return;
         for (const [key, value] of Object.entries(settings)) {
             this._serverSettingsCopy.set(key, JSON.stringify(value));
@@ -1597,14 +1634,22 @@ class DashboardData {
     async saveSettings(options) {
         const d = this.dash;
         const onlyKeys = Array.isArray(options?.keys) ? options.keys : null;
-        const copy = this._serverSettingsCopy;
-        const changedOnly = !onlyKeys && options?.full !== true && copy instanceof Map && copy.size > 0;
+        let endTurn = null;
         try {
             // A change from another device waited while the look studio was open.
             // Read it first: this save sends every field, and would put it back.
             if (d._settingsChangedElsewhere && !d._lookStudioCommitted) {
                 await this.refreshIfDataRevisionChanged();
             }
+            // One write at a time, each compared once the one before has
+            // answered: a toggle switched back while the first save was on its
+            // way matched the old copy and was never sent. Taken after the
+            // reload above, which may save by itself.
+            const turn = this._settingsSaveTurn;
+            this._settingsSaveTurn = new Promise((resolve) => { endTurn = resolve; });
+            if (turn) await turn;
+            const copy = this._serverSettingsCopy;
+            const changedOnly = !onlyKeys && options?.full !== true && copy instanceof Map && copy.size > 0;
             let payload = typeof sanitizeSettingsForPersist === 'function'
                 ? sanitizeSettingsForPersist(d.settings)
                 : d.settings;
@@ -1650,7 +1695,8 @@ class DashboardData {
                     if (Object.prototype.hasOwnProperty.call(payload, key)) serverPayload[key] = payload[key];
                 }
             } else if (changedOnly) {
-                serverPayload = DashboardData.changedSettings(payload, copy, d.settings, committed?.keys);
+                serverPayload = DashboardData.changedSettings(
+                    payload, copy, d.settings, committed?.keys, this._refusedSettings);
             }
             const deviceOnly = window.DeviceSettingsMerge?.isDeviceSpecificEnabled?.() === true;
             if (deviceOnly) {
@@ -1660,12 +1706,16 @@ class DashboardData {
                     if (Object.prototype.hasOwnProperty.call(wide, key)) serverPayload[key] = wide[key];
                 }
             }
+            const sentBody = JSON.stringify(serverPayload);
+            // As it left: the payload shares its lists with d.settings, and one
+            // edited while the save is on its way was not sent.
+            const sent = JSON.parse(sentBody);
             const write = dashFetch('/api/settings', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify(serverPayload)
+                body: sentBody
             });
             const landed = write.then(() => {}, () => {});
             d._settingsWriteInFlight = landed;
@@ -1693,6 +1743,9 @@ class DashboardData {
                 const dropped = Array.isArray(body?.droppedCollections) ? body.droppedCollections : [];
                 if (dropped.length) {
                     d._droppedCollections = dropped;
+                } else if ('collections' in sent) {
+                    // Finished since, and stored: nothing left to report.
+                    d._droppedCollections = null;
                 }
                 /*
                  * Take back what the server actually stored.
@@ -1710,17 +1763,20 @@ class DashboardData {
                  */
                 if (body?.settings && typeof body.settings === 'object') {
                     for (const [key, value] of Object.entries(body.settings)) {
+                        // The row being filled in stays (see above).
+                        if (DashboardData.lostRows(key, sent[key], value)) continue;
                         if (key in d.settings && d.settings[key] !== value
                             && JSON.stringify(d.settings[key]) !== JSON.stringify(value)
-                            && JSON.stringify(serverPayload?.[key]) === JSON.stringify(d.settings[key])) {
+                            && JSON.stringify(sent[key]) === JSON.stringify(d.settings[key])) {
                             d.settings[key] = value;
                         }
                     }
-                    movedElsewhere = this.adoptSettingsAnswer(body.settings, serverPayload, {
+                    movedElsewhere = this.adoptSettingsAnswer(body.settings, sent, {
                         partial: Boolean(onlyKeys) || changedOnly, deviceOnly,
                     });
                 }
             } catch { /* a body we cannot read must not fail an accepted save */ }
+            endTurn();
 
 
             // Also save device-local subset when device-specific is enabled.
@@ -1777,6 +1833,8 @@ class DashboardData {
             // to say something of its own can tell success from failure — the
             // swallowed rejection made every save look like it worked.
             return false;
+        } finally {
+            endTurn?.();
         }
     }
 
@@ -1799,8 +1857,15 @@ class DashboardData {
         const copy = this._serverSettingsCopy;
         if (!copy || !answer || typeof answer !== 'object' || !d.settings) return false;
         const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+        const refused = this._refusedSettings || (this._refusedSettings = new Map());
         for (const key of Object.keys(sent || {})) {
-            copy.set(key, JSON.stringify(has(answer, key) ? answer[key] : sent[key]));
+            // A list the server stored without its unfinished row: remembered as
+            // sent, so later saves leave it out until it is edited. The answer
+            // has no key for a list that is empty.
+            const lost = DashboardData.lostRows(key, sent[key], answer[key]);
+            copy.set(key, JSON.stringify(has(answer, key) ? answer[key] : lost ? [] : sent[key]));
+            if (lost) refused.set(key, JSON.stringify(sent[key]));
+            else refused.delete(key);
         }
         if (!partial || copy.size === 0) return false;
         const effective = DashboardData.EFFECTIVE_SETTING_KEYS;
@@ -1820,6 +1885,21 @@ class DashboardData {
     }
 }
 
+/*
+ * Whether the server left out rows it was sent: a rule without a value, a
+ * collection without rules, a window without a time.
+ */
+DashboardData.lostRows = function lostRows(key, sent, stored) {
+    if (!['collections', 'maintenanceWindows', 'quietHours'].includes(key)) return false;
+    if (!Array.isArray(sent)) return false;
+    const kept = Array.isArray(stored) ? stored : [];
+    if (kept.length < sent.length) return true;
+    return key === 'collections' && sent.some((col) => {
+        const now = kept.find((c) => c?.id === col?.id);
+        return (now?.rules?.length || 0) < (col?.rules?.length || 0);
+    });
+};
+
 DashboardData.EFFECTIVE_SETTING_KEYS = new Set(['analyticsOptIn', 'installPingEnabled', 'updateCheckEnabled']);
 
 /*
@@ -1829,11 +1909,18 @@ DashboardData.EFFECTIVE_SETTING_KEYS = new Set(['analyticsOptIn', 'installPingEn
  * kind ({}, [], '', false, 0): the server keeps a key a save leaves out, and
  * the old value came back on the next load. Not the keys a save never sends
  * (sanitizeSettingsForPersist) nor the ones the look studio holds back.
+ *
+ * `refused` holds lists as they were sent when the server left out a row that
+ * is not finished. Unedited since, such a list differs from the server's for
+ * that row only; sent again with every save, it put back the whole list over
+ * one changed on another device.
  */
-DashboardData.changedSettings = function changedSettings(payload, copy, settings, heldBack = []) {
+DashboardData.changedSettings = function changedSettings(payload, copy, settings, heldBack = [], refused = null) {
     const out = {};
     for (const [key, value] of Object.entries(payload || {})) {
-        if (value !== undefined && JSON.stringify(value) !== copy.get(key)) out[key] = value;
+        if (value === undefined) continue;
+        const now = JSON.stringify(value);
+        if (now !== copy.get(key) && now !== refused?.get(key)) out[key] = value;
     }
     const held = new Set(heldBack || []);
     const persisted = (key) => {

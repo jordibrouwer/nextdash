@@ -163,6 +163,11 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		// loaded before a check sent the rows without it, and the finding, its
 		// baseline and the archive's dates were stored empty: the next check
 		// then took the parked page as the new normal. Each group moves whole.
+		// A row checked on another address than before starts a new baseline.
+		if next[i].CheckURL != previous.CheckURL {
+			resetDriftFields(&next[i])
+			previous.DriftURL, previous.DriftFingerprint, previous.DriftNoticed = "", "", ""
+		}
 		if next[i].DriftURL == "" && next[i].DriftFingerprint == "" {
 			next[i].DriftURL = previous.DriftURL
 			next[i].DriftTitle = previous.DriftTitle

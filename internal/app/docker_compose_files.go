@@ -495,3 +495,98 @@ func composeFileByID(files []composeFile, id string) (composeFile, bool) {
 	}
 	return composeFile{}, false
 }
+
+// composeOutsideDirs is the folders of the files a stack's compose files name
+// that are not under its own folder: env_file, extends and include. A file that
+// is known to be missing is left out -- the daemon would make its folder.
+func composeOutsideDirs(p composeProject, maps []composeMapping) []string {
+	wd := composeProjectDir(p)
+	seenFile, seenDir := map[string]bool{}, map[string]bool{}
+	var out []string
+	var walk func(path, base string, depth int)
+	name := func(ref, base, role string, depth int) {
+		ref = strings.TrimSpace(ref)
+		// A variable, or an include from a git address.
+		if ref == "" || strings.Contains(ref, "$") || strings.Contains(ref, "://") {
+			return
+		}
+		if !filepath.IsAbs(ref) {
+			ref = base + "/" + ref
+		}
+		path := filepath.Clean(ref)
+		if resolveComposeFile(path, role, maps).State == composeMissing {
+			return
+		}
+		if dir := filepath.Dir(path); !underDir(dir, wd) && !seenDir[dir] {
+			seenDir[dir] = true
+			out = append(out, dir)
+		}
+		if role == composeRoleCompose && depth < 5 {
+			walk(path, filepath.Dir(path), depth+1)
+		}
+	}
+	walk = func(path, base string, depth int) {
+		if seenFile[path] {
+			return
+		}
+		seenFile[path] = true
+		src, err := readComposeFileWith(composeFile{HostPath: path, Role: composeRoleCompose}, maps)
+		if err != nil {
+			return
+		}
+		for _, ref := range composeEnvFilesIn(src, base) {
+			name(ref, base, composeRoleEnv, depth)
+		}
+		var doc yaml.Node
+		if yaml.Unmarshal(src, &doc) != nil || len(doc.Content) == 0 {
+			return
+		}
+		root := doc.Content[0]
+		if services := yamlMapGet(root, "services"); services != nil && services.Kind == yaml.MappingNode {
+			for i := 1; i < len(services.Content); i += 2 {
+				if ext := yamlMapGet(services.Content[i], "extends"); ext != nil {
+					for _, ref := range yamlStrings(yamlMapGet(ext, "file")) {
+						name(ref, base, composeRoleCompose, depth)
+					}
+				}
+			}
+		}
+		if include := yamlMapGet(root, "include"); include != nil && include.Kind == yaml.SequenceNode {
+			for _, item := range include.Content {
+				if item.Kind == yaml.ScalarNode {
+					name(item.Value, base, composeRoleCompose, depth)
+					continue
+				}
+				for _, ref := range yamlStrings(yamlMapGet(item, "path")) {
+					name(ref, base, composeRoleCompose, depth)
+				}
+				for _, ref := range yamlStrings(yamlMapGet(item, "env_file")) {
+					name(ref, base, composeRoleEnv, depth)
+				}
+			}
+		}
+	}
+	for _, f := range p.ConfigFiles {
+		walk(filepath.Clean(f), wd, 0)
+	}
+	return out
+}
+
+// yamlStrings is a node that holds one string or a list of them.
+func yamlStrings(n *yaml.Node) []string {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yaml.ScalarNode {
+		return []string{n.Value}
+	}
+	var out []string
+	if n.Kind == yaml.SequenceNode {
+		for _, item := range n.Content {
+			if item.Kind == yaml.ScalarNode {
+				out = append(out, item.Value)
+			}
+		}
+	}
+	return out
+}

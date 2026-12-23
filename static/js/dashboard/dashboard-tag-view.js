@@ -126,7 +126,7 @@
                 if (all) return this.showAll({ fromHash });
                 return this.updateTags(next, { fromHash, mode });
             }
-            if (d.isInlineEditActive?.() && !(await d.confirmInlineEditBeforeNavigation?.())) {
+            if ((d.isInlineEditActive?.() || d.docker?.hasUnsavedEdit?.()) && !(await d.confirmInlineEditBeforeNavigation?.())) {
                 return false;
             }
             d._abortInlineEditForRender?.();
@@ -951,12 +951,25 @@
                 : () => {};
             const fetcher = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
             const queue = targets.slice();
+            // Sixty a minute: a refusal says how long to wait, and the page is
+            // asked for again. In short steps, so Stop answers at once.
+            const waitOut = async (seconds) => {
+                overlay?.update?.(done, total, this.t('config.bulkSweepWaiting', 'Rate limit reached — waiting {seconds}s')
+                    .replace('{seconds}', String(seconds)));
+                const until = Date.now() + (seconds + 1) * 1000;
+                while (!stopped && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 250));
+            };
             const worker = async () => {
                 while (queue.length && !stopped) {
                     const b = queue.shift();
                     try {
-                        await fetcher(`/api/bookmark-preview?refresh=1&url=${encodeURIComponent(b.url)}`);
+                        for (let tries = 0; tries < 4 && !stopped; tries += 1) {
+                            const res = await fetcher(`/api/bookmark-preview?refresh=1&url=${encodeURIComponent(b.url)}`);
+                            if (res.status !== 429) break;
+                            await waitOut(Number(res.headers.get('Retry-After')) || 60);
+                        }
                     } catch { /* a page that cannot be read adds nothing */ }
+                    if (stopped) break;
                     done += 1;
                     overlay?.update?.(done, total, status());
                 }
@@ -1011,14 +1024,28 @@
                 if (!b?.url || !tags.length) return;
                 const pageId = Number(b.pageId ?? b.pageID) || Number(d.currentPageId);
                 const updates = byPage.get(pageId) || [];
-                updates.push({ url: b.url, addTags: tags });
+                // What the undo takes off again: only tags the row did not
+                // have, in the form the server stores a new one.
+                const had = new Set((b.tags || []).map((tag) => String(tag).trim().toLowerCase()));
+                const added = tags.map((tag) => [tag, tag.trim().replace(/\s+/g, '-')])
+                    .filter(([tag, stored]) => !had.has(tag) && !had.has(stored))
+                    .map(([, stored]) => stored);
+                updates.push({ url: b.url, addTags: tags, added });
                 byPage.set(pageId, updates);
             });
             if (!byPage.size) return;
-            const write = (undo) => Promise.all([...byPage].map(([pageId, updates]) => {
+            // Page by page, each with its own outcome: one refused page does
+            // not hide what the others did. Answers the pages that took it.
+            const write = async (pageIds, undo) => {
+                const outcomes = await Promise.allSettled(pageIds.map((pageId) => writePage(pageId, undo)));
+                return pageIds.filter((_, i) => outcomes[i].status === 'fulfilled');
+            };
+            const writePage = (pageId, undo) => {
+                const updates = byPage.get(pageId);
                 const body = undo
-                    ? updates.map(({ url, addTags }) => ({ url, removeTags: addTags }))
-                    : updates;
+                    ? updates.filter(({ added }) => added.length).map(({ url, added }) => ({ url, removeTags: added }))
+                    : updates.map(({ url, addTags }) => ({ url, addTags }));
+                if (!body.length) return Promise.resolve();
                 return nextDashFetch('/api/bookmarks', {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json', ...(undo ? { 'X-NextDash-Undo': '1' } : {}) },
@@ -1026,34 +1053,34 @@
                 }).then((res) => {
                     if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 });
-            }));
+            };
             const settle = async () => {
                 await this.reloadAfterRewrite();
                 window.TagSuggestLive?.changed?.(d);
                 this.render();
                 this.refreshPanel();
             };
-            try {
-                await write(false);
-            } catch {
-                d.showNotification?.(this.t('dashboard.tagViewAddFailed', 'Could not add the tags.'), 'error');
-                await settle();
+            const written = await write([...byPage.keys()], false);
+            await settle();
+            const failed = () => d.showNotification?.(this.t('dashboard.tagViewAddFailed', 'Could not add the tags.'), 'error');
+            if (!written.length) {
+                failed();
                 return;
             }
-            await settle();
-            const count = [...byPage.values()].reduce((sum, updates) => sum + updates.length, 0);
+            const count = written.reduce((sum, pageId) => sum + byPage.get(pageId).length, 0);
             d.showNotification?.((count === 1
                 ? this.t('dashboard.tagViewAddedOne', '1 bookmark got a tag.')
                 : this.t('dashboard.tagViewAddedMany', '{n} bookmarks got a tag.').replace('{n}', String(count))), 'success', {
                 duration: 8000,
                 undoCallback: async () => {
-                    try {
-                        await write(true);
-                    } finally {
-                        await settle();
+                    const undone = await write(written, true);
+                    await settle();
+                    if (undone.length < written.length) {
+                        d.showNotification?.(this.t('config.bulkUndoFailed', 'Could not undo that.'), 'error');
                     }
                 },
             });
+            if (written.length < byPage.size) failed();
         }
 
         /** Turned down here is turned down everywhere: the one refusal list. */
@@ -1071,7 +1098,9 @@
             d.showNotification?.(this.t('dashboard.tagViewRefused', 'Suggestion turned down.'), 'success', {
                 duration: 8000,
                 undoCallback: async () => {
-                    d.settings.dismissedTagSuggestions = before;
+                    // Only this one: others may have been turned down since.
+                    const now = d.settings.dismissedTagSuggestions;
+                    d.settings.dismissedTagSuggestions = (Array.isArray(now) ? now : []).filter((k) => k !== key);
                     await d.saveSettings?.();
                     window.TagSuggestLive?.changed?.(d);
                     this.render();
@@ -1134,7 +1163,8 @@
                     refs,
                     onMoveToPage: async (id) => {
                         track('move-page', refs.length);
-                        await d.tagFilter.bulkMoveTagFilterToPage(id, refs);
+                        // Nothing moved: the ticks stay, to try again.
+                        if (!await d.tagFilter.bulkMoveTagFilterToPage(id, refs)) return;
                         this.selected = new Set();
                         this.render();
                     },
@@ -1154,7 +1184,8 @@
             });
             button(this.t('dashboard.tagViewDeleteSelected', 'Delete'), 'tag-view-selbar-danger', async () => {
                 const refs = this.selectedRefs();
-                await d.tagFilter?.bulkDeleteTagFilterBookmarks?.(refs);
+                // Cancelled or failed: the ticks stay.
+                if (!await d.tagFilter?.bulkDeleteTagFilterBookmarks?.(refs)) return;
                 this.selected = new Set();
                 this.render();
             });
@@ -1986,9 +2017,9 @@
         async rewrite(from, to) {
             const d = this.dash;
             await window.TagRewrite?.rewrite?.(d, from, to, {
-                onDone: async ({ undone }) => {
+                onDone: async ({ to: stored, undone }) => {
                     await this.reloadAfterRewrite();
-                    const next = undone ? from : to;
+                    const next = undone ? from : stored;
                     if (next) {
                         await d.setTagFilters([next]);
                         this.render();

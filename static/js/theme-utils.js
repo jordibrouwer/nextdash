@@ -48,6 +48,20 @@
     }
 
     /**
+     * A theme of the reader's own that is no longer there, as what is. This
+     * browser keeps its own choice with device settings on, and another one can
+     * turn that theme into a pair or delete it: the page then had no colours.
+     */
+    function existingThemeId(themeId, fallback) {
+        const id = String(themeId || '').trim();
+        const known = getCustomThemeIds();
+        if (!id.startsWith('theme-') || known.includes(id)) return id;
+        const base = id.replace(/-(dark|light)$/, '');
+        const half = [`${id}-dark`, `${id}-light`, `${base}-dark`, `${base}-light`, base].find((other) => known.includes(other));
+        return half || fallback || id;
+    }
+
+    /**
      * Maps a stored theme id to its dark/light counterpart when auto dark mode
      * is active. Custom themes without a -dark/-light suffix are returned as-is
      * when listed in options.customThemeIds.
@@ -112,6 +126,7 @@
         setCustomThemeIds,
         isCustomThemeId,
         isUserCustomThemeId,
+        existingThemeId,
         getPairedThemeVariant,
         normalizeRandomThemeMode,
     };

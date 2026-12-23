@@ -95,6 +95,17 @@ class DashboardMultiSelect {
     }
 
     /**
+     * Whether a row can be picked in bulk: the same rule the keyboard uses. A
+     * row behind "+N more", in a folded category or hidden by a filter is not
+     * on screen, and Shift+D deleted it along with the ones that were.
+     */
+    _isPickable(row) {
+        const nav = this.dash.keyboardNavigation;
+        if (nav?._isNavigableRow) return nav._isNavigableRow(row);
+        return !row.matches('.is-overflow-hidden, .grid-filter-hidden, .find-hidden, .launcher-dim');
+    }
+
+    /**
      * Row keys in grid order, one entry per distinct bookmark.
      *
      * A bookmark shown in a smart collection is rendered twice — once in the
@@ -105,7 +116,7 @@ class DashboardMultiSelect {
      */
     uniqueRowKeys() {
         const seen = new Set();
-        this.rows().forEach((row) => {
+        this.rows().filter((row) => this._isPickable(row)).forEach((row) => {
             const key = this.keyForRow(row);
             if (key) {
                 seen.add(key);
@@ -164,7 +175,8 @@ class DashboardMultiSelect {
         if (!list) {
             return;
         }
-        const rows = Array.from(list.querySelectorAll('.bookmark-link[data-bookmark-index]'));
+        const rows = Array.from(list.querySelectorAll('.bookmark-link[data-bookmark-index]'))
+            .filter((r) => this._isPickable(r));
         const keys = rows.map((r) => this.keyForRow(r)).filter(Boolean);
         // Selecting an already fully selected category clears it, so the same
         // keystroke undoes itself.
@@ -1081,23 +1093,38 @@ class DashboardMultiSelect {
             .filter((ref) => ref?.bookmark?.url && ref.scope === 'current');
         if (!targets.length || !window.CheckMode) return;
 
+        // The page the refs are from: the reader can switch pages between two writes.
+        const pageId = Number(targets[0].pageId || d.currentPageId);
         let changed = 0;
+        let stale = false;
+        let refused = false;
         for (const ref of targets) {
             const outcome = await window.CheckMode.apply({
-                pageId: d.currentPageId,
+                pageId,
                 index: ref.index,
                 url: ref.bookmark.url,
                 mode,
                 name: ref.bookmark.name || ref.bookmark.url,
             });
-            if (outcome === 'failed') continue;
-            window.CheckMode.assign(ref.bookmark, mode);
+            if (outcome === 'refused') {
+                refused = true;
+                break;
+            }
+            if (outcome === 'stale') stale = true;
+            if (outcome !== 'changed') continue;
+            window.CheckMode.syncLocalCopies({ pageId, url: ref.bookmark.url, mode });
             changed += 1;
         }
-        d.renderDashboard?.({ incremental: false });
+        if (stale) {
+            // The message said the list has been refreshed.
+            await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [pageId] });
+        } else if (changed && pageId === Number(d.currentPageId)) {
+            d.renderDashboard?.({ incremental: false });
+        }
         d.updateHealthBadge?.();
-        void d.data?.fetchAndStoreDataRevision?.();
         if (!changed) {
+            // Stale and refused have had their own message.
+            if (stale || refused) return;
             d.showErrorNotification?.(this.t('dashboard.healthCheckModeFailed', 'Could not change availability checking'));
             return;
         }
@@ -1181,12 +1208,14 @@ class DashboardMultiSelect {
         }
         this._movingToPage = true;
         window.nextdashTrack?.('multi-select:move-page', { count: resolved.length });
+        let moved = false;
         try {
-            await d.tagFilter.bulkMoveTagFilterToPage(pageId, resolved);
+            moved = await d.tagFilter.bulkMoveTagFilterToPage(pageId, resolved);
         } finally {
             this._movingToPage = false;
         }
-        this.clear();
+        // Nothing moved: the ticks stay, to try again.
+        if (moved) this.clear();
     }
 
     /** Re-check is offered where the checks are: off with the Health view. */
@@ -1334,31 +1363,95 @@ class DashboardMultiSelect {
     }
 
     /**
+     * Undo of a delete, for every route that records into the trash.
+     *
+     * The trash puts the rows back: a page save drops their network checks and
+     * lets an already sent reminder go again, and after a page switch it would
+     * write them onto the wrong page. What the trash cannot restore is spliced
+     * back into the page on screen and saved.
+     */
+    async undoDelete(entries) {
+        const d = this.dash;
+        const pageIds = [...new Set(entries.map((entry) => Number(entry.pageId)))];
+        // A queued reorder save still holds the list without these rows.
+        await d.flushPendingBookmarkSave?.();
+        const missed = await this.restoreFromTrash(entries);
+        if (missed.length < entries.length) {
+            await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
+        }
+        if (!missed.length) {
+            return;
+        }
+        const here = missed.filter((entry) => Number(entry.pageId) === Number(d.currentPageId));
+        if (here.length < missed.length) {
+            d.showErrorNotification?.(
+                this.t('dashboard.multiSelectUndoFailed', 'Could not restore the bookmarks; they are in the trash')
+            );
+        }
+        if (!here.length) {
+            return;
+        }
+        here.forEach((entry) => {
+            d.bookmarks.splice(entry.index, 0, entry.bookmark);
+            d.restoreBookmarkInAllBookmarks(entry.bookmark, entry.pageId);
+        });
+        d.pendingReorderSnapshot = null;
+        try {
+            // saveBookmarkOrder answers false rather than throwing. Dropping
+            // the trash entries after a failed save lost the rows from the page
+            // and the trash both.
+            if (await d.saveBookmarkOrder() !== false) {
+                await this.dropRestoredTrashEntries(here);
+            }
+            await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
+        } catch (_error) {
+            // saveBookmarkOrder surfaces its own errors and reverts.
+        }
+    }
+
+    /** Restore entries through the trash. Answers the ones it could not. */
+    async restoreFromTrash(entries) {
+        // Lowest index first, so each row lands on the place it held.
+        const order = [...entries].sort((a, b) => a.index - b.index);
+        let items;
+        try {
+            items = (await window.DashboardTrash.list())?.items || [];
+        } catch (_error) {
+            return order;
+        }
+        const missed = [];
+        const used = new Set();
+        for (const entry of order) {
+            const same = items.filter((item) => item.kind !== 'category'
+                && !used.has(item.id)
+                && Number(item.pageId) === Number(entry.pageId)
+                && String(item.bookmark?.url || '') === String(entry.bookmark?.url || ''));
+            const hit = same.find((item) => item.bookmark?.name === entry.bookmark?.name) || same[0];
+            if (!hit) {
+                missed.push(entry);
+                continue;
+            }
+            used.add(hit.id);
+            try {
+                await window.DashboardTrash.restore(hit.id);
+            } catch (_error) {
+                missed.push(entry);
+            }
+        }
+        return missed;
+    }
+
+    /**
      * Drop the trash entries an undo has just made redundant.
      *
-     * Undo restores through saveBookmarkOrder rather than through the trash, so
-     * without this the bookmarks come back on the page *and* stay in the trash.
-     * Matched on page and URL rather than on id, because record() assigns those
-     * server-side and does not hand them back.
+     * The fallback undo restores through saveBookmarkOrder, so without this the
+     * bookmarks come back on the page *and* stay in the trash. Matched on page
+     * and URL rather than on id, because record() assigns those server-side and
+     * does not hand them back.
      *
      * Best-effort, like the category undo: a stale entry is untidy, a blocked
      * undo is not.
      */
-    /** Restore entries through the trash, each onto the page it left. */
-    async restoreFromTrash(entries) {
-        let ok = false;
-        try {
-            ok = await window.DashboardTrash?.restoreEntries?.(entries);
-        } catch (_error) {
-            ok = false;
-        }
-        if (!ok) {
-            this.dash.showErrorNotification?.(
-                this.t('dashboard.multiSelectUndoFailed', 'Could not restore the bookmarks; they are in the trash')
-            );
-        }
-    }
-
     async dropRestoredTrashEntries(entries) {
         try {
             const data = await window.DashboardTrash?.list?.();
@@ -1469,36 +1562,7 @@ class DashboardMultiSelect {
                 // the toast catches it now. Ascending index order, because
                 // each splice shifts everything after it.
                 duration: 8000,
-                undoCallback: async () => {
-                    const pageIds = [...new Set(trashed.map((entry) => Number(entry.pageId)))];
-                    // The toast outlives a page switch. Spliced into whatever
-                    // page is showing, the rows were saved onto that page and
-                    // their own stayed without them; the trash puts each one
-                    // back where it came from.
-                    if (pageIds.some((id) => id !== Number(d.currentPageId))) {
-                        await this.restoreFromTrash(trashed);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                        return;
-                    }
-                    [...trashed].sort((a, b) => a.index - b.index).forEach((entry) => {
-                        d.bookmarks.splice(entry.index, 0, entry.bookmark);
-                        d.restoreBookmarkInAllBookmarks(entry.bookmark, entry.pageId);
-                    });
-                    d.pendingReorderSnapshot = null;
-                    try {
-                        // saveBookmarkOrder answers false rather than throwing.
-                        // Dropping the trash entries after a failed save lost
-                        // the rows from the page and the trash both.
-                        if (await d.saveBookmarkOrder() === false) {
-                            await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                            return;
-                        }
-                        await this.dropRestoredTrashEntries(trashed);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                    } catch (_error) {
-                        // saveBookmarkOrder surfaces its own errors and reverts.
-                    }
-                }
+                undoCallback: () => this.undoDelete(trashed)
             }
         );
     }

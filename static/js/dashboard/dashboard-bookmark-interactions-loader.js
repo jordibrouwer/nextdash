@@ -331,6 +331,16 @@
                         || row.classList.contains('is-draggable')) {
                         return;
                     }
+                    // A press often ends without a click. What blocks that click goes
+                    // shortly after the release, or it takes the next tap instead.
+                    const release = new Promise((resolve) => {
+                        const off = new AbortController();
+                        ['pointerup', 'pointercancel'].forEach((name) => window.addEventListener(name, () => {
+                            off.abort();
+                            resolve();
+                        }, { capture: true, signal: off.signal }));
+                    });
+                    const letGo = (unblock) => void release.then(() => setTimeout(unblock, 600));
                     // A phone has no right button (and iOS sends no contextmenu
                     // event): the long press opens its short menu, whose first
                     // entries include Edit.
@@ -349,6 +359,7 @@
                             links.forEach((link) => link.removeEventListener('click', blockNav, true));
                         };
                         links.forEach((link) => link.addEventListener('click', blockNav, { capture: true, once: true }));
+                        letGo(() => links.forEach((link) => link.removeEventListener('click', blockNav, true)));
                     }).catch(() => {});
                     if (window.MobileExperience?.isPhoneLayout?.() === true) {
                         // The release that ends the press must not follow the link.
@@ -359,6 +370,7 @@
                             links.forEach((link) => link.removeEventListener('click', blockNav, true));
                         };
                         links.forEach((link) => link.addEventListener('click', blockNav, { capture: true, once: true }));
+                        letGo(() => links.forEach((link) => link.removeEventListener('click', blockNav, true)));
                     }
                 }, longMs);
             };

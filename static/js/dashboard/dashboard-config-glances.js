@@ -721,7 +721,15 @@
                 }
                 const cfg = await res.json();
                 if (root.isConnected) {
-                    paint(cfg, { keepFocus: true });
+                    if (pending || again) {
+                        // Something changed since: painting would undo it before its own
+                        // save reads the form. That save paints.
+                        current = cfg;
+                        hostId = cfg.id || hostId;
+                        if (body.clearLogin) clearLogin = false;
+                    } else {
+                        paint(cfg, { keepFocus: true });
+                    }
                     paintOpen();
                     if (!saved.textContent || saved.textContent === t('glancesSaved', 'Saved.')) say(t('glancesSaved', 'Saved.'));
                 }

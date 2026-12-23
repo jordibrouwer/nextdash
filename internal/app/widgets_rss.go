@@ -182,7 +182,8 @@ func (h *Handlers) fetchRSSFeed(ctx context.Context, url string) ([]RSSItem, str
 	if err != nil {
 		return nil, "the feed could not be read"
 	}
-	return parseRSSItems(raw)
+	// Relative links are against where the feed ended up, redirects included.
+	return parseRSSItemsAt(raw, resp.Request.URL.String())
 }
 
 /*
@@ -193,6 +194,11 @@ link written as text and an Atom one written as an href, and the three date
 fields either may carry.
 */
 func parseRSSItems(raw []byte) ([]RSSItem, string) {
+	return parseRSSItemsAt(raw, "")
+}
+
+// parseRSSItemsAt is parseRSSItems for a feed read from baseURL.
+func parseRSSItemsAt(raw []byte, baseURL string) ([]RSSItem, string) {
 	// The root element is checked before the fields are read, because a web
 	// page is well-formed XML often enough to unmarshal into an empty feed --
 	// and "nothing published yet" is the wrong thing to tell someone who
@@ -201,7 +207,7 @@ func parseRSSItems(raw []byte) ([]RSSItem, string) {
 		return nil, "that address did not answer with a feed"
 	}
 	var doc feedSourceDoc
-	if err := decodeFeedXML(raw, &doc); err != nil {
+	if err := decodeCappedFeedXML(raw, &doc, rssMaxBody); err != nil {
 		return nil, "that address did not answer with a feed"
 	}
 
@@ -215,10 +221,7 @@ func parseRSSItems(raw []byte) ([]RSSItem, string) {
 	items := make([]RSSItem, 0, len(entries))
 	seen := map[string]struct{}{}
 	for _, entry := range entries {
-		if len(items) >= rssMaxItemsPerFeed {
-			break
-		}
-		link := strings.TrimSpace(entry.url())
+		link := resolveFeedURL(baseURL, entry.url())
 		if link == "" || sanitizeWidgetURL(link) == "" {
 			continue
 		}
@@ -245,6 +248,12 @@ func parseRSSItems(raw []byte) ([]RSSItem, string) {
 			Summary:     summary,
 			Source:      source,
 		})
+	}
+	// Newest first before the cut: a feed that lists its oldest post first
+	// never showed a new one. Undated entries keep the order of the feed.
+	sort.SliceStable(items, func(i, j int) bool { return items[i].PublishedAt > items[j].PublishedAt })
+	if len(items) > rssMaxItemsPerFeed {
+		items = items[:rssMaxItemsPerFeed]
 	}
 	return items, ""
 }

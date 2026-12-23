@@ -328,6 +328,8 @@
             try { again?.setSelectionRange(caret, caret); } catch (error) { /* a search field may not allow it */ }
         });
         input?.addEventListener('keydown', (event) => {
+            // An Enter that picks a word in an input method is not a choice here.
+            if (event.isComposing || event.keyCode === 229) return;
             if (event.key === 'Enter') {
                 const first = contentEl()?.querySelector('.quick-launch-result');
                 if (first) { event.preventDefault(); first.click(); }

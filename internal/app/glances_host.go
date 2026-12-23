@@ -40,6 +40,8 @@ type glancesRingStore struct {
 	// tracked are the processes and containers being recorded, as the sampler
 	// last saw Config.
 	tracked map[string]bool
+	// unread: the history file is there and could not be read.
+	unread bool
 }
 
 // glancesStateStore is the latest reading's verdict: ok, warn or bad over the
@@ -75,6 +77,8 @@ type glancesIncidentStore struct {
 	log   []GlancesIncident
 	watch map[string]*glancesWatch
 	index map[string]int
+	// unread: the incidents file is there and could not be read.
+	unread bool
 }
 
 // glancesHost is everything kept for one host.

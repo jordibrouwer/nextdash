@@ -160,24 +160,31 @@ class SearchCommandTheme {
                 }
             }
         } else {
-            // For server settings, we need to fetch current settings, update theme, and save back
-            try {
-                const response = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings');
-                if (response.ok) {
-                    const currentSettings = await response.json();
-                    currentSettings.theme = safeTheme;
+            // Through saveSettings, so this tab knows what the server now holds;
+            // written around it, changing the value back in Config jumped back.
+            const app = window.dashboardInstance;
+            if (app?.settings && typeof app.saveSettings === 'function') {
+                app.settings.theme = safeTheme;
+                await app.saveSettings({ keys: ['theme'] });
+            } else {
+                try {
+                    const response = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings');
+                    if (response.ok) {
+                        const currentSettings = await response.json();
+                        currentSettings.theme = safeTheme;
 
-                    // Save updated settings to server
-                    await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(currentSettings)
-                    });
-                }
-            } catch (error) {
-                console.error('Error saving theme to server:', error);
-                if (window.dashboardInstance?.showNotification) {
-                    window.dashboardInstance.showNotification('Failed to save theme to server.', 'error', { duration: 6000 });
+                        // Save updated settings to server
+                        await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(currentSettings)
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error saving theme to server:', error);
+                    if (window.dashboardInstance?.showNotification) {
+                        window.dashboardInstance.showNotification('Failed to save theme to server.', 'error', { duration: 6000 });
+                    }
                 }
             }
         }

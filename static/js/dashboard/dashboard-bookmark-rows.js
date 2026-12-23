@@ -155,7 +155,16 @@ class DashboardBookmarkRows {
             d.showErrorNotification?.(d.formatDashboardLabel?.('bookmarkOrderSaveFailed', {}, 'Failed to save bookmark order.')
                 || 'Failed to save bookmark order.');
         }
+        await this.restoreFeaturedAfterUndo(entries);
         await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [...new Set([...groups.values()].map((g) => g.pageId))] });
+    }
+
+    /** A move takes the card off a bookmark; its undo puts it back. */
+    async restoreFeaturedAfterUndo(entries) {
+        for (const { ref, featured } of entries) {
+            if (!featured) continue;
+            await window.DashboardFeatured?.write?.(ref.bookmark, true, Number(ref.pageId || this.dash.currentPageId));
+        }
     }
 
     undoBookmarkCategoryMove(previous) {
@@ -186,6 +195,11 @@ class DashboardBookmarkRows {
         if (!d.isInlineEditActive()) {
             d.renderDashboard({ animate: false });
         }
+        if (entries.some((entry) => entry.featured)) {
+            // The category has to be stored before the card can be: the
+            // server keeps a card only in the category it was featured in.
+            void d.flushPendingBookmarkSave().then(() => this.restoreFeaturedAfterUndo(entries));
+        }
     }
 
     applyBookmarkCategoryMove(bookmarkRefs, categoryId, { notify = true, count } = {}) {
@@ -211,7 +225,7 @@ class DashboardBookmarkRows {
         // offered eight seconds of Undo for a long time; moving one — or twenty,
         // from the tag filter — offered nothing, and a bulk move to the wrong
         // category lost every original category with no way back.
-        const previous = refs.map((ref) => ({ ref, category: ref.bookmark.category }));
+        const previous = refs.map((ref) => ({ ref, category: ref.bookmark.category, featured: Boolean(ref.bookmark.featured) }));
         // A featured bookmark is the card of the category it was featured in;
         // the server drops the flag when the category changes
         // (bookmark_carry.go), so drop it here too, or the row is drawn as the
@@ -1818,7 +1832,10 @@ class DashboardBookmarkRows {
             if (type === 'category') {
                 this._quickMoveToCategory(bookmark, id);
             } else if (type === 'page') {
-                const bookmarkRef = { index: bookmarkIndex, scope: 'current' };
+                // The full reference: without the source row's address the
+                // server drops its network checks and re-sends its reminder.
+                const bookmarkRef = this.resolveBookmarkReference(bookmark)
+                    || { index: bookmarkIndex, scope: 'current' };
                 d._moveBookmarkToPage(bookmarkRef, { ...bookmark }, Number(id), anchorEl);
             }
         };

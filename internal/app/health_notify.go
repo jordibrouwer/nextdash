@@ -225,6 +225,10 @@ func (h *Handlers) pendingMonitorNotificationsAlerted(transitions []monitorTrans
 		if n := len(prior); t.up && n > 0 && t.at <= prior[n-1].T {
 			continue
 		}
+		// The same for a failure: a good check made since says it is back.
+		if n := len(prior); !t.up && n > 0 && prior[n-1].Up && newerCheckStored(prior[n-1].T, t.at) {
+			continue
+		}
 		priorFailures := trailingFailures(prior)
 		prevUp, hadState := lastSampleUp(prior)
 
@@ -356,7 +360,11 @@ func (h *Handlers) markOutagesAlerted(keys map[string]bool) {
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 
-	history := readHealthHistoryFile()
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the alert state could not be recorded (%v); the same alert may be sent again", err)
+		return
+	}
 	changed := false
 	for key := range keys {
 		samples := history.Samples[key]
@@ -672,14 +680,25 @@ func formatOutageDuration(ms int64) string {
 	}
 }
 
-func monitorNotificationTitle(n monitorNotification) string {
-	if n.Title != "" {
-		return n.Title
-	}
+// monitorNotificationName is the bookmark, with the network check a notice is
+// about: "Plex is back online" for its TCP check read as the site itself, which
+// may still be down.
+func monitorNotificationName(n monitorNotification) string {
 	name := strings.TrimSpace(n.Name)
 	if name == "" {
 		name = n.URL
 	}
+	if n.Check != "" && !strings.Contains(n.Error, n.Check) {
+		name += " (" + n.Check + ")"
+	}
+	return name
+}
+
+func monitorNotificationTitle(n monitorNotification) string {
+	if n.Title != "" {
+		return n.Title
+	}
+	name := monitorNotificationName(n)
 	switch n.Event {
 	case "up":
 		// How long it was gone, because that is the first thing anyone asks of a

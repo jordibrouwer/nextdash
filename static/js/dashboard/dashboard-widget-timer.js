@@ -669,13 +669,62 @@
     // The tab badge and the bell load after this file: look again once everything is there.
     window.addEventListener('load', () => { lastAlarmKey = null; paintAlarm(); }, { once: true });
 
-    /** Answer every waiting run, from the bell row. */
+    /**
+     * Answer every waiting run, from the bell row. A chain that goes on by
+     * itself is paused: "Stop" about a timer nobody looks at, and it rang
+     * again at the end of every next phase.
+     */
     function acknowledgeAll() {
+        const now = Date.now();
         const all = readStore();
-        Object.keys(all).forEach((id) => { if (all[id]) acknowledge(all[id]); });
+        Object.keys(all).forEach((id) => {
+            const entry = all[id];
+            if (!entry) return;
+            if (entry.unseen && !entry.finished && entry.endsAt) pause(entry, now);
+            acknowledge(entry);
+        });
         writeStore(all);
         emit();
+        schedule();
         paintAlarm();
+    }
+
+    /**
+     * These widgets left the screen (closed, or their page went to the trash)
+     * and may come back: their runs are paused, not thrown away. Going on, they
+     * rang without a widget to stop them.
+     */
+    function park(ids) {
+        settleAll();
+        const now = Date.now();
+        const all = readStore();
+        let changed = false;
+        (ids || []).map(String).forEach((id) => {
+            const entry = all[id];
+            if (!entry || !(entry.endsAt || entry.finished || entry.unseen)) return;
+            if (entry.endsAt) pause(entry, now);
+            acknowledge(entry);
+            changed = true;
+        });
+        if (!changed) return;
+        writeStore(all);
+        emit();
+        schedule();
+        paintAlarm();
+    }
+
+    /**
+     * The timers that go when a page does, read before it is deleted. One that
+     * is on every page stays, and so does its run.
+     */
+    async function idsOnPage(pageId) {
+        try {
+            const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}/blocks`, { cache: 'no-store' });
+            const blocks = res.ok ? await res.json() : null;
+            return (blocks?.widgets || []).filter((w) => w.type === 'timer' && !w.everywhere).map((w) => w.id);
+        } catch {
+            return [];
+        }
     }
 
     window.DashboardWidgets = window.DashboardWidgets || {};
@@ -683,7 +732,7 @@
     // For the tests and the bell row: the arithmetic apart from the drawing.
     window.DashboardWidgetTimer = {
         cfgOf, fresh, settle, advance, phaseAfter, remaining, stateOf, sane, start, pause, reset, acknowledge,
-        format, finished, acknowledgeAll, phaseName, settleAll, forget,
+        format, finished, acknowledgeAll, phaseName, settleAll, forget, park, idsOnPage,
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => settleAll(), { once: true });

@@ -27,6 +27,9 @@
     // module that loads but never registers its global from hanging forever;
     // at roughly one frame each this is a short wait, not a real timeout.
     const READY_POLL_FRAMES = 40;
+    // For a tag this file did not make: whether it is still on its way cannot be
+    // told, so it gets about ten seconds.
+    const FOREIGN_POLL_FRAMES = 600;
 
     /** Hashed URL for an asset path, falling back to the unhashed one. */
     function assetURL(rel) {
@@ -57,7 +60,7 @@
                 return;
             }
 
-            const waitForReady = () => {
+            const waitForReady = (frames = READY_POLL_FRAMES) => {
                 if (ready()) {
                     resolve();
                     return;
@@ -68,7 +71,7 @@
                         resolve();
                         return;
                     }
-                    if (attempts >= READY_POLL_FRAMES) {
+                    if (attempts >= frames) {
                         reject(new Error(`${rel} loaded without registering exports`));
                         return;
                     }
@@ -80,16 +83,19 @@
 
             const existing = document.querySelector(`script[data-lazy-script="${datasetKey}"]`);
             if (existing) {
-                // The tag may already have run, in which case its load event is
-                // long gone. Poll rather than listen — listening alone is what
-                // used to hang config permanently.
-                existing.addEventListener('load', waitForReady, { once: true });
+                existing.addEventListener('load', () => waitForReady(), { once: true });
                 existing.addEventListener(
                     'error',
                     () => reject(new Error(`${rel} failed to load`)),
                     { once: true }
                 );
-                waitForReady();
+                // Still downloading: its load or error event is yet to come, and
+                // a slow line takes longer than the poll below waits.
+                if (existing.dataset.lazyState === 'loading') return;
+                // The tag may already have run, in which case its load event is
+                // long gone. Poll rather than listen — listening alone is what
+                // used to hang config permanently.
+                waitForReady(existing.dataset.lazyState ? READY_POLL_FRAMES : FOREIGN_POLL_FRAMES);
                 return;
             }
 
@@ -100,7 +106,11 @@
             // as mobileFirstStart became data-mobile-first-start and answered
             // to every element lookup for that name.
             script.dataset.lazyScript = datasetKey;
-            script.onload = waitForReady;
+            script.dataset.lazyState = 'loading';
+            script.onload = () => {
+                script.dataset.lazyState = 'loaded';
+                waitForReady();
+            };
             script.onerror = () => {
                 // A failed tag fires nothing further: left in place, the next
                 // call would find it and wait for ever.

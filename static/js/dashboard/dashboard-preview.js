@@ -129,11 +129,13 @@ class DashboardPreview {
             }
             const hoverDelay = this.previewHoverDelay();
             openLink._previewHoverTimer = setTimeout(async () => {
-                if (!openLink._previewHoverActive || this.previewMode() !== 'hover' || this.suppressed()) {
+                if (!openLink._previewHoverActive || this.previewMode() !== 'hover' || this.suppressed()
+                    || this.pinnedCardOpen()) {
                     return;
                 }
                 const preview = await this.fetchBookmarkPreviewData(openLink, bookmark);
-                if (!preview || !openLink._previewHoverActive) return;
+                // Asked again: a card can be pinned while the answer is on its way.
+                if (!preview || !openLink._previewHoverActive || this.pinnedCardOpen()) return;
                 this.showBookmarkPreviewCard(
                     this.buildPreviewPayload(bookmark, preview),
                     null,
@@ -183,6 +185,13 @@ class DashboardPreview {
         }
         host.textContent = text;
         openLink.setAttribute('aria-describedby', id);
+    }
+
+
+    /** A pinned card was asked for; hovering another row does not take it over. */
+    pinnedCardOpen() {
+        const card = this.dash.previewCardElement;
+        return Boolean(card?.classList.contains('is-visible') && card.dataset.previewMode === 'pinned');
     }
 
 
@@ -806,11 +815,15 @@ class DashboardPreview {
             delete ctx.openLink.dataset.previewLoaded;
             const preview = await this.fetchBookmarkPreviewData(ctx.openLink, ctx.bookmark, { forceRefresh: true });
             if (!preview) return false;
+            // Closed meanwhile, or showing another row: the answer is stored,
+            // but this card is no longer the one it was asked for.
+            const now = card._previewContext;
+            if (!card.classList.contains('is-visible') || now?.openLink !== ctx.openLink) return false;
 
             this.showBookmarkPreviewCard(
                 this.buildPreviewPayload(ctx.bookmark, preview),
                 null,
-                { ...ctx, mode: ctx.mode || 'pinned' }
+                { ...ctx, mode: now.mode || 'pinned' }
             );
             return true;
         } finally {

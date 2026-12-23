@@ -184,7 +184,12 @@ func (h *Handlers) networkGuard(results []sweepHostResult, start, now time.Time,
 	conclusive := hosts >= networkGuardMinHosts
 
 	h.healthCacheMu.Lock()
-	cache := readHealthCacheFile()
+	cache, readErr := readHealthCacheForWrite()
+	if readErr != nil {
+		h.healthCacheMu.Unlock()
+		logWarn(logComponentHealth, "the offline state could not be read (%v)", readErr)
+		return false
+	}
 	before := cache.NetworkDownSince
 	beforeLast := cache.LastOfflineSweepAt
 	nowMs := now.UnixMilli()

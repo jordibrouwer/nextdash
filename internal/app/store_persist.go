@@ -165,6 +165,56 @@ func readJSONForWrite(path string, v any) error {
 	return json.Unmarshal(data, v)
 }
 
+/*
+readStateFile reads path into v before a read-modify-write of state the server
+keeps for itself. A missing file leaves v as it was. A file that does not parse
+is set aside as <name>.broken and v is left as it was, so the state starts
+again without the damaged file being written over. A file that is there and
+cannot be read is an error: the caller must not save.
+*/
+func readStateFile[T any](path, component string, v *T) error {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var parsed T
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		if renameErr := os.Rename(path, path+".broken"); renameErr != nil {
+			return renameErr
+		}
+		logWarn(component, "%s could not be parsed and was set aside as %s.broken: %v", filepath.Base(path), filepath.Base(path), err)
+		return nil
+	}
+	*v = parsed
+	return nil
+}
+
+// keepDamagedCopy copies path to <name>.broken when it no longer parses as a T,
+// before a save that starts from what could be read replaces it. A file that is
+// there and cannot be read is an error: the caller must not save.
+func keepDamagedCopy[T any](path string) error {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var parsed T
+	parseErr := json.Unmarshal(data, &parsed)
+	if parseErr == nil {
+		return nil
+	}
+	if err := writeFileAtomic(path+".broken", data, 0600); err != nil {
+		return err
+	}
+	logWarn(logComponentStore, "%s could not be parsed; it is kept as %s.broken before the save: %v", filepath.Base(path), filepath.Base(path), parseErr)
+	return nil
+}
+
 func writeIndentJSONFile(path string, v any) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {

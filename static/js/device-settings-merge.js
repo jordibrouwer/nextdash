@@ -143,6 +143,32 @@
         'webSearchSearxngUrl',
         // A pause set from the phone holds the server's notices for everyone.
         'notifyPausedUntil',
+        // The server sends the notices, the digest and the reminders and runs
+        // the network checks; kept on the device, these changed nothing.
+        'quietHoursEnabled',
+        'quietHours',
+        'quietHoursAllow',
+        'digestEnabled',
+        'digestWeekday',
+        'digestTime',
+        'digestHealth',
+        'digestUpdates',
+        'digestUsage',
+        'digestNews',
+        'digestFeeds',
+        'remindersEnabled',
+        'remindAfterMinutes',
+        'remindMax',
+        'netToolsEnabled',
+        'netToolsPing',
+        'netToolsAllowCustomHost',
+        'netToolsMaxChecks',
+        // What the server answers to others, or counts and fetches itself.
+        'captureToPage',
+        'uptimeBadges',
+        'bookmarkStaleDays',
+        'showSiteNews',
+        'unraidServers',
     ];
 
     /*
@@ -186,9 +212,17 @@
             return server;
         }
         const merged = { ...server, ...device };
+        // Only a pair is looked for here: this tab's list of themes can be older
+        // than a theme just made in another. One that is gone altogether is
+        // settled as the page loads (theme-loader.js).
+        merged.theme = global.ThemeUtils?.existingThemeId?.(merged.theme) || merged.theme;
         for (const key of GLOBAL_SERVER_SETTING_KEYS) {
             if (Object.prototype.hasOwnProperty.call(server, key)) {
                 merged[key] = server[key];
+            } else {
+                // An empty list is left out of the answer; an old device copy
+                // showed instead, and the next save sent it.
+                delete merged[key];
             }
         }
         return merged;

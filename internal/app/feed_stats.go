@@ -118,13 +118,25 @@ func readFeedStatsFile() FeedStatsFile {
 	if data, err := os.ReadFile(feedStatsFilePath()); err == nil {
 		_ = json.Unmarshal(data, &file)
 	}
-	if file.Feeds == nil {
-		file.Feeds = map[string]*FeedStatsFeed{}
-	}
-	if file.Days == nil {
-		file.Days = map[string]*FeedStatsGlobal{}
-	}
+	file.ensureMaps()
 	return file
+}
+
+// readFeedStatsForWrite is readFeedStatsFile before a save; see readStateFile.
+func readFeedStatsForWrite() (FeedStatsFile, error) {
+	file := FeedStatsFile{}
+	err := readStateFile(feedStatsFilePath(), logComponentFeeds, &file)
+	file.ensureMaps()
+	return file, err
+}
+
+func (f *FeedStatsFile) ensureMaps() {
+	if f.Feeds == nil {
+		f.Feeds = map[string]*FeedStatsFeed{}
+	}
+	if f.Days == nil {
+		f.Days = map[string]*FeedStatsGlobal{}
+	}
 }
 
 func (f *FeedStatsFile) feed(id string) *FeedStatsFeed {
@@ -198,7 +210,11 @@ func (h *Handlers) recordFeedStats(change func(f *FeedStatsFile, now time.Time))
 	now := feedStatsNow()
 	feedStatsMu.Lock()
 	defer feedStatsMu.Unlock()
-	file := readFeedStatsFile()
+	file, err := readFeedStatsForWrite()
+	if err != nil {
+		logWarn(logComponentFeeds, "feed statistics could not be read, so nothing was recorded: %v", err)
+		return
+	}
 	change(&file, now)
 	if file.Since == 0 {
 		file.Since = now.UnixMilli()
@@ -422,8 +438,8 @@ func (h *Handlers) recordBookmarkOpenReads(bookmarkURL string) {
 	bookmarks := h.store.GetAllBookmarks()
 	feedWatchMu.Lock()
 	defer feedWatchMu.Unlock()
-	file := readFeedWatchFile()
-	if watchIndexByKey(file.Watches, key) < 0 {
+	file, err := readFeedWatchFileForWrite()
+	if err != nil || watchIndexByKey(file.Watches, key) < 0 {
 		return
 	}
 	if h.sweepWatchReads(&file, bookmarks) {
@@ -454,6 +470,9 @@ type feedStatsDaily struct {
 
 type feedStatsRow struct {
 	BookmarkKey string `json:"bookmarkKey"`
+	// BookmarkURL is the address as the bookmark has it: the browser makes a
+	// key of its own from it, which differs for one like münchen.de.
+	BookmarkURL string `json:"bookmarkUrl"`
 	FeedURL     string `json:"feedUrl"`
 	Name        string `json:"name"`
 	Title       string `json:"title,omitempty"`
@@ -538,10 +557,12 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 	now := feedStatsNow()
 
 	names := map[string]string{}
+	urls := map[string]string{}
 	for _, b := range bookmarks {
 		if key := canonicalBookmarkURLKey(b.URL); key != "" {
 			if _, ok := names[key]; !ok {
 				names[key] = b.Name
+				urls[key] = b.URL
 			}
 		}
 	}
@@ -584,10 +605,9 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		Read      int    `json:"read"`
 	}
 	weeklyBy := map[string]*weeklyRow{}
-	firstWeek := feedStatsWeekOf(period[0])
 	for _, feed := range stats.Feeds {
 		for wk, v := range feed.Weeks {
-			if wk < firstWeek {
+			if wk < period[0] {
 				continue
 			}
 			row := weeklyBy[wk]
@@ -628,8 +648,18 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		unread := len(watchNewItems(wt, readAt[wt.BookmarkKey], cutoff))
 		unreadNow += unread
 		p, rr := sum(id, period, pub), sum(id, period, rd)
+		if feed := stats.Feeds[id]; feed != nil {
+			// Days past the kept ones live on in their week. The week the
+			// period starts in began before it, and is left out.
+			for wk, v := range feed.Weeks {
+				if wk >= period[0] {
+					p += v.Published
+					rr += v.Read
+				}
+			}
+		}
 		row := feedStatsRow{
-			BookmarkKey: wt.BookmarkKey, FeedURL: wt.FeedURL, Name: name, Title: wt.Title,
+			BookmarkKey: wt.BookmarkKey, BookmarkURL: urls[wt.BookmarkKey], FeedURL: wt.FeedURL, Name: name, Title: wt.Title,
 			Published: p, Read: rr, ReadPct: readPct(rr, p), State: state, Unread: unread,
 		}
 		for _, list := range [][]FeedItem{wt.Items, wt.Recent} {

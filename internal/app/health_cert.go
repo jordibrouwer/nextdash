@@ -292,7 +292,11 @@ func (h *Handlers) pruneCertificates(liveHosts map[string]struct{}) {
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
 
-	cache := readHealthCacheFile()
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		logWarn(logComponentHealth, "the pruned certificate list could not be saved (%v); it will be pruned again next round", err)
+		return
+	}
 	if len(cache.Certificates) == 0 {
 		return
 	}
@@ -319,9 +323,9 @@ func (h *Handlers) recordMonitorCertificates(results []PingResult) []HostCertifi
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
 
-	cache := readHealthCacheFile()
-	if cache.Certificates == nil {
-		cache.Certificates = map[string]HostCertificate{}
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		return nil
 	}
 	settings := h.store.GetSettings()
 	crossed := recordHostCertificatesFor(cache.Certificates, results, time.Now(), func(host string) []int {

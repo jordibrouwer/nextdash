@@ -76,7 +76,14 @@ func recordUnraidEvents(notices []monitorNotification, now time.Time) {
 	}
 	unraidEventsMu.Lock()
 	defer unraidEventsMu.Unlock()
-	all := readUnraidEvents()
+	var stored struct {
+		Entries []unraidEvent `json:"entries"`
+	}
+	if err := readStateFile(unraidEventsFilePath(), logComponentNotify, &stored); err != nil {
+		logWarn(logComponentNotify, "the Unraid events could not be read: %v", err)
+		return
+	}
+	all := stored.Entries
 	for _, n := range notices {
 		at := n.At
 		if at == 0 {

@@ -124,8 +124,12 @@
         return bars;
     }
 
+    function stateOf(svc) {
+        return STATE_CLASS[svc.state] ? svc.state : 'unknown';
+    }
+
     function renderService(svc) {
-        var state = STATE_CLASS[svc.state] ? svc.state : 'unknown';
+        var state = stateOf(svc);
         var row = el('div', 'sp-row');
         row.setAttribute('data-status-service', '');
         row.setAttribute('data-state', state);
@@ -220,8 +224,21 @@
         var frag = document.createDocumentFragment();
 
         var problems = snap.problems || 0;
-        var cls = snap.anyDown ? 'down' : problems ? 'warn' : 'ok';
-        var text = problems === 0 ? str('allWorking') : problems === 1 ? str('oneProblem') : fmt(str('manyProblems'), { n: problems });
+        var services = 0;
+        var working = 0;
+        var unknown = 0;
+        (snap.groups || []).forEach(function (g) {
+            (g.services || []).forEach(function (svc) {
+                services += 1;
+                if (svc.state === 'operational') working += 1;
+                else if (stateOf(svc) === 'unknown') unknown += 1;
+            });
+        });
+        // Nothing known to be wrong is not the same as everything working.
+        var unsure = !problems && (!services || unknown > 0);
+        var cls = snap.anyDown ? 'down' : problems ? 'warn' : unsure ? 'unk' : 'ok';
+        var text = unsure ? (working ? fmt(str('working'), { n: working, total: services }) : str('unknown'))
+            : problems === 0 ? str('allWorking') : problems === 1 ? str('oneProblem') : fmt(str('manyProblems'), { n: problems });
         var total = el('div', 'sp-total ' + cls);
         total.setAttribute('data-status-overall', '');
         total.setAttribute('role', 'status');

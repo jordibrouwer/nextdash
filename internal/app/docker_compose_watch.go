@@ -6,8 +6,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -111,7 +113,8 @@ type composeWatchState struct {
 	deadline time.Time
 	cancel   context.CancelFunc
 	gen      int
-	noticeOn string // the container name a problem notice was raised for
+	notices  []string        // the containers a problem notice is open for
+	stopped  map[string]bool // containers the reader stopped since the Up
 }
 
 var composeWatches = struct {
@@ -275,8 +278,9 @@ func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service s
 		if prev.cancel != nil {
 			prev.cancel()
 		}
-		// A problem that was told stays open until this Up ends healthy.
-		w.noticeOn = prev.noticeOn
+		// A problem that was told stays open until an Up of its service, or of
+		// the stack, ends healthy.
+		w.notices = append([]string(nil), prev.notices...)
 	}
 	composeWatches.m[p.Name] = w
 	composeWatches.mu.Unlock()
@@ -285,6 +289,66 @@ func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service s
 		defer composeWatchGoroutines.Done()
 		h.composeWatchRun(ctx, api, p.Name, service, w.gen, afterRestore, composeWatchWindow, composeWatchInterval)
 	}()
+}
+
+// composeWatchPause stops the polling of a running watch while compose works on
+// the stack; the caller begins it anew. nil when none was running.
+func composeWatchPause(project string) *composeWatchState {
+	composeWatches.mu.Lock()
+	defer composeWatches.mu.Unlock()
+	w := composeWatches.m[project]
+	if w == nil || (w.State != composeWatchWatching && w.State != composeWatchSlow) {
+		return nil
+	}
+	w.cancel()
+	st := composeWatchSnapshot(w)
+	return &st
+}
+
+// composeWatchEnd forgets the watch of a stack that is taken down, and closes
+// the notices it raised.
+func (h *Handlers) composeWatchEnd(project string) {
+	composeWatches.mu.Lock()
+	w := composeWatches.m[project]
+	if w != nil && w.cancel != nil {
+		w.cancel()
+	}
+	delete(composeWatches.m, project)
+	composeWatches.mu.Unlock()
+	if w != nil {
+		h.composeCloseNotices(w.notices)
+	}
+}
+
+// composeWatchStopped tells the watches that the reader stopped a container, or
+// started it again: a stop ends most programs with an error code.
+func composeWatchStopped(name string, stopped bool) {
+	composeWatches.mu.Lock()
+	defer composeWatches.mu.Unlock()
+	for _, w := range composeWatches.m {
+		if w.stopped == nil {
+			w.stopped = map[string]bool{}
+		}
+		w.stopped[name] = stopped
+	}
+}
+
+// composeWatchStoppedIn is whether a container was stopped on purpose since the
+// watch began, through nextDash or with docker stop.
+func composeWatchStoppedIn(project, name string, since time.Time) bool {
+	composeWatches.mu.Lock()
+	w := composeWatches.m[project]
+	stopped := w != nil && w.stopped[name]
+	composeWatches.mu.Unlock()
+	return stopped || dockerNotifications.stoppedSince(name, since)
+}
+
+func (h *Handlers) composeCloseNotices(names []string) {
+	keys := make([]string, 0, len(names))
+	for _, name := range names {
+		keys = append(keys, noticeKey(noticeSourceContainer, monitorNotification{Name: name, Kind: composeNoticeKind}))
+	}
+	h.closeOpenAlerts(keys)
 }
 
 type composeWatchBase struct {
@@ -374,6 +438,26 @@ func (h *Handlers) composeWatchRun(ctx context.Context, api *dockerAPI, project,
 		}
 		failed = 0
 		first = false
+		if len(svcs) == 0 {
+			// Taken down from outside: there is nothing to call healthy.
+			composeWatches.mu.Lock()
+			w := composeWatches.m[project]
+			if w == nil || w.gen != gen {
+				w = nil
+			} else {
+				delete(composeWatches.m, project)
+			}
+			composeWatches.mu.Unlock()
+			if w != nil {
+				h.composeCloseNotices(w.notices)
+			}
+			return
+		}
+		for i := range svcs {
+			if strings.HasPrefix(svcs[i].Health, "exited:") && composeWatchStoppedIn(project, svcs[i].Container, start) {
+				svcs[i].Health = ""
+			}
+		}
 		if !haveBase {
 			for _, s := range svcs {
 				base.restarts[s.Container] = s.Restarts
@@ -402,9 +486,6 @@ func (h *Handlers) composeWatchRun(ctx context.Context, api *dockerAPI, project,
 		}
 		stretched := window > baseWindow
 		done := elapsed >= window && !(anyStarting && window < composeWatchMaxWindow && elapsed < composeWatchMaxWindow)
-		if len(svcs) == 0 {
-			done = true
-		}
 		if done {
 			h.composeWatchFinish(project, gen, svcs, nil, afterRestore)
 			return
@@ -452,9 +533,9 @@ func composeWatchJudge(svcs []composeWatchService, base *composeWatchBase, start
 // composeWatchFinish ends a watch with a verdict and tells whoever must know.
 func (h *Handlers) composeWatchFinish(project string, gen int, svcs []composeWatchService, prob *composeWatchIssue, afterRestore bool) {
 	var (
-		noticeOn string
-		title    string
-		kept     bool
+		over  []string
+		title string
+		kept  bool
 	)
 	ok := composeWatchSet(project, gen, func(w *composeWatchState) {
 		w.Services = svcs
@@ -465,15 +546,23 @@ func (h *Handlers) composeWatchFinish(project string, gen int, svcs []composeWat
 			if afterRestore {
 				w.Restore = composeRestoreInfo{Files: []composeRestoreFile{}, Reason: "after-restore"}
 			}
-			prev := w.noticeOn
-			w.noticeOn = prob.Container
-			noticeOn = prev
+			if !slices.Contains(w.notices, prob.Container) {
+				w.notices = append(w.notices, prob.Container)
+			}
 			title = project + ": " + prob.Service + " " + composeProblemPhrase(prob.Code)
 			kept = true
 			return
 		}
-		noticeOn = w.noticeOn
-		w.noticeOn = ""
+		// One service that is well says nothing about another that is not.
+		var open []string
+		for _, name := range w.notices {
+			if w.Service == "" || slices.ContainsFunc(svcs, func(s composeWatchService) bool { return s.Container == name }) {
+				over = append(over, name)
+			} else {
+				open = append(open, name)
+			}
+		}
+		w.notices = open
 		w.Problem = nil
 		w.State = composeWatchHealthy
 		if afterRestore {
@@ -495,11 +584,12 @@ func (h *Handlers) composeWatchFinish(project string, gen int, svcs []composeWat
 		h.dispatchContainerNotices(context.Background(), []monitorNotification{n})
 		return
 	}
-	if noticeOn != "" {
-		// The problem told earlier is over.
-		n := containerNotice("up", noticeOn, title, "", now)
+	if len(over) > 0 {
+		// The problem told earlier is over. Told once, however many there were.
+		n := containerNotice("up", over[0], title, "", now)
 		n.Kind = composeNoticeKind
 		h.dispatchContainerNotices(context.Background(), []monitorNotification{n})
+		h.composeCloseNotices(over[1:])
 	}
 }
 
@@ -582,12 +672,10 @@ func (h *Handlers) DockerComposeWatchDismissHandler(w http.ResponseWriter, r *ht
 		dockerRefuse(w, http.StatusConflict, composeWatchNotOpen)
 		return
 	}
-	noticeOn := st.noticeOn
+	notices := st.notices
 	delete(composeWatches.m, name)
 	composeWatches.mu.Unlock()
-	if noticeOn != "" {
-		h.closeOpenAlerts([]string{noticeKey(noticeSourceContainer, monitorNotification{Name: noticeOn, Kind: composeNoticeKind})})
-	}
+	h.composeCloseNotices(notices)
 	writeJSON(w, map[string]any{"ok": true})
 }
 

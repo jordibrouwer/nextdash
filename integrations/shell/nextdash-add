@@ -12,6 +12,8 @@
 set -eu
 
 base="${NEXTDASH_URL:-http://localhost:8080}"
+# As copied from a browser: with the slash, the path below became //add.
+base="${base%/}"
 url="${1:-}"
 title="${2:-}"
 
@@ -31,8 +33,11 @@ if [ -n "${NEXTDASH_TOKEN:-}" ]; then
 fi
 
 # The route answers with a page for a human; a script only needs to know whether
-# it landed, so the body is reduced to its heading.
-response=$(curl "$@" "$base/add" || true)
+# it landed, so the body is reduced to its heading. The heading is in the
+# language of the install, so whether it landed is read from the HTTP status,
+# which curl adds as a last line.
+response=$(curl "$@" --write-out '\n%{http_code}' "$base/add" || true)
+status=$(printf '%s\n' "$response" | tail -n 1)
 heading=$(printf '%s' "$response" | sed -n 's:.*<h1>\(.*\)</h1>.*:\1:p')
 
 if [ -z "$heading" ]; then
@@ -40,7 +45,7 @@ if [ -z "$heading" ]; then
     exit 1
 fi
 echo "$heading"
-case "$heading" in
-    Saved*|Already*) exit 0 ;;
+case "$status" in
+    2??) exit 0 ;;
     *) exit 1 ;;
 esac

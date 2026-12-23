@@ -525,6 +525,7 @@ class DashboardInbox {
             });
             let res = await add(false);
             let keptCopy = null;
+            if (res.ok) this.holdPageUntilRead(pageId);
             // A copy kept in Unsorted is the link waiting to be filed, not a
             // bookmark already saved: refused over it, the promote filed
             // nothing and still took the entry. It is filed and the kept copy
@@ -536,6 +537,7 @@ class DashboardInbox {
                     && Number(body?.conflict?.pageId) === unsortedId) {
                     res = await add(true);
                     if (res.ok) {
+                        this.holdPageUntilRead(pageId);
                         // Read whole before it goes, so an undo can put it
                         // back with its note and tags: the delete is not a
                         // trip to the trash.
@@ -575,6 +577,9 @@ class DashboardInbox {
         const promoted = settled.length - duplicates - stuck;
         const failed = results.length - settled.length;
         this.clearChecked();
+        // Whatever part of it worked: the page's list in this tab does not
+        // have the new bookmarks yet, and the next save of it took them off.
+        await d.data?.refreshAfterBookmarkMutation?.({ pageId: Number(pageId) });
         // Once, at the end: each row used to redraw the list as its own
         // promote landed, a few hundred times over on a big selection.
         if (this.isActiveView()) {
@@ -612,6 +617,17 @@ class DashboardInbox {
             d.showErrorNotification?.(
                 this.t('dashboard.inboxBulkKeepCleanupFailed', '{count} were saved as bookmarks but are still in the Inbox', { count: stuck }));
         }
+    }
+
+    /**
+     * A bookmark was just added to the page this tab holds, and its list does
+     * not have it yet. The add moved the held revision on (write-api.js), so a
+     * whole-list save would be accepted and take the bookmark off again. A
+     * revision that matches no page has it refused until the page is read.
+     */
+    holdPageUntilRead(pageId) {
+        if (Number(pageId) !== Number(this.dash.currentPageId)) return;
+        window.nextDashPageRevs?.set(pageId, 'unread');
     }
 
     /**
@@ -2410,6 +2426,7 @@ class DashboardInbox {
                 }),
             });
             if (res.status !== 409 && !res.ok) return false;
+            if (res.ok) this.holdPageUntilRead(found.pageId);
             if (res.status === 409) {
                 // Every 409 read as "filed there": a copy on another page, or a
                 // shortcut clash, said "Filed on X" with nothing filed on X.
@@ -2428,7 +2445,7 @@ class DashboardInbox {
                 ? `${found.pageLabel} / ${found.categoryLabel}`
                 : found.pageLabel;
             const removed = await this.completePromote(item.id);
-            await d.loadAllBookmarks?.();
+            await d.data?.refreshAfterBookmarkMutation?.({ pageId: found.pageId, repaintActiveView: false });
             this.syncBadge();
             if (!removed) return 'cleanup-failed';
             d.showNotification(
@@ -2478,7 +2495,7 @@ class DashboardInbox {
         // already in the Inbox, and triage, open the view from here and skipped
         // it: the list painted as bare markup until another view fetched them.
         await window.ViewStyles?.ensureViewStyles?.();
-        if (d.isInlineEditActive() && !(await d.confirmInlineEditBeforeNavigation())) {
+        if ((d.isInlineEditActive() || d.docker?.hasUnsavedEdit?.()) && !(await d.confirmInlineEditBeforeNavigation())) {
             return false;
         }
         d._abortInlineEditForRender?.();
@@ -2494,6 +2511,11 @@ class DashboardInbox {
         this.restoreViewState();
         const hadList = this._itemsLoaded === true;
         await this.loadAndRender();
+        // Left while it loaded: the address belongs to the view showing now.
+        if (!this.isActiveView()) {
+            this.reportCaptureOutcome();
+            return false;
+        }
         // The list from the badge's last read is drawn at once; a link added
         // since (the extension, another tab) comes in with this read, which
         // redraws only if the list changed (loadItems).
@@ -5216,6 +5238,9 @@ class DashboardInbox {
 
     render() {
         const d = this.dash;
+        // The view was left while a load or an import ran: drawing now would
+        // put the inbox over whatever is showing.
+        if (!this.isActiveView()) return;
         const shell = this.mountShell();
         if (!shell) {
             return;
@@ -5850,8 +5875,10 @@ class DashboardInbox {
             const list = Array.isArray(d.settings.discoveryIgnored) ? d.settings.discoveryIgnored : [];
             if (!list.includes(name)) d.settings.discoveryIgnored = [...list, name];
         }
-        this.syncBadge();
+        // After the list is read again: the one here still holds the proposal.
         if (this.isActiveView()) await this.loadAndRender({ refresh: true });
+        else await this.refreshBadge();
+        this.syncBadge();
     }
 
     /**
@@ -6441,11 +6468,14 @@ class DashboardInbox {
             return;
         }
         const current = String(item.note || '');
-        const next = await this.promptNote(current);
-        if (next === null || next === current) {
-            return;
-        }
-        await this.saveNote(item, next, options);
+        let next = current;
+        do {
+            next = await this.promptNote(next);
+            if (next === null || next === current) {
+                return;
+            }
+            // Refused or failed: the dialog again, with what was typed in it.
+        } while (!(await this.saveNote(item, next, options)));
     }
 
     /**
@@ -6461,6 +6491,13 @@ class DashboardInbox {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: item.id, note: next }),
             });
+            if (res.status === 400) {
+                // The server says what is wrong with it: too long.
+                const reason = await window.nextDashErrorText?.(res);
+                this.dash.showNotification(reason
+                    || this.t('dashboard.inboxNoteFailed', 'Could not save the note'), 'error');
+                return false;
+            }
             if (!res.ok) {
                 throw new Error(`note HTTP ${res.status}`);
             }
@@ -6834,12 +6871,20 @@ class DashboardInbox {
         }
         const rows = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : null);
         if (!rows) return null;
+        // Unix ms, or 0 for a list without dates.
+        const stamp = (value) => {
+            const ms = Math.trunc(Number(value));
+            return Number.isSafeInteger(ms) && ms > 0 ? ms : 0;
+        };
         return rows
             .map((row) => ({
                 url: String(row?.url || '').trim(),
                 title: String(row?.title || row?.previewTitle || '').trim(),
                 note: String(row?.note || '').trim(),
                 tags: Array.isArray(row?.tags) ? row.tags.map((tag) => String(tag)) : [],
+                addedAt: stamp(row?.addedAt),
+                readAt: stamp(row?.readAt),
+                snoozedUntil: stamp(row?.snoozedUntil),
                 source: 'import',
             }))
             .filter((row) => row.url);
@@ -6876,7 +6921,21 @@ class DashboardInbox {
         let duplicates = 0;
         let failed = 0;
         let evicted = 0;
-        for (const row of rows) {
+        // The first of two rows with one address is the one that goes in, as
+        // the server decides it; the list is sent from the end.
+        const seen = new Set();
+        const send = this.dash.settings?.inboxDedupeUrls === false ? rows : rows.filter((row) => {
+            const key = row.url.replace(/#.*$/, '').replace(/\/$/, '');
+            if (seen.has(key)) {
+                duplicates += 1;
+                return false;
+            }
+            seen.add(key);
+            return true;
+        });
+        // Last row first: of links with the same date, or none, the one added
+        // last is on top, so the list keeps the order of the file.
+        for (const row of send.slice().reverse()) {
             // One at a time and in order: there is no bulk endpoint. The inbox
             // has no cap, except in the public demo (demoInboxLimit), where an
             // add at the limit pushes the oldest link out; counted, so the

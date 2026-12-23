@@ -1,6 +1,9 @@
 package app
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"regexp"
 	"sort"
 	"strconv"
@@ -28,6 +31,43 @@ var composeSecretKey = regexp.MustCompile(`(?i)pass|secret|token|key|cred|privat
 // composeURLCreds finds credentials inside a URL (scheme://user:pw@host), whatever
 // the key is called: DATABASE_URL, SENTRY_DSN and friends hold passwords too.
 var composeURLCreds = regexp.MustCompile(`://[^/@\s]*:[^/@\s]+@`)
+
+// composeFlagValue finds a command-line flag and the word after it, inside one
+// string such as `redis-server --requirepass x`. A bare word that starts with a
+// dash is the next flag, not a value: --tls --password x.
+var composeFlagValue = regexp.MustCompile(`(?:^|[\s"';|&(\[,])(--?[A-Za-z][\w.-]*)(?:=|[ \t\r\n\\]+)("[^"]*"|'[^']*'|[^\s"';|&,\]-][^\s"';|&,\]]*)`)
+
+// composeEnvPrefix finds a variable set in front of a command, inside one
+// string such as `PGPASSWORD=x pg_dump`.
+var composeEnvPrefix = regexp.MustCompile(`(?:^|[\s"';|&(])([A-Za-z_]\w*)=("[^"]*"|'[^']*'|[^\s"';|&,\]]+)`)
+
+// composeNotSecretFlag: a flag with a secret-looking name whose value is where
+// or how, not the secret itself (--key-file, --authentication-database).
+var composeNotSecretFlag = regexp.MustCompile(`(?i)(file|path|dir|timeout|ttl|length|size|database|mode|method|mechanism|type)$`)
+
+// composeHasSecretFlag is whether text passes a secret to a flag or sets one in
+// a variable, in words.
+func composeHasSecretFlag(text string) bool {
+	found := append(composeFlagValue.FindAllStringSubmatch(text, -1), composeEnvPrefix.FindAllStringSubmatch(text, -1)...)
+	for _, m := range found {
+		flag, val := m[1], strings.Trim(m[2], `"'`)
+		if !composeSecretKey.MatchString(flag) || composeNotSecretFlag.MatchString(flag) {
+			continue
+		}
+		if strings.HasPrefix(val, "$$") {
+			val = val[1:] // compose's escape for the shell's own $
+		}
+		switch strings.ToLower(val) {
+		case "", `\`, "true", "false", "yes", "no", "on", "off":
+			continue
+		}
+		if strings.HasPrefix(val, "-") || strings.HasPrefix(val, "$(") || composeIsRef(val) {
+			continue
+		}
+		return true
+	}
+	return false
+}
 
 // composeAliasKeys are keys whose value, when it is an alias, makes the anchor's
 // definition sensitive (environment: *env, labels: *l, <<: *base).
@@ -337,7 +377,7 @@ func (w *composeWalker) walk(n *yaml.Node, path string, parentIndent int, flow, 
 			}
 			indent := k.Column - 1
 			if v.Kind == yaml.ScalarNode {
-				if v.Value != "" && (composeURLCreds.MatchString(v.Value) ||
+				if v.Value != "" && (composeURLCreds.MatchString(v.Value) || composeHasSecretFlag(v.Value) ||
 					!composeIsRef(v.Value) && (composeSecretKey.MatchString(k.Value) || v.Anchor != "" && w.sensitive[v.Anchor])) {
 					w.mask(v, p, k.Value, indent, flow, 0, v.Value)
 				}
@@ -360,6 +400,9 @@ func (w *composeWalker) walk(n *yaml.Node, path string, parentIndent int, flow, 
 				switch {
 				case v == "":
 				case composeURLCreds.MatchString(v),
+					// A whole command in one item; a lone --password=x is
+					// masked after the = below.
+					strings.ContainsAny(v, " \t\n") && composeHasSecretFlag(v),
 					was && !composeIsRef(v),
 					item.Anchor != "" && w.sensitive[item.Anchor] && !composeIsRef(v):
 					w.mask(item, p, flagName, w.itemIndent(item), flow, 0, v)
@@ -394,16 +437,32 @@ func (w *composeWalker) itemIndent(item *yaml.Node) int {
 
 var composeFallbackLine = regexp.MustCompile(`^(\s*-?\s*["']?)([\w.-]+)(["']?\s*[:=]\s*)(.+)$`)
 
+// walkComposeDocs masks every document of the file: what follows a --- is shown
+// with the rest, so it is read like the rest.
+func walkComposeDocs(src []byte) (splice []composeSplice, masked []composeMasked, err error) {
+	dec := yaml.NewDecoder(bytes.NewReader(src))
+	for {
+		var doc yaml.Node
+		if err := dec.Decode(&doc); err != nil {
+			if errors.Is(err, io.EOF) {
+				return splice, masked, nil
+			}
+			return nil, nil, err
+		}
+		w := newComposeWalker(src, &doc)
+		splice, masked = append(splice, w.splice...), append(masked, w.masked...)
+	}
+}
+
 // redactComposeYAML masks secrets in a compose file. On a parse error it
 // masks line by line instead, and reports the error with its line.
 func redactComposeYAML(src []byte) ([]byte, []composeMasked, *composeYAMLError) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(src, &doc); err != nil {
+	splice, masked, err := walkComposeDocs(src)
+	if err != nil {
 		out, masked := composeFallbackRedact(src)
 		return out, composeNumberMasked(masked), composeYAMLErrorOf(err)
 	}
-	w := newComposeWalker(src, &doc)
-	return applyComposeSplices(src, w.splice), composeNumberMasked(nonNilMasked(w.masked)), nil
+	return applyComposeSplices(src, splice), composeNumberMasked(nonNilMasked(masked)), nil
 }
 
 func nonNilMasked(m []composeMasked) []composeMasked {
@@ -457,12 +516,16 @@ func composeFallbackRedact(src []byte) ([]byte, []composeMasked) {
 		m := composeFallbackLine.FindStringSubmatch(body)
 		switch {
 		case m != nil && (composeSecretKey.MatchString(m[2]) && !composeIsRef(m[4]) ||
-			composeURLCreds.MatchString(m[4]) ||
+			composeURLCreds.MatchString(m[4]) || composeHasSecretFlag(m[4]) ||
 			(strings.HasPrefix(m[4], "[") || strings.HasPrefix(m[4], "{")) && composeSecretKey.MatchString(m[4]) && !composeIsRef(m[4])):
 			masked = append(masked, composeMasked{Key: m[2], Name: m[2], Line: i + 1, value: strings.TrimSpace(m[4])})
 			ind, _ := composeIndentOf([]byte(body), 0)
 			contIndent = ind
 			body = m[1] + m[2] + m[3] + composeMask
+		case composeHasSecretFlag(body):
+			masked = append(masked, composeMasked{Key: "line " + strconv.Itoa(i+1), Name: "line " + strconv.Itoa(i+1), Line: i + 1, value: strings.TrimSpace(body)})
+			ind, _ := composeIndentOf([]byte(body), 0)
+			body = body[:ind] + composeMask
 		case composeURLCreds.MatchString(body):
 			masked = append(masked, composeMasked{Key: "line " + strconv.Itoa(i+1), Name: "line " + strconv.Itoa(i+1), Line: i + 1, value: strings.TrimSpace(body)})
 			body = composeURLCreds.ReplaceAllString(body, "://"+composeMask+"@")
@@ -481,12 +544,11 @@ func composeValueAt(src []byte, key string) (string, bool) {
 
 // composeMaskedOf is the masked list a view of src would carry, with the values.
 func composeMaskedOf(src []byte) []composeMasked {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(src, &doc); err != nil {
-		_, masked := composeFallbackRedact(src)
-		return composeNumberMasked(masked)
+	_, masked, err := walkComposeDocs(src)
+	if err != nil {
+		_, masked = composeFallbackRedact(src)
 	}
-	return composeNumberMasked(newComposeWalker(src, &doc).masked)
+	return composeNumberMasked(masked)
 }
 
 // composeFindMasked picks one masked value. index >= 0 is the address a view

@@ -561,6 +561,7 @@ class DashboardHealthFocus {
     close() {
         if (!this.active) return;
         this.active = false;
+        this._walk = (this._walk || 0) + 1;
         this.session = null;
         this.pile = null;
         // Forgotten on the way out, which is what the comment beside
@@ -740,6 +741,7 @@ class DashboardHealthFocus {
         await this.run(async (issue) => {
             const flag = this.snoozeFlagFor(issue);
             if (!flag) return;
+            const card = this.cardAt();
             /*
              * Whether it took is the write's own answer, not the report's.
              *
@@ -762,8 +764,9 @@ class DashboardHealthFocus {
                 this.t('dashboard.healthIgnoreSnoozed', '“{flag}” hidden for {days} days.',
                     { flag: this.health.flagLabel(flag), days }),
                 'success');
+            if (!this.isSameWalk(card)) return;
             this.tally.snoozed += 1;
-            this.dropCurrentFromQueue();
+            this.dropCurrentFromQueue(card.position);
         });
     }
 
@@ -771,7 +774,9 @@ class DashboardHealthFocus {
         await this.run(async (issue) => {
             const pageId = Number(issue.pageId);
             const url = this.health.canonicalUrl(issue.url);
+            const card = this.cardAt();
             await this.health.deleteIssue(issue);
+            if (!this.isSameWalk(card)) return;
             // deleteIssue confirms first and reports nothing back, so whether
             // it happened is read from the refreshed report. Checked against
             // this row's own page and URL rather than a total, so a background
@@ -785,7 +790,7 @@ class DashboardHealthFocus {
                 this.render();
             } else {
                 this.tally.deleted += 1;
-                this.dropCurrentFromQueue();
+                this.dropCurrentFromQueue(card.position);
             }
         });
     }
@@ -802,6 +807,7 @@ class DashboardHealthFocus {
         await this.run(async (issue) => {
             const flag = this.snoozeFlagFor(issue);
             if (!flag) return;
+            const card = this.cardAt();
             const stored = await this.health.writeIgnores(issue, { add: [flag], untilMs: 0 });
             if (!stored) {
                 this.render();
@@ -811,8 +817,9 @@ class DashboardHealthFocus {
                 this.t('dashboard.healthFocusKept', 'Kept — “{flag}” will not come up again for this bookmark.',
                     { flag: this.health.flagLabel(flag) }),
                 'success');
+            if (!this.isSameWalk(card)) return;
             this.tally.kept += 1;
-            this.dropCurrentFromQueue();
+            this.dropCurrentFromQueue(card.position);
         });
     }
 
@@ -881,11 +888,25 @@ class DashboardHealthFocus {
     }
 
     /**
-     * Remove the card's row from the queue after it stops being an issue, and
-     * show whatever now occupies that position.
+     * The card an action starts on. Escape, j and k still work while its write
+     * is out, so afterwards the walk may be over, or on another card. A place
+     * and not a key: a new report renumbers the keys but keeps the places.
      */
-    dropCurrentFromQueue() {
-        this.queue.splice(this.position, 1);
+    cardAt() {
+        return { walk: this._walk, position: this.position };
+    }
+
+    isSameWalk(card) {
+        return this.active && card.walk === this._walk;
+    }
+
+    /**
+     * Remove a card's row from the queue after it stops being an issue (the
+     * one on screen unless told which), and show the card the reader is on.
+     */
+    dropCurrentFromQueue(at = this.position) {
+        this.queue.splice(at, 1);
+        if (at < this.position) this.position -= 1;
         if (this.session) {
             // Counted here rather than per action: a row leaves the queue when
             // it stops being an issue, which is the only thing worth counting.

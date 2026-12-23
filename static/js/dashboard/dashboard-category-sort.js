@@ -91,19 +91,19 @@
         const kn = dash?.keyboardNavigation;
         if (kn && Number.isFinite(kn.currentIndex) && kn.currentIndex >= 0) {
             const el = kn.navigableElements?.[kn.currentIndex];
-            const fromNav = el?.closest?.('.category[data-category-id]:not([data-smart-collection="true"])');
+            const fromNav = el?.closest?.('.category[data-category-id]:not([data-smart-collection="true"]):not([data-widget-id])');
             if (fromNav) {
                 return fromNav.getAttribute('data-category-id') || '';
             }
         }
 
         const active = document.activeElement;
-        const fromActive = active?.closest?.('.category[data-category-id]:not([data-smart-collection="true"])');
+        const fromActive = active?.closest?.('.category[data-category-id]:not([data-smart-collection="true"]):not([data-widget-id])');
         if (fromActive) {
             return fromActive.getAttribute('data-category-id') || '';
         }
 
-        const first = document.querySelector('.category[data-category-id]:not([data-smart-collection="true"])');
+        const first = document.querySelector('.category[data-category-id]:not([data-smart-collection="true"]):not([data-widget-id])');
         return first?.getAttribute('data-category-id') || '';
     }
 

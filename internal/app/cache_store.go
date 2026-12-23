@@ -227,17 +227,19 @@ func (h *Handlers) mergePreviewCacheUpdates(updates map[string]BookmarkPreview) 
 // and every refresh, expiry and keyword round otherwise dropped them until a
 // hover had them downloaded again.
 func keepPreviewMedia(entry *BookmarkPreview, stored BookmarkPreview) {
+	kept := false
 	if entry.Image == "" && stored.Image != "" && entry.ImageSource == stored.ImageSource {
 		entry.Image = stored.Image
-		if stored.ImageFetchedAt > entry.ImageFetchedAt {
-			entry.ImageFetchedAt = stored.ImageFetchedAt
-		}
+		kept = true
 	}
 	if entry.Icon == "" && stored.Icon != "" && entry.IconSource == stored.IconSource {
 		entry.Icon = stored.Icon
-		if stored.ImageFetchedAt > entry.ImageFetchedAt {
-			entry.ImageFetchedAt = stored.ImageFetchedAt
-		}
+		kept = true
+	}
+	// The stamp covers both: a source that is new was never tried.
+	if kept && entry.ImageSource == stored.ImageSource && entry.IconSource == stored.IconSource &&
+		stored.ImageFetchedAt > entry.ImageFetchedAt {
+		entry.ImageFetchedAt = stored.ImageFetchedAt
 	}
 }
 
@@ -326,6 +328,16 @@ func readHealthCacheFile() HealthScanCacheFile {
 	return normalizeHealthCacheFile(cache)
 }
 
+// readHealthCacheForWrite is the read before a write: an unreadable file must
+// not be saved over, or the warnings already sent are forgotten.
+func readHealthCacheForWrite() (HealthScanCacheFile, error) {
+	cache := HealthScanCacheFile{GeneratedAt: time.Now().UnixMilli()}
+	if err := readStateFile(healthCacheFilePath(), logComponentHealth, &cache); err != nil {
+		return HealthScanCacheFile{}, err
+	}
+	return normalizeHealthCacheFile(cache), nil
+}
+
 func writeHealthCacheFile(cache HealthScanCacheFile) error {
 	if cache.Cache == nil {
 		cache.Cache = map[string]HealthScanCache{}
@@ -341,15 +353,27 @@ func (h *Handlers) mergeHealthCacheUpdates(updates map[string]HealthScanCache) e
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
 
-	cache := readHealthCacheFile()
-	if cache.Cache == nil {
-		cache.Cache = make(map[string]HealthScanCache, len(updates))
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		return err
 	}
 	for key, entry := range updates {
+		// A long re-check stores its answers at the end: one taken before the
+		// answer already stored is old news.
+		if newerCheckStored(cache.Cache[key].LastScanned, entry.LastScanned) {
+			continue
+		}
 		cache.Cache[key] = entry
 	}
 	cache.GeneratedAt = time.Now().UnixMilli()
 	return writeHealthCacheFile(cache)
+}
+
+// newerCheckStored is true when the stored check was made after this one. A time
+// in the future (a clock that was ahead) does not count: it would block every
+// result until that moment.
+func newerCheckStored(stored, at int64) bool {
+	return at > 0 && stored > at && stored <= time.Now().UnixMilli()
 }
 
 // decodePreviewText turns HTML entities in a page's title or description into

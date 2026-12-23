@@ -477,6 +477,22 @@
             // theme picker already works this way; type is the other choice you
             // cannot judge from its label.
             const size = btn.getAttribute('data-appearance-font');
+            // Closing Config or drawing another section takes the button away
+            // from under the pointer, and a removed button gets no pointerleave:
+            // the preview then stayed and the next save stored it.
+            let gone = null;
+            const stopWatching = () => { gone?.disconnect(); gone = null; };
+            const watchRemoval = () => {
+                if (gone) return;
+                const studio = this._lookStudio || null;
+                gone = new MutationObserver(() => {
+                    if (btn.isConnected) return;
+                    // A closed studio has already put its own settings back.
+                    if ((this._lookStudio || null) !== studio) this._fontSizeBeforePreview = null;
+                    revert();
+                });
+                gone.observe(document, { childList: true, subtree: true });
+            };
             const preview = () => {
                 if (this._fontSizeBeforePreview == null) {
                     this._fontSizeBeforePreview = this.currentFontSize();
@@ -485,8 +501,10 @@
                 this.holdConfigTypeScale();
                 this.dash.settings.fontSize = size;
                 this.dash.applyFontSize?.();
+                watchRemoval();
             };
             const revert = () => {
+                stopWatching();
                 const previous = this._fontSizeBeforePreview;
                 this._fontSizeBeforePreview = null;
                 this.releaseConfigTypeScale();
@@ -501,6 +519,7 @@
             btn.addEventListener('click', () => {
                 // Taken, so there is nothing to put back — and the panel takes
                 // the new size with everything else.
+                stopWatching();
                 this._fontSizeBeforePreview = null;
                 this.releaseConfigTypeScale();
                 this.setFontSize(size);
@@ -661,6 +680,9 @@
             const readout = container.querySelector(`[data-theme-char-readout="${prop}"]`);
             const read = () => {
                 const n = Number(range.value);
+                // The server reads 0 as "the character's own"; half a turn
+                // draws the same grain.
+                if (prop === 'grainAngle' && n === 0) return 180;
                 return unit === 'em' ? `${n}em` : n;
             };
             range.addEventListener('input', () => {
@@ -2179,11 +2201,28 @@
                     d.settings.glowStrength = body?.getAttribute('data-glow') || 'off';
                     d.settings.themeEffects = body?.getAttribute('data-effects') || 'held';
                     d.settings.categorySurface = body?.getAttribute('data-cat-surface') || 'glass';
+                    // The rest of what this theme was given goes along: the
+                    // card glass, the backdrop and the quiet centre.
+                    const own = d.settings.themeSurfacePrefs?.[this.currentThemeId()] || {};
+                    const glass = {};
+                    ['alpha', 'blur', 'border'].forEach((key) => { if (own[key] !== undefined) glass[key] = own[key]; });
+                    d.settings.cardGlass = glass;
+                    d.settings.themeBackdrop = this.backdropChoice?.() || own.backdrop || 'follow';
+                    if (typeof own.calm === 'number') {
+                        this._calmBeforeForce = d.settings.backdropTuning?.calm;
+                        d.settings.backdropTuning = { ...(d.settings.backdropTuning || {}), calm: own.calm };
+                    }
                 } else {
                     d.settings.themeDepth = 'follow';
                     d.settings.glowStrength = 'follow';
                     d.settings.themeEffects = 'follow';
                     d.settings.categorySurface = 'follow';
+                    // Left as it was, it kept outranking every theme's own.
+                    d.settings.themeBackdrop = 'follow';
+                    if (typeof this._calmBeforeForce === 'number') {
+                        d.settings.backdropTuning = { ...(d.settings.backdropTuning || {}), calm: this._calmBeforeForce };
+                    }
+                    this._calmBeforeForce = undefined;
                 }
                 void this.applyResolvedSurfaces();
                 this.repaintAppearanceBody();

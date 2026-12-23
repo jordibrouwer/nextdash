@@ -31,7 +31,8 @@
     /**
      * @returns {Promise<boolean>} true when any bookmark changed.
      * onDone({ from, to }) runs after the change and again after an undo, so
-     * the caller can reload whatever it shows.
+     * the caller can reload whatever it shows. Its `to` is the name as the
+     * server stored it ("home lab" becomes "home-lab"), null when removed.
      */
     async function rewrite(dash, from, to, { onDone = null } = {}) {
         const notify = (message, type, options = {}) => dash?.showNotification?.(message, type, { duration: 3500, ...options });
@@ -48,27 +49,35 @@
             const body = await res.json().catch(() => ({}));
             const changed = Array.isArray(body.changed) ? body.changed : [];
             if (!changed.length) return false;
+            const stored = (typeof body.to === 'string' ? body.to : to) || null;
             const undo = new Map();
             changed.forEach((row) => {
                 const pid = String(row.pageId);
                 if (!undo.has(pid)) undo.set(pid, []);
-                undo.get(pid).push({ url: row.url, fields: { tags: Array.isArray(row.tags) ? row.tags : [] } });
+                const update = { url: row.url, fields: { tags: Array.isArray(row.tags) ? row.tags : [] } };
+                // Which copy, on a page that holds this URL more than once.
+                if (Number(row.occurrence) > 0) update.occurrence = Number(row.occurrence);
+                undo.get(pid).push(update);
             });
-            notify(to
+            notify(stored
                 ? t(dash, 'config.tagRenamed', 'Tag renamed.')
                 : t(dash, 'config.tagDeleted', 'Tag deleted.'), 'success', {
                 duration: 8000,
                 undoCallback: async () => {
-                    try {
-                        for (const [pageId, updates] of undo) await patchRows(pageId, updates);
-                        await done({ from, to, undone: true });
-                        notify(t(dash, 'config.tagRewriteUndone', 'Tags put back.'), 'success');
-                    } catch {
+                    let failed = 0;
+                    for (const [pageId, updates] of undo) {
+                        try { await patchRows(pageId, updates); } catch { failed += 1; }
+                    }
+                    // Some pages went back: the view has to show those.
+                    if (failed < undo.size) await done({ from, to: stored, undone: true });
+                    if (failed) {
                         notify(t(dash, 'config.bulkUndoFailed', 'Could not undo that.'), 'error');
+                    } else {
+                        notify(t(dash, 'config.tagRewriteUndone', 'Tags put back.'), 'success');
                     }
                 },
             });
-            await done({ from, to, undone: false });
+            await done({ from, to: stored, undone: false });
             return true;
         } catch {
             notify(t(dash, 'config.tagsSaveError', 'Could not update the tag.'), 'error');

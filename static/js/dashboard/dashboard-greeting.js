@@ -48,6 +48,12 @@
         return out;
     }
 
+    /** Whether now is that day of the year. 29 February is kept on the 28th in other years. */
+    function isYearDay(now, month, date) {
+        if (month === 2 && date === 29 && new Date(now.getFullYear(), 1, 29).getMonth() !== 1) date = 28;
+        return now.getMonth() + 1 === month && now.getDate() === date;
+    }
+
     function classic(h, t) {
         return h < 6 ? t('dashboard.greetingNight', 'Good night')
             : h < 12 ? t('dashboard.greetingMorning', 'Good morning')
@@ -67,14 +73,14 @@
         const month = now.getMonth() + 1;
         const date = now.getDate();
         const dow = now.getDay();
-        const monthDay = `${String(month).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+        const [birthMonth, birthDate] = String(c.birthday || '').split('-').map(Number);
 
         // The name joins the later rules the way formatGreeting joins it.
         const withName = (text) => (name
             ? fill(t('dashboard.greetingWithName', '{greeting}, {name}'), { greeting: text, name })
             : text);
 
-        if (c.birthday && c.birthday === monthDay) {
+        if (birthMonth && isYearDay(now, birthMonth, birthDate)) {
             return name
                 ? fill(t('dashboard.greetingBirthdayName', 'Happy birthday, {name}!'), { name })
                 : t('dashboard.greetingBirthday', 'Happy birthday!');
@@ -83,7 +89,7 @@
         if (c.firstRunAt > 0) {
             const first = new Date(c.firstRunAt);
             const years = now.getFullYear() - first.getFullYear();
-            if (years >= 1 && first.getMonth() + 1 === month && first.getDate() === date) {
+            if (years >= 1 && isYearDay(now, first.getMonth() + 1, first.getDate())) {
                 return years === 1
                     ? t('dashboard.greetingAnniversaryOne', '1 year of nextDash today')
                     : fill(t('dashboard.greetingAnniversaryMany', '{n} years of nextDash today'), { n: String(years) });

@@ -51,6 +51,41 @@ class DashboardPageNav {
         return true;
     }
 
+    /*
+     * The whole list goes to the server, and it takes every entry as the truth:
+     * a name or order changed on another device was put back by a rename here.
+     * So the list is read again first, and only `page` keeps this tab's version.
+     * A failed read leaves the list as it was.
+     */
+    async readPagesKeeping(page) {
+        const d = this.dash;
+        // Config has a rename or a new order waiting in the same queue: its
+        // reading keeps those and this tab's order.
+        const cfg = d.config?.instance || d.config;
+        if (cfg?._pagesSavesWaiting > 0 && cfg.refreshPagesInPlace) {
+            await cfg.refreshPagesInPlace([page.id]);
+            return;
+        }
+        try {
+            const res = await fetch('/api/pages', { cache: 'no-store' });
+            const fresh = res.ok ? await res.json() : null;
+            if (!Array.isArray(fresh) || !fresh.some((p) => Number(p.id) === Number(page.id))) return;
+            const before = JSON.stringify(d.pages);
+            d.pages.splice(0, d.pages.length, ...fresh.map((p) => (Number(p.id) === Number(page.id) ? page : p)));
+            if (JSON.stringify(d.pages) !== before) this.renderPageNavigation?.();
+        } catch { /* saved with the list in hand */ }
+    }
+
+    /**
+     * One save of the page list at a time. Two quick edits read the list before
+     * either was stored, and the second wrote the first one's old name back.
+     */
+    queuePagesSave(run) {
+        const next = (this._pagesSave || Promise.resolve()).then(run);
+        this._pagesSave = next.catch(() => {});
+        return next;
+    }
+
     async requestPageNavigation(pageId) {
         const d = this.dash;
         const targetPageId = Number(pageId);
@@ -1632,7 +1667,12 @@ class DashboardPageNav {
             popover.remove();
             const newName = nameInput.value.trim();
             const newIcon = iconInput.value.trim();
-            if (!newName) { this._renderPageTabContent(btn, page, index); return; }
+            if (!newName) {
+                // The rename is dropped, and the colour picked with it.
+                page.color = previousColor;
+                this._renderPageTabContent(btn, page, index);
+                return;
+            }
             const previousName = page.name;
             const previousIcon = page.icon;
             page.name = newName;
@@ -1640,10 +1680,13 @@ class DashboardPageNav {
             this._renderPageTabContent(btn, page, index);
             this.updatePageTitle(newName);
             try {
-                const response = await dashFetch('/api/pages', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(d.pages)
+                const response = await this.queuePagesSave(async () => {
+                    await this.readPagesKeeping(page);
+                    return dashFetch('/api/pages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(d.pages)
+                    });
                 });
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}`);
@@ -1652,7 +1695,8 @@ class DashboardPageNav {
                 page.name = previousName;
                 page.icon = previousIcon;
                 page.color = previousColor;
-                this._renderPageTabContent(btn, page, index);
+                // Every tab: reading the list again can have replaced this one.
+                this.renderPageNavigation?.();
                 this.updatePageTitle(previousName || '');
                 const message = d.formatDashboardLabel(
                     'savePageFailed',

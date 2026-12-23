@@ -136,12 +136,14 @@
 
         let saveTimer = 0;
         let lastSaved = text;
+        let refused = null;
         async function flush() {
             clearTimeout(saveTimer);
             saveTimer = 0;
             if (area.value === lastSaved) return;
             const value = area.value;
             if (await save(value)) lastSaved = value;
+            else count.textContent = t('dashboard.widgetSaveFailed', 'Could not save the widget.');
         }
         area.addEventListener('input', () => {
             clearTimeout(previewTimer);
@@ -163,6 +165,13 @@
             current = false;
             clearTimeout(previewTimer);
             await flush();
+            // Not stored: stay open with the text. Closing the same text a
+            // second time goes through, or a lasting failure traps the reader.
+            if (area.value !== lastSaved && area.value !== refused) {
+                refused = area.value;
+                current = true;
+                return;
+            }
             slash.destroy();
             overlay.remove();
             global.ScrollLock?.release(TOKEN);

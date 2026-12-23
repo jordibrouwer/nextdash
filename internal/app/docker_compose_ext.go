@@ -129,7 +129,14 @@ func composeAppliedAll() map[string]map[string]string {
 func composeAppliedStore(project string, shas map[string]string) {
 	composeAppliedMu.Lock()
 	defer composeAppliedMu.Unlock()
-	all := composeAppliedAll()
+	all := map[string]map[string]string{}
+	if err := readStateFile(composeAppliedPath(), logComponentMutate, &all); err != nil {
+		logWarn(logComponentMutate, "compose applied state could not be read: %v", err)
+		return
+	}
+	if all == nil { // a file holding null
+		all = map[string]map[string]string{}
+	}
 	if shas == nil {
 		delete(all, project)
 	} else {
@@ -137,6 +144,74 @@ func composeAppliedStore(project string, shas map[string]string) {
 	}
 	if err := writeIndentJSONFile(composeAppliedPath(), all); err != nil {
 		logWarn(logComponentMutate, "compose applied state could not be written: %v", err)
+	}
+}
+
+/*
+What a stack was run from, kept when nextDash takes it down. The daemon knows a
+stack only by its containers' labels, and Down removes the containers: without
+this, Up on the same stack found nothing to start.
+*/
+type composeDownRecord struct {
+	WorkingDir  string   `json:"workingDir"`
+	ConfigFiles []string `json:"configFiles"`
+	EnvFiles    []string `json:"envFiles,omitempty"`
+	Profiles    []string `json:"profiles,omitempty"`
+}
+
+const composeDownFile = "compose-down.json"
+
+var composeDownMu sync.Mutex
+
+func composeDownPath() string { return filepath.Join(ResolveDataDir(), composeDownFile) }
+
+func composeDownReadAll() (map[string]composeDownRecord, error) {
+	all := map[string]composeDownRecord{}
+	if err := readStateFile(composeDownPath(), logComponentMutate, &all); err != nil {
+		return nil, err
+	}
+	if all == nil {
+		all = map[string]composeDownRecord{}
+	}
+	return all, nil
+}
+
+// composeDownRead is the project as it was when it was taken down, without
+// containers.
+func composeDownRead(name string) (composeProject, bool) {
+	composeDownMu.Lock()
+	defer composeDownMu.Unlock()
+	all, err := composeDownReadAll()
+	if err != nil {
+		return composeProject{}, false
+	}
+	rec, ok := all[name]
+	if !ok || len(rec.ConfigFiles) == 0 {
+		return composeProject{}, false
+	}
+	return composeProject{Name: name, WorkingDir: rec.WorkingDir, ConfigFiles: rec.ConfigFiles,
+		EnvFiles: rec.EnvFiles, Profiles: rec.Profiles}, true
+}
+
+// composeDownStore remembers a project that was taken down; nil forgets it.
+func composeDownStore(name string, p *composeProject) {
+	composeDownMu.Lock()
+	defer composeDownMu.Unlock()
+	all, err := composeDownReadAll()
+	if err != nil {
+		logWarn(logComponentMutate, "compose down state could not be read: %v", err)
+		return
+	}
+	if p == nil {
+		if _, ok := all[name]; !ok {
+			return
+		}
+		delete(all, name)
+	} else {
+		all[name] = composeDownRecord{WorkingDir: p.WorkingDir, ConfigFiles: p.ConfigFiles, EnvFiles: p.EnvFiles, Profiles: p.Profiles}
+	}
+	if err := writeIndentJSONFile(composeDownPath(), all); err != nil {
+		logWarn(logComponentMutate, "compose down state could not be written: %v", err)
 	}
 }
 
@@ -281,6 +356,8 @@ func (h *Handlers) DockerComposeCheckHandler(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	// The first run pulls the helper image, which can outlast the server's 60 s.
+	extendWriteDeadline(w, composeRunTimeout+time.Minute)
 	p.Profiles = composeProfilesOf(p)
 	// What the files use that nothing sets, read from the text (the unsaved
 	// edit when there is one), whatever compose then says.
@@ -443,20 +520,25 @@ func (h *Handlers) DockerComposeLogStreamHandler(w http.ResponseWriter, r *http.
 			s.body.Close()
 		}
 	}
+	// A service whose log cannot be read (logging driver "none", just removed)
+	// is left out: it must not take the rest of the stack's log with it.
+	var failed error
 	for _, c := range members {
 		in, err := api.inspectContainer(r.Context(), c.ID)
 		if err != nil {
-			closeAll()
-			writeDockerError(w, err)
-			return
+			failed = err
+			continue
 		}
 		body, err := api.logsFollow(r.Context(), c.ID, tail, since)
 		if err != nil {
-			closeAll()
-			writeDockerError(w, err)
-			return
+			failed = err
+			continue
 		}
 		streams = append(streams, stream{c: c, body: body, tty: in.Config.Tty})
+	}
+	if len(streams) == 0 && failed != nil {
+		writeDockerError(w, failed)
+		return
 	}
 
 	rc := http.NewResponseController(w)

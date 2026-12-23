@@ -34,6 +34,17 @@ class DashboardConfigSync {
                 if (payload?.sourceTabId && payload.sourceTabId === d.tabId) {
                     return;
                 }
+                // The look studio's preview is in the settings now: read again,
+                // the stored look replaced it under the open panel. Kept for
+                // when the studio closes.
+                if (d._lookStudioCommitted) {
+                    d._settingsChangedElsewhere = true;
+                    try {
+                        sessionStorage.setItem(event.key === d.structureSyncEventKey
+                            ? d.pendingStructureSyncKey : d.pendingSettingsSyncKey, event.newValue);
+                    } catch { /* private mode: the next focus poll catches most of it */ }
+                    return;
+                }
                 if (event.key === d.structureSyncEventKey) {
                     await this.refreshAfterConfigStructureUpdate(payload);
                     const structureTs = payload?.timestamp || Date.now();
@@ -196,7 +207,7 @@ class DashboardConfigSync {
 
     async maybeRefreshAfterConfigReturn() {
         const d = this.dash;
-        if (!d._configRefreshReady || d._configReturnRefreshInFlight) {
+        if (!d._configRefreshReady || d._configReturnRefreshInFlight || d._lookStudioCommitted) {
             return;
         }
 
@@ -328,10 +339,10 @@ class DashboardConfigSync {
             await window.VisualSettings?.reloadThemeCSS?.();
             const cfg = d.config?.instance || d.config;
             if (cfg && !cfg._lookStudio && !cfg._colorsSavePromise) {
-                cfg._colorsData = null;
                 cfg._themeList = null;
-                // Read again now: Follow system pairs halves by these ids.
-                void cfg.loadColorsData?.();
+                // Read again now: Follow system pairs halves by these ids, and
+                // an open theme editor is drawn from them below.
+                await cfg.reloadColorsData?.();
             }
             void window.ThemeLoader?.refreshSurfaceMeta?.();
             d.initializeAutoDarkMode();

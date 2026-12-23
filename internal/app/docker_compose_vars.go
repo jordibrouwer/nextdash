@@ -123,6 +123,10 @@ func composeScanRefs(s string, visit func(name, op, arg string)) {
 // text of one file, when a Check or a preview is of an unsaved edit.
 func composeVarSources(p composeProject, files []composeFile, staged *composeStage) (map[string]string, []composeVarEnvFile, []composeVarIssue) {
 	env := map[string]string{}
+	if p.Name != "" {
+		// Compose sets this one itself, for every project.
+		env["COMPOSE_PROJECT_NAME"] = p.Name
+	}
 	var used []composeVarEnvFile
 	var issues []composeVarIssue
 	paths := p.EnvFiles

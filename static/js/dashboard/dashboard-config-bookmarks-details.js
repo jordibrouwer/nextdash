@@ -210,7 +210,7 @@
             const size = (n) => (Number(n) > 0 ? ` · ${(Number(n) / 1048576).toFixed(1)} MB` : '');
             host.innerHTML = captures.length
                 ? captures.map((c) => `<div class="config-bm-details-copy">
-                        <span>${esc(c.at ? new Date(c.at).toLocaleString() : '—')}<span class="config-bm-panel-muted">${esc(size(c.size))}</span></span>
+                        <span>${esc(c.at ? new Date(c.at).toLocaleString() : '—')}<span class="config-bm-panel-muted">${esc(size(c.bytes))}</span></span>
                         <button type="button" class="config-btn config-btn--small" data-bm-copy-read="${esc(c.url)}">${esc(t('bmDetailsCopyRead', 'Read'))}</button>
                     </div>`).join('')
                 : `<p class="config-bm-panel-muted">${esc(t('bmDetailsCopiesNone', 'No copy of this page is kept here yet.'))}</p>`;

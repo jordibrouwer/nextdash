@@ -41,8 +41,11 @@ type watchFeedEntry struct {
 }
 
 type watchEntry struct {
-	NewCount int   `json:"newCount"`
-	NewAt    int64 `json:"newAt,omitempty"`
+	// BookmarkURL is the address as the bookmark has it: the browser makes a
+	// key of its own, which is not always written like the one here.
+	BookmarkURL string `json:"bookmarkUrl"`
+	NewCount    int    `json:"newCount"`
+	NewAt       int64  `json:"newAt,omitempty"`
 	// Muted is true when every feed of the bookmark is muted.
 	Muted  bool      `json:"muted,omitempty"`
 	Newest *FeedItem `json:"newest"`
@@ -136,17 +139,20 @@ func watchReadAt(file FeedWatchFile, bookmarks []Bookmark) map[string]int64 {
 }
 
 func watchListFor(file FeedWatchFile, bookmarks []Bookmark, cutoff int64) map[string]watchEntry {
-	live := map[string]bool{}
+	live := map[string]string{}
 	for _, b := range bookmarks {
-		live[canonicalBookmarkURLKey(b.URL)] = true
+		if key := canonicalBookmarkURLKey(b.URL); live[key] == "" {
+			live[key] = b.URL
+		}
 	}
 	read := watchReadAt(file, bookmarks)
 	out := map[string]watchEntry{}
 	for _, w := range file.Watches {
-		if !live[w.BookmarkKey] {
+		if live[w.BookmarkKey] == "" {
 			continue
 		}
 		entry := out[w.BookmarkKey]
+		entry.BookmarkURL = live[w.BookmarkKey]
 		entry.Feeds = append(entry.Feeds, watchFeedEntry{
 			FeedURL: w.FeedURL, Title: w.Title, IntervalMinutes: w.IntervalMinutes,
 			CheckedAt: w.CheckedAt, Failures: w.Failures, Retired: w.Failures >= feedMaxFailures,
@@ -500,7 +506,12 @@ func (h *Handlers) WatchFeeds(w http.ResponseWriter, r *http.Request) {
 	}
 
 	feedWatchMu.Lock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		feedWatchMu.Unlock()
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	kept := make([]FeedWatch, 0, len(file.Watches)+len(wanted))
 	interval := map[string]int{}
 	for _, f := range wanted {
@@ -523,7 +534,7 @@ func (h *Handlers) WatchFeeds(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	file.Watches = dropDuplicateWatches(kept)
-	err := writeFeedWatchFile(file)
+	err = writeFeedWatchFile(file)
 	feedWatchMu.Unlock()
 	if err != nil {
 		http.Error(w, "could not save", http.StatusInternalServerError)
@@ -544,7 +555,11 @@ func (h *Handlers) UnwatchFeeds(w http.ResponseWriter, r *http.Request) {
 	key := canonicalBookmarkURLKey(body.BookmarkURL)
 	feedWatchMu.Lock()
 	defer feedWatchMu.Unlock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	kept := file.Watches[:0:0]
 	removed := 0
 	for _, wt := range file.Watches {
@@ -557,7 +572,10 @@ func (h *Handlers) UnwatchFeeds(w http.ResponseWriter, r *http.Request) {
 	file.Watches = kept
 	delete(file.SeenAt, key)
 	if removed > 0 {
-		_ = writeFeedWatchFile(file)
+		if err := writeFeedWatchFile(file); err != nil {
+			http.Error(w, "could not save", http.StatusInternalServerError)
+			return
+		}
 	}
 	writeWatchJSON(w, http.StatusOK, map[string]any{"removed": removed})
 }
@@ -579,7 +597,11 @@ func (h *Handlers) MarkFeedWatchSeen(w http.ResponseWriter, r *http.Request) {
 	bookmarks := h.store.GetAllBookmarks()
 	feedWatchMu.Lock()
 	defer feedWatchMu.Unlock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	if file.SeenAt == nil {
 		file.SeenAt = map[string]int64{}
 	}
@@ -592,7 +614,10 @@ func (h *Handlers) MarkFeedWatchSeen(w http.ResponseWriter, r *http.Request) {
 		file.SeenAt[key] = now
 	}
 	h.sweepWatchReads(&file, bookmarks)
-	_ = writeFeedWatchFile(file)
+	if err := writeFeedWatchFile(file); err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	writeWatchJSON(w, http.StatusOK, map[string]any{})
 }
 
@@ -623,7 +648,11 @@ func (h *Handlers) MarkFeedWatchRead(w http.ResponseWriter, r *http.Request) {
 	}
 	feedWatchMu.Lock()
 	defer feedWatchMu.Unlock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	now := time.Now().UnixMilli()
 	changed := false
 	for i := range file.Watches {
@@ -644,7 +673,10 @@ func (h *Handlers) MarkFeedWatchRead(w http.ResponseWriter, r *http.Request) {
 		h.sweepWatchReads(&file, bookmarks)
 	}
 	if changed {
-		_ = writeFeedWatchFile(file)
+		if err := writeFeedWatchFile(file); err != nil {
+			http.Error(w, "could not save", http.StatusInternalServerError)
+			return
+		}
 	}
 	writeWatchJSON(w, http.StatusOK, map[string]any{"watch": watchListFor(file, bookmarks, h.watchCutoff())[key]})
 }
@@ -753,7 +785,12 @@ func (h *Handlers) UpdateFeedWatch(w http.ResponseWriter, r *http.Request) {
 	feedURL := strings.TrimSpace(body.FeedURL)
 
 	feedWatchMu.Lock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		feedWatchMu.Unlock()
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	i := watchIndex(file.Watches, key, feedURL)
 	if key == "" || i < 0 {
 		feedWatchMu.Unlock()
@@ -786,7 +823,7 @@ func (h *Handlers) UpdateFeedWatch(w http.ResponseWriter, r *http.Request) {
 	if body.Exclude != nil {
 		wt.Exclude = exclude
 	}
-	err := writeFeedWatchFile(file)
+	err = writeFeedWatchFile(file)
 	feedWatchMu.Unlock()
 	if err != nil {
 		http.Error(w, "could not save", http.StatusInternalServerError)
@@ -816,14 +853,18 @@ func (h *Handlers) SetFeedWatchInterval(w http.ResponseWriter, r *http.Request) 
 	}
 	changed := 0
 	feedWatchMu.Lock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		feedWatchMu.Unlock()
+		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	}
 	for i := range file.Watches {
 		if keys[file.Watches[i].BookmarkKey] {
 			file.Watches[i].IntervalMinutes = *body.IntervalMinutes
 			changed++
 		}
 	}
-	var err error
 	if changed > 0 {
 		err = writeFeedWatchFile(file)
 	}

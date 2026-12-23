@@ -146,7 +146,7 @@ type TrashedCategory struct {
 // before the restore happens, so restore clamps it into range rather than
 // trusting it. Storing it is still worth it — restoring a bookmark to the
 // bottom of a 60-row page when it was third is technically a restore and
-// practically a loss.
+// practically a loss. -1 is a position nobody knew.
 type TrashedBookmark struct {
 	ID        string   `json:"id"`
 	DeletedAt int64    `json:"deletedAt"`
@@ -240,6 +240,47 @@ func (fs *FileStore) readTrashDataForWriteLocked() (TrashData, error) {
 	return trash, nil
 }
 
+// trashedIcons is every icon a restore from the trash would need. An unreadable
+// trash is an error, not an empty list.
+func (fs *FileStore) trashedIcons() ([]string, error) {
+	fs.mutex.RLock()
+	defer fs.mutex.RUnlock()
+	trash, err := fs.readTrashDataForWriteLocked()
+	if err != nil {
+		return nil, err
+	}
+	var icons []string
+	for _, item := range trash.Items {
+		icons = append(icons, item.Bookmark.Icon)
+		if item.TrashedPage != nil {
+			for _, bm := range item.TrashedPage.Bookmarks {
+				icons = append(icons, bm.Icon)
+			}
+		}
+	}
+	return icons, nil
+}
+
+// trashedBookmarks is every bookmark a restore from the trash can bring back,
+// those of a deleted page included. An unreadable trash is an error.
+func (fs *FileStore) trashedBookmarks() ([]Bookmark, error) {
+	fs.mutex.RLock()
+	defer fs.mutex.RUnlock()
+	trash, err := fs.readTrashDataForWriteLocked()
+	if err != nil {
+		return nil, err
+	}
+	var out []Bookmark
+	for _, item := range trash.Items {
+		if item.TrashedPage != nil {
+			out = append(out, item.TrashedPage.Bookmarks...)
+		} else if item.TrashedCategory == nil {
+			out = append(out, item.Bookmark)
+		}
+	}
+	return out, nil
+}
+
 func (fs *FileStore) saveTrashDataLocked(trash TrashData) error {
 	if trash.Version == 0 {
 		trash.Version = trashDataVersion
@@ -317,8 +358,9 @@ func (fs *FileStore) AddTrashedBookmarks(entries []TrashedBookmark) error {
 		if entry.DeletedAt == 0 {
 			entry.DeletedAt = now.UnixMilli()
 		}
+		// Unknown (a row deleted from another page): the restore puts it last.
 		if entry.Index < 0 {
-			entry.Index = 0
+			entry.Index = -1
 		}
 		trash.Items = append(trash.Items, entry)
 	}

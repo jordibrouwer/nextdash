@@ -240,7 +240,8 @@
         if (!stale) return null;
         lastCheckAgeDays = stale.days;
         return {
-            count: stale.days,
+            // Not the days: they grow, and a higher count undoes a "No".
+            count: 1,
             ids: [new Date(stale.at).toISOString().slice(0, 10)],
             text: t('dashboard.healthRecheckOfferTitle', 'Last link check was {days} days ago', { days: stale.days }),
         };

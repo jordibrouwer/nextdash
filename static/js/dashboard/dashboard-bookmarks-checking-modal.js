@@ -223,7 +223,8 @@
             this.closeCheckingModal();
             try {
                 const snapshots = await this.mutateSelected(targets, mutate);
-                this.notify(this.t('config.bmCheckingDone', 'Checking turned on for {n} bookmarks.').replace('{n}', String(targets.length)), 'success', {
+                // A page that refused has had its own toast, with the undo for the rest.
+                if (!snapshots.failed) this.notify(this.t('config.bmCheckingDone', 'Checking turned on for {n} bookmarks.').replace('{n}', String(targets.length)), 'success', {
                     undoCallback: this.bulkUndo(snapshots, 'config.bmBulkUndone', 'Changes put back.',
                         'config.bulkUndoFailed', 'Could not undo that.'),
                     duration: 8000,
@@ -234,9 +235,32 @@
                 return;
             }
             if (this.isActiveView() && this.section === 'bookmarks') this.render();
-            // Asked for now: the server runs the checks again rather than at
-            // its next sweep, and the colours follow when the report lands.
-            if (checkNow) void this.refreshBmHealth?.({ refresh: true });
+            if (checkNow) void this.checkTargetsNow(targets);
+        },
+
+        /**
+         * Check the chosen bookmarks now, one by one behind the counting bar,
+         * and read the report again so the colours follow. Reading the report
+         * alone checks nothing.
+         */
+        async checkTargetsNow(targets) {
+            let health = null;
+            try {
+                health = await this.dash.health?.load?.();
+                // The report says which row each one is now.
+                await this.refreshBmHealth?.();
+            } catch { /* checked by address then */ }
+            if (health && typeof global.BulkSweep?.run === 'function') {
+                await global.BulkSweep.run(targets, {
+                    title: this.t('dashboard.bulkRecheckTitle', 'Re-checking…'),
+                    run: async (b) => (await health.recheckIssue(
+                        this.bmHealthIssue?.(b) || { url: b.url, pageId: b.pageId, index: b.index }, { silent: true })) ?? 'failed',
+                    done: (ok) => this.t('dashboard.healthBulkRecheckDone', 'Re-checked {count} bookmark(s)')
+                        .replace('{count}', String(ok)),
+                    t: (key, fallback) => this.t(key, fallback),
+                });
+            }
+            await this.refreshBmHealth?.({ refresh: true });
         },
     });
 

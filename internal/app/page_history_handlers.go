@@ -147,7 +147,17 @@ func (h *Handlers) RestorePageHistoryHandler(w http.ResponseWriter, r *http.Requ
 	}
 	id := mux.Vars(r)["entry"]
 
-	result, err := h.store.RestorePageHistory(pageID, id, body.AlsoGroup, r.Header.Get(pageRevHeader))
+	// Held until the restore is written, as RestoreTrashItem does, so the IDs
+	// and the ceiling still hold then.
+	h.netChecksMu.Lock()
+	defer h.netChecksMu.Unlock()
+	trashChecks := map[string][]NetCheck{}
+	for _, item := range h.store.GetTrashItems() {
+		if checks := h.restoredNetChecks(item.Bookmark); len(checks) > 0 {
+			trashChecks[item.ID] = checks
+		}
+	}
+	result, err := h.store.RestorePageHistory(pageID, id, body.AlsoGroup, r.Header.Get(pageRevHeader), trashChecks)
 	switch {
 	case err == nil:
 		reportPageRevs(w, result.Moves)

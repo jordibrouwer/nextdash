@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -97,6 +98,21 @@ func readDockerUpdateStoreAt(path string) dockerUpdateStore {
 	return out
 }
 
+// readDockerUpdateStoreForWrite is readDockerUpdateStoreAt before a save. A
+// file that cannot be read or parsed is an error, never an empty store: the
+// holds and skips in it are the reader's, and an update they hold back would
+// be offered again.
+func readDockerUpdateStoreForWrite(path string) (dockerUpdateStore, error) {
+	var out dockerUpdateStore
+	if err := readJSONForWrite(path, &out); err != nil {
+		return dockerUpdateStore{}, fmt.Errorf("%s could not be read: %w", filepath.Base(path), err)
+	}
+	if out.Images == nil {
+		out.Images = map[string]*dockerImageUpdate{}
+	}
+	return out, nil
+}
+
 func (h *Handlers) dockerUpdateSnapshot() map[string]*dockerImageUpdate {
 	return h.dockerUpdateSnapshotFor(dockerLocalHostID)
 }
@@ -181,8 +197,11 @@ func (h *Handlers) runDockerUpdateCheckOn(ctx context.Context, hostID string) (d
 	}
 
 	h.dockerUpdatesMu.Lock()
-	previous := readDockerUpdateStoreAt(path)
+	previous, err := readDockerUpdateStoreForWrite(path)
 	h.dockerUpdatesMu.Unlock()
+	if err != nil {
+		return dockerUpdateStore{}, err
+	}
 
 	now := time.Now().UnixMilli()
 	next := dockerUpdateStore{CheckedAt: now, Images: map[string]*dockerImageUpdate{}}
@@ -206,7 +225,10 @@ func (h *Handlers) runDockerUpdateCheckOn(ctx context.Context, hostID string) (d
 	// Read again under the lock: a skip or hold made while the check ran
 	// must not be lost to it, and neither may an update or rollback that
 	// finished meanwhile -- its entry is newer than anything this pass saw.
-	latest := readDockerUpdateStoreAt(path)
+	latest, err := readDockerUpdateStoreForWrite(path)
+	if err != nil {
+		return dockerUpdateStore{}, err
+	}
 	carryDockerUpdateChoices(latest, &next)
 	for img, u := range latest.Images {
 		if _, checked := next.Images[img]; checked && u != nil && u.CheckedAt >= now {
@@ -435,7 +457,11 @@ func (h *Handlers) maybeCheckDockerHost(hostID, name string, every time.Duration
 func (h *Handlers) markDockerImageCurrent(image string) {
 	h.dockerUpdatesMu.Lock()
 	defer h.dockerUpdatesMu.Unlock()
-	store := readDockerUpdateStore()
+	store, err := readDockerUpdateStoreForWrite(dockerUpdatesFilePath())
+	if err != nil {
+		logWarn(logComponentMutate, "the update of %s went through, but its badge could not be cleared: %v", image, err)
+		return
+	}
 	entry := store.Images[image]
 	if entry == nil {
 		return

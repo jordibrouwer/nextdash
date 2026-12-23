@@ -20,6 +20,7 @@
     const PREFIX = 'living-';
     const KINDS = ['tidewatch', 'daydrift', 'skywatch'];
     const WEATHER_KEY = 'nextdash-weather-cache:';
+    const WEATHER_MAX_AGE = 6 * 60 * 60 * 1000;
 
     let currentId = '';
     let stopRuntime = null;
@@ -231,13 +232,20 @@
             for (let i = 0; i < localStorage.length; i++) {
                 const key = localStorage.key(i);
                 if (!key || !key.startsWith(WEATHER_KEY) || key.includes(':forecast:')) continue;
-                const parsed = JSON.parse(localStorage.getItem(key));
+                let parsed = null;
+                try {
+                    parsed = JSON.parse(localStorage.getItem(key));
+                } catch {
+                    continue; // one damaged entry says nothing about the others
+                }
+                // The sky of days ago is not the sky now: the clock knows better.
+                if (!(Date.now() - Number(parsed?.timestamp) < WEATHER_MAX_AGE)) continue;
                 const code = parsed?.data?.weatherCode;
                 if (!Number.isFinite(Number(code))) continue;
                 if (!best || Number(parsed.timestamp) > best.ts) best = { ts: Number(parsed.timestamp) || 0, code: Number(code) };
             }
         } catch {
-            // Storage blocked or a damaged entry: fall back to the clock.
+            // Storage blocked: fall back to the clock.
         }
         return best ? best.code : null;
     }

@@ -27,11 +27,17 @@
         return typeof text === 'string' ? text : '';
     }
 
-    function save(dash, widget, text) {
+    /** True when stored; never rejects, so an editor can keep the text. */
+    async function save(dash, widget, text) {
         const trimmed = String(text || '').replace(/\s+$/, '');
-        return dash.renderCore?.saveWidgetPatch?.(widget.id, {
-            config: { text: trimmed === '' ? undefined : trimmed },
-        });
+        try {
+            return (await dash.renderCore?.saveWidgetPatch?.(widget.id, {
+                config: { text: trimmed === '' ? undefined : trimmed },
+            })) === true;
+        } catch (_error) {
+            dash.showErrorNotification?.(label(dash, 'dashboard.widgetSaveFailed', 'Could not save the widget.'));
+            return false;
+        }
     }
 
     function draw(body, widget, dash) {
@@ -72,6 +78,18 @@
         actions.appendChild(stat);
         panel.appendChild(actions);
 
+        let counts = null;
+        /** "120 / 4,000 · 2 of 5 tasks", with `done` boxes ticked. */
+        const paintStat = (done) => {
+            if (!counts) return;
+            const parts = [`${counts.chars.toLocaleString()} / ${MAX.toLocaleString()}`];
+            if (counts.tasksTotal) {
+                parts.push(label(dash, 'dashboard.widgetNotesTasks', '{done} of {total} tasks')
+                    .replace('{done}', String(done)).replace('{total}', String(counts.tasksTotal)));
+            }
+            stat.textContent = parts.join(' · ');
+        };
+
         const onTask = async (block, input, row) => {
             const fresh = currentText(dash, widget).split('\n');
             // The line as it was drawn: the text may have changed since
@@ -85,27 +103,23 @@
             const mark = input.checked ? 'x' : ' ';
             fresh[at] = fresh[at].replace(/\[( |x|X)\]/, `[${mark}]`);
             row.classList.toggle('dashboard-widget-note-done', input.checked);
-            if (!await save(dash, widget, fresh.join('\n'))) {
-                draw(body, widget, dash);
-                return;
-            }
-            // The block now describes the line as saved. Saving does not redraw,
-            // so with the old raw a second click on the same box found no line,
-            // redrew, and the box jumped back with the click lost.
+            const saving = save(dash, widget, fresh.join('\n'));
+            // The block now describes the line as saved, before the server has
+            // answered: the text on this screen has changed already. With the
+            // old raw a second click on the same box found no line, redrew, and
+            // the box jumped back with the click lost.
             block.raw = currentText(dash, widget).split('\n')[at] ?? fresh[at];
             block.index = at;
             block.checked = input.checked;
+            paintStat(list.querySelectorAll('.dashboard-widget-note-task input:checked').length);
+            if (!await saving) draw(body, widget, dash);
         };
 
         window.NotesEngine.render(dash, text).then(({ blocks, stats }) => {
             if (!list.isConnected) return;
             list.replaceChildren(window.NotesMarkdown.render(blocks, { onTask }));
-            const parts = [`${stats.chars.toLocaleString()} / ${MAX.toLocaleString()}`];
-            if (stats.tasksTotal) {
-                parts.push(label(dash, 'dashboard.widgetNotesTasks', '{done} of {total} tasks')
-                    .replace('{done}', String(stats.tasksDone)).replace('{total}', String(stats.tasksTotal)));
-            }
-            stat.textContent = parts.join(' · ');
+            counts = stats;
+            paintStat(stats.tasksDone);
         }).catch(() => {
             // The server could not be asked. Say so and show the words as they
             // are, rather than quietly working them out here: the setting
@@ -166,8 +180,14 @@
         const finish = async (keep) => {
             if (done) return;
             done = true;
+            if (keep && area.value !== currentText(dash, widget) && !await save(dash, widget, area.value)) {
+                // Not stored: the editor stays, or the text is gone.
+                done = false;
+                // The grid was drawn again meanwhile: its tile shows the unsaved text.
+                if (!body.isConnected) dash.renderCore?.refreshWidgets?.('notes');
+                return;
+            }
             slash?.destroy();
-            if (keep && area.value !== currentText(dash, widget)) await save(dash, widget, area.value);
             draw(body, widget, dash);
         };
         area.addEventListener('keydown', (event) => {

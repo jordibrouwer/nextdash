@@ -111,6 +111,11 @@ func normalizeStatusPage(c StatusPageConfig) StatusPageConfig {
 			s.MonitorURL = strings.TrimSpace(s.MonitorURL)
 			s.Container = strings.TrimSpace(s.Container)
 			s.NetChecks = normalizeStatusNetChecks(s.NetChecks)
+			// Checks belong to the service's bookmark. Left behind when it was
+			// removed, they still counted and Config had no row to untick them in.
+			if s.MonitorURL == "" && s.Container != "" {
+				s.NetChecks = nil
+			}
 			if s.MonitorURL == "" && s.Container == "" && len(s.NetChecks) == 0 {
 				continue
 			}

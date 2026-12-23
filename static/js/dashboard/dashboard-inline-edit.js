@@ -118,6 +118,9 @@ class DashboardInlineEdit {
         if (!silent && row && bookmarkRef) {
             this.restoreInlineEditRow(row, bookmarkRef);
         }
+        // A refused save put the list back, or loaded the page again, while the
+        // form kept the grid from being drawn.
+        if (ctx?.saveFailed) d.renderDashboard?.();
     }
 
     /**
@@ -500,6 +503,13 @@ class DashboardInlineEdit {
 
     dismissInlineEditForNavigation() {
         const d = this.dash;
+        // The form closes here and now: the question has been answered already,
+        // and a form without a row stayed open over the page that came next.
+        if (document.getElementById('bookmark-form-modal')?.classList.contains('show')) {
+            this.trackBookmarkFormClose('key', this.hasInlineEditUnsavedChanges());
+            this.closeBookmarkFormModal({ silent: true });
+            return;
+        }
         const ctx = d._inlineEditContext;
         if (ctx?.row && ctx.bookmarkRef) {
             this.cancelBookmarkInlineEdit(ctx.row, ctx.bookmarkRef);
@@ -843,6 +853,9 @@ class DashboardInlineEdit {
         let pendingIconSources = [];
         // True while the icon is one this form fetched for the current address.
         let iconIsFetched = false;
+        // Raised when the reader uploads, picks or clears an icon, so a page
+        // still being read does not put its favicon over that.
+        let iconChoiceSeq = 0;
         const iconPreview = document.createElement('div');
         iconPreview.className = 'bookmark-inline-icon-preview';
 
@@ -903,6 +916,7 @@ class DashboardInlineEdit {
             if (!urlInput.value.trim()) {
                 lastFetchedUrl = '';
                 card?.setIdle();
+                void refreshIconSuggestions();
                 return;
             }
             if (inlineAutoFetchTimer) {
@@ -930,6 +944,7 @@ class DashboardInlineEdit {
                 d.notifyConfig('iconUploadFailed', 'Icon upload failed.', 'error');
                 return;
             }
+            iconChoiceSeq += 1;
             pendingIcon = uploadedIcon; pendingIconSources = [];
             iconIsFetched = false;
             iconUrlInput.value = `/data/icons/${uploadedIcon}`;
@@ -938,6 +953,7 @@ class DashboardInlineEdit {
         });
 
         clearIconBtn.addEventListener('click', () => {
+            iconChoiceSeq += 1;
             pendingIcon = ''; pendingIconSources = [];
             iconUrlInput.value = '';
             syncIconState();
@@ -966,6 +982,7 @@ class DashboardInlineEdit {
             return text.replace(/\{(\w+)\}/g, (_, k) => (vars && k in vars ? vars[k] : `{${k}}`));
         };
         const takeSetIcon = (icon) => {
+            iconChoiceSeq += 1;
             pendingIcon = icon; pendingIconSources = [];
             iconIsFetched = false;
             iconUrlInput.value = `/data/icons/${icon}`;
@@ -1030,7 +1047,7 @@ class DashboardInlineEdit {
             onChooseAppIcon: (anchor) => void openIconPicker(anchor),
             onUpload: () => iconFileInput.click(),
             onFetchAgain: () => { void runPreviewFetch({ force: true }); },
-            onClear: () => { pendingIcon = ''; pendingIconSources = []; iconUrlInput.value = ''; syncIconState(); void refreshIconSuggestions(); },
+            onClear: () => { iconChoiceSeq += 1; pendingIcon = ''; pendingIconSources = []; iconUrlInput.value = ''; syncIconState(); void refreshIconSuggestions(); },
             onRetry: () => { void runPreviewFetch({ force: true }); },
         });
         // The old icon block stays in the form as the value the save reads --
@@ -1077,11 +1094,32 @@ class DashboardInlineEdit {
          * bookmark already had, is theirs and stays until Fetch again.
          */
         let fetchSeq = 0;
+        // Whether this form fetched anything yet: until then the stored name and
+        // icon belong to the stored address, and typing it back needs no read.
+        let fetchedHere = false;
+        const dropFetchedIcon = () => {
+            pendingIcon = '';
+            pendingIconSources = [];
+            iconUrlInput.value = '';
+            iconIsFetched = false;
+            syncIconState();
+        };
+        // What was fetched belongs to the address it came from. Kept until the
+        // next fetch, a corrected address saved at once took the old name and
+        // icon along, and an answer still on its way filled them in.
+        urlInput.addEventListener('input', () => {
+            if (!lastFetchedUrl || (urlInput.value || '').trim() === lastFetchedUrl) return;
+            fetchSeq += 1;
+            if (fetchedHere || lastFetchedUrl !== String(bookmark.url || '').trim()) lastFetchedUrl = '';
+            title.fetching();
+            if (iconIsFetched) dropFetchedIcon();
+        });
         const runPreviewFetch = async ({ force = false } = {}) => {
             const urlValue = (urlInput.value || '').trim();
             if (!urlValue) return;
             if (!force && urlValue === lastFetchedUrl) return;
             lastFetchedUrl = urlValue;
+            fetchedHere = true;
             const seq = ++fetchSeq;
             card.setLoading(urlValue);
             title.fetching(urlValue);
@@ -1092,9 +1130,10 @@ class DashboardInlineEdit {
             // The last address's icon is not this one's: the letter stands in
             // until the new page answers.
             if (iconIsFetched) card.setIcon('');
+            const iconChoice = iconChoiceSeq;
             const { sources, preview } = await this.fetchPreviewAndIcon(urlValue, { withIcon: replaceIcon });
             if (seq !== fetchSeq || !document.contains(form)) return;
-            if (replaceIcon) {
+            if (replaceIcon && iconChoice === iconChoiceSeq) {
                 if (sources.length) {
                     pendingIcon = '';
                     pendingIconSources = sources;
@@ -1104,9 +1143,7 @@ class DashboardInlineEdit {
                     // The old address's icon is not this one's -- and on Fetch
                     // again, an app the icon sets know gives up its favicon
                     // for the set icon, as a new bookmark would.
-                    pendingIcon = ''; pendingIconSources = [];
-                    iconUrlInput.value = '';
-                    iconIsFetched = false;
+                    dropFetchedIcon();
                 }
                 syncIconState();
             }
@@ -1472,19 +1509,29 @@ class DashboardInlineEdit {
                 : await fetch(`/api/categories?page=${pageId}`).then(r => r.ok ? r.json() : []).catch(() => [])
         );
 
-        const reloadCatSelectForPage = async (pageId, preferredId) => {
+        // rebaseline: the form filled this in itself. A page or category the
+        // reader picked is an edit, and Escape asks before dropping it.
+        const reloadCatSelectForPage = async (pageId, preferredId, { rebaseline = false } = {}) => {
             const cats = await loadCategoriesForPage(pageId);
             // Loads are not awaited in order: a promote asks for the destination
             // page's list while the remote branch asks for the source page's.
             // Whichever lands last used to win; only the selected page's counts.
             if (String(pageSelect.value) !== String(pageId)) return;
             const wanted = preferredId !== undefined ? preferredId : catSelect.value;
-            const matched = fillCatSelect(cats, wanted);
+            let matched = fillCatSelect(cats, wanted);
+            // Back on the bookmark's own page it keeps its own category, none
+            // included.
+            const ownPage = !isCreate && Number(pageId) === sourcePageId;
+            if (!matched && ownPage) {
+                matched = fillCatSelect(cats, bookmark.category);
+            }
             // No match from previous page — default to first real category so bookmark doesn't land in Others
-            if (!matched && cats.length > 0) {
+            if (!matched && !ownPage && cats.length > 0) {
                 catSelect.value = cats[0].id || '';
             }
-            if (d._inlineEditContext?.fields?.catSelect === catSelect) {
+            // What cancelling "New category…" goes back to.
+            lastSelected.category = catSelect.value;
+            if (rebaseline && d._inlineEditContext?.fields?.catSelect === catSelect) {
                 this.refreshInlineEditBaseline(bookmarkRef, d._inlineEditContext.fields, { placeOnly: true });
             }
         };
@@ -1607,7 +1654,7 @@ class DashboardInlineEdit {
             && [...pageSelect.options].some((o) => Number(o.value) === promoteTo)) {
             pageSelect.value = String(promoteTo);
             lastSelected.page = pageSelect.value;
-            void reloadCatSelectForPage(promoteTo, '');
+            void reloadCatSelectForPage(promoteTo, '', { rebaseline: true });
         }
 
         catSelect.addEventListener('change', () => {
@@ -1663,7 +1710,6 @@ class DashboardInlineEdit {
                     catSelect.value = String(categoryId);
                 }
                 lastSelected.category = catSelect.value;
-                this.refreshInlineEditBaselineIfActive(bookmarkRef);
             },
             // The two create rows the selects always had, in the field's place.
             onNewCategory: (name = '') => {
@@ -1690,7 +1736,7 @@ class DashboardInlineEdit {
         };
 
         if (bookmarkRef.scope === 'remote' && sourcePageId !== currentPageId) {
-            void reloadCatSelectForPage(sourcePageId).then(() => placeUi.refresh());
+            void reloadCatSelectForPage(sourcePageId, bookmark.category, { rebaseline: true }).then(() => placeUi.refresh());
         }
 
         // The three flags sit together as one compact row of toggle pills directly
@@ -2028,6 +2074,7 @@ class DashboardInlineEdit {
                             feedRow?.clear();
                             card.setIdle();
                             card.setIcon('');
+                            void refreshIconSuggestions();
                             window.TagSuggestChips?.render(tagsSuggest, []);
                         },
                     }, { keepOpen });
@@ -2215,6 +2262,8 @@ class DashboardInlineEdit {
                 globalCleanup();
                 return;
             }
+            // A question over the form (discard, delete, no category) owns the key.
+            if (document.querySelector('#app-modal.show')) return;
             if (d.isModalOpen() && !this._formModalShell?.classList.contains('show')) return;
             // An open "New page/category" row owns Escape: it is the innermost thing
             // on screen, and this listener is in the capture phase, so without the
@@ -2395,7 +2444,9 @@ class DashboardInlineEdit {
             }
         }
 
-        if (!String(catSelect?.value || '').trim() && modal?.confirm) {
+        // Unsorted has no categories, so there is nothing to choose there.
+        const staysUnsorted = window.UnsortedPage && pageId === String(window.UnsortedPage.PAGE_ID);
+        if (!staysUnsorted && !String(catSelect?.value || '').trim() && modal?.confirm) {
             const yes = await modal.confirm({
                 title: cfg('bookmarkNoCategoryTitle', 'No category'),
                 message: cfg('bookmarkNoCategoryMessage', 'This bookmark has no category, so it goes under “—” on its page. Save it without one?'),
@@ -2492,23 +2543,35 @@ class DashboardInlineEdit {
             // and the health settings went with it.
             const full = { ...(bookmarkRef.original || {}), ...bookmark, ...nextBookmarkState };
             delete full.pageId;
-            await this._moveBookmarkToPage(bookmarkRef, full, targetPageId, row);
-            await fields.commitFeedWatch?.({ name, url });
+            if (await this._moveBookmarkToPage(bookmarkRef, full, targetPageId, row)) {
+                await fields.commitFeedWatch?.({ name, url });
+            }
             return;
         }
 
         if (bookmarkRef.scope === 'current') {
-            const idx = Number(bookmarkRef.index);
-            const live = (Number.isInteger(idx) && idx >= 0 && Array.isArray(d.bookmarks))
-                ? d.bookmarks[idx]
-                : null;
-            const sameLive = live
-                && String(live.url || '').trim() === String(bookmark?.url || '').trim();
-            if (sameLive) {
+            // A save already on its way that fails puts the old list back, and
+            // would take this edit with it.
+            await Promise.resolve(d._bookmarkOrderSaveInFlight).catch(() => {});
+            const live = this.liveRowForEdit(bookmarkRef);
+            if (live) {
                 this.ensureBookmarkMutationSnapshot();
+                const before = { ...live };
                 Object.assign(live, nextBookmarkState);
+                if (!(await d.saveBookmarkOrder())) {
+                    // Refused: the form stays open with what was typed, on the
+                    // stored row again, so Save can be pressed once more.
+                    Object.keys(nextBookmarkState).forEach((key) => {
+                        if (key in before) live[key] = before[key];
+                        else delete live[key];
+                    });
+                    this.liveRowForEdit(bookmarkRef);
+                    if (this._formModalContext?.bookmarkRef === bookmarkRef) {
+                        this._formModalContext.saveFailed = true;
+                    }
+                    return;
+                }
                 this.finalizeInlineEditAfterSave(row, bookmarkRef, previousUrl);
-                await d.saveBookmarkOrder();
                 await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [sourcePageId] });
                 await fields.commitFeedWatch?.({ name, url });
                 return;
@@ -2523,6 +2586,27 @@ class DashboardInlineEdit {
         this.finalizeInlineEditAfterSave(row, bookmarkRef, previousUrl);
         await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [sourcePageId] });
         await fields.commitFeedWatch?.({ name, url });
+    }
+
+
+    /**
+     * The row in d.bookmarks this edit is about, and the reference pointed at
+     * it. A failed save or a reload replaces the rows with copies.
+     */
+    liveRowForEdit(bookmarkRef) {
+        const d = this.dash;
+        if (!Array.isArray(d.bookmarks)
+            || Number(bookmarkRef.pageId || d.currentPageId) !== Number(d.currentPageId)) {
+            return null;
+        }
+        const index = d.bookmarks[bookmarkRef.index] === bookmarkRef.bookmark
+            ? bookmarkRef.index
+            : d.findBookmarkIndexByReference(d.bookmarks, bookmarkRef);
+        const live = index >= 0 ? d.bookmarks[index] : null;
+        if (!live) return null;
+        bookmarkRef.index = index;
+        bookmarkRef.bookmark = live;
+        return live;
     }
 
 
@@ -2611,10 +2695,13 @@ class DashboardInlineEdit {
             if (!response.ok) {
                 throw new Error(d.formatDashboardLabel('errorCreatingBookmark', {}, 'Could not create bookmark.'));
             }
-            const onSaved = this._formModalContext?.onSaved;
-            const pendingInboxPromoteId = d._pendingInboxPromoteId;
+            // Closed while it saved, and perhaps opened for something else:
+            // that form, and the inbox item it is for, are not this save's.
+            const formIsOurs = !this._formModalContext || this._formModalContext.bookmarkRef === bookmarkRef;
+            const onSaved = formIsOurs ? this._formModalContext?.onSaved : null;
+            const pendingInboxPromoteId = formIsOurs ? d._pendingInboxPromoteId : null;
 
-            if (keepOpen) {
+            if (keepOpen && formIsOurs) {
                 const keepPage = fields.pageSelect ? String(fields.pageSelect.value) : String(pageId);
                 const keepCategory = fields.catSelect ? String(fields.catSelect.value) : category;
                 fields.nameInput.value = '';
@@ -2632,7 +2719,7 @@ class DashboardInlineEdit {
                 delete fields.urlInput.dataset.touched;
                 this.refreshInlineEditBaseline(bookmarkRef, fields);
                 fields.urlInput.focus({ preventScroll: true });
-            } else {
+            } else if (formIsOurs) {
                 // Close before refresh: while the modal is open, isInlineEditActive()
                 // is true and loadPageBookmarks would prompt to discard unsaved edits —
                 // often behind the modal, which looks like a freeze.
@@ -2785,7 +2872,10 @@ class DashboardInlineEdit {
 
     finalizeInlineEditAfterSave(row, bookmarkRef, previousUrl) {
         const d = this.dash;
-        this.finishInlineEditCommit(row);
+        // Not when the reader closed this form and opened another one while
+        // the save was on its way.
+        const open = this._formModalContext;
+        if (!open || open.bookmarkRef === bookmarkRef) this.finishInlineEditCommit(row);
         d.syncEditedBookmarkAcrossCollections(bookmarkRef, previousUrl);
     }
 
@@ -2812,6 +2902,18 @@ class DashboardInlineEdit {
         // a shortcut another page uses either way, and caught only there, the
         // form had already closed and the edits were gone.
         const currentPageIdNumber = Number(d.currentPageId);
+        // The Unsorted page's bookmarks are held apart, and count for the server too.
+        const self = bookmarkRef?.scope === 'create' || bookmarkRef?.original
+            ? bookmarkRef
+            : { ...bookmarkRef, original: bookmarkRef?.bookmark };
+        const unsortedConflict = (Array.isArray(d.unsortedBookmarks) ? d.unsortedBookmarks : []).some((bookmark) => (
+            String(bookmark?.shortcut || '').trim().toUpperCase() === normalized
+            && bookmark !== bookmarkRef?.bookmark
+            && !d.isSameBookmarkReference(self, bookmark)
+        ));
+        if (unsortedConflict) {
+            return true;
+        }
         return (Array.isArray(d.allBookmarks) ? d.allBookmarks : []).some((bookmark) => {
             const shortcutValue = String(bookmark?.shortcut || '').trim().toUpperCase();
             if (!shortcutValue || shortcutValue !== normalized) {
@@ -2996,10 +3098,17 @@ class DashboardInlineEdit {
         }
 
         let deleteIndex = d.findBookmarkIndexByReference(d.bookmarks, bookmarkRef);
+        // The index is only a fallback while it still names the same row: a
+        // background reload can have put another one there.
         if (deleteIndex < 0 && Number.isInteger(bookmarkRef.index) && bookmarkRef.index >= 0) {
-            deleteIndex = bookmarkRef.index;
+            const expected = bookmarkRef.original || bookmark;
+            const at = d.bookmarks[bookmarkRef.index];
+            if (at && at.url === expected.url && at.name === expected.name) {
+                deleteIndex = bookmarkRef.index;
+            }
         }
         if (deleteIndex < 0 || !d.bookmarks[deleteIndex]) {
+            d.renderDashboard();
             d.showErrorNotification(
                 d.formatDashboardLabel('bookmarkNotFoundOnSourcePage', {}, 'Could not locate bookmark on source page.')
             );
@@ -3047,32 +3156,9 @@ class DashboardInlineEdit {
             'success',
             {
                 duration: 5000,
-                undoCallback: async () => {
-                    // Moved to another page since: splicing into that page
-                    // saved the bookmark there and left its own page without
-                    // it. The trash puts it back where it was.
-                    if (Number(d.currentPageId) !== Number(deleteRef.pageId)) {
-                        try {
-                            await window.DashboardTrash?.restoreEntries?.([{ pageId: deleteRef.pageId, bookmark: deletedBookmark }]);
-                        } catch (_error) {
-                            // Still in the trash, where it can be restored by hand.
-                        }
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [deleteRef.pageId] });
-                        return;
-                    }
-                    d.bookmarks.splice(deletedIndex, 0, deletedBookmark);
-                    d.restoreBookmarkInAllBookmarks(deletedBookmark, deleteRef.pageId);
-                    d.pendingReorderSnapshot = null;
-                    try {
-                        if (await d.saveBookmarkOrder() === false) return;
-                        // The row is back, so its trash entry is a copy of a
-                        // live bookmark: a later Restore answered 409 for 30 days.
-                        await d.multiSelect?.dropRestoredTrashEntries?.([{ pageId: deleteRef.pageId, bookmark: deletedBookmark }]);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [deleteRef.pageId] });
-                    } catch (_error) {
-                        // saveBookmarkOrder already surfaces errors and reverts when possible.
-                    }
-                }
+                undoCallback: () => d.multiSelect?.undoDelete?.(
+                    [{ pageId: deleteRef.pageId, index: deletedIndex, bookmark: deletedBookmark }]
+                )
             }
         );
     }
@@ -3169,6 +3255,12 @@ class DashboardInlineEdit {
                 note: editedBookmark.note || '',
                 tags: Array.isArray(editedBookmark.tags) ? editedBookmark.tags : []
             };
+            // Present only when the address changed: the old one's check and
+            // drift results do not describe the new one.
+            ['lastChecked', 'lastError', 'brokenSince', 'driftUrl', 'driftTitle', 'driftFingerprint',
+                'driftNoticed', 'driftSince', 'driftReason'].forEach((key) => {
+                if (key in editedBookmark) sourceBookmarks[sourceIndex][key] = editedBookmark[key];
+            });
 
             const saveResponse = await dashFetch(`/api/bookmarks?page=${pageId}`, {
                 method: 'POST',
@@ -3226,7 +3318,6 @@ class DashboardInlineEdit {
         const d = this.dash;
         const sourcePageId = Number(bookmarkRef.pageId || d.currentPageId);
         const isCurrentScope = bookmarkRef.scope === 'current';
-        const bookmarksSnapshot = isCurrentScope ? [...d.bookmarks] : null;
         const headers = { 'Content-Type': 'application/json' };
 
         try {
@@ -3313,14 +3404,20 @@ class DashboardInlineEdit {
             }
 
             const targetPage = (Array.isArray(d.pages) ? d.pages : []).find(p => Number(p.id) === targetPageId);
-            const targetName = targetPage?.name || String(targetPageId);
+            const targetName = targetPage?.name
+                || (targetPageId === Number(window.UnsortedPage?.PAGE_ID) && d.pageNav?.unsortedPageLabel?.())
+                || String(targetPageId);
 
-            d._inlineEditGlobalCleanup?.();
-            d._inlineEditAutoFetchClear?.();
-            d._inlineEditAutoFetchClear = null;
-            d.inlineEditingBookmarkIndex = null;
-            d._inlineEditContext = null;
-            this.finishInlineEditCommit(row);
+            // The move can take a while: a form opened for another bookmark
+            // meanwhile is not this one's to close.
+            if (!this._formModalContext || this._formModalContext.bookmarkRef === bookmarkRef) {
+                d._inlineEditGlobalCleanup?.();
+                d._inlineEditAutoFetchClear?.();
+                d._inlineEditAutoFetchClear = null;
+                d.inlineEditingBookmarkIndex = null;
+                d._inlineEditContext = null;
+                this.finishInlineEditCommit(row);
+            }
 
             await d.data?.refreshAfterBookmarkMutation?.({
                 pageIds: [sourcePageId, targetPageId],
@@ -3329,16 +3426,15 @@ class DashboardInlineEdit {
                 d.formatDashboardLabel('movedToCategory', { name: targetName }, `Moved to "${targetName}".`),
                 'success'
             );
+            return true;
         } catch (err) {
             if (row) {
                 row.classList.remove('bookmark-move-out');
             }
-            if (isCurrentScope && bookmarksSnapshot) {
-                d.bookmarks = bookmarksSnapshot;
-            }
             d.showErrorNotification(
                 err.message || d.formatDashboardLabel('moveBookmarkFailed', {}, 'Failed to move bookmark.')
             );
+            return false;
         }
     }
 

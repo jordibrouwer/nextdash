@@ -419,6 +419,8 @@ func (h *Handlers) DockerComposePreviewHandler(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
+	// The first run pulls the helper image, which can outlast the server's 60 s.
+	extendWriteDeadline(w, composeRunTimeout+time.Minute)
 	if len(p.ConfigFiles) == 0 || composeProjectDir(p) == "" {
 		dockerRefuse(w, http.StatusConflict, composeNoLabels)
 		return

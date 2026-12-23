@@ -83,6 +83,20 @@ func (fs *FileStore) readInboxStatsLocked() InboxStats {
 	if err := json.Unmarshal(data, &stats); err != nil {
 		return newInboxStats()
 	}
+	return filledInboxStats(stats)
+}
+
+// readInboxStatsForWriteLocked is readInboxStatsLocked before a save; see
+// readStateFile.
+func (fs *FileStore) readInboxStatsForWriteLocked() (InboxStats, error) {
+	stats := newInboxStats()
+	if err := readStateFile(fs.inboxStatsFile(), logComponentStore, &stats); err != nil {
+		return InboxStats{}, err
+	}
+	return filledInboxStats(stats), nil
+}
+
+func filledInboxStats(stats InboxStats) InboxStats {
 	if stats.Version == 0 {
 		stats.Version = inboxStatsVersion
 	}
@@ -145,7 +159,11 @@ func (fs *FileStore) RecordInboxEvents(evts []InboxEvent) {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
 
-	stats := fs.readInboxStatsLocked()
+	stats, err := fs.readInboxStatsForWriteLocked()
+	if err != nil {
+		logWarn(logComponentStore, "the inbox statistics could not be read (%v); this event is not counted", err)
+		return
+	}
 	changed := false
 	for _, evt := range evts {
 		if applyInboxEvent(&stats, evt) {

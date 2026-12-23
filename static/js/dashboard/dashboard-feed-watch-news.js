@@ -113,7 +113,8 @@
     const isUnread = (item) => !item.earlier && item.unread !== false;
 
     function siteKeyOf(item) {
-        return item.bookmarkKey || item.key || dash()?.feedWatch?.key(item.bookmarkUrl) || '';
+        // The address first: the server's key can be written differently.
+        return (item.bookmarkUrl && dash()?.feedWatch?.key(item.bookmarkUrl)) || item.bookmarkKey || item.key || '';
     }
 
     function bookmarkOf(item) {

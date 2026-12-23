@@ -181,7 +181,7 @@ func (h *Handlers) DiscoveryAddHandler(w http.ResponseWriter, r *http.Request) {
 	replaced := false
 	if req.ReplaceStarter && len(items) > 0 && req.PageID == defaultMainPage().Page.ID {
 		var err error
-		if replaced, err = h.clearStarterLinks(); !respondStorePersistError(w, err) {
+		if replaced, err = h.clearStarterMain(); !respondStorePersistError(w, err) {
 			return
 		}
 	}

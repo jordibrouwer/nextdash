@@ -334,6 +334,17 @@ func readDockerSecrets() dockerSecrets {
 	return out
 }
 
+// readDockerSecretsForWrite is readDockerSecrets before a save. The caller holds
+// dockerSecretsMu.
+func readDockerSecretsForWrite() (dockerSecrets, error) {
+	var out dockerSecrets
+	if err := readJSONForWrite(dockerSecretsFilePath(), &out); err != nil {
+		logWarn(logComponentMutate, "docker-secrets.json could not be read: %v", err)
+		return dockerSecrets{}, errDockerStoreUnreadable
+	}
+	return out, nil
+}
+
 func dockerGitHubToken() string {
 	dockerSecretsMu.Lock()
 	defer dockerSecretsMu.Unlock()
@@ -343,7 +354,10 @@ func dockerGitHubToken() string {
 func saveDockerGitHubToken(token string) error {
 	dockerSecretsMu.Lock()
 	defer dockerSecretsMu.Unlock()
-	secrets := readDockerSecrets()
+	secrets, err := readDockerSecretsForWrite()
+	if err != nil {
+		return err
+	}
 	secrets.GitHubToken = strings.TrimSpace(token)
 	return writeDockerSecretsLocked(secrets)
 }

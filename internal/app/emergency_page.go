@@ -31,6 +31,9 @@ const emergencyPageFile = "nextdash-emergency.html"
 // file that is kept to be passed around the house.
 var emergencySecretParam = regexp.MustCompile(`(?i)(token|secret|passw|pwd|api_?key|auth|sig(nature)?$|^key$|session)`)
 
+// emergencyPlainParam is a name that only looks like one of those.
+var emergencyPlainParam = regexp.MustCompile(`(?i)^(authors?|author_?(id|name)|authuser)$`)
+
 // Addresses a browser opens as a link from a file on disk. Anything else is
 // shown as text.
 var emergencyLinkSchemes = map[string]bool{
@@ -53,7 +56,7 @@ func emergencyAddress(raw string) (string, bool) {
 		parts := strings.Split(query, "&")
 		for i, part := range parts {
 			name, _, has := strings.Cut(part, "=")
-			if decoded, err := url.QueryUnescape(name); has && err == nil && emergencySecretParam.MatchString(decoded) {
+			if decoded, err := url.QueryUnescape(name); has && err == nil && emergencySecretParam.MatchString(decoded) && !emergencyPlainParam.MatchString(decoded) {
 				parts[i] = name + "=hidden"
 			}
 		}
@@ -61,7 +64,13 @@ func emergencyAddress(raw string) (string, bool) {
 	}
 	parsed.RawQuery = hide(parsed.RawQuery)
 	if strings.Contains(parsed.Fragment, "=") {
-		parsed.Fragment, parsed.RawFragment = hide(parsed.EscapedFragment()), ""
+		// Escaped already: only as RawFragment is it not escaped a second time.
+		raw := hide(parsed.EscapedFragment())
+		if decoded, err := url.PathUnescape(raw); err == nil {
+			parsed.Fragment, parsed.RawFragment = decoded, raw
+		} else {
+			parsed.Fragment, parsed.RawFragment = "", ""
+		}
 	}
 	return parsed.String(), emergencyLinkSchemes[strings.ToLower(parsed.Scheme)]
 }

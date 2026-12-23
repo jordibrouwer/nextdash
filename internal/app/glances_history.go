@@ -376,15 +376,72 @@ func (hs *glancesHost) loadHistory() {
 	hs.rings.Lock()
 	defer hs.rings.Unlock()
 	hs.rings.series = map[string]*glancesRing{}
-	data, err := os.ReadFile(hs.historyPath())
-	if err != nil {
-		return
+	hs.readHistoryLocked()
+}
+
+/*
+holdGlancesFilesForRestore keeps every known host from writing its files until
+the returned function is called, which reads the files that were replaced in the
+meantime. A running host never looks at them again by itself, so its next save
+would write the record from before the restore over the restored one.
+
+The order is the one saveHistory takes: saveMu, then incidents. Two restores
+never hold at once (settingsMu).
+*/
+func holdGlancesFilesForRestore() func() {
+	type heldHost struct {
+		hs                 *glancesHost
+		history, incidents os.FileInfo
 	}
+	glancesHosts.Lock()
+	held := make([]heldHost, 0, len(glancesHosts.byID))
+	for _, hs := range glancesHosts.byID {
+		held = append(held, heldHost{hs: hs})
+	}
+	glancesHosts.Unlock()
+	for i := range held {
+		hs := held[i].hs
+		hs.saveMu.Lock()
+		hs.incidents.Lock()
+		held[i].history, _ = os.Stat(hs.historyPath())
+		held[i].incidents, _ = os.Stat(hs.incidentsPath())
+	}
+	// A restore renames a new file into place, so it is another file.
+	replaced := func(before os.FileInfo, path string) bool {
+		now, err := os.Stat(path)
+		return err == nil && (before == nil || !os.SameFile(before, now))
+	}
+	return func() {
+		for _, host := range held {
+			hs := host.hs
+			if replaced(host.history, hs.historyPath()) {
+				hs.loadHistory()
+			}
+			if replaced(host.incidents, hs.incidentsPath()) {
+				hs.incidentsResetLocked()
+				hs.readIncidentsLocked()
+			}
+			hs.incidents.Unlock()
+			hs.saveMu.Unlock()
+		}
+		glancesInsightsCache.Lock()
+		glancesInsightsCache.entries = map[string]glancesInsightsEntry{}
+		glancesInsightsCache.Unlock()
+	}
+}
+
+// readHistoryLocked puts the recorded file in front of what is in memory. A
+// file that cannot be read leaves unread set: it is tried again at the next
+// save, and nothing is written over it until then.
+func (hs *glancesHost) readHistoryLocked() {
 	var stored struct {
 		Version int                     `json:"version"`
 		Series  map[string]*glancesRing `json:"series"`
 	}
-	if json.Unmarshal(data, &stored) != nil {
+	err := readStateFile(hs.historyPath(), logComponentWidgets, &stored)
+	hs.rings.unread = err != nil
+	if err != nil {
+		logWarn(logComponentWidgets, "Glances history could not be read: %v", err)
 		return
 	}
 	// A file from a newer nextDash is not read as this one's: it is set aside,
@@ -394,6 +451,7 @@ func (hs *glancesHost) loadHistory() {
 		backup := hs.historyPath() + ".v" + strconv.Itoa(stored.Version) + ".bak"
 		if err := os.Rename(hs.historyPath(), backup); err != nil {
 			logWarn(logComponentWidgets, "Glances history of a newer version could not be set aside: %v", err)
+			hs.rings.unread = true
 		}
 		return
 	}
@@ -401,9 +459,22 @@ func (hs *glancesHost) loadHistory() {
 	// each, as when recording: a file full of the latter must not push the
 	// former out, and map order is not a priority.
 	base, consumers := 0, 0
+	for name := range hs.rings.series {
+		if glancesIsConsumer(name) {
+			consumers++
+		} else {
+			base++
+		}
+	}
 	for _, name := range sortedKeys(stored.Series) {
 		ring := stored.Series[name]
 		if ring == nil {
+			continue
+		}
+		if now := hs.rings.series[name]; now != nil {
+			now.Fine = capPoints(append(ring.Fine, now.Fine...), glancesFineKeep)
+			now.Coarse = capPoints(append(ring.Coarse, now.Coarse...), glancesKeep)
+			now.Long = capPoints(append(ring.Long, now.Long...), hs.longCap())
 			continue
 		}
 		if glancesIsConsumer(name) {
@@ -434,17 +505,23 @@ func (hs *glancesHost) saveHistory() {
 	// past a slice's length and a cap makes a new slice, so encoding them later,
 	// without the lock, does not race the sampler and does not block it.
 	hs.rings.Lock()
+	if hs.rings.unread {
+		hs.readHistoryLocked()
+	}
+	unread := hs.rings.unread
 	snapshot := make(map[string]glancesRing, len(hs.rings.series))
 	for name, ring := range hs.rings.series {
 		snapshot[name] = glancesRing{Fine: ring.Fine, Coarse: ring.Coarse, Long: ring.Long}
 	}
 	hs.rings.Unlock()
-	data, err := json.Marshal(map[string]any{"version": glancesHistoryVersion, "series": snapshot})
-	if err != nil {
-		return
-	}
-	if err := writeFileAtomic(hs.historyPath(), data, 0644); err != nil {
-		logWarn(logComponentWidgets, "Glances history could not be saved: %v", err)
+	if !unread {
+		data, err := json.Marshal(map[string]any{"version": glancesHistoryVersion, "series": snapshot})
+		if err != nil {
+			return
+		}
+		if err := writeFileAtomic(hs.historyPath(), data, 0644); err != nil {
+			logWarn(logComponentWidgets, "Glances history could not be saved: %v", err)
+		}
 	}
 	hs.incidents.Lock()
 	hs.saveIncidentsLocked()
@@ -755,7 +832,8 @@ func (h *Handlers) glancesSampleHost(ctx context.Context, hs *glancesHost) {
 	// Disks, sensors and file systems change slowly and cost Glances the most to
 	// read: they are asked once a minute, and the beats between repeat the last
 	// answer.
-	disks, sensors, fs = h.glancesSlowReads(ctx, cfg, hs)
+	var slowRepeated bool
+	disks, sensors, fs, slowRepeated = h.glancesSlowReads(ctx, cfg, hs)
 
 	readings := map[string]float64{}
 	put := func(name string, v *float64) {
@@ -830,7 +908,7 @@ func (h *Handlers) glancesSampleHost(ctx context.Context, hs *glancesHost) {
 	}
 	glancesConsumers(readings, procs, containers, tracked)
 	hs.record(now, readings)
-	h.glancesNotify(ctx, cfg, hs, hs.observe(now, glancesObservations(cfg, quick, fs, sensors)))
+	h.glancesNotify(ctx, cfg, hs, hs.observe(now, glancesObservations(cfg, quick, fs, sensors, slowRepeated)))
 	h.glancesNotifyForecast(ctx, cfg, hs)
 	hs.setState(now, true, glancesLevel(cfg, quick, fs, sensors), "")
 }
@@ -847,14 +925,15 @@ func glancesSlowEvery() time.Duration {
 }
 
 // glancesSlowReads returns the slow plugins' readings, asking Glances only when
-// the last ask is older than glancesSlowEvery or the host changed.
-func (h *Handlers) glancesSlowReads(ctx context.Context, cfg GlancesConfig, hs *glancesHost) ([]glancesDiskIO, []glancesSensor, []glancesFS) {
+// the last ask is older than glancesSlowEvery or the host changed. repeated says
+// these are the last ask's readings again, not new ones.
+func (h *Handlers) glancesSlowReads(ctx context.Context, cfg GlancesConfig, hs *glancesHost) (_ []glancesDiskIO, _ []glancesSensor, _ []glancesFS, repeated bool) {
 	key := cfg.Server + "|" + cfg.User
 	hs.slow.Lock()
 	if hs.slow.key == key && !hs.slow.at.IsZero() && time.Since(hs.slow.at) < glancesSlowEvery() {
 		d, s, f := hs.slow.disks, hs.slow.sensors, hs.slow.fs
 		hs.slow.Unlock()
-		return d, s, f
+		return d, s, f, true
 	}
 	hs.slow.Unlock()
 
@@ -874,7 +953,7 @@ func (h *Handlers) glancesSlowReads(ctx context.Context, cfg GlancesConfig, hs *
 	hs.slow.key, hs.slow.at = key, time.Now()
 	hs.slow.disks, hs.slow.sensors, hs.slow.fs = disks, sensors, fs
 	hs.slow.Unlock()
-	return disks, sensors, fs
+	return disks, sensors, fs, false
 }
 
 // glancesMem is the parts of /mem the history keeps.
@@ -972,7 +1051,7 @@ func glancesConsumers(readings map[string]float64, procs []glancesProc, containe
 
 	running := make([]glancesContainer, 0, len(containers))
 	for _, c := range containers {
-		if c.Name != "" && strings.EqualFold(c.Status, "running") && c.CPUPercent != nil && tracked["ct:"+c.Name] {
+		if c.Name != "" && c.running() && c.CPUPercent != nil && tracked["ct:"+c.Name] {
 			running = append(running, c)
 		}
 	}
@@ -1058,7 +1137,7 @@ func glancesWithBusiest(tracked map[string]bool, procs []glancesProc, containers
 	}
 	running := make([]glancesContainer, 0, len(containers))
 	for _, c := range containers {
-		if c.Name != "" && strings.EqualFold(c.Status, "running") && c.CPUPercent != nil {
+		if c.Name != "" && c.running() && c.CPUPercent != nil {
 			running = append(running, c)
 		}
 	}
@@ -1073,7 +1152,8 @@ func glancesWithBusiest(tracked map[string]bool, procs []glancesProc, containers
 }
 
 // glancesObservations are this beat's readings against the red lines.
-func glancesObservations(cfg GlancesConfig, quick glancesQuicklook, fs []glancesFS, sensors []glancesSensor) []glancesObservation {
+// slowRepeated: the disks and sensors are an earlier beat's readings again.
+func glancesObservations(cfg GlancesConfig, quick glancesQuicklook, fs []glancesFS, sensors []glancesSensor, slowRepeated bool) []glancesObservation {
 	t := cfg.Thresholds
 	out := []glancesObservation{{Kind: "down", Bad: false}}
 	check := func(kind string, value *float64, bad float64) {
@@ -1086,12 +1166,24 @@ func glancesObservations(cfg GlancesConfig, quick glancesQuicklook, fs []glances
 	check("swap", quick.Swap, t.SwapBad)
 	for _, f := range fs {
 		if f.Percent != nil {
-			out = append(out, glancesObservation{Kind: "disk", Subject: f.MntPoint, Value: *f.Percent, Bad: *f.Percent >= t.DiskBad})
+			out = append(out, glancesObservation{Kind: "disk", Subject: f.MntPoint, Value: *f.Percent, Bad: *f.Percent >= t.DiskBad, Repeated: slowRepeated})
 		}
 	}
+	// Two chips can give a sensor the same label ("Composite" for each NVMe).
+	// They share one incident, so the worst of them speaks: one each, and the
+	// cool one cleared what the hot one had counted.
+	temps := map[string]int{}
 	for _, s := range sensors {
-		if s.Value != nil && strings.HasPrefix(s.Type, "temperature") {
-			out = append(out, glancesObservation{Kind: "temp", Subject: s.Label, Value: *s.Value, Bad: glancesSensorTone(s, t) == "bad"})
+		if s.Value == nil || !strings.HasPrefix(s.Type, "temperature") {
+			continue
+		}
+		o := glancesObservation{Kind: "temp", Subject: s.Label, Value: *s.Value, Bad: glancesSensorTone(s, t) == "bad", Repeated: slowRepeated}
+		i, seen := temps[s.Label]
+		if !seen {
+			temps[s.Label] = len(out)
+			out = append(out, o)
+		} else if (o.Bad && !out[i].Bad) || (o.Bad == out[i].Bad && o.Value > out[i].Value) {
+			out[i] = o
 		}
 	}
 	return out

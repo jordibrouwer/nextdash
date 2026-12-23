@@ -1058,7 +1058,8 @@ class DashboardRenderCore {
                 // spending another call at the service.
                 const result = await res.json();
                 d._widgetCustom = d._widgetCustom || {};
-                const ttl = Math.max(Number(widget?.config?.ttl) || 300, 30) * 1000;
+                // An error is kept 30 s, as dashboard-widget-custom.js does.
+                const ttl = result?.error ? 30000 : Math.max(Number(widget?.config?.ttl) || 300, 30) * 1000;
                 d._widgetCustom[`${pageId}:${widget.id}`] = { result, until: Date.now() + ttl };
             }
         } catch (_error) {
@@ -1436,6 +1437,12 @@ class DashboardRenderCore {
         // The rows go without a mouseleave: the peek card stayed up, pinned
         // to a row no longer in the page.
         d.preview?.hideBookmarkPreviewCard?.();
+
+        // A note being written is saved as if the reader had clicked elsewhere:
+        // Safari and Firefox fire no blur for an element that is removed, and
+        // the text went with it.
+        const writing = document.activeElement;
+        if (writing?.matches?.('.dashboard-widget-note-area') && container.contains(writing)) writing.blur();
 
         // Clear container
         container.innerHTML = '';
@@ -2125,6 +2132,15 @@ class DashboardRenderCore {
             });
         });
 
+        // A category shown only on the other kind of device is not drawn: its
+        // bookmarks keep their place in the list, in their own order.
+        const undrawn = new Set((d.categories || [])
+            .filter((c) => window.DashboardBlockVisibility?.drawn(d, c.id) === false)
+            .map((c) => String(c.id)));
+        if (undrawn.size) {
+            nextBookmarks.push(...previousBookmarks.filter((b) => undrawn.has(String(b.category || ''))));
+        }
+
         if (nextBookmarks.length === 0 || nextBookmarks.length !== previousBookmarks.length) {
             this.renderDashboard();
             return;
@@ -2501,6 +2517,38 @@ class DashboardRenderCore {
         if (pending) await this.saveBlockOrder(pending.pageId, pending.order);
     }
 
+    /** True when the widgets on screen were loaded for another page. */
+    blocksBelongElsewhere() {
+        const d = this.dash;
+        return d._blocksPageId != null && Number(d._blocksPageId) !== Number(d.currentPageId);
+    }
+
+    /** A copy of the widget with the patch applied. */
+    patchedWidget(widget, patch) {
+        const next = { ...widget };
+        if ('title' in patch) next.title = String(patch.title ?? '');
+        if ('visibleOn' in patch) {
+            if (patch.visibleOn === 'desktop' || patch.visibleOn === 'mobile') next.visibleOn = patch.visibleOn;
+            else delete next.visibleOn;
+        }
+        if ('everywhere' in patch) {
+            // Off and on again starts the skip list over.
+            // False is sent, not left out: the server keeps the setting of a save that omits it.
+            next.everywhere = patch.everywhere === true;
+            delete next.everywhereSkip;
+        }
+        if (patch.config) {
+            const config = { ...(widget.config || {}), ...patch.config };
+            // undefined means "back to the default", and the default is the key
+            // being absent -- the same thing the config panel writes.
+            Object.keys(patch.config).forEach((key) => {
+                if (patch.config[key] === undefined) delete config[key];
+            });
+            next.config = config;
+        }
+        return next;
+    }
+
     /*
      * One widget changed on the dashboard: write it, and keep config in step.
      *
@@ -2518,35 +2566,9 @@ class DashboardRenderCore {
      * -- a caller that has drawn the new state optimistically has to put the old
      * one back, and every one of them does.
      */
-    /** True when the widgets on screen were loaded for another page. */
-    blocksBelongElsewhere() {
-        const d = this.dash;
-        return d._blocksPageId != null && Number(d._blocksPageId) !== Number(d.currentPageId);
-    }
-
-    /*
-     * A widget that is on every page is changed by saves on the other pages as
-     * well, so the copy held here may be old. The whole list goes back on a
-     * save, and an old copy of such a widget would be pushed to every page: take
-     * the server's version of those first.
-     */
-    async refreshEverywhereWidgets(pageId) {
-        const d = this.dash;
-        if (!Array.isArray(d.widgets) || !d.widgets.some((w) => w?.everywhere)) return;
-        try {
-            const fetcher = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
-            const res = await fetcher(`/api/pages/${pageId}/blocks`, { cache: 'no-store' });
-            if (!res.ok || !this.onSamePage(pageId)) return;
-            const fresh = new Map(((await res.json()).widgets || []).map((w) => [String(w.id), w]));
-            if (!this.onSamePage(pageId)) return;
-            d.widgets = d.widgets.map((w) => (w?.everywhere && fresh.has(String(w.id)) ? fresh.get(String(w.id)) : w));
-        } catch (_error) { /* the save that follows says if the server is gone */ }
-    }
-
     async saveWidgetPatch(widgetId, patch) {
         const d = this.dash;
         const pageId = Number(d.currentPageId);
-        await this.refreshEverywhereWidgets(pageId);
         const widgets = Array.isArray(d.widgets) ? d.widgets : [];
         const index = widgets.findIndex((w) => String(w?.id) === String(widgetId));
         if (!Number.isFinite(pageId) || index < 0) return false;
@@ -2559,55 +2581,85 @@ class DashboardRenderCore {
             return false;
         }
 
+        // Shown at once; the stored list replaces it when the write has answered.
         const before = widgets[index];
-        const next = { ...before };
-        if ('title' in patch) next.title = String(patch.title ?? '');
-        if ('visibleOn' in patch) {
-            if (patch.visibleOn === 'desktop' || patch.visibleOn === 'mobile') next.visibleOn = patch.visibleOn;
-            else delete next.visibleOn;
-        }
-        if ('everywhere' in patch) {
-            // Off and on again starts the skip list over.
-            // False is sent, not left out: the server keeps the setting of a save that omits it.
-            next.everywhere = patch.everywhere === true;
-            delete next.everywhereSkip;
-        }
-        if (patch.config) {
-            const config = { ...(before.config || {}), ...patch.config };
-            // undefined means "back to the default", and the default is the key
-            // being absent -- the same thing the config panel writes.
-            Object.keys(patch.config).forEach((key) => {
-                if (patch.config[key] === undefined) delete config[key];
-            });
-            next.config = config;
-        }
-        widgets[index] = next;
+        widgets[index] = this.patchedWidget(before, patch);
         d.widgets = widgets;
 
+        const job = { pageId, id: String(widgetId), patch, before };
+        if (!this._widgetSaves) this._widgetSaves = [];
+        this._widgetSaves.push(job);
+        // One at a time: two made from the same read would refuse each other.
+        const run = (this._widgetSaveChain || Promise.resolve()).then(() => this.writeWidgetPatch(job));
+        this._widgetSaveChain = run.catch(() => {});
+        return run;
+    }
+
+    /*
+     * The page's widgets are read fresh and only the changed one is patched
+     * into them. The copy on screen can be old -- another device added a widget,
+     * or a widget on every page was edited elsewhere -- and written back whole
+     * it undid that. The revision refuses the write if the list changed between
+     * the read and the save; then it is read once more.
+     */
+    async writeWidgetPatch(job) {
+        const d = this.dash;
+        const { pageId, id, patch } = job;
+        let stored = null;
+        let before = null;
+        let next = null;
         try {
             const fetcher = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
-            const headers = { 'Content-Type': 'application/json' };
-            if (typeof nextDashWriteHeaders === 'function') Object.assign(headers, nextDashWriteHeaders());
-            const res = await fetcher(`/api/pages/${pageId}/blocks`, {
-                method: 'PUT', headers, body: JSON.stringify({ widgets }),
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                const read = await fetcher(`/api/pages/${pageId}/blocks`, { cache: 'no-store', fresh: true });
+                if (!read.ok) throw new Error(`HTTP ${read.status}`);
+                const widgets = (await read.json()).widgets || [];
+                const index = widgets.findIndex((w) => String(w?.id) === id);
+                if (index < 0) {
+                    // Removed elsewhere: saving it would bring it back.
+                    stored = widgets;
+                    throw new Error('gone');
+                }
+                before = widgets[index];
+                next = this.patchedWidget(before, patch);
+                widgets[index] = next;
+                const headers = { 'Content-Type': 'application/json' };
+                if (typeof nextDashWriteHeaders === 'function') Object.assign(headers, nextDashWriteHeaders());
+                const rev = read.headers?.get?.('X-NextDash-Layout-Rev');
+                if (rev) headers['X-NextDash-Layout-Rev'] = rev;
+                const res = await fetcher(`/api/pages/${pageId}/blocks`, {
+                    method: 'PUT', headers, body: JSON.stringify({ widgets }),
+                });
+                if (res.status === 409 && attempt === 0) continue;
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const answer = await res.json().catch(() => null);
+                stored = Array.isArray(answer?.widgets) ? answer.widgets : widgets;
+                break;
+            }
         } catch (_error) {
-            widgets[index] = before;
-            // Only when this is still the page being looked at. The reader can
-            // change page while the write is in flight, and d.widgets is then
-            // the new page's -- putting the old array back would hand one page
-            // the other's blocks, which is worse than the failed edit.
-            if (this.onSamePage(pageId)) d.widgets = widgets;
+            this._widgetSaves = this._widgetSaves.filter((j) => j !== job);
+            // The changes still waiting were made on top of this one: what
+            // they go back to when they fail too must not hold it.
+            this._widgetSaves.filter((j) => j.pageId === pageId && j.id === id)
+                .reduce((base, j) => {
+                    j.before = base;
+                    return this.patchedWidget(base, j.patch);
+                }, job.before);
+            this.takeStoredWidgets(pageId, stored
+                || (d.widgets || []).map((w) => (String(w?.id) === id ? job.before : w)));
             d.showErrorNotification?.(d.formatDashboardLabel?.('widgetSaveFailed', {},
                 'Could not save the widget.') || 'Could not save the widget.');
             return false;
         }
 
-        // Same reason: blockOrder belongs to whichever page is loaded now, and
-        // writing it under this page's id would cache an order from elsewhere.
+        this._widgetSaves = this._widgetSaves.filter((j) => j !== job);
+        this.takeStoredWidgets(pageId, stored);
+        // blockOrder belongs to whichever page is loaded now, and writing it
+        // under this page's id would cache an order from elsewhere.
         if (this.onSamePage(pageId)) {
-            d.data?.updatePageDataCache?.(pageId, { blocks: { widgets, order: d.blockOrder || [] } });
+            d.data?.updatePageDataCache?.(pageId, { blocks: { widgets: d.widgets, order: d.blockOrder || [] } });
+        } else {
+            d.data?.invalidatePageDataCache?.(pageId);
         }
         // A widget on every page is written to the other pages by the server, so
         // what those pages hold in the cache is out of date now.
@@ -2617,6 +2669,19 @@ class DashboardRenderCore {
         }
         this.forgetWidgetConfigCache();
         return true;
+    }
+
+    /*
+     * Make the list on screen the one that is stored, with the changes still
+     * waiting their turn on top. Not when another page is loaded now: d.widgets
+     * is then that page's.
+     */
+    takeStoredWidgets(pageId, widgets) {
+        const d = this.dash;
+        if (!this.onSamePage(pageId) || this.blocksBelongElsewhere()) return;
+        d.widgets = widgets.map((widget) => (this._widgetSaves || [])
+            .filter((j) => j.pageId === pageId && j.id === String(widget?.id))
+            .reduce((w, j) => this.patchedWidget(w, j.patch), widget));
     }
 
     /*

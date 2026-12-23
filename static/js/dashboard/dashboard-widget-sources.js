@@ -26,8 +26,11 @@
             || new Date(millis).toLocaleDateString();
     }
 
+    // A dashboard stays open for days: a kept answer is asked for again after this.
+    const KEEP_MS = 5 * 60 * 1000;
+
     async function load(dash) {
-        if (dash._widgetSources) return dash._widgetSources;
+        if (dash._widgetSources && Date.now() - (dash._widgetSourcesAt || 0) < KEEP_MS) return dash._widgetSources;
         try {
             // With the token: /api/sources needs it, and the tile sat on
             // "Loading…" for good on an install that sets one.
@@ -41,6 +44,7 @@
             dash._widgetSources = Array.isArray(data) ? data
                 : Array.isArray(data?.sources) ? data.sources
                 : Object.entries(data?.sources || {}).map(([id, source]) => ({ id, ...source }));
+            dash._widgetSourcesAt = Date.now();
             return dash._widgetSources;
         } catch (_error) {
             return null;

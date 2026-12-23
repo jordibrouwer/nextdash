@@ -303,7 +303,8 @@ class WeatherService {
             locationName: locationData.locationName,
             current: forecast.current,
             days: forecast.days || null,
-            hours: forecast.hours || null
+            hours: forecast.hours || null,
+            utcOffset: forecast.utcOffset
         };
         this.setCachedForecast(settings, safeMode, result);
         return result;
@@ -369,6 +370,7 @@ class WeatherService {
                     ...extraCurrent(data.current, fahrenheit),
                     unitSymbol
                 },
+                utcOffset: Number(data.utc_offset_seconds),
                 hours
             };
         }
@@ -391,6 +393,7 @@ class WeatherService {
                 ...extraCurrent(data.current, fahrenheit),
                 unitSymbol
             },
+            utcOffset: Number(data.utc_offset_seconds),
             days: dates.map((date, i) => ({
                 date,
                 tempMax: Number(highs[i]),

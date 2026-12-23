@@ -47,6 +47,7 @@
         none: ['dashboard.widgetJellystatNone', 'Nothing played in this period.'],
         nothing: ['dashboard.widgetJellystatNothing', 'Nothing to show.'],
         noTopics: ['dashboard.widgetJellystatNoTopics', 'Choose what to show in this widget’s settings.'],
+        topicFailed: ['dashboard.widgetMediaGroupFailed', 'This part could not be read just now. It is tried again shortly.'],
         partial: ['dashboard.widgetJellystatPartial', 'Part of this could not be read just now. It is tried again shortly.'],
         notSetUp: ['dashboard.widgetMediaNotSetUp', 'Connect {name} in this widget’s settings.'],
     };
@@ -201,7 +202,7 @@
             lines = people.map((person) => personRow(dash, widget, person, peak));
         }
         box.appendChild(el('span', 'js-block-title', say(dash, widget, `title${topic[0].toUpperCase()}${topic.slice(1)}`)));
-        if (!lines.length) box.appendChild(el('span', 'js-empty', say(dash, widget, 'none')));
+        if (!lines.length) box.appendChild(el('span', 'js-empty', say(dash, widget, (stats.failed || []).includes(topic) ? 'topicFailed' : 'none')));
         lines.forEach((line) => box.appendChild(line));
         return box;
     }

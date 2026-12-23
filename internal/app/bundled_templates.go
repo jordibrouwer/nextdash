@@ -241,6 +241,9 @@ type OnboardingTemplateRequest struct {
 	// theirs. Left out, the template takes main when it is still the untouched
 	// starter and becomes a new page otherwise.
 	Target string `json:"target,omitempty"`
+	// Check only says whether the address will do: asked before the example
+	// links are cleared, which cannot be taken back.
+	Check bool `json:"check,omitempty"`
 }
 
 // mainHoldsNothing says whether main has no bookmarks left: the starter links
@@ -277,6 +280,10 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "Enter an address like 192.168.1.10 or nas.local"})
 			return
 		}
+	}
+	if req.Check {
+		writeJSON(w, map[string]any{"status": "ok"})
+		return
 	}
 	values := bundledTemplateValues(tpl, req.Server, req.Values)
 
@@ -333,14 +340,7 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 func (h *Handlers) clearStarterLinks() (bool, error) {
 	pageTemplateImportMu.Lock()
 	defer pageTemplateImportMu.Unlock()
-	if !h.isUntouchedMainPage() {
-		return false, nil
-	}
-	pageID := defaultMainPage().Page.ID
-	if err := h.store.SaveBookmarksByPage(pageID, []Bookmark{}); err != nil {
-		return false, err
-	}
-	if err := h.store.SaveCategoriesByPage(pageID, []Category{}); err != nil {
+	if cleared, err := h.clearStarterMainLocked(); !cleared || err != nil {
 		return false, err
 	}
 	if err := h.removeUntouchedNewsPage(); err != nil {
@@ -349,6 +349,28 @@ func (h *Handlers) clearStarterLinks() (bool, error) {
 	// The starter Inbox is starter content too: an empty start with ten links
 	// waiting in the Inbox is not empty.
 	if err := h.clearStarterInbox(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// clearStarterMain is clearStarterLinks for main alone: what "Replace starter
+// links" says it does, and all that its Undo puts back.
+func (h *Handlers) clearStarterMain() (bool, error) {
+	pageTemplateImportMu.Lock()
+	defer pageTemplateImportMu.Unlock()
+	return h.clearStarterMainLocked()
+}
+
+func (h *Handlers) clearStarterMainLocked() (bool, error) {
+	if !h.isUntouchedMainPage() {
+		return false, nil
+	}
+	pageID := defaultMainPage().Page.ID
+	if err := h.store.SaveBookmarksByPage(pageID, []Bookmark{}); err != nil {
+		return false, err
+	}
+	if err := h.store.SaveCategoriesByPage(pageID, []Category{}); err != nil {
 		return false, err
 	}
 	return true, nil

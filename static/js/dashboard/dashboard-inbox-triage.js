@@ -585,7 +585,9 @@ class DashboardInboxTriage {
             this._keyActionRunning = false;
             const next = this._keyActionNext;
             this._keyActionNext = null;
-            if (next && this.overlay) this.keyAction(next);
+            // Not once the run is over: the cursor then rests on a card that was
+            // skipped, and the waiting `d` deleted that one.
+            if (next && this.overlay && !this.finished && !this.chooser) this.keyAction(next);
         });
     }
 
@@ -656,9 +658,11 @@ class DashboardInboxTriage {
 
     actPromote() {
         const item = this.currentItem();
-        if (!item) {
+        // Not a card whose keep or delete is still on its way.
+        if (!item || !this.inbox.claimPending(item.id)) {
             return;
         }
+        this.inbox.releasePending(item.id);
         this._trackAct('promote');
         const d = this.dash;
         d._pendingInboxPromoteId = item.id;
@@ -779,7 +783,11 @@ class DashboardInboxTriage {
                 return;
             }
             if (this.index >= this.queue.length) {
+                // The last card is done: the run is over, as it is when the
+                // cursor moves past the end. Stepping back showed a card that
+                // was already skipped.
                 this.index = this.queue.length - 1;
+                this.finished = true;
             }
             // The next card from the live list, as the advance path does: the
             // queue's copy predates the preview fetch, and keeping from it
@@ -1008,7 +1016,7 @@ class DashboardInboxTriage {
                 <span>${esc(this.t('dashboard.inboxTriagePromote', 'Promote to a page'))}</span>${key('p')}</button>
             <div class="health-focus-alts">
                 ${kept ? `<button type="button" class="health-focus-link" data-triage="keep">${esc(
-                    this.t('dashboard.inboxTriageKeepUnsorted', 'Keep in Unsorted'))}${key('⇧K')}</button>` : ''}
+                    this.t('dashboard.inboxTriageKeepUnsorted', 'Keep in Unsorted'))}${key('m')}</button>` : ''}
                 <button type="button" class="health-focus-link" data-triage="note">${esc(item.note
                     ? this.t('dashboard.inboxEditNote', 'Edit note')
                     : this.t('dashboard.inboxAddNote', 'Note'))}${key('n')}</button>

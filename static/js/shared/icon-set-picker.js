@@ -130,6 +130,7 @@
         pop.append(bar, grid, message, foot, credits(t));
 
         let results = [];
+        let resultsFor = null; // the text the results are for
         let sel = 0;
         let variant = 'base';
         let busy = false;
@@ -225,15 +226,17 @@
 
         async function search() {
             const mine = ++seq;
+            const asked = input.value.trim();
             let data = null;
             try {
-                const res = await fetch(`/api/icon-sets/search?q=${encodeURIComponent(input.value.trim())}`);
+                const res = await fetch(`/api/icon-sets/search?q=${encodeURIComponent(asked)}`);
                 data = res.ok ? await res.json() : null;
             } catch {
                 data = null;
             }
             if (mine !== seq || !pop.isConnected) return;
             results = Array.isArray(data?.results) ? data.results : [];
+            resultsFor = asked;
             sel = 0;
             variant = results[0] ? themeVariant(results[0]) : 'base';
             renderGrid();
@@ -252,6 +255,8 @@
             pop.setAttribute('aria-busy', 'true');
             try {
                 const icon = await adopt(ref, v);
+                // Closed meanwhile: cancelled, so nothing is picked.
+                if (!pop.isConnected) return;
                 close();
                 options.onPick?.(icon, ref, v);
             } catch {
@@ -260,6 +265,16 @@
                 busy = false;
                 pop.removeAttribute('aria-busy');
             }
+        }
+
+        /** Enter: the first icon for what is typed now, not for the text before it. */
+        async function chooseSelected() {
+            if (resultsFor !== input.value.trim()) {
+                clearTimeout(debounce);
+                await search();
+                if (!pop.isConnected || resultsFor !== input.value.trim()) return;
+            }
+            if (results[sel]) void choose(results[sel], variant);
         }
 
         let debounce = 0;
@@ -279,7 +294,7 @@
             if (e.key === 'Enter') {
                 e.preventDefault();
                 e.stopPropagation();
-                if (results[sel]) void choose(results[sel], variant);
+                void chooseSelected();
                 return;
             }
             if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {

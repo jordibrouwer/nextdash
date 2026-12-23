@@ -92,10 +92,21 @@ type seerrRequest struct {
 	Type        string    `json:"type"`
 	CreatedAt   string    `json:"createdAt"`
 	RequestedBy seerrUser `json:"requestedBy"`
+	Is4K        bool      `json:"is4k"`
 	Media       struct {
-		TmdbID int `json:"tmdbId"`
-		Status int `json:"status"`
+		TmdbID   int `json:"tmdbId"`
+		Status   int `json:"status"`
+		Status4K int `json:"status4k"`
 	} `json:"media"`
+}
+
+// mediaStatus is the state of the version that was asked for: Seerr keeps the
+// 4K one apart, and the ordinary one being there says nothing about it.
+func (r seerrRequest) mediaStatus() int {
+	if r.Is4K {
+		return r.Media.Status4K
+	}
+	return r.Media.Status
 }
 
 type seerrDetails struct {
@@ -131,7 +142,7 @@ func seerrGroup(r seerrRequest) (MediaGroup, bool) {
 	switch {
 	case r.Status == 1:
 		return seerrPending, true
-	case r.Media.Status == 5 || r.Media.Status == 4:
+	case r.mediaStatus() == 5 || r.mediaStatus() == 4:
 		return seerrAvailable, true
 	case r.Status == 2 || r.Status == 5:
 		return seerrApproved, true

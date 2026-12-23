@@ -8,7 +8,7 @@
  * for alerts: muting silences a notification, not the fact that it is down.
  *
  * A health row never counts on the bell; it only lists the outage. "No" holds
- * until another bookmark goes down.
+ * until another bookmark goes down, or the same one goes down again.
  */
 (function initHealthBellSource(global) {
     'use strict';
@@ -36,9 +36,13 @@
         const summary = dash()?.healthSummary;
         const count = Number(summary?.monitorDownCount || 0);
         if (!count) return null;
+        const no = global.DiscoverabilityState?.getBellRecord?.('health-outage')?.no;
         return {
             count,
-            ids: global.HealthFacts?.downKeys || [],
+            ids: (global.HealthFacts?.downKeys || []).map((key) => {
+                const facts = global.HealthFacts.get(key);
+                return global.NotificationBellModel.outageId(key, facts?.downSince, facts?.downSinceCut, no);
+            }),
             text: t('dashboard.healthMonitorDownAria', '{count} monitored bookmarks not responding', { count }),
         };
     }

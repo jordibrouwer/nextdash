@@ -140,7 +140,7 @@
         candidates.slice(0, maxRows).forEach((bookmark) => {
             const last = Number(bookmark?.lastChecked) || 0;
             const days = u.daysSince(last);
-            const detail = !bookmark?.checkStatus
+            const detail = !watched(bookmark)
                 ? label(dash, 'dashboard.widgetUncheckedRowOff', 'off')
                 : !last
                     ? label(dash, 'dashboard.widgetUncheckedRowNever', 'never')
@@ -149,7 +149,7 @@
             list.appendChild(u.row(
                 bookmark?.name || bookmark?.url || '',
                 detail,
-                bookmark?.checkStatus ? 'warn' : null,
+                watched(bookmark) ? 'warn' : null,
                 () => u.openHealthFiltered(dash, last ? 'stale' : 'unchecked'),
                 { dash, labelKey: 'widgetActionOpenHealth', labelFallback: 'Open in Bookmarks' }));
         });

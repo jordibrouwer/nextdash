@@ -167,20 +167,29 @@ type discoveryRunResult struct {
 
 func discoveryStatePath() string { return filepath.Join(ResolveDataDir(), "discovery.json") }
 
+var errDiscoveryUnread = errors.New("discovery.json could not be read")
+
 // discoveryLocked is the state, loaded on first use. Caller holds discoveryMu.
+// A file that could not be read gives an empty state that is not kept, so the
+// next call tries again and saveDiscoveryLocked refuses to write.
 func (h *Handlers) discoveryLocked() *discoveryState {
 	if h.discovery == nil {
 		st := &discoveryState{}
-		if data, err := os.ReadFile(discoveryStatePath()); err == nil {
-			_ = json.Unmarshal(data, st)
-		}
+		err := readStateFile(discoveryStatePath(), logComponentStore, st)
 		st.normalize()
+		if err != nil {
+			logWarn(logComponentStore, "discovery.json could not be read: %v", err)
+			return st
+		}
 		h.discovery = st
 	}
 	return h.discovery
 }
 
 func (h *Handlers) saveDiscoveryLocked() error {
+	if h.discovery == nil {
+		return errDiscoveryUnread
+	}
 	data, err := json.MarshalIndent(h.discovery, "", "  ")
 	if err != nil {
 		return err
@@ -432,6 +441,11 @@ func (h *Handlers) runDiscovery(ctx context.Context, now time.Time) (discoveryRu
 	// state lock is not held for it.
 	h.discoveryMu.Lock()
 	st := h.discoveryLocked()
+	if h.discovery == nil {
+		// Every container would look new.
+		h.discoveryMu.Unlock()
+		return res, errDiscoveryUnread
+	}
 	prevSeen := make(map[string]string, len(st.Seen))
 	for k, v := range st.Seen {
 		prevSeen[k] = v

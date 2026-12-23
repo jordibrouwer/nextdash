@@ -103,6 +103,10 @@ func (h *Handlers) composeProjectGate(w http.ResponseWriter, r *http.Request) (c
 	}
 	p, ok := composeProjectFrom(list, name)
 	if !ok {
+		// A stack taken down has no containers left to read its files from.
+		p, ok = composeDownRead(name)
+	}
+	if !ok {
 		writeDockerError(w, errDockerNotFound)
 		return composeProject{}, false
 	}

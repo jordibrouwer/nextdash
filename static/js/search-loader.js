@@ -127,7 +127,8 @@
         void ensureSearch().then(() => {
             initialiseComponent();
             const search = global.dashboardInstance?.searchComponent;
-            if (!search) return;
+            // Lets go of the waiting keys too, or every one after this is swallowed.
+            if (!search) { replayTypedAhead(); return; }
             if (key === ':' || key === '!') {
                 search._openInMode?.(key);
             } else if (key === '#') {

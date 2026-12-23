@@ -97,6 +97,7 @@ func (h *Handlers) baselineWatchOpts(ctx context.Context, w FeedWatch, seedNews 
 		return w, errFeedWatchNotAFeed
 	}
 	now := time.Now().UnixMilli()
+	w.NewestAt = max(w.NewestAt, newestNonFuture(items, now))
 	clampFutureDates(items, now)
 	w.Title = title
 	w.ETag, w.LastModified = res.ETag, res.LastModified
@@ -106,9 +107,6 @@ func (h *Handlers) baselineWatchOpts(ctx context.Context, w FeedWatch, seedNews 
 	w.Items = nil
 	w.SeenIDs = nil
 	for _, it := range items {
-		if it.PublishedAt > w.NewestAt {
-			w.NewestAt = it.PublishedAt
-		}
 		w.SeenIDs = append(w.SeenIDs, it.ID)
 	}
 	w.SeenIDs = dedupeStrings(w.SeenIDs, seenIDCap(len(items)))
@@ -184,8 +182,12 @@ func (h *Handlers) pollWatch(ctx context.Context, w FeedWatch, now time.Time) (F
 		return w, nil
 	}
 	h.followMove(&w, res, ms)
-	if limit := ms + feedWatchFutureSlack.Milliseconds(); w.NewestAt > limit {
-		w.NewestAt = newestNonFuture(items, limit)
+	// An entry dated ahead of now never sets the mark: everything the site
+	// posted before that moment would count as old. Its id keeps it from being
+	// news twice.
+	newest := newestNonFuture(items, ms)
+	if w.NewestAt > ms {
+		w.NewestAt = newest
 	}
 	clampFutureDates(items, ms)
 
@@ -215,10 +217,8 @@ func (h *Handlers) pollWatch(ctx context.Context, w FeedWatch, now time.Time) (F
 	ids := make([]string, 0, feedWatchSeenIDs)
 	for _, it := range items {
 		ids = append(ids, it.ID)
-		if it.PublishedAt > w.NewestAt {
-			w.NewestAt = it.PublishedAt
-		}
 	}
+	w.NewestAt = max(w.NewestAt, newest)
 	for _, id := range w.SeenIDs {
 		ids = append(ids, id)
 	}
@@ -375,6 +375,11 @@ func (h *Handlers) runWatchPolls(ctx context.Context, targets []FeedWatch) (int,
 		}
 		asked := time.Now()
 		next, found := h.pollWatch(ctx, w, asked)
+		// Cut short (the tab closed during Check now): that says nothing about
+		// the feed.
+		if ctx.Err() != nil && next.LastError != "" {
+			break
+		}
 		if statsOn {
 			statPolls = append(statPolls, feedPollResult{
 				id: feedStatsID(next.BookmarkKey, next.FeedURL), ok: next.LastError == "", code: next.LastError,
@@ -404,7 +409,13 @@ func (h *Handlers) runWatchPolls(ctx context.Context, targets []FeedWatch) (int,
 		bookmarks = h.store.GetAllBookmarks()
 	}
 	feedWatchMu.Lock()
-	file := readFeedWatchFile()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		// Nothing is announced either: the next round finds the same news again.
+		feedWatchMu.Unlock()
+		logWarn(logComponentFeeds, "watched feeds could not be read, so this round was not kept: %v", err)
+		return 0, nil
+	}
 	dropped := map[int]bool{}
 	// Watches that stayed put go first, so a moved one that lands on one of
 	// them merges into its fresh state.

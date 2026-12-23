@@ -32,12 +32,25 @@ def capture_token
   ENV['password'].to_s.strip
 end
 
+def trim_url(url)
+  # Sentence punctuation goes; a closing bracket stays when the address opens
+  # it, as in /wiki/Mercury_(planet).
+  until url.empty?
+    last = url[-1]
+    opener = { ')' => '(', ']' => '[', '}' => '{' }[last]
+    break if opener ? url.count(last) <= url.count(opener) : !%q(.,;:!?"').include?(last)
+
+    url = url[0..-2]
+  end
+  url
+end
+
 # Dropzone hands text as well as URLs, and a copied link often arrives with the
 # page title around it. Same rule the server uses: the first http(s) address wins.
 def first_url(items)
   items.flatten.compact.each do |item|
     match = item.to_s[%r{https?://[^\s<>"']+}]
-    return match.sub(/[.,;:!?)\]}'"]+\z/, '') if match
+    return trim_url(match) if match
   end
   nil
 end

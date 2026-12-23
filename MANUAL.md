@@ -403,6 +403,7 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
 - [A change in another tab does not show](#a-change-in-another-tab-does-not-show)
 - [A shortcut does not open its bookmark](#a-shortcut-does-not-open-its-bookmark)
 - [Bookmarks seem to be missing](#bookmarks-seem-to-be-missing)
+- [A data file is damaged](#a-data-file-is-damaged)
 - [An import says "0 new"](#an-import-says-0-new)
 - [A bookmark with a private address is refused](#a-bookmark-with-a-private-address-is-refused)
 - [A self-hosted service shows as broken](#a-self-hosted-service-shows-as-broken)
@@ -2010,7 +2011,7 @@ A page can be saved as a template file and imported on another install, or kept 
 - **Start from a template.** An empty page offers **Start from a template…**: the template fills that page instead of making another.
 - **The three that come with nextDash.** The import dialog also offers **Homelab**, **Media server** and **Developer** under *Or start from:*, and the Quick start guide offers them too ([§2](#first-launch)). For these, **Where do these run?** takes one server address and fills in every service's address with its usual port; an address you change by hand stops following it. In the guide the page goes where your answer about the example links says: a new page beside them when you kept them, the emptied first page when you started empty.
 
-A file is at most 2 MB.
+A file is at most 2 MB and holds at most 500 bookmarks, 100 categories and 50 widgets. A page that is larger says so when you share it.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -5346,7 +5347,7 @@ Every tab opens with a line on what it is about and a row of six figures. Below 
 - **Back up now**: stores one on the server.
 - **Protect → Create a backup automatically** and **How often**: every day, week (default), two weeks or month. A run happens whenever the newest backup is older than that, so frequent restarts do not skip it. They are kept in generations: the newest three, plus the newest of each of the last 4 weeks and 6 months, so a mistake noticed late still has a backup from before it. `NEXTDASH_AUTO_BACKUP_KEEP` (1–50) changes the three and `NEXTDASH_AUTO_BACKUP_DIR` (an absolute path) stores them elsewhere. The default place is `data/auto-backups/`, which is left out of backups. The panel names the directory it is actually using, and warns when that is inside the data directory, because backups kept there are lost with the thing they back up.
   - **A backup with far fewer bookmarks** than the last full one (under 80% of it, and at least 10 fewer) is kept apart: the newest three of those are kept besides the others, and they never push a full one out. Its row in the list says *far fewer bookmarks*, and the bell ([§4](#the-notifications-bell)) has a quiet row: *The newest backup has 120 bookmarks; the last full one had 900.* **That is right** says the deletion was meant, and from then on that backup is the one later ones are compared with; **Backups** opens this panel to restore the full one. A backup that cannot be read is never removed by the rotation.
-- **What a backup carries** (two switches under **Protect**): a backup holds the whole data directory: bookmarks, pages, categories, finders, the inbox, settings, custom themes, check history, icons and uploads, and the images held or skipped in the Containers view. Two switches decide the rest:
+- **What a backup carries** (two switches under **Protect**): a backup holds the whole data directory: bookmarks, pages, categories, finders, the inbox, settings, custom themes, check history, streaks, icons and uploads, and the images held or skipped in the Containers view. Two switches decide the rest:
   - **Local copies of pages**: the largest part of a backup.
   - **Tokens and passwords**: source tokens, stored sign-ins, webhook keys, the Containers view's GitHub token, the Unraid and Brave keys, the assistant's keys, and the secrets in the alert settings (the alert address with its bot token, Pushover's keys, the archive keys and the iCal address). Without them, those settings go into the backup blanked, and restoring it keeps the ones in use. With them in, a restore needs nothing typed again, and the ZIP itself becomes a secret. They are written back with owner-only permissions.
 - The assistant's conversations travel in every backup, whatever the two switches say.
@@ -5423,7 +5424,7 @@ A source is a service bookmarks keep arriving from. Each panel asks for its toke
 | **YouTube channel** | A handle or channel id |
 | **Mastodon bookmarks** | An access token from your instance |
 
-nextDash only reads from these services. Tokens are stored in `sources.json` with owner-only permissions and left out of backups unless you include tokens. The **Sources** widget shows the last result of each.
+nextDash only reads from these services. One import reads a limited number of bookmarks. When a service holds more, a message says so: import again for the rest. Tokens are stored in `sources.json` with owner-only permissions and left out of backups unless you include tokens. The **Sources** widget shows the last result of each.
 
 The **Web Archive** and **Local copies** panels live on this tab too ([§12.6](#126-keeping-a-copy-of-a-page)). In **Local copies**, **Page to save** takes the address of any page you have in hand and **Save a copy…** stores it.
 
@@ -5633,7 +5634,7 @@ The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page 
 **Save:**
 
 - The title and URL are filled in. Add a shortcut (empty = a suggested free letter), a page and category, tags and a note, and save, or press **Save to Inbox**.
-- An address you already have is reported, with **Save anyway**.
+- An address you already have on another page is reported, and you can save it there as well. On the same page a second copy is refused.
 - After saving: **Open in nextDash** or **Open Inbox in nextDash**. An open dashboard tab refreshes itself.
 - **Right-click** a page or link → *Save to nextDash* or *Save to nextDash Inbox*.
 - **Keyboard**: `Ctrl/Cmd + Shift + Y` saves as a bookmark, `Ctrl/Cmd + Shift + U` to the inbox; on Linux `Alt + Shift + Y` and `Alt + Shift + U`.
@@ -6185,6 +6186,16 @@ Open dashboard tabs poll `GET /api/data-revision` and refresh when bookmarks cha
 
 Usually a filter: a tag view (`Escape` leaves it), `Shift + F`, a filter in the Bookmarks view's rail, or a limit on items per category. Deleted bookmarks are in the trash for 30 days.
 
+<a id="a-data-file-is-damaged"></a>
+
+### A data file is damaged
+
+A full disk or a crash can leave a file in the data directory that nextDash cannot read. It does not save an empty version over that file.
+
+- **Settings, colours and finders**: nextDash starts with the defaults and keeps the damaged file beside the new one, with `.broken` added to its name (`settings.json.broken`).
+- **Other files**: either the damaged file is set aside in the same way and that part starts again, or saving to it fails until the file is repaired. The server log names every file that was set aside.
+- To get your data back, restore a backup ([§20](#20-data-backups-and-import)), or repair the JSON and put the file back while nextDash is stopped.
+
 <a id="an-import-says-0-new"></a>
 
 ### An import says "0 new"
@@ -6245,7 +6256,7 @@ Set a city, or choose *Automatic (by IP)*, under Appearance → Date & weather, 
 
 ### The Calendar widget shows nothing
 
-- Set **Calendar feed URL (.ics)** under Appearance → Date & weather. Use the private ICS address from your calendar app, not the calendar's web page.
+- Set **Calendar feed URL (.ics)** under Appearance → Date & weather. Use the private ICS address from your calendar app, not the calendar's web page. An address that starts with `webcal://` works too.
 - The server fetches the feed, so it must be reachable from the machine nextDash runs on.
 - The feed is cached for 15 minutes; changing the address redraws at once.
 

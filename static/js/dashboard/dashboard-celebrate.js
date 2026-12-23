@@ -27,6 +27,7 @@
     let inboxPending = null;
     const INBOX_SETTLE_MAX_MS = 15000;
     let lastDown = null;
+    let lastMonitored = 0;
     let lastTotal = null;
 
     function dash() { return global.dashboardInstance; }
@@ -112,12 +113,19 @@
         inboxPending = setTimeout(settle, 400);
     }
 
-    /** Called with the number of monitored bookmarks that are down. */
-    function downCount(count, anchor) {
+    /**
+     * Called with the number of monitored bookmarks that are down, and how many
+     * are monitored. Fewer monitored than last time means a down one was deleted
+     * or no longer watched, and that is not a recovery.
+     */
+    function downCount(count, anchor, monitored) {
         const n = Number(count) || 0;
         const was = lastDown;
         lastDown = n;
-        if (was === null || was <= 0 || n !== 0) return;
+        const watched = Number(monitored) || 0;
+        const fewer = watched < lastMonitored;
+        lastMonitored = watched;
+        if (was === null || was <= 0 || n !== 0 || fewer) return;
         void celebrate(t('dashboard.celebrateAllGreen', 'Everything is back up.'), anchor);
     }
 

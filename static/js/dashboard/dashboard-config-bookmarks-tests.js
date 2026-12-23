@@ -531,8 +531,9 @@
                 } catch {
                     entry.status = 'error';
                 }
-                // A different range was chosen while this was loading: that click loads its own.
-                if (entry.range !== range) return;
+                // A different range was chosen while this was loading; that click found
+                // the entry busy and left it to this one.
+                if (entry.range !== range) return this.loadBmTrend(b, id, box);
             }
             const live = document.querySelector(`[data-net-chart="${CSS.escape(id)}"]`);
             if (live) this.paintBmTrend(live, entry);

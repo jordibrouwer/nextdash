@@ -115,6 +115,7 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 		 * check would refuse it later anyway, and a field that silently keeps
 		 * an unusable value reads as configured when it is not.
 		 */
+		checkedBefore := bm.CheckURL
 		if probe := strings.TrimSpace(req.CheckURL); probe == "" {
 			bm.CheckURL = ""
 		} else if parsed, parseErr := url.Parse(probe); parseErr == nil &&
@@ -148,13 +149,9 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 		// it stays off until the next check establishes a fresh baseline — there
 		// is nothing yet to compare, and turning it back on must not resurrect a
 		// stale finding from before it was switched off.
-		if !bm.WatchDrift || (bm.WatchDrift && !wasWatching) {
-			bm.DriftURL = ""
-			bm.DriftTitle = ""
-			bm.DriftFingerprint = ""
-			bm.DriftNoticed = ""
-			bm.DriftReason = ""
-			bm.DriftSince = 0
+		// Another address to check has another page to compare with.
+		if !bm.WatchDrift || !wasWatching || bm.CheckURL != checkedBefore {
+			resetDriftFields(bm)
 		}
 		applied = *bm
 		return current, nil

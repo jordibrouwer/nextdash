@@ -435,7 +435,11 @@ class DashboardEditModePanel {
         d.pageNav?.renderPageNavigation?.();
         try {
             const send = typeof window.nextDashFetch === 'function' ? window.nextDashFetch : fetch;
-            const res = await send('/api/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d.pages) });
+            const save = async () => {
+                await d.pageNav?.readPagesKeeping?.(page);
+                return send('/api/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d.pages) });
+            };
+            const res = await (d.pageNav?.queuePagesSave ? d.pageNav.queuePagesSave(save) : save());
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             if (String(page.id) === String(d.currentPageId)) d.pageNav?.updatePageTitle?.(page.name);
         } catch (error) {

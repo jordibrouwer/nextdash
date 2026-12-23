@@ -65,6 +65,20 @@ func readHealthHistoryFile() HealthHistoryFile {
 	return history
 }
 
+// readHealthHistoryForWrite is the read before a write: an unreadable file must
+// not be saved over with this round alone.
+func readHealthHistoryForWrite() (HealthHistoryFile, error) {
+	healthHistoryFileReads.Add(1)
+	history := emptyHealthHistory()
+	if err := readStateFile(healthHistoryFilePath(), logComponentHealth, &history); err != nil {
+		return HealthHistoryFile{}, err
+	}
+	if history.Samples == nil {
+		history.Samples = map[string][]HealthSample{}
+	}
+	return history, nil
+}
+
 func writeHealthHistoryFile(history HealthHistoryFile) error {
 	if history.Samples == nil {
 		history.Samples = map[string][]HealthSample{}
@@ -105,6 +119,21 @@ func trimSamplesTo(samples []HealthSample, cutoff int64, maxKept int) []HealthSa
 	return out
 }
 
+// carryOutageAlert keeps "this outage has alerted" when the sample that said so
+// is dropped: a long outage outlives the samples that are kept, and would be
+// announced again as new.
+func carryOutageAlert(dropped, kept []HealthSample) {
+	for i := range kept {
+		if kept[i].Maint {
+			continue
+		}
+		if !kept[i].Up && currentOutageAlerted(withoutMaintenanceSamples(dropped)) {
+			kept[i].Alerted = true
+		}
+		return
+	}
+}
+
 // pruneHealthHistory applies retention to every URL and drops entries that are no
 // longer monitored. Passing a nil known map skips the orphan sweep, which is what
 // callers that only want the age/size limits applied should do.
@@ -134,6 +163,7 @@ func pruneHealthHistory(history HealthHistoryFile, known map[string]bool, now ti
 		// monitor — and called itself thirty days regardless.
 		if dropped := droppedSamples(samples, trimmed); len(dropped) > 0 {
 			days[url] = foldSamplesIntoDays(days[url], dropped)
+			carryOutageAlert(dropped, trimmed)
 		}
 		if kept := trimDays(days[url], now); len(kept) > 0 {
 			days[url] = kept
@@ -241,9 +271,9 @@ func (h *Handlers) appendHealthSamples(updates map[string][]HealthSample) error 
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 
-	history := readHealthHistoryFile()
-	if history.Samples == nil {
-		history.Samples = make(map[string][]HealthSample, len(updates))
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		return err
 	}
 	for url, samples := range updates {
 		if url == "" || len(samples) == 0 {
@@ -270,7 +300,10 @@ func (h *Handlers) sweepHealthHistory(known map[string]bool) error {
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 
-	history := readHealthHistoryFile()
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		return err
+	}
 	before := len(history.Samples)
 	history = pruneHealthHistory(history, known, time.Now())
 	if before == 0 && len(history.Samples) == 0 {

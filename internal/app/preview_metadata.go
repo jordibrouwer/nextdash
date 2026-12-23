@@ -47,11 +47,13 @@ the read does reach.
 // web.
 func metaContentPattern(attr, value string) *regexp.Regexp {
 	escaped := regexp.QuoteMeta(value)
+	// Per quote type: an apostrophe inside "..." is text ("Tom's Hardware").
+	const content = `content\s*=\s*(?:"([^"]*)"|'([^']*)')`
 	return regexp.MustCompile(
 		`(?is)<meta[^>]+(?:` +
-			attr + `\s*=\s*["']` + escaped + `["'][^>]*content\s*=\s*["']([^"']*)["']` +
+			attr + `\s*=\s*["']` + escaped + `["'][^>]*` + content +
 			`|` +
-			`content\s*=\s*["']([^"']*)["'][^>]*` + attr + `\s*=\s*["']` + escaped + `["']` +
+			content + `[^>]*` + attr + `\s*=\s*["']` + escaped + `["']` +
 			`)`)
 }
 

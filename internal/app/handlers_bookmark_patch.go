@@ -28,8 +28,11 @@ type bookmarkPatch struct {
 	// health fix that pointed it somewhere else. A new URL drops the check
 	// result, which described the other address.
 	SetURL *string `json:"setUrl,omitempty"`
-	Name   *string `json:"name,omitempty"`
-	Note   *string `json:"note,omitempty"`
+	// Carry takes what is filed under the address along to SetURL, as the fix
+	// this undoes did.
+	Carry bool    `json:"carry,omitempty"`
+	Name  *string `json:"name,omitempty"`
+	Note  *string `json:"note,omitempty"`
 	// Fields is any set of the row's own fields, merged in as given: what
 	// Config's editors and bulk edits change, and what their undo puts back.
 	// Fields the server keeps (counts, check results, drift) are ignored.
@@ -150,6 +153,12 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 // redirects to <new host>" until Accept drift.
 func resetURLBoundFields(b *Bookmark) {
 	b.LastChecked, b.LastError, b.BrokenSince = 0, "", 0
+	resetDriftFields(b)
+}
+
+// resetDriftFields clears the drift baseline and any finding: the next check
+// takes a fresh one.
+func resetDriftFields(b *Bookmark) {
 	b.DriftURL, b.DriftTitle, b.DriftFingerprint = "", "", ""
 	b.DriftNoticed, b.DriftSince, b.DriftReason = "", 0, ""
 }
@@ -185,7 +194,9 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	byKey := make(map[string]bookmarkPatch, len(request.Updates))
+	// More than one update for a row are all applied, in the order sent.
+	byKey := make(map[string][]bookmarkPatch, len(request.Updates))
+	valid := make([]bookmarkPatch, 0, len(request.Updates))
 	order := make([]string, 0, len(request.Updates))
 	rowKey := func(url string, occurrence int) string {
 		key := canonicalBookmarkURLKey(url)
@@ -202,10 +213,11 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 		if _, seen := byKey[key]; !seen {
 			order = append(order, key)
 		}
-		byKey[key] = update
+		byKey[key] = append(byKey[key], update)
+		valid = append(valid, update)
 	}
 
-	for _, update := range byKey {
+	for _, update := range valid {
 		if update.SetURL != nil {
 			if err := h.validateBookmarkURL(strings.TrimSpace(*update.SetURL)); err != nil {
 				http.Error(w, "Invalid setUrl", http.StatusBadRequest)
@@ -222,11 +234,18 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only the name and note a patch sends, and before the lock for the reason
 	// below.
-	for _, update := range byKey {
+	for _, update := range valid {
 		var sent Bookmark
 		_ = json.Unmarshal(update.Fields["name"], &sent.Name)
 		_ = json.Unmarshal(update.Fields["note"], &sent.Note)
-		if err := h.checkBookmarkLengths(request.Page, sent); err != nil {
+		var direct Bookmark
+		if update.Name != nil {
+			direct.Name = *update.Name
+		}
+		if update.Note != nil {
+			direct.Note = *update.Note
+		}
+		if err := h.checkBookmarkLengths(request.Page, sent, direct); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -244,10 +263,12 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	// The page before and after, for the tags this patch took off.
 	var tagsBefore, tagsAfter []Bookmark
+	var carried []httpsUpgradeDone
 	moves, err := h.store.MutateBookmarksOnPageRevs(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		for k := range applied {
 			delete(applied, k)
 		}
+		carried = carried[:0]
 		justFeatured := -1
 		next := make([]Bookmark, len(bookmarks))
 		copy(next, bookmarks)
@@ -260,22 +281,33 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 		}
 		for i := range next {
 			key := keys[i]
-			update, ok := byKey[key]
+			updates, ok := byKey[key]
 			if !ok || applied[key] {
 				continue
 			}
-			if len(update.Fields) > 0 {
-				merged, err := mergeBookmarkFields(next[i], update.Fields)
-				if err != nil {
-					return nil, err
+			for _, update := range updates {
+				if len(update.Fields) > 0 {
+					merged, err := mergeBookmarkFields(next[i], update.Fields)
+					if err != nil {
+						return nil, err
+					}
+					merged.UpdatedAt = now
+					// The card of the category it left is not the card of this
+					// one, unless the change says so itself.
+					if merged.Category != next[i].Category && !patchSends(update.Fields, "featured") {
+						merged.Featured = false
+					}
+					next[i] = merged
+					if merged.Featured && !bookmarks[i].Featured {
+						justFeatured = i
+					}
 				}
-				merged.UpdatedAt = now
-				next[i] = merged
-				if merged.Featured && !bookmarks[i].Featured {
-					justFeatured = i
+				from := next[i].URL
+				applyBookmarkPatch(&next[i], update)
+				if update.Carry && next[i].URL != from {
+					carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
 				}
 			}
-			applyBookmarkPatch(&next[i], update)
 			applied[key] = true
 		}
 		// The card just set takes the place; the one it replaces is cleared.
@@ -327,6 +359,9 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	if !respondStorePersistError(w, err) {
 		return
 	}
+	if len(carried) > 0 {
+		h.carryMovedAddresses(carried)
+	}
 	if len(applied) > 0 {
 		h.invalidateHealthReportCache()
 		h.refuseRemovedTags(w, r, tagsBefore, tagsAfter)
@@ -335,7 +370,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	missing := make([]string, 0)
 	for _, key := range order {
 		if !applied[key] {
-			missing = append(missing, byKey[key].URL)
+			missing = append(missing, byKey[key][0].URL)
 		}
 	}
 	reportPageRevs(w, moves)
@@ -345,6 +380,17 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 		"updated": len(applied),
 		"missing": missing,
 	})
+}
+
+// patchSends is whether fields holds key, read without regard to case as
+// json.Unmarshal does.
+func patchSends(fields map[string]json.RawMessage, key string) bool {
+	for name := range fields {
+		if strings.EqualFold(name, key) {
+			return true
+		}
+	}
+	return false
 }
 
 func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
@@ -375,7 +421,8 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 		bookmark.IconFetched = false
 		normalizeBookmarkIconMode(bookmark)
 	}
-	if update.Name != nil {
+	// A blank name keeps the one it has, as mergeBookmarkFields does.
+	if update.Name != nil && strings.TrimSpace(*update.Name) != "" {
 		bookmark.Name = strings.TrimSpace(*update.Name)
 	}
 	if update.Note != nil {

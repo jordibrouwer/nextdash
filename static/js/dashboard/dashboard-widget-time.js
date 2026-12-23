@@ -436,7 +436,12 @@
         }
         panel.appendChild(wrap);
         runHands(body, face, config);
-        keepTicking(body, 60000, () => drawClock(body, widget, dash));
+        // On the minute, as the hands turn: counted from the moment it was
+        // drawn, the places under the face ran up to a minute behind them.
+        const minute = Math.floor(now.getTime() / 60000);
+        keepTicking(body, 1000, () => {
+            if (Math.floor(Date.now() / 60000) !== minute) drawClock(body, widget, dash);
+        });
     }
 
     function drawClock(body, widget, dash) {
@@ -505,12 +510,14 @@
         }
         const now = new Date();
         const ms = target.getTime() - now.getTime();
-        const past = ms < 0;
+        // A date without a time is the whole day: today is not past yet.
+        const wholeDayToday = !config.time && target.toDateString() === now.toDateString();
+        const past = ms < 0 && !wholeDayToday;
         const abs = Math.abs(ms);
         const days = Math.floor(abs / 86400000);
         const hours = Math.floor((abs % 86400000) / 3600000);
         const minutes = Math.floor((abs % 3600000) / 60000);
-        const useTime = config.showTime === true || (config.time && days < 2);
+        const useTime = !wholeDayToday && (config.showTime === true || (config.time && days < 2));
 
         let figure;
         let unit;

@@ -126,7 +126,7 @@
                         ? `<button type="button" class="modal-button danger feed-watch-stop" data-feed-watch-stop><span class="modal-button-name">${esc(t('dashboard.feedWatchStop', 'Stop watching'))}</span></button>`
                         : '')
                     + `<div class="feed-watch-foot-end">`
-                    + `<button type="button" class="modal-button feed-watch-save" data-feed-watch-save><span class="modal-button-name">${esc(t('dashboard.feedWatchSave', 'Save'))}</span></button>`
+                    + `<button type="button" class="modal-button feed-watch-save" data-feed-watch-save disabled><span class="modal-button-name">${esc(t('dashboard.feedWatchSave', 'Save'))}</span></button>`
                     + `<button type="button" class="modal-button feed-watch-cancel" data-feed-watch-cancel><span class="modal-button-name">${esc(t('dashboard.cancel', 'Cancel'))}</span></button>`
                     + `</div>`
                     + `</div></div>`,
@@ -141,9 +141,21 @@
             if (!root) { resolve('cancelled'); return; }
             const list = root.querySelector('[data-feed-watch-list]');
 
-            void watch.candidates(url).then((data) => {
+            // Save waits for the list: with nothing ticked yet it would read
+            // as "watch none" and stop the watch.
+            const saveButton = root.querySelector('[data-feed-watch-save]');
+            void watch.candidates(url).catch(() => null).then((data) => {
                 if (!document.body.contains(root)) return;
-                const feeds = data?.feeds || [];
+                let feeds = data?.feeds || [];
+                // The server lists what is watched too, so none here means the
+                // load failed: show the watches as they are.
+                if (!feeds.length) {
+                    feeds = (watch.watchFor(bookmark)?.feeds || [])
+                        .map((feed) => ({ url: feed.feedUrl, title: feed.title, watched: true }));
+                }
+                saveButton.disabled = false;
+                // The window asked for focus on a button that could not take it.
+                if (!root.closest('#app-modal')?.contains(document.activeElement)) saveButton.focus();
                 list.innerHTML = feeds.length
                     ? feeds.map((feed) => candidateRow(feed, feed.watched === true)).join('')
                     : `<p class="feed-watch-note">${esc(t('dashboard.feedWatchNone', 'No feeds found on this page. Paste a feed address.'))}</p>`;

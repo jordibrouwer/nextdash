@@ -644,10 +644,12 @@ class DashboardCategoryMenu {
     async closeWidget(widget) {
         const d = this.dash;
         const name = this.widgetName(widget);
+        const pageId = Number(d.currentPageId);
         if (!await d.renderCore?.saveWidgetPatch?.(widget.id, { config: { enabled: false } })) {
             return false;
         }
         widget.config = { ...(widget.config || {}), enabled: false };
+        window.DashboardWidgetTimer?.park?.([widget.id]);
         d.renderCore?.redrawKeepingPlace?.(widget.id);
         // The toast carries this for anyone looking at it; the live region
         // carries it for anyone who is not. A block leaving the page is exactly
@@ -660,6 +662,11 @@ class DashboardCategoryMenu {
             {
                 duration: 8000,
                 undoCallback: async () => {
+                    // The widget is on the page it was closed on: back there first.
+                    if (Number(d.currentPageId) !== pageId) {
+                        await d.requestPageNavigation?.(pageId);
+                        if (Number(d.currentPageId) !== pageId) return;
+                    }
                     if (!await d.renderCore?.saveWidgetPatch?.(widget.id, { config: { enabled: undefined } })) {
                         return;
                     }
@@ -1236,7 +1243,7 @@ class DashboardCategoryMenu {
             {
                 duration: 8000,
                 undoCallback: async () => {
-                    const undone = await d.structureCreate.restoreCategories(pageId, result.before);
+                    const undone = await d.structureCreate.restoreCategories(pageId, result.before, category.id);
                     if (undone.error) {
                         d.showErrorNotification?.(undone.error);
                         return;

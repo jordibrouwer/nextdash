@@ -407,10 +407,11 @@ func readGlancesFileLocked() glancesFile {
 }
 
 // readGlancesFileForWriteLocked is readGlancesFileLocked before a save: a file
-// that is there but cannot be read is an error. Read as defaults, a save kept
+// that is there but cannot be read or parsed is an error. Read as defaults, a save kept
 // only the default first host and the one it changed.
 func readGlancesFileForWriteLocked() (glancesFile, error) {
-	if _, err := os.ReadFile(glancesConfigPath()); err != nil && !os.IsNotExist(err) {
+	var probe json.RawMessage
+	if err := readJSONForWrite(glancesConfigPath(), &probe); err != nil {
 		return glancesFile{}, err
 	}
 	return readGlancesFileLocked(), nil

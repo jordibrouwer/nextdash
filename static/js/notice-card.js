@@ -358,6 +358,8 @@ canShow every time.
         for (const card of registry) {
             if (card.spec.essential === true) continue;
             if (card.element()) return true;
+            // The tip slot is taken: it comes in a week, nothing waits for that.
+            if (card.slotTaken()) continue;
             // A card for another view is not part of the line-up here.
             if (card.spec.view && dash()?.activeView !== card.spec.view) continue;
             // Waiting out its delay, but a card that would not show anyway (answered, or nothing
@@ -384,7 +386,7 @@ canShow every time.
         const cardClass = `${spec.id}-card`;
         let cardEl = null;
         let pending = null;
-        registry.push({ id: cardClass, spec, element: () => cardEl, waiting: () => pending != null });
+        registry.push({ id: cardClass, spec, element: () => cardEl, waiting: () => pending != null, slotTaken: tipSlotTaken });
 
         const text = (value) => (typeof value === 'function' ? value() : value);
 

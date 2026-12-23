@@ -76,6 +76,9 @@ type MediaStats struct {
 	// from "nothing happened".
 	Topics  []string `json:"topics"`
 	OpenURL string   `json:"openUrl"`
+	// Failed are the topics that could not be read, so the tile does not call
+	// them empty.
+	Failed []string `json:"failed,omitempty"`
 	// Partial says a topic could not be read; the next read is soon.
 	Partial bool `json:"-"`
 }
@@ -457,9 +460,10 @@ func (h *Handlers) fetchJellystat(ctx context.Context, spec jellystatSpec, image
 	stats := &MediaStats{Days: spec.Days, Topics: spec.Topics, OpenURL: spec.Server}
 	var firstErr error
 	failed := 0
-	note := func(err error) {
+	note := func(topic string, err error) {
 		failed++
 		stats.Partial = true
+		stats.Failed = append(stats.Failed, topic)
 		if firstErr == nil {
 			firstErr = err
 		}
@@ -475,7 +479,7 @@ func (h *Handlers) fetchJellystat(ctx context.Context, spec jellystatSpec, image
 			defer wg.Done()
 			if err := read(); err != nil {
 				mu.Lock()
-				note(err)
+				note(topic, err)
 				mu.Unlock()
 			}
 		}()

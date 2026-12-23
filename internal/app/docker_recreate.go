@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"reflect"
 	"sort"
 	"strings"
@@ -148,7 +149,7 @@ func dockerKeepAnonymousVolumes(in dockerInspect, hostConfig map[string]any) {
 		for _, b := range binds {
 			if s, ok := b.(string); ok {
 				if parts := strings.Split(s, ":"); len(parts) >= 2 {
-					covered[parts[1]] = true
+					covered[path.Clean(parts[1])] = true
 				}
 			}
 		}
@@ -160,13 +161,15 @@ func dockerKeepAnonymousVolumes(in dockerInspect, hostConfig map[string]any) {
 	named := map[string]string{}
 	for _, m := range in.Mounts {
 		if m.Type == "volume" && m.Name != "" {
-			named[m.Destination] = m.Name
+			named[path.Clean(m.Destination)] = m.Name
 		}
 	}
 	mounts, _ := hostConfig["Mounts"].([]any)
 	for _, m := range mounts {
 		if mm, ok := m.(map[string]any); ok {
 			if target, ok := mm["Target"].(string); ok {
+				// "/config/" and "/config" are one place; Docker refuses it twice.
+				target = path.Clean(target)
 				covered[target] = true
 				typ, _ := mm["Type"].(string)
 				src, _ := mm["Source"].(string)
@@ -177,11 +180,11 @@ func dockerKeepAnonymousVolumes(in dockerInspect, hostConfig map[string]any) {
 		}
 	}
 	for _, m := range in.Mounts {
-		if m.Type != "volume" || m.Name == "" || covered[m.Destination] {
+		if m.Type != "volume" || m.Name == "" || covered[path.Clean(m.Destination)] {
 			continue
 		}
 		mounts = append(mounts, map[string]any{"Type": "volume", "Source": m.Name, "Target": m.Destination, "ReadOnly": !m.RW})
-		covered[m.Destination] = true
+		covered[path.Clean(m.Destination)] = true
 	}
 	if len(mounts) > 0 {
 		hostConfig["Mounts"] = mounts

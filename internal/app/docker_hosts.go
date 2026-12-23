@@ -68,6 +68,10 @@ func readDockerHostsLocked() []DockerHost {
 	if data, err := os.ReadFile(dockerHostsFilePath()); err == nil {
 		_ = json.Unmarshal(data, &all)
 	}
+	return trustedDockerHosts(all)
+}
+
+func trustedDockerHosts(all []DockerHost) []DockerHost {
 	var out []DockerHost
 	for _, h := range all {
 		if dockerHostIDRe.MatchString(h.ID) {
@@ -75,6 +79,21 @@ func readDockerHostsLocked() []DockerHost {
 		}
 	}
 	return out
+}
+
+// errDockerStoreUnreadable is a hosts or secrets file that exists and could not
+// be read. Nothing is written then: read as empty, the save that followed kept
+// only what it was changing.
+var errDockerStoreUnreadable = errors.New("The saved Docker hosts could not be read, so nothing was changed")
+
+// readDockerHostsForWriteLocked is readDockerHostsLocked before a save.
+func readDockerHostsForWriteLocked() ([]DockerHost, error) {
+	var all []DockerHost
+	if err := readJSONForWrite(dockerHostsFilePath(), &all); err != nil {
+		logWarn(logComponentMutate, "docker-hosts.json could not be read: %v", err)
+		return nil, errDockerStoreUnreadable
+	}
+	return trustedDockerHosts(all), nil
 }
 
 func writeDockerHostsLocked(hosts []DockerHost) error {
@@ -168,12 +187,15 @@ var errDockerHostLimit = errors.New("There is room for four more hosts")
 func addDockerHost(h DockerHost, u dockerHostSecretUpdate) (DockerHost, error) {
 	dockerHostsMu.Lock()
 	defer dockerHostsMu.Unlock()
-	hosts := readDockerHostsLocked()
+	hosts, err := readDockerHostsForWriteLocked()
+	if err != nil {
+		return h, err
+	}
 	if len(hosts) >= dockerMaxRemoteHosts {
 		return h, errDockerHostLimit
 	}
 	h.ID = "d_" + randomHex(6)
-	h, err := normalizeDockerHost(h, hosts)
+	h, err = normalizeDockerHost(h, hosts)
 	if err != nil {
 		return h, err
 	}
@@ -202,7 +224,10 @@ var errDockerHostUnknown = errors.New("No such host")
 func updateDockerHost(id string, in DockerHost, u dockerHostSecretUpdate) (DockerHost, error) {
 	dockerHostsMu.Lock()
 	defer dockerHostsMu.Unlock()
-	hosts := readDockerHostsLocked()
+	hosts, err := readDockerHostsForWriteLocked()
+	if err != nil {
+		return DockerHost{}, err
+	}
 	at := -1
 	for i := range hosts {
 		if hosts[i].ID == id {
@@ -218,7 +243,10 @@ func updateDockerHost(id string, in DockerHost, u dockerHostSecretUpdate) (Docke
 	if err != nil {
 		return h, err
 	}
-	oldSecret := readDockerHostSecret(id)
+	oldSecret, err := readDockerHostSecretForWrite(id)
+	if err != nil {
+		return h, err
+	}
 	secret := applyDockerHostSecretUpdate(oldSecret, u)
 	if h.Kind != "tls" {
 		secret = dockerHostSecret{}
@@ -241,7 +269,10 @@ func updateDockerHost(id string, in DockerHost, u dockerHostSecretUpdate) (Docke
 func removeDockerHost(id string) error {
 	dockerHostsMu.Lock()
 	defer dockerHostsMu.Unlock()
-	hosts := readDockerHostsLocked()
+	hosts, err := readDockerHostsForWriteLocked()
+	if err != nil {
+		return err
+	}
 	kept := hosts[:0:0]
 	var gone *DockerHost
 	for i := range hosts {
@@ -254,7 +285,10 @@ func removeDockerHost(id string) error {
 	if gone == nil {
 		return errDockerHostUnknown
 	}
-	secret := readDockerHostSecret(id)
+	secret, err := readDockerHostSecretForWrite(id)
+	if err != nil {
+		return err
+	}
 	if err := writeDockerHostsLocked(kept); err != nil {
 		return err
 	}
@@ -283,10 +317,22 @@ func readDockerHostSecret(id string) dockerHostSecret {
 	return readDockerSecrets().Hosts[id]
 }
 
+// readDockerHostSecretForWrite is readDockerHostSecret before a save that keeps
+// what the update leaves out.
+func readDockerHostSecretForWrite(id string) (dockerHostSecret, error) {
+	dockerSecretsMu.Lock()
+	defer dockerSecretsMu.Unlock()
+	secrets, err := readDockerSecretsForWrite()
+	return secrets.Hosts[id], err
+}
+
 func saveDockerHostSecret(id string, s dockerHostSecret) error {
 	dockerSecretsMu.Lock()
 	defer dockerSecretsMu.Unlock()
-	secrets := readDockerSecrets()
+	secrets, err := readDockerSecretsForWrite()
+	if err != nil {
+		return err
+	}
 	if s == (dockerHostSecret{}) {
 		delete(secrets.Hosts, id)
 	} else {
@@ -318,13 +364,21 @@ func dockerHostAPI(id string) (*dockerAPI, string) {
 func pruneDockerHostSecrets() {
 	dockerHostsMu.Lock()
 	defer dockerHostsMu.Unlock()
+	// Unread is not empty: every certificate would look orphaned.
+	hosts, err := readDockerHostsForWriteLocked()
+	if err != nil {
+		return
+	}
 	known := map[string]bool{}
-	for _, h := range readDockerHostsLocked() {
+	for _, h := range hosts {
 		known[h.ID] = true
 	}
 	dockerSecretsMu.Lock()
 	defer dockerSecretsMu.Unlock()
-	secrets := readDockerSecrets()
+	secrets, err := readDockerSecretsForWrite()
+	if err != nil {
+		return
+	}
 	changed := false
 	for id := range secrets.Hosts {
 		if !known[id] {

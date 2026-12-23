@@ -1726,6 +1726,8 @@ class Dashboard {
     }
 
     async confirmInlineEditBeforeNavigation() {
+        // The Containers view's compose editor holds text of its own to lose.
+        if (this.docker?.hasUnsavedEdit?.() && !(await this.docker.confirmLeaveEdit())) return false;
         return this.inlineEdit.confirmInlineEditBeforeNavigation(...arguments);
     }
 

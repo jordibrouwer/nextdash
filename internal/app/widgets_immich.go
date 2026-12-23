@@ -905,11 +905,13 @@ func (h *Handlers) immichSetupHandler(w http.ResponseWriter, r *http.Request) {
 		ServerName string `json:"serverName,omitempty"`
 		Version    string `json:"version,omitempty"`
 		// Admin is absent when the key may not say who it belongs to.
-		Admin  *bool    `json:"admin,omitempty"`
+		Admin *bool `json:"admin,omitempty"`
+		// null when the list could not be read, which is not the same as empty:
+		// the form keeps what was chosen from it.
 		Albums []choice `json:"albums"`
 		People []choice `json:"people"`
 		Error  string   `json:"error,omitempty"`
-	}{Albums: []choice{}, People: []choice{}}
+	}{}
 	reply := func(err error) {
 		if err != nil {
 			logWarn(logComponentWidgets, "Immich setup for %s: %v", hostOf(stringOr(body["server"])), err)
@@ -960,11 +962,13 @@ func (h *Handlers) immichSetupHandler(w http.ResponseWriter, r *http.Request) {
 		sort.SliceStable(albums, func(i, j int) bool {
 			return strings.ToLower(albums[i].AlbumName) < strings.ToLower(albums[j].AlbumName)
 		})
+		answer.Albums = []choice{}
 		for _, album := range albums {
 			answer.Albums = append(answer.Albums, choice{ID: album.ID, Name: album.AlbumName, Count: album.AssetCount})
 		}
 	}
 	if people, err := h.immichPeople(r.Context(), server, credential); err == nil {
+		answer.People = []choice{}
 		for _, person := range people {
 			answer.People = append(answer.People, choice{ID: person.ID, Name: person.Name})
 		}

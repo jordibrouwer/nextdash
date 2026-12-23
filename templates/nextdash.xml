@@ -59,6 +59,15 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
   </Overview>
 
   <Changes>
+### v1.36.0 (2026-12-19)
+- Dashboard: pin a bookmark until tonight, the weekend or a week, and see it in a Pinned for now block
+- Dashboard: feature one bookmark per category as a wide card with its picture (Shift+R)
+- Dashboard: usage heat tints every row by how often it was opened in the last 90 days (Shift+D)
+- Categories: an Issues first sort puts bookmarks that are down on top, and a dice opens a random one
+- Sharing: Share as image makes a PNG of the page with addresses, IP addresses and notes hidden
+- Extras: streaks and emblems in Config, small celebrations, and a greeting that notices the day
+- Image: built with Go 1.26.12 on Alpine 3.25
+
 ### v1.35.1 (2026-11-30)
 - Dashboard: a home bar left of the clock opens the first page from any page or view
 - Themes: from 1 to 31 December an existing install gets Christmas Classic once, with a card to keep it or go back
@@ -88,12 +97,6 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
 - Widgets: a Timer widget (kitchen timer and pomodoro), and actions in the Seerr, Sonarr, Radarr, qBittorrent, SABnzbd, Pi-hole and AdGuard Home tiles
 - Monitoring: outages ring the bell at once and show in the tab title, and certificate warnings can be set to only when expired, per host
 - Bookmarks: label rows between bookmarks, and a domain date typed by hand when a registry gives none
-
-### v1.32.0 (2026-11-19)
-- Search: small tools in the search panel for subnets, hashes, base64, UUIDs, passwords, ports, chmod and cron lines
-- Widgets: clean up titles in the RSS widget and in Watch feeds with a pattern
-- Bookmarks: the "This weekend" reminder picks the coming Saturday or Sunday
-- Containers: Compose fixes, such as Apply waiting for a save in progress and the ports of an override file adding up
   </Changes>
 
   <Category>Tools: Productivity: Network:Web</Category>
@@ -101,7 +104,7 @@ Support: open an issue on GitHub via the Support link above. Bug reports and fea
   <!-- Repository points to Docker Hub (foobar1452/nextdash) rather than GHCR
        so Unraid CA can show Last Update / download stats — GHCR doesn't
        expose the public registry metadata CA relies on for that. -->
-  <Date>2026-11-30</Date>
+  <Date>2026-12-19</Date>
 
   <Config Name="WebUI Port"
           Target="8080"

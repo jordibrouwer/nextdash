@@ -119,9 +119,10 @@ func normalizeNetChecks(in, stored []NetCheck, bm Bookmark, s Settings,
 				}
 			}
 			next.Record, next.Expect, next.WatchDrift = record, expect, c.WatchDrift
-			// A baseline belongs to one record type and to a check that watches:
-			// a change of either starts over.
-			if own && (prev.Record != record || !c.WatchDrift) {
+			// A baseline belongs to one record of one host, as one resolver
+			// answers it, and to a check that watches: a change starts over.
+			if own && (prev.Record != record || !c.WatchDrift || prev.Resolver != resolver ||
+				!strings.EqualFold(strings.TrimSpace(prev.Host), next.Host)) {
 				next.Baseline, next.DriftSet, next.DriftDiff, next.DriftAt = "", "", "", 0
 			}
 		}

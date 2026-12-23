@@ -73,13 +73,19 @@
         return settings?.fontPreset || 'source-code-pro';
     }
 
+    // Raised by every choice, so a font that loads after the next one was made
+    // is not put on over it.
+    let fontChoice = 0;
+
     function applyCustomFontFile(fontPath) {
         if (!fontPath) return Promise.resolve();
+        const mine = fontChoice;
         const fontName = 'CustomFont';
         const fontFace = new FontFace(fontName, `url(${fontPath}?t=${Date.now()})`);
         return fontFace
             .load()
             .then((loadedFace) => {
+                if (mine !== fontChoice) return;
                 document.fonts.add(loadedFace);
                 document.documentElement.style.setProperty('--font-family-dashboard', `'${fontName}', monospace`);
                 document.documentElement.setAttribute('data-font-preset', 'custom');
@@ -95,6 +101,7 @@
     function applyMainFont(settings) {
         const s = settings || {};
         normalizeFontSettings(s);
+        fontChoice += 1;
 
         if (s.fontPreset === 'custom' && hasCustomFontPath(s)) {
             if (global.ConfigFont && typeof global.ConfigFont.applyFont === 'function') {
@@ -102,6 +109,8 @@
             } else {
                 applyCustomFontFile(s.customFontPath);
             }
+            // Code and addresses go back to the default mono, as with a sans preset.
+            document.documentElement.style.removeProperty('--font-family-mono');
             return;
         }
 

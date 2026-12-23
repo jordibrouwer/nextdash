@@ -372,6 +372,11 @@ class Modal {
             this.modalPanel.classList.remove('modal--mobile-sheet');
         }
 
+        // Over an open dialog: that one's width is not the one to go back to.
+        if (this.previousModalStyles) {
+            this.modalPanel.style.maxWidth = this.previousModalStyles.maxWidth;
+            this.modalPanel.style.width = this.previousModalStyles.width;
+        }
         this.previousModalStyles = {
             maxWidth: this.modalPanel.style.maxWidth,
             width: this.modalPanel.style.width

@@ -181,14 +181,19 @@ var dataFiles = map[string]dataFilePolicy{
 	"feed-stats.json":   dataKeep,
 	"inbox-stats.json":  dataKeep,
 	"site-news.json":    dataKeep,
+	// Days that are over: the ledger is never filled in afterwards.
+	"streaks.json": dataKeep,
+	// The addresses there were at the first-start choice, which settings.json
+	// holds the moment of. Of no use beside another install's bookmarks.
+	"first-start.json": dataReplace,
 	// Holds the VAPID private key next to every device's keys: together they
 	// send pushes to those devices, so it travels and is restored as a secret.
 	"push-subscriptions.json": dataSecret,
 	// Notices held for the quiet hours, and the outages still being reminded
 	// about: both are of this moment, and a restore must not bring back a night
 	// that is already over.
-	"notify-held.json": dataKeep,
-	"notify-open.json": dataKeep,
+	"notify-held.json": dataNever,
+	"notify-open.json": dataNever,
 	// Which images are held, and which update was skipped.
 	// Glances: the settings travel with a restore; the recorded history and the
 	// incident log are of this install and take a month to earn back.
@@ -226,6 +231,7 @@ var dataFiles = map[string]dataFilePolicy{
 	"docker-bind-sizes.json":     dataNever, // measured from this host's disks
 	"status-page-secrets.json":   dataNever, // the link's token: a restore makes a new link
 	"docker-events.json":         dataNever, // this host's container timeline
+	"compose-down.json":          dataNever, // what a stack that was taken down ran from, on this host
 	"compose-applied.json":       dataNever, // which compose file text was last applied on this host
 	"discovery.json":             dataNever, // this host's containers: what was seen, proposed and found
 	"docker-update-history.json": dataNever, // rollbacks name this host's image ids
@@ -894,7 +900,10 @@ func (h *Handlers) applyStagedImport(dataDir string, staged []stagedImportFile) 
 	// under settingsMu, so a settings save that read the old file before the
 	// commit cannot write it back over the restored one after it.
 	h.settingsMu.Lock()
-	if err := h.store.ReplaceDataFiles(func() error { return commitPreparedImport(dataDir, prepared) }); err != nil {
+	reloadGlances := holdGlancesFilesForRestore()
+	err = h.store.ReplaceDataFiles(func() error { return commitPreparedImport(dataDir, prepared) })
+	reloadGlances()
+	if err != nil {
 		h.settingsMu.Unlock()
 		return 0, &importError{msg: fmt.Sprintf("commit failed: %v", err), code: http.StatusInternalServerError}
 	}
@@ -1049,6 +1058,11 @@ func (h *Handlers) writeBackupZip(out io.Writer) error {
 	// Walk through the data directory
 	err := filepath.Walk(dataDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			// The data directory is live: a file listed a moment ago (a write's
+			// temp file, a deleted icon) can be gone by now.
+			if os.IsNotExist(err) && path != dataDir {
+				return nil
+			}
 			return err
 		}
 
@@ -1146,15 +1160,18 @@ func (h *Handlers) writeBackupZip(out io.Writer) error {
 
 		zipEntryPath := strings.ReplaceAll(canonicalDataAssetPath(relPath), "\\", "/")
 
-		// Create zip file entry
-		zipFile, err := zipWriter.Create(zipEntryPath)
+		// Opened before its entry is made: a file deleted since the listing
+		// leaves no empty entry behind and does not fail the backup.
+		file, err := os.Open(path)
+		if os.IsNotExist(err) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-
-		// Open the file
-		file, err := os.Open(path)
+		zipFile, err := zipWriter.Create(zipEntryPath)
 		if err != nil {
+			_ = file.Close()
 			return err
 		}
 		_, err = io.Copy(zipFile, file)

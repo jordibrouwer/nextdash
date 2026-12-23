@@ -1315,7 +1315,10 @@
                     global.AppModal.hide();
                     void health?.openStatusHealthSettings?.();
                 } else if (action === 'refresh') {
-                    void this.refreshBmHealth({ refresh: true }).then(() => this.openBmHealthModal());
+                    void this.refreshBmHealth({ refresh: true }).then(() => {
+                        // Closed, or another dialog in its place, meanwhile.
+                        if (document.querySelector('#app-modal.show #modal-text [data-bm-health-modal-action="refresh"]')) this.openBmHealthModal();
+                    });
                 }
             });
         },

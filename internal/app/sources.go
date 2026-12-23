@@ -102,6 +102,9 @@ type SourceState struct {
 	// bounded. A source without a cursor (Hacker News) checked only the target
 	// page as it is now, so a favourite deleted or moved came back every run.
 	Seen []string `json:"seen,omitempty"`
+	// ForgottenHandle is the account Seen and Cursor belong to after a forget,
+	// so setting up the same one again does not bring back deleted bookmarks.
+	ForgottenHandle string `json:"forgottenHandle,omitempty"`
 }
 
 // SourceStateFile is the whole register on disk.
@@ -128,6 +131,20 @@ func readSourceStateFile() SourceStateFile {
 		return SourceStateFile{Sources: map[string]SourceState{}}
 	}
 	return state
+}
+
+// readSourceStateForWrite is the read before a save: a damaged or unreadable
+// file is an error, so a save does not drop every other source and its token.
+func readSourceStateForWrite() (SourceStateFile, error) {
+	state := SourceStateFile{}
+	if err := readJSONForWrite(sourceStateFilePath(), &state); err != nil {
+		logWarn(logComponentSources, "sources.json could not be read and is left as it is: %v", err)
+		return SourceStateFile{}, err
+	}
+	if state.Sources == nil {
+		state.Sources = map[string]SourceState{}
+	}
+	return state, nil
 }
 
 // writeSourceStateFile persists the register with 0600.
@@ -263,9 +280,9 @@ func SaveSource(id string, next SourceState) (SourceStatus, error) {
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
 
-	state := readSourceStateFile()
-	if state.Sources == nil {
-		state.Sources = map[string]SourceState{}
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return SourceStatus{}, err
 	}
 	existing := state.Sources[id]
 
@@ -277,9 +294,14 @@ func SaveSource(id string, next SourceState) (SourceStatus, error) {
 	merged.Handle = strings.TrimSpace(next.Handle)
 	merged.AsRows = next.AsRows
 	merged.Enabled = next.Enabled
+	lastHandle := strings.TrimSpace(existing.Handle)
+	if lastHandle == "" && merged.Handle != "" {
+		lastHandle = existing.ForgottenHandle
+		merged.ForgottenHandle = ""
+	}
 	// Another account or channel starts from the top: its older items are not
 	// behind this one's position.
-	if merged.Handle != strings.TrimSpace(existing.Handle) || merged.Kind != strings.TrimSpace(existing.Kind) {
+	if merged.Handle != lastHandle || merged.Kind != strings.TrimSpace(existing.Kind) {
 		merged.Cursor = ""
 		merged.Seen = nil
 	}
@@ -300,7 +322,14 @@ func SaveSource(id string, next SourceState) (SourceStatus, error) {
 	return sourceStatusOf(id, merged), nil
 }
 
-// ClearSourceToken forgets the credential and the position behind it.
+// sourceKindHasNoToken: these are set up by naming an account, nothing else.
+func sourceKindHasNoToken(kind string) bool {
+	return kind == "hackernews" || kind == "youtube"
+}
+
+// ClearSourceToken forgets the credential and the position behind it. For a
+// source without a token it forgets the account and its settings instead, and
+// keeps only what was already imported.
 func ClearSourceToken(id string) error {
 	id = normalizeSourceID(id)
 	if id == "" {
@@ -308,10 +337,24 @@ func ClearSourceToken(id string) error {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return err
+	}
 	source, ok := state.Sources[id]
 	if !ok {
 		return nil
+	}
+	if sourceKindHasNoToken(source.Kind) {
+		forgotten := strings.TrimSpace(source.Handle)
+		if forgotten == "" {
+			forgotten = source.ForgottenHandle
+		}
+		state.Sources[id] = SourceState{
+			Kind: source.Kind, Label: source.Label,
+			Cursor: source.Cursor, Seen: source.Seen, ForgottenHandle: forgotten,
+		}
+		return writeSourceStateFile(state)
 	}
 	source.Token = ""
 	// The cursor goes with it. Keeping a position for a credential that is gone
@@ -330,7 +373,10 @@ func DeleteSource(id string) error {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return err
+	}
 	if _, ok := state.Sources[id]; !ok {
 		return nil
 	}
@@ -370,7 +416,10 @@ func RecordSourceRun(id string, cursor string, result string, runErr error) {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return
+	}
 	source, ok := state.Sources[id]
 	if !ok {
 		return
@@ -422,7 +471,10 @@ func RecordSourceSeen(id string, keys []string) {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return
+	}
 	source, ok := state.Sources[id]
 	if !ok {
 		return

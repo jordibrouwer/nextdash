@@ -290,7 +290,9 @@
 
     /** The range a graph shows right now: this session's choice, else the remembered one. */
     function currentRange(chartId) {
-        return memory[chartId] || rangeFor(chartId);
+        // One host can keep less than another: a range it does not have falls back.
+        const chosen = memory[chartId];
+        return available().some((r) => r.id === chosen) ? chosen : rangeFor(chartId);
     }
 
     /** One range longer (+1) or shorter (-1) for a graph; false at either end. */

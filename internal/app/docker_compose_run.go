@@ -204,6 +204,11 @@ func composeHelperBody(p composeProject, args []string, socket string) dockerCre
 		cmd = append(cmd, "-f", f)
 		bindDir(f)
 	}
+	// What the files name outside the stack's folder: without a bind it does not
+	// exist in the helper, and compose stops on a file that is there.
+	for _, dir := range composeOutsideDirs(p, composeMap()) {
+		bindDir(dir + "/.")
+	}
 	cmd = append(cmd, args...)
 	// Private images: the host's registry logins, only when the owner points at them.
 	if dir := envPath("NEXTDASH_COMPOSE_DOCKER_CONFIG"); filepath.IsAbs(dir) {
@@ -227,6 +232,9 @@ func composeHelperBody(p composeProject, args []string, socket string) dockerCre
 // read from the compose files. Without it `up` would treat those services as
 // outside the project and leave them as they are, or drop them.
 func composeProfilesOf(p composeProject) []string {
+	if len(p.Members) == 0 {
+		return p.Profiles // taken down: what ran then
+	}
 	running := map[string]bool{}
 	for _, m := range p.Members {
 		if s := m.Labels[composeLabelService]; s != "" {
@@ -755,16 +763,27 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 	if service == "" && (action == "up" || action == "update") {
 		shas = composeShasOf(p)
 	}
+	// The watch of an earlier Up would read what happens now as a failure.
+	var paused *composeWatchState
+	if action == "down" {
+		h.composeWatchEnd(p.Name)
+	} else if action != "pull" {
+		paused = composeWatchPause(p.Name)
+	}
 	out := composeExecute(ctx, api, p, action, service, r.URL.Query().Get("allowUnset") == "1" || r.URL.Query().Get("allow-unset") == "1", removeOrphans)
+	if out.OK && (action == "up" || action == "update") {
+		h.composeWatchStart(api, p, service)
+	} else if paused != nil {
+		h.composeWatchBegin(api, p, paused.Service, paused.AfterRestore)
+	}
 	if out.OK {
-		if action == "up" || action == "update" {
-			h.composeWatchStart(api, p, service)
-		}
 		switch {
 		case shas != nil:
 			composeAppliedStore(p.Name, shas)
+			composeDownStore(p.Name, nil)
 		case action == "down":
 			composeAppliedStore(p.Name, nil)
+			composeDownStore(p.Name, &p)
 		}
 		if action == "update" {
 			h.composeRecordUpdates(ctx, api, members)

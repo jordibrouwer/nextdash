@@ -1298,7 +1298,6 @@
         let run;
         if (name === 'page') {
             if (String(el.value) === String(b.pageId)) return;
-            this._bmPendingFocus = { pageId: String(el.value), index: -1 };
             run = this.bulkMove([b], { pageId: el.value, category: b.category || '', keepSelection: true })
                 .then(() => true, () => false);
         } else if (name === 'checkMode') {
@@ -1741,7 +1740,7 @@
                 // No undo when a move follows: the snapshot is the source pages
                 // before the move, and putting those back would leave the moved
                 // copies on the target page as well. The move says it is done.
-                if (!moving) {
+                if (!moving && !snapshots.failed) {
                     this.notify(this.t('config.bmBulkDone', 'Bookmarks updated.'), 'success', {
                         undoCallback: this.bulkUndo(snapshots, 'config.bmBulkUndone', 'Changes put back.',
                             'config.bulkUndoFailed', 'Could not undo that.'),
@@ -2384,6 +2383,7 @@
             this.repaintBookmarksList?.();
         };
         refresh();
+        if (snapshots.failed) return;
         const undo = this.bulkUndo(snapshots, 'config.tagSuggestionUndone', 'Tags put back.',
             'config.bulkUndoFailed', 'Could not undo that.');
         this.notify((picked.length === 1
@@ -2535,7 +2535,8 @@
         const esc = (v) => this.dash.escapeHtml(v);
         this._bmDuplicateUrls = null;
         const dupes = this.ensureDuplicateUrlSet();
-        if (!(this.dash.allBookmarks || []).length) {
+        // The pool as well: Unsorted holds bookmarks that allBookmarks does not.
+        if (!(this.dash.allBookmarks || []).length && !this.configBookmarkPool().length) {
             return `
                 <div class="config-panel-empty config-panel-empty--action">
                     <p>${esc(this.t('config.noBookmarksYet', 'No bookmarks yet.'))}</p>

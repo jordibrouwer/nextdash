@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -106,6 +107,33 @@ func (m *glancesNoticeMemory) allow(ev GlancesIncidentEvent, now time.Time) bool
 	}
 }
 
+// overdue are the muted openings whose cooldown is over, keyed like allow: the
+// ones still open are announced now, or a host that went down for good just
+// after a blip would never be.
+func (m *glancesNoticeMemory) overdue(now time.Time) []string {
+	m.Lock()
+	defer m.Unlock()
+	var out []string
+	for key := range m.muted {
+		if now.Sub(m.lastOpen[key]) >= glancesNoticeCooldown {
+			out = append(out, key)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// openIncident is the incident still going on under a kind and subject.
+func (hs *glancesHost) openIncident(key string) (GlancesIncident, bool) {
+	hs.incidents.Lock()
+	defer hs.incidents.Unlock()
+	i, ok := hs.incidents.index[key]
+	if w := hs.incidents.watch[key]; !ok || w == nil || !w.open || i >= len(hs.incidents.log) {
+		return GlancesIncident{}, false
+	}
+	return hs.incidents.log[i], true
+}
+
 // glancesNoticeFor is the message for an incident that opened or closed.
 func glancesNoticeFor(cfg GlancesConfig, ev GlancesIncidentEvent) monitorNotification {
 	in := ev.Incident
@@ -162,6 +190,17 @@ func (h *Handlers) glancesNotify(ctx context.Context, cfg GlancesConfig, hs *gla
 			notices = append(notices, glancesNoticeFor(cfg, ev))
 		}
 	}
+	now := time.Now()
+	for _, key := range hs.notices.overdue(now) {
+		in, open := hs.openIncident(key)
+		if !open || !cfg.notifies(in.Kind) {
+			continue
+		}
+		ev := GlancesIncidentEvent{Incident: in, Opened: true}
+		if hs.notices.allow(ev, now) {
+			notices = append(notices, glancesNoticeFor(cfg, ev))
+		}
+	}
 	if len(notices) == 0 {
 		return
 	}
@@ -193,9 +232,10 @@ func glancesPushTag(n monitorNotification) string {
 	return "nextdash-glances-" + pushSubscriptionID(n.Name)
 }
 
-// glancesPushURL opens the host the notice is about.
+// glancesPushURL opens the host the notice is about. The first host is named as
+// well: without one the page opens the host that was looked at last.
 func glancesPushURL(n monitorNotification) string {
-	if n.Host == "" || n.Host == glancesMainID {
+	if n.Host == "" {
 		return "/#glances/insights"
 	}
 	return "/#glances/insights?host=" + n.Host
@@ -241,7 +281,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	}
 	host := glancesNoticeHost(cfg)
 	var out []monitorNotification
-	forecasts := glancesComputeForecast(hs.snapshot(), now)
+	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot()), now)
 	// A disk that left the forecast (unplugged, wiped) is forgotten, not announced.
 	listed := map[string]bool{}
 	for _, f := range forecasts {

@@ -202,7 +202,8 @@
                 message: describeUpdateCheckError(status),
             };
         }
-        if (status.updateAvailable && status.latest && !isDismissed(status)) {
+        // Dismissing hides the notice, not the fact.
+        if (status.updateAvailable && status.latest) {
             return {
                 tone: 'warn',
                 message: translate('config.overviewUpdateAvailableBody', 'You are running {current}. {latest} is available on GitHub.', {

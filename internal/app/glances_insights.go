@@ -140,6 +140,35 @@ func glancesLast(s glancesSnap) (float64, bool) {
 	return 0, false
 }
 
+// glancesCurrentSnaps leaves out the series that stopped: a disk taken out, a
+// sensor that left. Their last value stays in the history for weeks and is not
+// how the machine is now. Measured against the newest reading of the host, so
+// one that is paused keeps its last picture.
+func glancesCurrentSnaps(snaps map[string]glancesSnap) map[string]glancesSnap {
+	at := func(s glancesSnap) float64 {
+		var newest float64
+		for _, points := range [][]glancesPoint{s.Fine, s.Coarse, s.Long} {
+			if n := len(points); n > 0 {
+				newest = math.Max(newest, points[n-1][0])
+			}
+		}
+		return newest
+	}
+	var newest float64
+	for _, s := range snaps {
+		newest = math.Max(newest, at(s))
+	}
+	// Well over three beats of the slowest pace, so one failed read is no departure.
+	cutoff := newest - float64(time.Hour.Milliseconds())
+	out := make(map[string]glancesSnap, len(snaps))
+	for name, s := range snaps {
+		if at(s) >= cutoff {
+			out[name] = s
+		}
+	}
+	return out
+}
+
 // ---- the answer ----
 
 type glancesFactor struct {
@@ -322,8 +351,9 @@ func glancesComputeInsights(cfg GlancesConfig, rangeID string, heat string, loc 
 		}
 	}
 
-	out.Health = glancesComputeHealth(cfg, snaps, now, out)
-	out.Forecast = glancesComputeForecast(snaps, now)
+	current := glancesCurrentSnaps(snaps)
+	out.Health = glancesComputeHealth(cfg, current, now, out)
+	out.Forecast = glancesComputeForecast(current, now)
 	out.Memory = glancesComputeMemoryTrend(snaps, now)
 	out.Baseline = glancesComputeBaseline(snaps, now)
 	out.Heatmap = glancesComputeHeatmap(snaps, heat, rangeID, now)

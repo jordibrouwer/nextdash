@@ -70,6 +70,7 @@ type containerWatch struct {
 	toldLoop   bool
 	toldHealth bool
 	lastHealth string // for the timeline: only a change is written down
+	down       bool   // died or gone, and not started since
 }
 
 type containerNotifier struct {
@@ -77,6 +78,7 @@ type containerNotifier struct {
 	watch    map[string]*containerWatch
 	expected map[string]time.Time // until when a die is nextDash's own doing
 	timeline *dockerTimeline      // what happened, whatever the notices say (docker_timeline.go)
+	ended    []string             // open alerts that ended with nothing to say
 }
 
 func newContainerNotifier() *containerNotifier {
@@ -201,6 +203,7 @@ func (n *containerNotifier) event(ev dockerEvent, now time.Time, allowed func(na
 	case action == "oom":
 		w.oomAt = now
 	case action == "die":
+		w.down = true
 		deliberate := now.Sub(w.lastKill) <= dockerNotifyStopWindow
 		if until, ok := n.expected[name]; ok && !now.After(until) {
 			deliberate = true
@@ -216,6 +219,7 @@ func (n *containerNotifier) event(ev dockerEvent, now time.Time, allowed func(na
 	case action == "pause" || action == "unpause":
 		n.recordTimeline(name, w, action, now)
 	case action == "start":
+		w.down = false
 		n.recordTimeline(name, w, action, now)
 		// The stop is over; a die from here on is not part of it.
 		w.lastKill = time.Time{}
@@ -277,6 +281,16 @@ func (n *containerNotifier) event(ev dockerEvent, now time.Time, allowed func(na
 // notice text and state changes stay in one place.
 func (n *containerNotifier) reconcile(list []dockerContainerSummary, now time.Time, allowed func(name, id string) bool) []monitorNotification {
 	var out []monitorNotification
+	// A die or a start in the gap was not heard: the list says what runs.
+	running := map[string]bool{}
+	for _, c := range list {
+		running[c.name()] = c.State == "running" || c.State == "restarting"
+	}
+	n.mu.Lock()
+	for name, w := range n.watch {
+		w.down = !running[name]
+	}
+	n.mu.Unlock()
 	for _, c := range list {
 		name := c.name()
 		if name == "" || c.State != "running" || dockerIsOwnHelper(c.Labels) {
@@ -324,7 +338,12 @@ func (n *containerNotifier) tick(now time.Time, allowed func(name, id string) bo
 		if w.toldLoop && w.dieAt.IsZero() && !w.toldStop && now.Sub(w.lastCycle) >= dockerNotifyLoopWindow {
 			w.toldLoop = false
 			w.cycles = nil
-			if ok {
+			switch {
+			case w.down:
+				// Stopped or removed, so not stable: close without a word.
+				w.toldHealth = false
+				n.ended = append(n.ended, noticeKey(noticeSourceContainer, monitorNotification{Name: name}))
+			case ok:
 				out = append(out, containerNotice("up", name, name+" is stable again", "running for 10 minutes without a restart", now))
 			}
 		}
@@ -335,6 +354,15 @@ func (n *containerNotifier) tick(now time.Time, allowed func(name, id string) bo
 		}
 	}
 	return out
+}
+
+// takeEnded hands over the open alerts tick closed silently.
+func (n *containerNotifier) takeEnded() []string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	ended := n.ended
+	n.ended = nil
+	return ended
 }
 
 /* ── Where notices go ──────────────────────────────────────────────────── */
@@ -463,6 +491,7 @@ func (h *Handlers) watchDockerEventsOnce(ctx context.Context, api *dockerAPI, n 
 				return
 			case now := <-t.C:
 				h.dispatchContainerNotices(ctx, n.tick(now, h.dockerNotifyAllowed))
+				h.closeOpenAlerts(n.takeEnded())
 				if n.timeline != nil {
 					if err := n.timeline.flush(); err != nil {
 						logWarn(logComponentMutate, "the container timeline could not be saved: %v", err)

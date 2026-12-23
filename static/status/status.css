@@ -27,6 +27,7 @@ body {
 .sp-total { display: flex; gap: 12px; align-items: center; border-radius: 8px; padding: 14px 16px; font-weight: 600; font-size: 17px; color: #fff; background: var(--warn); }
 .sp-total.ok { background: var(--ok); }
 .sp-total.down { background: var(--down); }
+.sp-total.unk { background: var(--unk); }
 .sp-total svg { flex: none; }
 .sp-maint { border-left: 4px solid var(--maint); background: var(--sp-card); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 14px; }
 .sp-maint b { color: var(--maint); }

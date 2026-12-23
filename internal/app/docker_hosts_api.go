@@ -79,6 +79,10 @@ func (h *Handlers) DockerHostAddHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	host, err := addDockerHost(body.host(), body.secrets())
+	if errors.Is(err, errDockerStoreUnreadable) {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -98,6 +102,10 @@ func (h *Handlers) DockerHostUpdateHandler(w http.ResponseWriter, r *http.Reques
 	}
 	id := mux.Vars(r)["id"]
 	host, err := updateDockerHost(id, body.host(), body.secrets())
+	if errors.Is(err, errDockerStoreUnreadable) {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	if errors.Is(err, errDockerHostUnknown) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return

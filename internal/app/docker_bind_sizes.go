@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -67,14 +66,17 @@ func loadDockerBindSizesLocked() {
 	if dockerBindSizes.loaded {
 		return
 	}
-	dockerBindSizes.loaded = true
-	raw, err := os.ReadFile(dockerBindSizesPath())
-	if err != nil {
+	var stored map[string]dockerBindSize
+	if err := readStateFile(dockerBindSizesPath(), logComponentMutate, &stored); err != nil {
+		logWarn(logComponentMutate, "the measured folder sizes could not be read: %v", err)
 		return
 	}
-	var stored map[string]dockerBindSize
-	if json.Unmarshal(raw, &stored) == nil && stored != nil {
-		dockerBindSizes.data = stored
+	dockerBindSizes.loaded = true
+	// What was measured while the file could not be read is newer than it.
+	for source, size := range stored {
+		if _, ok := dockerBindSizes.data[source]; !ok {
+			dockerBindSizes.data[source] = size
+		}
 	}
 }
 
@@ -83,8 +85,11 @@ func rememberDockerBindSize(source string, size dockerBindSize) {
 	defer dockerBindSizes.mu.Unlock()
 	loadDockerBindSizesLocked()
 	dockerBindSizes.data[source] = size
+	if !dockerBindSizes.loaded {
+		return
+	}
 	if raw, err := json.Marshal(dockerBindSizes.data); err == nil {
-		_ = os.WriteFile(dockerBindSizesPath(), raw, 0o600)
+		_ = writeFileAtomic(dockerBindSizesPath(), raw, 0o600)
 	}
 }
 

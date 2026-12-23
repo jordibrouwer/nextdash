@@ -181,7 +181,12 @@ func (h *Handlers) runNetTestForSpec(ctx context.Context, clientKey string, page
 	// A test of a stored DNS check says whether the records still match its
 	// baseline; it writes nothing (only the monitor round moves the drift).
 	if stored && chk.Type == netTypeDNS && chk.Baseline != "" && res.DNS != nil && len(res.DNS.Records) > 0 {
-		vals := dnsValueSet(strings.ToUpper(chk.Record), res.DNS.Records)
+		// Records is cut for display; the baseline was made from the whole answer.
+		records := res.DNS.Records
+		if len(res.DNS.full) > 0 {
+			records = res.DNS.full
+		}
+		vals := dnsValueSet(strings.ToUpper(chk.Record), records)
 		if fp, old := dnsDecodeSet(chk.Baseline); fp != dnsFingerprint(strings.ToUpper(chk.Record), vals) {
 			res.DNS.Changed, res.DNS.Diff = true, dnsDiff(strings.ToUpper(chk.Record), old, vals)
 		}
@@ -196,11 +201,14 @@ func (h *Handlers) runNetTestForSpec(ctx context.Context, clientKey string, page
 	}
 
 	// A test of a scheduled check is one more sample of it; a one-off test of
-	// a bookmark leaves the history alone.
-	if stored && chk.Enabled {
+	// a bookmark leaves the history alone. A closed page cancels the run, and
+	// that failure says nothing about the host.
+	if stored && chk.Enabled && ctx.Err() == nil {
 		now := time.Now()
 		hkey := netHistoryKey(chk.ID)
-		updates := map[string][]HealthSample{hkey: {res.sample(maintenanceInEffect(settings, now))}}
+		// A refusal by this install is not measured, as in the scheduled round.
+		maint := maintenanceInEffect(settings, now) || (!res.OK && netClassNotAnOutage(res.Class))
+		updates := map[string][]HealthSample{hkey: {res.sample(maint)}}
 		h.announceNetRecoveries(updates)
 		if err := h.appendHealthSamples(updates); err != nil {
 			logWarn(logComponentHealth, "the test of %s could not be added to the history (%v)", hkey, err)

@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -20,6 +21,18 @@ them and need no tables beyond the 32 characters where the two differ.
 func decodeFeedXML(raw []byte, v any) error {
 	decoder := newFeedXMLDecoder(raw)
 	return decoder.Decode(v)
+}
+
+// decodeCappedFeedXML is decodeFeedXML for a body read through a size cap. One
+// that filled a cap was cut there: the entries before the cut are whole (the
+// decoder drops the unfinished one), so they are kept rather than the feed
+// being called not a feed.
+func decodeCappedFeedXML(raw []byte, doc *feedSourceDoc, caps ...int) error {
+	err := decodeFeedXML(raw, doc)
+	if err != nil && slices.Contains(caps, len(raw)) && len(doc.entries()) > 0 {
+		return nil
+	}
+	return err
 }
 
 // newFeedXMLDecoder is xml.NewDecoder over raw with feedCharsetReader set.

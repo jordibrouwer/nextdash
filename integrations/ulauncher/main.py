@@ -18,7 +18,8 @@ from ulauncher.api.shared.event import ItemEnterEvent, KeywordQueryEvent
 from ulauncher.api.shared.item.ExtensionResultItem import ExtensionResultItem
 
 # The same rule the server applies: the first http(s) address wins, and trailing
-# sentence punctuation belongs to the sentence.
+# sentence punctuation belongs to the sentence. A closing bracket stays when the
+# address opens it, as in /wiki/Mercury_(planet).
 URL_PATTERN = re.compile(r"https?://[^\s<>\"']+")
 
 
@@ -26,7 +27,17 @@ def first_url(text):
     match = URL_PATTERN.search(text or "")
     if not match:
         return None
-    return match.group(0).rstrip(".,;:!?)]}\"'")
+    url = match.group(0)
+    while url:
+        last = url[-1]
+        opener = {")": "(", "]": "[", "}": "{"}.get(last)
+        if opener:
+            if url.count(last) <= url.count(opener):
+                break
+        elif last not in ".,;:!?\"'":
+            break
+        url = url[:-1]
+    return url
 
 
 class NextDashExtension(Extension):

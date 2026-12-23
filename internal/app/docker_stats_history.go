@@ -187,15 +187,16 @@ type dockerStatsSource interface {
 // sampleDockerStats reads every running container once, four at a time, and
 // hands back the list it read.
 func sampleDockerStats(ctx context.Context, src dockerStatsSource, hist *dockerStatsHistory, now time.Time) []dockerContainerSummary {
-	return sampleDockerStatsFrom(ctx, src, hist, now, nil)
+	list, _ := sampleDockerStatsFrom(ctx, src, hist, now, nil)
+	return list
 }
 
 // sampleDockerStatsFrom is sampleDockerStats with readings already taken
 // elsewhere (Glances) for some containers, by id: those are not asked of Docker.
-func sampleDockerStatsFrom(ctx context.Context, src dockerStatsSource, hist *dockerStatsHistory, now time.Time, ready map[string]dockerStatsPoint) []dockerContainerSummary {
+func sampleDockerStatsFrom(ctx context.Context, src dockerStatsSource, hist *dockerStatsHistory, now time.Time, ready map[string]dockerStatsPoint) ([]dockerContainerSummary, error) {
 	list, err := src.listContainers(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	running := map[string]bool{}
 	for _, c := range list {
@@ -223,7 +224,7 @@ func sampleDockerStatsFrom(ctx context.Context, src dockerStatsSource, hist *doc
 		}(id)
 	}
 	wg.Wait()
-	return list
+	return list, nil
 }
 
 // statsTotals asks for one reading without Docker's own second one.
@@ -274,6 +275,10 @@ func (h *Handlers) sampleDockerStatsOnce() {
 	ctx, cancel := context.WithTimeout(context.Background(), dockerStatsInterval)
 	defer cancel()
 	now := time.Now()
-	list := sampleDockerStatsFrom(ctx, api, dockerStatsStore, now, h.glancesPointsWithin(ctx, now, glancesStatsWait))
+	list, err := sampleDockerStatsFrom(ctx, api, dockerStatsStore, now, h.glancesPointsWithin(ctx, now, glancesStatsWait))
+	if err != nil {
+		// A daemon that did not answer is not a host with no containers.
+		return
+	}
 	h.dispatchContainerNotices(ctx, h.checkDockerUsage(list, now))
 }

@@ -120,6 +120,15 @@ class DashboardDockerLoader {
         return this._module?.closeDockerView?.(...args) ?? this.closeDockerViewWhileLoading();
     }
 
+    /** An unsaved compose edit, and the question before it is left behind (dashboard.js). */
+    hasUnsavedEdit() {
+        return this._module?.hasUnsavedEdit?.() === true;
+    }
+
+    confirmLeaveEdit() {
+        return this._module?.confirmLeaveEdit?.() ?? Promise.resolve(true);
+    }
+
     closeDockerViewWhileLoading() {
         const d = this.dash;
         if (!this.isActiveView()) {
@@ -154,12 +163,20 @@ class DashboardDockerLoader {
      */
     async runAction(action, name) {
         const mod = await this.load();
+        const status = await window.DockerSearchIndex?.status?.();
+        const fresh = await window.DockerSearchIndex?.refresh?.();
         // The palette names this host's containers, so the action is this
         // host's too, whatever tab the open view is on.
-        if (mod.isActiveView() && mod.isRemote()) await mod.switchHost('local');
-        if (!mod.status) mod.status = await window.DockerSearchIndex?.status?.();
-        const fresh = await window.DockerSearchIndex?.refresh?.();
-        if (!mod.isActiveView() && Array.isArray(fresh)) mod.containers = fresh;
+        if (mod.isActiveView() && mod.isRemote()) {
+            await mod.switchHost('local');
+            if (mod.isActiveView() && mod.isRemote()) return false;
+        }
+        // Outside the view what it last read may be another host's: its list,
+        // and whether that host allows actions.
+        if (!mod.isActiveView()) {
+            if (status) mod.status = status;
+            if (Array.isArray(fresh)) mod.containers = fresh;
+        }
         const container = mod.containers.find((c) => c.name === name);
         if (!container || !mod.actions) return false;
         return mod.actions.run(action, container, { via: 'palette' });

@@ -62,6 +62,9 @@ type MediaSubs struct {
 	// from "nothing happened".
 	Topics  []string `json:"topics"`
 	OpenURL string   `json:"openUrl"`
+	// Failed are the topics that could not be read, so the tile does not call
+	// them empty.
+	Failed []string `json:"failed,omitempty"`
 	// Partial says a topic could not be read; the next read is soon.
 	Partial bool `json:"-"`
 }
@@ -438,6 +441,7 @@ func (h *Handlers) fetchBazarr(ctx context.Context, spec bazarrSpec) (MediaResul
 	if needWanted && wantedErr != nil {
 		if spec.has("missing") {
 			note(wantedErr)
+			subs.Failed = append(subs.Failed, "missing")
 		}
 		if spec.has("totals") {
 			note(wantedErr)
@@ -464,6 +468,7 @@ func (h *Handlers) fetchBazarr(ctx context.Context, spec bazarrSpec) (MediaResul
 	if spec.has("recent") {
 		if recentErr != nil {
 			note(recentErr)
+			subs.Failed = append(subs.Failed, "recent")
 			subs.Partial = true
 		} else {
 			subs.Recent = recent

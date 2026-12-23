@@ -34,6 +34,7 @@ type Handlers struct {
 	// so two saves at once (a settings POST and an upload) cannot each start
 	// from the same snapshot and drop the other's field.
 	settingsMu        sync.Mutex
+	movedReferences   map[string]*movedReferences
 	files             assetFS
 	pageTemplates     map[string]*template.Template
 	pageTemplatesMu   sync.RWMutex
@@ -755,7 +756,8 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 	fleetSeen := map[string]bool{}
 
 	for _, page := range pages {
-		bookmarks := h.store.GetBookmarksByPage(page.ID)
+		// A pin that has ended counts as none here, as on the dashboard.
+		bookmarks := expireBookmarkPins(h.store.GetBookmarksByPage(page.ID), monitorNow.UnixMilli())
 		categories := h.store.GetCategoriesByPage(page.ID)
 		validCategoryIDs := make(map[string]struct{}, len(categories))
 		for _, category := range categories {
@@ -1187,6 +1189,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				}
 			}
 
+			copyCount, copyNewest := localCopiesOf(localCopies, bm.URL)
 			report.Issues = append(report.Issues, HealthIssue{
 				Name:                   bm.Name,
 				URL:                    bm.URL,
@@ -1206,8 +1209,8 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				BrokenSince:            bm.BrokenSince,
 				ArchiveDiedAt:          bm.ArchiveDiedAt,
 				FailureUncertain:       failureIsUncertain(bm.LastError),
-				LocalCopies:            localCopies[localArchiveSlug(bm.URL)].Count,
-				LocalCopyAt:            localCopies[localArchiveSlug(bm.URL)].Newest,
+				LocalCopies:            copyCount,
+				LocalCopyAt:            copyNewest,
 				PreviewTitle:           bm.PreviewTitle,
 				PreviewDesc:            bm.PreviewDesc,
 				PreviewImage:           bm.PreviewImage,
@@ -1570,7 +1573,10 @@ func (h *Handlers) GetBookmarks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		bookmarks = h.store.GetBookmarksByPage(pageID)
-		w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
+		// Of the list in this answer: read a second time, the revision could
+		// describe a save that landed in between, and the next save from here
+		// then passed the check and dropped that bookmark.
+		w.Header().Set(pageRevHeader, pageContentRev(h.store.GetCategoriesByPage(pageID), bookmarks))
 	} else {
 		// Silently returning an empty array here used to mask a typo'd or
 		// missing query param as "this page has zero bookmarks" — now it is
@@ -2459,11 +2465,25 @@ func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []Im
 		existingURLs[canonicalBookmarkURLKey(b.URL)] = struct{}{}
 	}
 
+	// Duplicates go first, so a row that is skipped creates no category. A row
+	// without a URL is never one, as in urlTakenOnPage.
+	fresh := make([]ImportedRow, 0, len(rows))
+	for _, bm := range rows {
+		if key := canonicalBookmarkURLKey(bm.URL); key != "" {
+			if _, dup := existingURLs[key]; dup {
+				skipped++
+				continue
+			}
+			existingURLs[key] = struct{}{}
+		}
+		fresh = append(fresh, bm)
+	}
+
 	categories := h.store.GetCategoriesByPage(pageID)
 
 	// Every distinct category name an import carries gets a real category on
 	// the page, and the id it is written under.
-	nameToID, newCategories := resolveImportCategories(categories, rows)
+	nameToID, newCategories := resolveImportCategories(categories, fresh)
 	if len(newCategories) > 0 {
 		categories = append(categories, newCategories...)
 		if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(pageID, categories)) {
@@ -2471,12 +2491,7 @@ func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []Im
 		}
 	}
 
-	for _, bm := range rows {
-		key := canonicalBookmarkURLKey(bm.URL)
-		if _, dup := existingURLs[key]; dup {
-			skipped++
-			continue
-		}
+	for _, bm := range fresh {
 		catID := nameToID[strings.TrimSpace(bm.Category)]
 		shortcut := normalizeShortcut(bm.Shortcut)
 		if takenShortcuts[shortcut] {
@@ -2502,14 +2517,12 @@ func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []Im
 		})
 		if errors.Is(addErr, ErrBookmarkDuplicateURL) {
 			// Added since existingURLs was read: already there, as a skip is.
-			existingURLs[key] = struct{}{}
 			skipped++
 			continue
 		}
 		if !respondStorePersistError(w, addErr) {
 			return imported, skipped, false
 		}
-		existingURLs[key] = struct{}{}
 		imported++
 	}
 	return imported, skipped, true
@@ -2571,7 +2584,8 @@ func (h *Handlers) GetCategories(w http.ResponseWriter, r *http.Request) {
 	}
 
 	categories := h.store.GetCategoriesByPage(pageID)
-	w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
+	// Of the list in this answer, as GetBookmarks.
+	w.Header().Set(pageRevHeader, pageContentRev(categories, h.store.GetBookmarksByPage(pageID)))
 	writeJSONWithETag(w, r, categories)
 }
 
@@ -2893,15 +2907,41 @@ func (h *Handlers) ResetAllData(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error resetting data", http.StatusInternalServerError)
 		return
 	}
+	// The copy in memory too: the next preview wrote the old ones back.
+	_ = h.replacePreviewCache(PreviewCacheFile{})
+	applyRuntimeSettings(h.store.GetSettings())
 	logDataReset(r)
 	h.resetDiscovery()
 	resetDigestState()
 	resetStreaksFile()
+	h.resetLeftoverState()
 	if h.store.TakeDefaultBookmarkIconPrefetch() {
 		h.startDefaultBookmarkIconPrefetch()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+}
+
+// resetLeftoverState removes what the server keeps beside the store about the
+// data that is gone: the public status page and its link, watched feeds, uptime
+// and notices still waiting. Each under the lock its writers hold.
+func (h *Handlers) resetLeftoverState() {
+	drop := func(mu *sync.Mutex, paths ...string) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, path := range paths {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				logWarn(logComponentStore, "%s could not be removed: %v", filepath.Base(path), err)
+			}
+		}
+	}
+	drop(&statusPageMu, statusPageFilePath(), statusSecretsFilePath())
+	drop(&feedWatchMu, feedWatchFilePath())
+	drop(&feedStatsMu, feedStatsFilePath())
+	drop(&h.healthHistoryMu, healthHistoryFilePath())
+	drop(&h.healthTrendMu, healthTrendFilePath())
+	drop(&quietMu, notifyHeldFilePath(), notifyOpenFilePath())
+	h.invalidateHealthReportCache()
 }
 
 // DeleteAllBookmarks empties every page's bookmarks while keeping pages,
@@ -3436,24 +3476,14 @@ func (h *Handlers) ResetColors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get current colors to preserve custom themes
-	currentColors := h.store.GetColors()
-
-	// Reset only light and dark themes to defaults, keep custom themes
-	defaultColors := ColorTheme{
-		Light:   getDefaultLightTheme(),
-		Dark:    getDefaultDarkTheme(),
-		BuiltIn: getDefaultBuiltInThemes(),
-		Custom:  currentColors.Custom, // Preserve existing custom themes
-		// and the order they were put in.
-		CustomOrder: currentColors.CustomOrder,
-	}
-
-	if !respondStorePersistError(w, h.store.SaveColors(defaultColors)) {
+	// Light, dark and the built-ins go back to defaults; custom themes and
+	// their order stay.
+	colors, err := h.store.ResetColors()
+	if !respondStorePersistError(w, err) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(defaultColors)
+	json.NewEncoder(w).Encode(colors)
 }
 
 func (h *Handlers) GetCustomThemesList(w http.ResponseWriter, r *http.Request) {
@@ -5003,13 +5033,14 @@ func (h *Handlers) fetchBookmarkPreview(ctx context.Context, rawURL string, cach
 	if hadPrevious {
 		if previous.ImageSource == preview.ImageSource {
 			preview.Image = previous.Image
-			preview.ImageFetchedAt = previous.ImageFetchedAt
 		}
 		if previous.IconSource == preview.IconSource {
 			preview.Icon = previous.Icon
-			if preview.ImageFetchedAt == 0 {
-				preview.ImageFetchedAt = previous.ImageFetchedAt
-			}
+		}
+		// One stamp covers both: with either source new, that one was never
+		// tried and must not wait out the other's.
+		if previous.ImageSource == preview.ImageSource && previous.IconSource == preview.IconSource {
+			preview.ImageFetchedAt = previous.ImageFetchedAt
 		}
 	}
 
@@ -5297,16 +5328,28 @@ func (h *Handlers) RefreshAllBookmarkPreviews(w http.ResponseWriter, r *http.Req
 	// Grouped by page so each page is written once rather than per bookmark.
 	byPage := map[int]map[string]BookmarkPreview{}
 	for _, target := range slice {
-		preview := h.fetchBookmarkPreview(r.Context(), target.url, &cache, false)
+		// The caller is gone: what was fetched is still saved below.
+		if r.Context().Err() != nil {
+			break
+		}
+		h.fetchBookmarkPreview(r.Context(), target.url, &cache, false)
 		key := canonicalBookmarkURLKey(target.url)
-		if key == "" {
+		// Only a page that answered is put in the cache. A timeout, a 503 or
+		// an empty page leaves what the bookmark already shows.
+		fetched, ok := cache.Cache[key]
+		if key == "" || !ok || (fetched.Title == "" && fetched.Description == "") {
+			if ok && fetched.ImageSource == "" && fetched.IconSource == "" {
+				delete(cache.Cache, key)
+			}
 			skipped++
 			continue
 		}
 		if byPage[target.pageID] == nil {
 			byPage[target.pageID] = map[string]BookmarkPreview{}
 		}
-		byPage[target.pageID][key] = preview
+		// From the cache and not the answer: the same URL on a second page can
+		// time out after it was fetched for the first.
+		byPage[target.pageID][key] = fetched
 		refreshed++
 	}
 
@@ -5926,6 +5969,7 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 	sweepStart := time.Now()
 	graceStart := h.graceNow()
 	pinged := make(map[retestRef]PingResult)
+	pingedAt := make(map[retestRef]int64)
 	var sweep []sweepHostResult
 	for _, page := range pages {
 		for bmIndex, bm := range pageBookmarks[page.ID] {
@@ -5942,6 +5986,7 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 				continue
 			}
 			pinged[ref] = result
+			pingedAt[ref] = time.Now().UnixMilli()
 			if r, ok := sweepHostResultFor(bm.URL, result); ok {
 				sweep = append(sweep, r)
 			}
@@ -6014,7 +6059,10 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 					errMsg = "Unreachable"
 				}
 			}
-			lastChecked := time.Now().UnixMilli()
+			// When this bookmark was pinged, not when the run ended: a run takes
+			// minutes, and a late stamp made an old answer look newer than the
+			// monitor's and said "back online" during an outage.
+			lastChecked := pingedAt[retestRef{page.ID, bmIndex}]
 
 			key := canonicalBookmarkURLKey(bm.URL)
 			if key != "" {
@@ -6073,6 +6121,10 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 				}
 				update, ok := updatesByKey[key]
 				if !ok {
+					continue
+				}
+				// Checked again since, by the monitor: that answer stands.
+				if newerCheckStored(current[i].LastChecked, update.lastChecked) {
 					continue
 				}
 				setBookmarkCheckResult(&current[i], update.lastChecked, update.lastError)
@@ -6253,6 +6305,10 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			src := bookmarks[index]
 			if canonicalBookmarkURLKey(src.URL) != keeperKey {
 				return nil, mergeRequestError("Source URL does not match target")
+			}
+			// Categories are per page: another page's id means nothing here.
+			if pageID != req.TargetPageID {
+				src.Category = ""
 			}
 			sources = append(sources, src)
 			deletes = append(deletes, ref)
@@ -6483,6 +6539,7 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 	refreshTitle := req.RefreshTitle || req.OneClick
 	appliedURL := false
 	appliedTitle := false
+	movedFrom := ""
 	var result Bookmark
 
 	if canonicalBookmarkURLKey(strings.TrimSpace(req.URL)) == "" {
@@ -6526,6 +6583,9 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 		verified = h.pingURLExpecting(r.Context(), updatedURL, expectationFor(sourceBookmark).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings())))
 	}
 
+	// Read before the store lock is taken: text reads the settings, which wait
+	// for that lock, and the whole server stood still.
+	wasLabel := h.text("others.autoHealWasNote", "Was")
 	err := h.mutateHealthBookmarkOnPage(req.PageID, at, req.URL, func(page []Bookmark, at int) error {
 		bookmark := &page[at]
 		if updatedURL != "" && updatedURL != strings.TrimSpace(bookmark.URL) {
@@ -6535,8 +6595,9 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 				return ErrBookmarkDuplicateURL
 			}
 			if req.KeepOriginalInNote {
-				appendBookmarkNote(bookmark, h.text("others.autoHealWasNote", "Was")+": "+strings.TrimSpace(bookmark.URL))
+				appendBookmarkNote(bookmark, wasLabel+": "+strings.TrimSpace(bookmark.URL))
 			}
+			movedFrom = bookmark.URL
 			bookmark.URL = updatedURL
 			appliedURL = true
 		}
@@ -6580,6 +6641,12 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 	})
 	if !respondBookmarkMutationError(w, err) {
 		return
+	}
+	// The same service on a new address takes its uptime, feeds and status page
+	// row along. An archived copy is not the service.
+	if appliedURL && !req.KeepOriginalInNote {
+		h.carryMovedAddresses([]httpsUpgradeDone{{PageID: req.PageID, From: movedFrom, To: result.URL}})
+		previous["carried"] = true
 	}
 	h.invalidateHealthReportCache()
 
@@ -6700,8 +6767,8 @@ func (h *Handlers) fetchPageTitleSafeCtx(ctx context.Context, urlStr string) str
 	if err != nil {
 		return ""
 	}
-	html := string(body)
-	lower := asciiLower(html)
+	page := string(body)
+	lower := asciiLower(page)
 	titleOpen := strings.Index(lower, "<title")
 	if titleOpen < 0 {
 		return ""
@@ -6715,7 +6782,7 @@ func (h *Handlers) fetchPageTitleSafeCtx(ctx context.Context, urlStr string) str
 	if titleEndRel < 0 {
 		return ""
 	}
-	title := strings.TrimSpace(html[titleStart : titleStart+titleEndRel])
+	title := strings.TrimSpace(html.UnescapeString(page[titleStart : titleStart+titleEndRel]))
 	if title == "" {
 		return ""
 	}

@@ -56,10 +56,13 @@ type MonitorStats struct {
 	// IncidentSpans is every incident as [start, durationMs], newest first.
 	IncidentSpans [][2]int64 `json:"incidentSpans,omitempty"`
 	// DownSince is the start of the current outage (0 when up or unknown).
-	DownSince   int64 `json:"downSince,omitempty"`
-	LastSample  int64 `json:"lastSample,omitempty"`
-	LastPingMs  int   `json:"lastPingMs,omitempty"`
-	TotalChecks int   `json:"totalChecks"`
+	DownSince int64 `json:"downSince,omitempty"`
+	// DownSinceCut says no kept check is up, so the outage may be older than
+	// DownSince, which then moves as old checks are dropped.
+	DownSinceCut bool  `json:"downSinceCut,omitempty"`
+	LastSample   int64 `json:"lastSample,omitempty"`
+	LastPingMs   int   `json:"lastPingMs,omitempty"`
+	TotalChecks  int   `json:"totalChecks"`
 	// CoveredMs is how far back this monitor's samples actually reach.
 	//
 	// The retention window is 30 days, but maxHealthSamplesPerURL trims first
@@ -177,6 +180,17 @@ func deriveIncidents(samples []HealthSample, now time.Time) []HealthIncident {
 		}
 	}
 	return incidents
+}
+
+// anySampleUp says whether one of the checks answered. Maintenance is left out,
+// as in deriveIncidents.
+func anySampleUp(samples []HealthSample) bool {
+	for _, s := range samples {
+		if s.Up && !s.Maint {
+			return true
+		}
+	}
+	return false
 }
 
 // heartbeatBuckets slices [now-window, now] into count equal buckets and folds
@@ -313,6 +327,7 @@ func buildMonitorStatsWithDays(samples []HealthSample, days []HealthDay, interva
 	}
 	if len(incidents) > 0 && incidents[0].Ongoing {
 		stats.DownSince = incidents[0].Start
+		stats.DownSinceCut = !anySampleUp(samples)
 	}
 	// Every outage's start and length, for counts and downtime: summed over the
 	// five listed, the large view said "5 incidents" for twelve.

@@ -173,9 +173,11 @@
             if (!ok) return;
             let removed = 0;
             for (const p of empty) {
+                const timers = await window.DashboardWidgetTimer?.idsOnPage?.(p.id) || [];
                 try {
                     const res = await this.writeFetch(`/api/pages/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
                     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    window.DashboardWidgetTimer?.park?.(timers);
                     this.dash.pages = (this.dash.pages || []).filter((x) => Number(x.id) !== Number(p.id));
                     removed += 1;
                 } catch {
@@ -189,6 +191,14 @@
             await this.refreshTrashIfVisible?.();
             this.notify(this.t('config.bmStructureRemovedEmpty', 'Removed {n} empty pages. They are in the trash.')
                 .replace('{n}', String(removed)), removed === empty.length ? 'success' : 'error');
+            // The dashboard's own page was one of them: every edit there would
+            // be refused. Go to the first page left, as deletePage does.
+            const pages = this.dash.pages || [];
+            const current = Number(this.dash.currentPageId);
+            if (empty.some((p) => Number(p.id) === current) && !pages.some((p) => Number(p.id) === current)) {
+                await this.closeStructureModal();
+                void this.dash.pageNav?.requestPageNavigation?.(pages[0]?.id ?? 1);
+            }
         },
 
         /* ── A row's ⋯ menu ─────────────────────────────────────────────── */

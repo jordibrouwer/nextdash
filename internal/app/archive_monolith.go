@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -154,6 +156,11 @@ captures of the same page side by side rather than overwriting history -- the
 point of a local archive is having the version you saved.
 */
 func localArchiveName(target string, at time.Time) string {
+	return fmt.Sprintf("%s-%s.html", localArchiveSlug(target), at.UTC().Format("20060102-150405"))
+}
+
+// archiveNameChars is the address as it can stand in a filename, uncut.
+func archiveNameChars(target string) string {
 	key := canonicalBookmarkURLKey(target)
 	safe := make([]rune, 0, len(key))
 	for _, r := range key {
@@ -170,28 +177,76 @@ func localArchiveName(target string, at time.Time) string {
 	if trimmed == "" {
 		trimmed = "page"
 	}
-	if len(trimmed) > 80 {
-		trimmed = trimmed[:80]
-	}
-	return fmt.Sprintf("%s-%s.html", trimmed, at.UTC().Format("20060102-150405"))
+	return trimmed
 }
 
 /*
 localArchiveSlug is the filename stem for a URL, without the timestamp.
 
-The same transformation localArchiveName applies, exposed on its own so a
-listing can group the captures of one page together and a bookmark can find its
-own. Two different URLs can in principle collapse to the same slug -- everything
+A listing groups the captures of one page by it and a bookmark finds its own.
+Two different URLs can in principle collapse to the same slug -- everything
 unusual becomes a dash -- so a match is a hint rather than proof, and nothing on
 disk resolves the doubt: a capture is a bare HTML file, and the key
 CaptureLocally hands back with a fresh one is not written anywhere a later
 listing could read it. Two URLs have to differ only in punctuation to collide,
 which is why this stays a documented limit rather than a sidecar file per
-capture.
+capture. A slug that has to be cut, or that loses capitals, gets a hash of the
+whole address, so addresses that start alike stay apart.
 */
 func localArchiveSlug(target string) string {
-	name := localArchiveName(target, time.Unix(0, 0).UTC())
-	return strings.TrimSuffix(strings.TrimSuffix(name, ".html"), "-19700101-000000")
+	full := archiveNameChars(target)
+	if len(full) <= archiveSlugMax && !archiveNameLosesLetters(target) {
+		return full
+	}
+	sum := sha256.Sum256([]byte(canonicalBookmarkURLKey(target)))
+	return full[:min(len(full), archiveSlugMax)] + "-" + hex.EncodeToString(sum[:4])
+}
+
+// archiveNameLosesLetters is true when an address holds capitals or letters
+// outside a-z, which the name turns into dashes: /wiki/DNS and /wiki/HTTP were
+// one name.
+func archiveNameLosesLetters(target string) bool {
+	return strings.ContainsFunc(canonicalBookmarkURLKey(target), func(r rune) bool {
+		return r >= 'A' && r <= 'Z' || r > 127
+	})
+}
+
+const archiveSlugMax = 80
+
+// legacyArchiveSlug is the stem an earlier release gave a long address (cut,
+// no hash) or one with capitals (no hash), so its copies are still found. Empty
+// when the slug never had a hash.
+func legacyArchiveSlug(target string) string {
+	if full := archiveNameChars(target); len(full) > archiveSlugMax || archiveNameLosesLetters(target) {
+		return full[:min(len(full), archiveSlugMax)]
+	}
+	return ""
+}
+
+// localArchiveStem is a capture's filename without the "-YYYYMMDD-HHMMSS.html"
+// the capture time added.
+func localArchiveStem(name string) string {
+	stem := strings.TrimSuffix(name, ".html")
+	for i := 0; i < 2; i++ {
+		if cut := strings.LastIndex(stem, "-"); cut > 0 {
+			stem = stem[:cut]
+		}
+	}
+	return stem
+}
+
+// capturesOfPage narrows a listing to one address. The whole stem has to match:
+// a prefix also took the copies of every page below that address.
+func capturesOfPage(all []LocalCapture, target string) []LocalCapture {
+	slug, legacy := localArchiveSlug(target), legacyArchiveSlug(target)
+	out := []LocalCapture{}
+	for _, capture := range all {
+		stem := localArchiveStem(filepath.Base(capture.URL))
+		if stem == slug || (legacy != "" && stem == legacy) {
+			out = append(out, capture)
+		}
+	}
+	return out
 }
 
 // LocalCapture is one stored copy.
@@ -516,6 +571,10 @@ func (h *Handlers) CaptureLocallyHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// A capture can wait for the one before it and then take its own time, both
+	// longer than the server's 60 s write limit: the copy was made and the
+	// reader was told it failed.
+	extendWriteDeadline(w, 2*monolithTimeout+30*time.Second)
 	capture, err := h.CaptureLocally(r.Context(), r.URL.Query().Get("url"))
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
@@ -583,12 +642,10 @@ func (h *Handlers) LocalArchivesHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	target := strings.TrimSpace(r.URL.Query().Get("url"))
-	prefix := ""
+	captures := listLocalArchives("")
 	if target != "" {
-		prefix = localArchiveSlug(target) + "-"
+		captures = capturesOfPage(captures, target)
 	}
-
-	captures := listLocalArchives(prefix)
 	h.attachBookmarkNames(captures)
 	writeJSON(w, map[string]any{
 		"available": MonolithAvailable(),
@@ -617,30 +674,28 @@ func (h *Handlers) attachBookmarkNames(captures []LocalCapture) {
 		url  string
 	}
 	bySlug := map[string]owner{}
+	byLegacy := map[string]owner{}
 	for _, page := range h.store.GetPages() {
 		for _, bm := range h.store.GetBookmarksByPage(page.ID) {
 			if strings.TrimSpace(bm.URL) == "" {
 				continue
 			}
-			slug := localArchiveSlug(bm.URL)
-			if _, taken := bySlug[slug]; taken {
-				continue
+			if slug := localArchiveSlug(bm.URL); bySlug[slug].url == "" {
+				bySlug[slug] = owner{name: bm.Name, url: bm.URL}
 			}
-			bySlug[slug] = owner{name: bm.Name, url: bm.URL}
+			if legacy := legacyArchiveSlug(bm.URL); legacy != "" && byLegacy[legacy].url == "" {
+				byLegacy[legacy] = owner{name: bm.Name, url: bm.URL}
+			}
 		}
 	}
 
 	for i := range captures {
-		name := filepath.Base(captures[i].URL)
-		// Strip the "-YYYYMMDD-HHMMSS.html" the capture time added.
-		stem := strings.TrimSuffix(name, ".html")
-		if cut := strings.LastIndex(stem, "-"); cut > 0 {
-			stem = stem[:cut]
+		stem := localArchiveStem(filepath.Base(captures[i].URL))
+		found, ok := bySlug[stem]
+		if !ok {
+			found, ok = byLegacy[stem]
 		}
-		if cut := strings.LastIndex(stem, "-"); cut > 0 {
-			stem = stem[:cut]
-		}
-		if found, ok := bySlug[stem]; ok {
+		if ok {
 			captures[i].BookmarkName = found.name
 			captures[i].BookmarkURL = found.url
 		}
@@ -731,13 +786,7 @@ func localCopyIndex() map[string]struct {
 		Newest int64
 	}{}
 	for _, capture := range listLocalArchives("") {
-		stem := strings.TrimSuffix(filepath.Base(capture.URL), ".html")
-		// Drop the "-YYYYMMDD-HHMMSS" the capture time appended.
-		for i := 0; i < 2; i++ {
-			if cut := strings.LastIndex(stem, "-"); cut > 0 {
-				stem = stem[:cut]
-			}
-		}
+		stem := localArchiveStem(filepath.Base(capture.URL))
 		entry := index[stem]
 		entry.Count++
 		if capture.At > entry.Newest {
@@ -746,6 +795,20 @@ func localCopyIndex() map[string]struct {
 		index[stem] = entry
 	}
 	return index
+}
+
+// localCopiesOf reads one page's count from localCopyIndex, old names included.
+func localCopiesOf(index map[string]struct {
+	Count  int
+	Newest int64
+}, target string) (count int, newest int64) {
+	entry := index[localArchiveSlug(target)]
+	count, newest = entry.Count, entry.Newest
+	if legacy := legacyArchiveSlug(target); legacy != "" {
+		old := index[legacy]
+		count, newest = count+old.Count, max(newest, old.Newest)
+	}
+	return count, newest
 }
 
 // formatCaptureSize is the size as a reader would say it, not as a machine

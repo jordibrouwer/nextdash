@@ -323,6 +323,8 @@
             delete this.dash._lookStudioCommitted;
             const returnTo = this._lookStudio?.returnTo || null;
             this._lookStudio = null;
+            // What another tab changed meanwhile waited for this.
+            setTimeout(() => { void this.dash.maybeRefreshAfterConfigReturn?.(); }, 0);
             return returnTo;
         },
 

@@ -88,8 +88,8 @@ func bookmarkContentFingerprint(bm Bookmark) string {
 	}, "\x01")
 }
 
-// bookmarkSettingsFingerprint is what a person sets on a bookmark's health,
-// apart from its content: the data revision has to move when these change, or
+// bookmarkSettingsFingerprint is what a person sets on a bookmark's health, and
+// its card and the end of its pin, apart from its content: the data revision has to move when these change, or
 // a dashboard kept its old copy and wrote it back with the next save. Kept out
 // of bookmarkContentFingerprint, which the activity log uses as "an edit".
 func bookmarkSettingsFingerprint(bm Bookmark) string {
@@ -105,6 +105,8 @@ func bookmarkSettingsFingerprint(bm Bookmark) string {
 		strconv.FormatBool(bm.AllowInsecureTLS),
 		strconv.FormatBool(bm.WatchDrift),
 		strconv.FormatBool(bm.NotifyMuted),
+		strconv.FormatBool(bm.Featured),
+		strconv.FormatInt(bm.PinnedUntil, 10),
 		string(ignored),
 	}, "\x01")
 }

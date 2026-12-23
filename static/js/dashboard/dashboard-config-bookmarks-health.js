@@ -165,31 +165,48 @@
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const body = await res.json().catch(() => ({}));
-                return Array.isArray(body.converted) ? body.converted : [];
+                return {
+                    done: Array.isArray(body.converted) ? body.converted : [],
+                    skipped: Array.isArray(body.skipped) ? body.skipped : [],
+                };
             };
+            // A page holds an address once: a row whose new address is there already stays.
+            const takenText = (skipped) => skipped.slice(0, 3).map((s) => {
+                const page = (this.dash?.pages || []).find((p) => Number(p.id) === Number(s.pageId));
+                return this.t('config.bookmarkUrlTaken', '{url} is already on {page}.')
+                    .replace('{url}', () => String(s.to || '')).replace('{page}', () => String(page?.name || s.pageId));
+            }).join(' ');
             const refresh = async () => {
+                await this.dash.data?.adoptMovedAddresses?.();
                 await this.refreshBookmarksAfterWrite?.();
                 try { await this._bmHealthModule?.fetchReport?.({ refresh: true }); } catch { /* the next open tries again */ }
                 this.repaintWorkbenchRail?.();
             };
             let done = [];
+            let skipped = [];
             try {
-                done = await send(picked.map((issue) => ({ pageId: Number(issue.pageId), url: issue.url })), false);
+                ({ done, skipped } = await send(picked.map((issue) => ({ pageId: Number(issue.pageId), url: issue.url })), false));
             } catch {
                 this.notify(this.t('config.bmHttpsFailed', 'Could not convert to https.'), 'error');
                 return;
             }
             await refresh();
+            if (!done.length && skipped.length) {
+                this.notify(takenText(skipped), 'info');
+                return;
+            }
             if (!done.length) {
                 this.notify(this.t('config.bmHttpsNone', 'Nothing was converted: the bookmarks changed in the meantime.'), 'info');
                 return;
             }
-            this.notify(this.t('config.bmHttpsDone', 'Converted {n} to https.').replace('{n}', String(done.length)), 'success', {
+            const doneText = this.t('config.bmHttpsDone', 'Converted {n} to https.').replace('{n}', String(done.length));
+            this.notify([doneText, takenText(skipped)].filter(Boolean).join(' '), 'success', {
                 duration: 8000,
                 undoCallback: async () => {
                     try {
-                        await send(done.map((d) => ({ pageId: d.pageId, url: d.to })), true);
-                        this.notify(this.t('config.bmHttpsUndone', 'Back to http.'), 'success');
+                        const back = await send(done.map((d) => ({ pageId: d.pageId, url: d.to })), true);
+                        if (back.skipped.length) this.notify(takenText(back.skipped), 'info');
+                        else this.notify(this.t('config.bmHttpsUndone', 'Back to http.'), 'success');
                     } catch {
                         this.notify(this.t('config.bmHttpsFailed', 'Could not convert to https.'), 'error');
                     }

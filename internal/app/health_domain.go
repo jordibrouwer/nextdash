@@ -451,6 +451,11 @@ func summarizeDomains(stored map[string]HostDomain, enabled bool) DomainSummary 
 				continue
 			}
 			summary.NoDate = append(summary.NoDate, DomainNoDate{Domain: name, State: entry.State})
+		case "":
+			// Never looked up (offline), with a date typed in.
+			if entry.Manual && entry.ExpiresAt > 0 {
+				summary.Watched++
+			}
 		}
 	}
 	sort.Strings(summary.Failed)
@@ -572,9 +577,10 @@ func (h *Handlers) refreshDomainExpiry(ctx context.Context) {
 			defer mu.Unlock()
 			h.healthCacheMu.Lock()
 			defer h.healthCacheMu.Unlock()
-			cache := readHealthCacheFile()
-			if cache.Domains == nil {
-				cache.Domains = map[string]HostDomain{}
+			cache, readErr := readHealthCacheForWrite()
+			if readErr != nil {
+				logWarn(logComponentHealth, "the domain dates could not be saved (%v)", readErr)
+				return
 			}
 			if hit := recordDomainResult(cache.Domains, name, result, err, time.Now(), thresholds, manual[name]); hit != nil {
 				crossed = append(crossed, *hit)
@@ -615,7 +621,20 @@ func (h *Handlers) reconcileManualDomains(live map[string]struct{}, manual map[s
 	}
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
-	cache := readHealthCacheFile()
+	cache, readErr := readHealthCacheForWrite()
+	if readErr != nil {
+		logWarn(logComponentHealth, "the typed domain dates could not be saved (%v)", readErr)
+		return nil, false
+	}
+	// Offline no lookup ever makes the entry a typed date is stored on. Left
+	// unchecked, so the lookup is due once offline mode ends.
+	if offlineMode() {
+		for name := range live {
+			if _, ok := cache.Domains[name]; !ok && manual[name] > 0 {
+				cache.Domains[name] = HostDomain{Domain: name}
+			}
+		}
+	}
 	if len(cache.Domains) == 0 {
 		return nil, false
 	}
@@ -653,7 +672,11 @@ func (h *Handlers) reconcileManualDomains(live map[string]struct{}, manual map[s
 func (h *Handlers) pruneDomains(live map[string]struct{}) bool {
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
-	cache := readHealthCacheFile()
+	cache, readErr := readHealthCacheForWrite()
+	if readErr != nil {
+		logWarn(logComponentHealth, "the pruned domain list could not be saved (%v); it will be pruned again later", readErr)
+		return false
+	}
 	before := len(cache.Domains)
 	for name := range cache.Domains {
 		if _, ok := live[name]; !ok {

@@ -321,6 +321,14 @@ func mediaProxyURL(service string, pageID int, widgetID string, ref mediaImageRe
 	}.Encode()
 }
 
+// mediaBeatSlack is widgetBeatSlack for TTLs that can be a few seconds.
+func mediaBeatSlack(ttl time.Duration) time.Duration {
+	if slack := ttl / 5; slack < time.Second {
+		return slack
+	}
+	return time.Second
+}
+
 func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string, spec mediaSpec, fetch mediaFetch, forced bool) MediaResult {
 	key := mediaCacheKey(spec.Service, pageID, widgetID)
 	now := time.Now()
@@ -330,7 +338,8 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 	if entry != nil && entry.fingerprint != spec.Fingerprint {
 		entry = nil
 	}
-	if entry != nil && !forced && now.Before(entry.expires) {
+	// A tile beats on its own TTL, so a beat lands about when the entry expires.
+	if entry != nil && !forced && now.Add(mediaBeatSlack(spec.TTL)).Before(entry.expires) {
 		answer := entry.answer
 		mediaWidgetCache.Unlock()
 		return answer
@@ -535,7 +544,8 @@ func (h *Handlers) mediaSend(ctx context.Context, method, server string, credent
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		resp.Body.Close()
 		return nil, fmt.Errorf("%w: HTTP %d from %s", errMediaRefused, resp.StatusCode, path)
-	case resp.StatusCode != http.StatusOK:
+	// Sonarr and Radarr answer a command they took with 201.
+	case resp.StatusCode < 200 || resp.StatusCode > 299:
 		resp.Body.Close()
 		return nil, fmt.Errorf("%w: %w", errMediaUnreachable, &mediaHTTPError{Status: resp.StatusCode})
 	}

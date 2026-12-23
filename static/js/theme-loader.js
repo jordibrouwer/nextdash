@@ -204,7 +204,8 @@
         if (deviceSpecific) {
             parsedSettings = readDeviceLocalSettings();
             if (parsedSettings) {
-                const normalizedTheme = normalizeTheme(parsedSettings.theme || DEFAULT_THEME);
+                const chosen = normalizeTheme(parsedSettings.theme || DEFAULT_THEME);
+                const normalizedTheme = themeUtils().existingThemeId?.(chosen, DEFAULT_THEME) || chosen;
                 storedTheme = normalizedTheme;
                 autoDarkMode = shouldUseAutoDarkMode(parsedSettings);
 
@@ -824,17 +825,11 @@
             /*
              * The theme that was applied last, taken off by name.
              *
-             * The two sweeps below do not cover a plain built-in: the custom
-             * list holds only custom ids, and the fallback that would have
-             * caught the rest sits in its else, so the moment an install has
-             * one custom theme the fallback stops running for everybody.
-             * Switching between two built-ins then left both classes on the
-             * body -- "retro-crt-dark moss-stone-dark" -- and every rule
-             * written against the old theme kept matching.
-             *
              * Read off the element rather than from a list, because the
              * element is the one place that always knows what was applied,
-             * and a list has to be kept in step with the themes.
+             * and a list has to be kept in step with the themes. Only theme
+             * classes go: the body also carries state (status-color-lock,
+             * bookmark-form-modal-open) that a theme change must leave alone.
              */
             const applied = document.body.getAttribute('data-theme')
                 || document.documentElement.getAttribute('data-theme');
@@ -842,21 +837,11 @@
                 try { document.body.classList.remove(applied); } catch (e) {}
             }
 
-            // Remove any known custom theme classes if provided by config
-            if (window.CustomThemeIds && Array.isArray(window.CustomThemeIds)) {
-                window.CustomThemeIds.forEach(id => {
-                    try { document.body.classList.remove(id); } catch (e) {}
-                });
-            } else {
-                // Fallback: remove any class that looks like a theme (not font-size or system)
-                Array.from(document.body.classList).forEach(cls => {
-                    if (!cls.startsWith('font-size-') && !cls.startsWith('no-')) {
-                        if (cls !== 'dark' && cls !== 'light') {
-                            document.body.classList.remove(cls);
-                        }
-                    }
-                });
-            }
+            // And any own theme left on it: the ids come with the page, or
+            // from Config once it has loaded.
+            (window.ThemeUtils?.getCustomThemeIds?.() || window.CustomThemeIds || []).forEach(id => {
+                try { document.body.classList.remove(id); } catch (e) {}
+            });
             
             // Add the new theme class
             document.body.classList.add(theme);

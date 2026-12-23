@@ -227,7 +227,7 @@
             const chosen = String(config.category || '');
             const all = `<option value="" ${chosen ? '' : 'selected'}>${esc(panel.t(
                 'config.widgetQbittorrentAllCategories', 'All categories'))}</option>`;
-            const options = all + (setup.categories || []).map((c) => `<option value="${esc(c.id)}" ${
+            const options = all + listOrChosen(panel, setup.categories, chosen, chosen).map((c) => `<option value="${esc(c.id)}" ${
                 c.id === chosen ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
             return `
                 <div class="config-widget-field">
@@ -239,12 +239,20 @@
         // A category that no longer exists is dropped rather than kept as a
         // filter that shows nothing.
         connected(draft, answer) {
-            const categories = answer.categories || [];
-            if (draft.config.category && !categories.some((c) => c.id === draft.config.category)) {
+            // null is a list that could not be read, which says nothing about
+            // what was chosen from it.
+            if (!Array.isArray(answer.categories)) return;
+            if (draft.config.category && !answer.categories.some((c) => c.id === draft.config.category)) {
                 delete draft.config.category;
             }
         },
     };
+
+    /** The list Connect brought; when it could not be read, what was chosen before. */
+    function listOrChosen(panel, list, chosen, name) {
+        if (Array.isArray(list)) return list;
+        return chosen ? [{ id: chosen, name: name || panel.t('config.widgetMediaChosenEarlier', 'Chosen earlier') }] : [];
+    }
 
     // SABnzbd takes its key in the address only; the server fills it in.
     Config.MEDIA_SERVICES.sabnzbd = {
@@ -491,15 +499,15 @@
                     <select id="widget-${index}-media-${name}" class="config-select" data-widget-setting="${name}Id"
                         data-widget-index="${index}" data-widget-kind="text">
                         <option value="" ${current ? '' : 'selected'}>${esc(empty)}</option>
-                        ${list.map((entry) => `<option value="${esc(entry.id)}" ${entry.id === current ? 'selected' : ''}>${
+                        ${listOrChosen(panel, list, current).map((entry) => `<option value="${esc(entry.id)}" ${entry.id === current ? 'selected' : ''}>${
                             esc(entry.count ? `${entry.name} (${entry.count})` : entry.name)}</option>`).join('')}
                     </select>
                 </div>`;
             const parts = [];
             if (widget.type === 'immich' || widget.type === 'immich-slideshow') {
-                parts.push(select('album', panel.t('config.widgetImmichAlbum', 'Album'), setup.albums || [],
+                parts.push(select('album', panel.t('config.widgetImmichAlbum', 'Album'), setup.albums,
                     String(config.albumId || ''), panel.t('config.widgetImmichChoose', 'Choose…')));
-                parts.push(select('person', panel.t('config.widgetImmichPerson', 'Person'), setup.people || [],
+                parts.push(select('person', panel.t('config.widgetImmichPerson', 'Person'), setup.people,
                     String(config.personId || ''), panel.t('config.widgetImmichChoose', 'Choose…')));
                 parts.push(immichNote(panel, esc, 'config.widgetImmichChoiceNote',
                     'Used when “Show photos from” is One album or One person.'));
@@ -512,8 +520,8 @@
         },
         connected(draft, answer) {
             const config = draft.config;
-            if (config.albumId && !(answer.albums || []).some((album) => album.id === config.albumId)) delete config.albumId;
-            if (config.personId && !(answer.people || []).some((person) => person.id === config.personId)) delete config.personId;
+            if (config.albumId && Array.isArray(answer.albums) && !answer.albums.some((album) => album.id === config.albumId)) delete config.albumId;
+            if (config.personId && Array.isArray(answer.people) && !answer.people.some((person) => person.id === config.personId)) delete config.personId;
         },
     };
     ['immich-slideshow', 'immich-albums', 'immich-people', 'immich-status'].forEach((id) => {

@@ -99,7 +99,12 @@
 
     function sinceText(dash, widget, row) {
         if (!row.downSince) return '';
-        const time = new Date(row.downSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const since = new Date(row.downSince);
+        const clock = { hour: '2-digit', minute: '2-digit' };
+        // The start of the whole outage: with a date, once that is not today.
+        const time = since.toDateString() === new Date().toDateString()
+            ? since.toLocaleTimeString([], clock)
+            : since.toLocaleString([], { day: 'numeric', month: 'short', ...clock });
         return Tile.say(dash, widget, 'sinceTime', { time });
     }
 

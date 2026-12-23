@@ -216,8 +216,14 @@ func composeUnraidOverviewFrom(results []unraidAreaResult) unraidAreaResult {
 		if r.LastOkAt > 0 && (out.LastOkAt == 0 || r.LastOkAt < out.LastOkAt) {
 			out.LastOkAt = r.LastOkAt
 		}
-		if r.FetchedAt > 0 && (out.FetchedAt == 0 || r.FetchedAt < out.FetchedAt) {
-			out.FetchedAt = r.FetchedAt
+		// A part that could not be read keeps its last answer: the overview is
+		// as old as that answer, not as the failed attempt.
+		fetched := r.FetchedAt
+		if r.Status != "ok" && r.LastOkAt > 0 {
+			fetched = r.LastOkAt
+		}
+		if fetched > 0 && (out.FetchedAt == 0 || fetched < out.FetchedAt) {
+			out.FetchedAt = fetched
 		}
 	}
 	switch {

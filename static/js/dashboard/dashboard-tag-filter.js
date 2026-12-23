@@ -77,7 +77,7 @@ class DashboardTagFilter {
             return;
         }
 
-        if (d.isInlineEditActive()) {
+        if (d.isInlineEditActive() || d.docker?.hasUnsavedEdit?.()) {
             if (!(await d.confirmInlineEditBeforeNavigation())) {
                 window.DashboardTagCloud?.setActiveTags?.(d._tagFilters);
                 return;
@@ -303,7 +303,10 @@ class DashboardTagFilter {
     }
 
 
-    /** The tag view passes its selection; without one, every match. */
+    /**
+     * The tag view passes its selection; without one, every match.
+     * @returns {Promise<boolean>} true when anything was deleted.
+     */
     async bulkDeleteTagFilterBookmarks(refsIn = null) {
         const d = this.dash;
         const fresh = () => (Array.isArray(refsIn)
@@ -311,7 +314,7 @@ class DashboardTagFilter {
             : this.getTagFilterBookmarkRefs());
         let refs = fresh();
         if (!refs.length) {
-            return;
+            return false;
         }
 
         const count = refs.length;
@@ -337,13 +340,13 @@ class DashboardTagFilter {
             );
         }
         if (!confirmed) {
-            return;
+            return false;
         }
         // Again after the dialog: a background refresh while it was open
         // replaces d.bookmarks, and the old indexes then spliced other rows.
         refs = fresh();
         if (!refs.length) {
-            return;
+            return false;
         }
 
         // The filter spans every page: rows on the page showing are spliced and
@@ -392,7 +395,7 @@ class DashboardTagFilter {
             }
         }
         if (!trashed.length) {
-            return;
+            return false;
         }
         // Recorded after the save so a delete that did not persist cannot leave
         // a phantom trash entry. The undo below is the fast path; the 30-day
@@ -407,40 +410,10 @@ class DashboardTagFilter {
             'success',
             {
                 duration: 8000,
-                undoCallback: async () => {
-                    const pageIds = [...new Set(trashed.map((entry) => Number(entry.pageId)))];
-                    // The toast outlives a page switch: spliced into the page
-                    // showing now, the rows were saved onto it and their own page
-                    // stayed without them. The trash puts each one back home.
-                    if (pageIds.some((id) => id !== Number(d.currentPageId))) {
-                        await d.multiSelect?.restoreFromTrash?.(trashed);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                        return;
-                    }
-                    // Lowest index first, mirroring how a single-bookmark delete's
-                    // undo re-inserts: splicing high-to-low would shift the still-
-                    // pending lower indexes out from under themselves.
-                    const restoreOrder = [...trashed].sort((a, b) => a.index - b.index);
-                    restoreOrder.forEach((entry) => {
-                        d.bookmarks.splice(entry.index, 0, entry.bookmark);
-                        d.restoreBookmarkInAllBookmarks(entry.bookmark, entry.pageId);
-                    });
-                    d.pendingReorderSnapshot = null;
-                    try {
-                        if (await d.saveBookmarkOrder() === false) {
-                            await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                            return;
-                        }
-                        // Left in the trash, the entries made a later Restore of
-                        // the same rows answer 409.
-                        await d.multiSelect?.dropRestoredTrashEntries?.(trashed);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                    } catch (_error) {
-                        // saveBookmarkOrder already surfaces errors and reverts when possible.
-                    }
-                },
+                undoCallback: () => d.multiSelect?.undoDelete?.(trashed),
             }
         );
+        return true;
     }
 
 
@@ -474,7 +447,15 @@ class DashboardTagFilter {
                 // See the forward move: add-then-delete puts the URL on both
                 // pages for as long as it takes to run.
                 // A tag-filter move took each match from its own page.
-                body: JSON.stringify({ page: Number(ref.pageId ?? sourcePageId), bookmark: bookmarkPayload, allowDuplicate: true }),
+                body: JSON.stringify({
+                    page: Number(ref.pageId ?? sourcePageId),
+                    bookmark: bookmarkPayload,
+                    allowDuplicate: true,
+                    // Where the row is now, so its network checks and
+                    // reminder come back with it.
+                    movedFrom: bookmarkPayload.url,
+                    movedFromPage: Number(targetPageId),
+                }),
             });
             if (!addRes.ok) {
                 throw new Error('add failed');
@@ -515,19 +496,20 @@ class DashboardTagFilter {
         }
     }
 
+    /** @returns {Promise<boolean>} true when any bookmark moved. */
     async bulkMoveTagFilterToPage(targetPageId, refsIn = null) {
         const d = this.dash;
         const targetId = Number(targetPageId);
         const sourcePageId = Number(d.currentPageId);
         if (!Number.isFinite(targetId) || targetId <= 0) {
-            return;
+            return false;
         }
         // Each match leaves from its own page; one already on the target stays.
         const fromPage = (ref) => Number(ref.pageId ?? sourcePageId);
         const refs = (refsIn || this.getTagFilterBookmarkRefs())
             .filter((ref) => fromPage(ref) !== targetId);
         if (!refs.length) {
-            return;
+            return false;
         }
 
         const sorted = [...refs].sort((a, b) => b.index - a.index);
@@ -554,7 +536,15 @@ class DashboardTagFilter {
                 headers,
                 // A bulk move is many add-then-delete pairs; each one holds the
                 // URL on two pages until its delete lands.
-                body: JSON.stringify({ page: targetId, bookmark: { ...bookmarkPayload, category }, allowDuplicate: true }),
+                body: JSON.stringify({
+                    page: targetId,
+                    bookmark: { ...bookmarkPayload, category },
+                    allowDuplicate: true,
+                    // The server carries the network checks and the sent
+                    // reminder only when it knows the source row.
+                    movedFrom: bookmarkPayload.url,
+                    movedFromPage: fromPage(ref),
+                }),
             });
             if (!addRes.ok) {
                 throw new Error('add failed');
@@ -579,7 +569,7 @@ class DashboardTagFilter {
 
         if (!movedRefs.length) {
             d.showErrorNotification(d.formatDashboardLabel('tagFilterMoveFailed', {}, 'Failed to move bookmarks.'));
-            return;
+            return false;
         }
 
         // Removed by identity, not by the indexes taken before the requests:
@@ -611,7 +601,10 @@ class DashboardTagFilter {
         d.renderDashboard();
 
         const targetPage = (d.pages || []).find((page) => Number(page.id) === targetId);
-        const targetName = targetPage?.name || String(targetId);
+        // Unsorted is not in the page list; its id is not a name to show.
+        const targetName = targetPage?.name
+            || (targetId === window.UnsortedPage?.PAGE_ID && d.pageNav?.unsortedPageLabel?.())
+            || String(targetId);
         const movedCount = movedRefs.length;
         d.showGroupedNotification(
             `move-page:${targetId}`,
@@ -643,6 +636,7 @@ class DashboardTagFilter {
                 )
             );
         }
+        return true;
     }
 
 

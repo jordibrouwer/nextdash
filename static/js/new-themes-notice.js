@@ -329,7 +329,7 @@
 
     /** True while the popover is still to come on this load, or on screen: no corner card opens meanwhile. */
     function blocking() {
-        if (document.querySelector('#app-modal.show .new-themes-modal, #app-modal .new-themes')) return true;
+        if (document.querySelector('#app-modal.show .new-themes-modal, #app-modal.show .new-themes')) return true;
         return !gaveUp && !shown && wanted();
     }
 

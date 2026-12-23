@@ -23,8 +23,11 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 		keeper.OpenLog = pruneOpenLog(append(append([]int64{}, keeper.OpenLog...), src.OpenLog...), time.Now().UnixMilli())
 	}
 
-	if src.Pinned {
-		keeper.Pinned = true
+	mergePin(keeper, src, time.Now().UnixMilli())
+	// A pending reminder beats one that already went out; the sent stamp
+	// travels with its date so it is not sent twice.
+	if src.RemindAt != 0 && (keeper.RemindAt == 0 || (keeper.RemindSentAt != 0 && src.RemindSentAt == 0)) {
+		keeper.RemindAt, keeper.RemindSentAt = src.RemindAt, src.RemindSentAt
 	}
 	if src.CheckStatus {
 		keeper.CheckStatus = true
@@ -41,9 +44,7 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 	if src.UpdatedAt > keeper.UpdatedAt {
 		keeper.UpdatedAt = src.UpdatedAt
 	}
-	if src.LastChecked > keeper.LastChecked {
-		keeper.LastChecked = src.LastChecked
-	}
+	mergeLastCheck(keeper, src)
 
 	if strings.TrimSpace(keeper.Shortcut) == "" && strings.TrimSpace(src.Shortcut) != "" {
 		keeper.Shortcut = strings.TrimSpace(src.Shortcut)
@@ -66,6 +67,13 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 	// Monitoring setup is per bookmark and the source is about to be deleted:
 	// without this the merged bookmark silently stops being checked the way
 	// the duplicate was. Fill-only, so the keeper's own setup always wins.
+	if src.Monitor && !keeper.Monitor {
+		keeper.NotifyMuted = src.NotifyMuted
+	}
+	if strings.TrimSpace(keeper.CheckURL) == "" && strings.TrimSpace(src.CheckURL) == "" {
+		// Both are checked on the address they share.
+		keeper.AllowInsecureTLS = keeper.AllowInsecureTLS || src.AllowInsecureTLS
+	}
 	keeper.Monitor = keeper.Monitor || src.Monitor
 	keeper.WatchDrift = keeper.WatchDrift || src.WatchDrift
 	if keeper.MonitorIntervalMinutes == 0 {
@@ -75,6 +83,7 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 		keeper.CheckURL = strings.TrimSpace(src.CheckURL)
 		// The TLS exemption belongs to the host it was granted for.
 		keeper.AllowInsecureTLS = src.AllowInsecureTLS
+		resetDriftFields(keeper)
 	}
 	if keeper.CredentialID == "" {
 		keeper.CredentialID = src.CredentialID
@@ -105,14 +114,47 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 	if strings.TrimSpace(keeper.PreviewImage) == "" && strings.TrimSpace(src.PreviewImage) != "" {
 		keeper.PreviewImage = strings.TrimSpace(src.PreviewImage)
 	}
+}
 
-	if strings.TrimSpace(keeper.LastError) == "" && strings.TrimSpace(src.LastError) != "" {
-		keeper.LastError = strings.TrimSpace(src.LastError)
-		// The failure comes across with the age it already had, so merging two
-		// copies of a dead link does not reset how long it has been dead.
-		keeper.BrokenSince = src.BrokenSince
-		setBookmarkBrokenSince(keeper, keeper.LastError, src.LastChecked)
+// mergePin keeps the pin that lasts longest. An ended pin counts as none, and
+// a PinnedUntil of 0 is until unpinned.
+func mergePin(keeper *Bookmark, src Bookmark, now int64) {
+	active := func(b Bookmark) bool { return b.Pinned && (b.PinnedUntil == 0 || b.PinnedUntil > now) }
+	if !active(src) {
+		return
 	}
+	switch {
+	case !active(*keeper):
+		keeper.PinnedUntil = src.PinnedUntil
+	case keeper.PinnedUntil != 0 && (src.PinnedUntil == 0 || src.PinnedUntil > keeper.PinnedUntil):
+		keeper.PinnedUntil = src.PinnedUntil
+	}
+	keeper.Pinned = true
+}
+
+// mergeLastCheck takes a failure only together with the newest check, so an
+// old error does not land on a link that has answered since.
+func mergeLastCheck(keeper *Bookmark, src Bookmark) {
+	failure := strings.TrimSpace(src.LastError)
+	newer := src.LastChecked > keeper.LastChecked
+	sameCheck := src.LastChecked == keeper.LastChecked &&
+		strings.TrimSpace(keeper.LastError) == "" && failure != ""
+	if !newer && !sameCheck {
+		return
+	}
+	keeper.LastChecked = src.LastChecked
+	if failure == "" {
+		keeper.LastError, keeper.BrokenSince = "", 0
+		return
+	}
+	// The failure comes across with the age it already had, and two copies of
+	// a dead link keep the older one.
+	since := src.BrokenSince
+	if strings.TrimSpace(keeper.LastError) != "" && keeper.BrokenSince > 0 && (since == 0 || keeper.BrokenSince < since) {
+		since = keeper.BrokenSince
+	}
+	keeper.LastError, keeper.BrokenSince = failure, since
+	setBookmarkBrokenSince(keeper, failure, src.LastChecked)
 }
 
 func appendBookmarkNote(keeper *Bookmark, addition string) {

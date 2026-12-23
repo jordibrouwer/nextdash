@@ -91,6 +91,7 @@ type openAIChunk struct {
 				} `json:"function"`
 			} `json:"tool_calls"`
 		} `json:"delta"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage *struct {
 		PromptTokens     int `json:"prompt_tokens"`
@@ -151,6 +152,9 @@ func (p *openAIProvider) Chat(ctx context.Context, req aiChatRequest, onText fun
 		}
 		if len(chunk.Choices) == 0 {
 			return nil
+		}
+		if chunk.Choices[0].FinishReason == "length" {
+			reply.Cut = true
 		}
 		delta := chunk.Choices[0].Delta
 		if delta.Content != nil && *delta.Content != "" {

@@ -242,7 +242,7 @@ func (fs *FileStore) GetInboxItems() []InboxLink {
 // value, not to police length.
 const (
 	inboxMaxTitleLen   = 500
-	inboxMaxNoteLen    = 2000
+	inboxMaxNoteLen    = bookmarkNoteMaxLength // a note goes along when the link becomes a bookmark
 	inboxMaxPreviewLen = 1000
 	inboxMaxSourceLen  = 100
 	// A URL is not cut but refused past this: a cut address is a broken
@@ -565,6 +565,14 @@ func (fs *FileStore) removeUnusedIconFiles(fileNames []string) {
 	for _, icon := range fs.GetSettings().DockerContainerIcons {
 		delete(candidates, strings.TrimSpace(icon))
 	}
+	// A deleted bookmark or page comes back from the trash with its icon.
+	trashed, err := fs.trashedIcons()
+	if err != nil {
+		return
+	}
+	for _, icon := range trashed {
+		delete(candidates, strings.TrimSpace(icon))
+	}
 	for name := range candidates {
 		_ = os.Remove(filepath.Join(fs.dataDir, "icons", name))
 	}
@@ -730,6 +738,28 @@ func (fs *FileStore) BatchInboxLinks(ids []string, mutate func(*InboxLink) bool)
 		return nil, nil, err
 	}
 	return before, missing, nil
+}
+
+// checkInboxNoteLength refuses a typed note over the limit, as a bookmark's is:
+// cut short it is text lost without a word. The capture routes still cut.
+func checkInboxNoteLength(note string) error {
+	if utf8.RuneCountInString(strings.TrimSpace(note)) > inboxMaxNoteLen {
+		return fmt.Errorf("The note is too long: %d characters at most", inboxMaxNoteLen)
+	}
+	return nil
+}
+
+// inboxTimeUpTo is a client's timestamp (Unix ms) for something that already
+// happened: 0 stays unset, a time still to come becomes now.
+func inboxTimeUpTo(ms, now int64) int64 {
+	switch {
+	case ms <= 0:
+		return 0
+	case ms > now:
+		return now
+	default:
+		return ms
+	}
 }
 
 // inboxURLTooLong reports an address past the inbox's limit. Refused at the

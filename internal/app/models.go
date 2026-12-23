@@ -1538,6 +1538,9 @@ type ColorTheme struct {
 	// CustomOrder is the order the reader put Custom in. A Go map is written
 	// with its keys sorted, so ↑/↓ in Custom themes lasted until a reload.
 	CustomOrder []string `json:"customOrder,omitempty"`
+	// Redrawn is the round of shipped-theme changes this file has been through,
+	// see builtInThemesRedrawn. A file without it is still from before.
+	Redrawn int `json:"redrawn,omitempty"`
 }
 
 type ThemeColors struct {
@@ -1734,6 +1737,8 @@ type Store interface {
 	SaveBookmarksByPageCarryingAt(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark), expectRev string) ([]Bookmark, PageRevMove, error)
 	SaveCategoriesByPageAt(pageID int, categories []Category, expectRev string) (PageRevMove, error)
 	PageRev(pageID int) string
+	getAllBookmarksChecked() ([]Bookmark, bool)
+	trashedBookmarks() ([]Bookmark, error)
 	SaveBookmarkPageUpdates(updates map[int][]Bookmark) error
 	TrackBookmarkOpen(pageID int, index int) error
 	TrackBookmarkOpenURL(pageID int, index int, url string) error
@@ -1786,19 +1791,21 @@ type Store interface {
 	// PageHistory is a page's earlier link states (page_history.go);
 	// RestorePageHistory puts one back, checked against expectRev.
 	PageHistory(pageID int) PageHistoryView
-	RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string) (PageHistoryRestore, error)
+	RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string, trashChecks map[string][]NetCheck) (PageHistoryRestore, error)
 	SavePage(page Page) error
 	// EnsureUnsortedPage returns the reserved hidden "Unsorted" page, creating it on first use.
 	EnsureUnsortedPage() (Page, error)
 	DeletePage(pageID int) error
 	GetPageOrder() []int
 	SavePageOrder(order []int) error
+	AppendToPageOrder(pageID int) error
 	RemoveFromPageOrder(pageID int) error
 	// Settings
 	GetSettings() Settings
 	SaveSettings(settings Settings) error
 	// Colors
 	GetColors() ColorTheme
+	ResetColors() (ColorTheme, error)
 	SaveColors(colors ColorTheme) error
 	// Reset
 	ResetAllData() error
@@ -2489,6 +2496,13 @@ func (fs *FileStore) setMigrationMarker(key string) bool {
 
 func (fs *FileStore) migrateCustomThemesToUserManaged() {
 	if _, err := os.Stat(fs.customThemesMigrationMarker); err == nil {
+		return
+	}
+	// The marker is a hidden file, and a data folder copied without those came
+	// here with the reader's own themes in it. The next migration marks
+	// settings.json: once that is there, the reset has been done.
+	if fs.migrationMarkerSet("linkPreviewCardsOffMigrated") {
+		_ = writeFileAtomic(fs.customThemesMigrationMarker, []byte("migrated"), 0644)
 		return
 	}
 
@@ -3524,6 +3538,9 @@ func (fs *FileStore) saveFindersLocked(finders []Finder) error {
 	}
 
 	filePath := fmt.Sprintf("%s/finders.json", fs.dataDir)
+	if err := keepDamagedCopy[[]Finder](filePath); err != nil {
+		return err
+	}
 	return fs.writeStoreJSONFile(filePath, finders, 0)
 }
 
@@ -3824,21 +3841,28 @@ func (fs *FileStore) GetPages() []Page {
 		return clonePages(fs.readCache.pages)
 	}
 
-	pages := fs.getPages()
-	fs.readCache.pages = clonePages(pages)
-	fs.readCache.pagesOK = true
+	pages, complete := fs.getPages()
+	// A list with a page missing is not kept: one failed read would hide that
+	// page until the next write.
+	if complete {
+		fs.readCache.pages = clonePages(pages)
+		fs.readCache.pagesOK = true
+	}
 	return clonePages(pages)
 }
 
-func (fs *FileStore) getPages() []Page {
+// getPages reads the pages in their order, and says whether every page file
+// could be read.
+func (fs *FileStore) getPages() ([]Page, bool) {
 	fs.ensureDataDir()
 
 	var pages []Page
+	complete := true
 
 	// Read all bookmarks files in data directory
 	files, err := os.ReadDir(fs.dataDir)
 	if err != nil {
-		return []Page{{ID: 1, Name: "main"}}
+		return []Page{{ID: 1, Name: "main"}}, false
 	}
 
 	// First, collect all pages from bookmark files (filename id is authoritative)
@@ -3856,11 +3880,13 @@ func (fs *FileStore) getPages() []Page {
 		filePath := fmt.Sprintf("%s/%s", fs.dataDir, file.Name())
 		data, err := os.ReadFile(filePath)
 		if err != nil {
+			complete = false
 			continue
 		}
 
 		var pageWithBookmarks PageWithBookmarks
 		if err := json.Unmarshal(data, &pageWithBookmarks); err != nil {
+			complete = false
 			continue
 		}
 
@@ -3868,7 +3894,7 @@ func (fs *FileStore) getPages() []Page {
 	}
 
 	if len(pageMap) == 0 {
-		return []Page{{ID: 1, Name: "main"}}
+		return []Page{{ID: 1, Name: "main"}}, complete
 	}
 
 	// Get the order from pages.json
@@ -3883,8 +3909,9 @@ func (fs *FileStore) getPages() []Page {
 		// were saved that way.
 		sort.Ints(order)
 		// Save the default order (best effort during read path), but never
-		// over a pages.json that exists and could not be read.
-		if orderErr == nil {
+		// over a pages.json that exists and could not be read, nor while a page
+		// is missing from it.
+		if orderErr == nil && complete {
 			_ = fs.savePageOrder(order)
 		}
 	}
@@ -3913,7 +3940,7 @@ func (fs *FileStore) getPages() []Page {
 		pages = append(pages, pageMap[id])
 	}
 
-	return finalizePagesList(pages, pageMap)
+	return finalizePagesList(pages, pageMap), complete
 }
 
 func parseBookmarkPageIDFromFilename(name string) (int, bool) {
@@ -4247,6 +4274,18 @@ func clampCategoryLayoutSettings(s *Settings) {
 // code that reads it — which is exactly the "said Saved, did nothing" shape
 // these settings were added to avoid.
 func clampBookmarkSettings(s *Settings) {
+	// 0 is a key an older settings file does not have; none of these controls
+	// offers it. Pulled up to the minimum, the first save of any setting made
+	// "neglected after" 7 days.
+	if s.ConfigBookmarksPageSize == 0 {
+		s.ConfigBookmarksPageSize = defaultConfigBookmarksPageSize
+	}
+	if s.DefaultMonitorIntervalMin == 0 {
+		s.DefaultMonitorIntervalMin = defaultMonitorIntervalMinutes
+	}
+	if s.BookmarkStaleDays == 0 {
+		s.BookmarkStaleDays = defaultBookmarkStaleDays
+	}
 	if !configBookmarksSortModes[s.ConfigBookmarksSort] {
 		s.ConfigBookmarksSort = defaultConfigBookmarksSort
 	}
@@ -4355,6 +4394,9 @@ func clampBookmarkSettings(s *Settings) {
 	}
 	if s.MaxHeaderActions > maxHeaderActionsCap {
 		s.MaxHeaderActions = maxHeaderActionsCap
+	}
+	if s.RowTagsMax == 0 {
+		s.RowTagsMax = 2 // not in an older settings file
 	}
 	if s.RowTagsMax < 1 {
 		s.RowTagsMax = 1
@@ -4507,6 +4549,19 @@ func (fs *FileStore) RemoveFromPageOrder(pageID int) error {
 	return fs.savePageOrder(next)
 }
 
+// AppendToPageOrder puts a page at the end of the order in a single locked
+// read and write. An unreadable pages.json is returned, not saved over.
+func (fs *FileStore) AppendToPageOrder(pageID int) error {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+
+	order, err := fs.readPageOrder()
+	if err != nil {
+		return err
+	}
+	return fs.savePageOrder(append(order, pageID))
+}
+
 func (fs *FileStore) SavePageOrder(order []int) error {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
@@ -4625,6 +4680,7 @@ func (fs *FileStore) resetAllDataLocked() error {
 
 	os.Remove(fs.settingsFile)
 	os.Remove(inboxFilePath(fs.dataDir))
+	os.Remove(fs.inboxStatsFile())
 	// The first start's note goes with the settings that pointed at it.
 	os.Remove(fs.firstStartFile())
 	// A factory reset that left deleted bookmarks behind would hand the next
@@ -4789,6 +4845,7 @@ func (fs *FileStore) RestorePage(snapshot TrashedPage) error {
 	if restored.Bookmarks == nil {
 		restored.Bookmarks = []Bookmark{}
 	}
+	fs.rejoinEverywhereLocked(&restored)
 	// A restore always creates a new bookmarks-N.json — not single-page-scoped.
 	if err := fs.writeStoreJSONFile(filePath, restored, 0); err != nil {
 		return err
@@ -5552,13 +5609,14 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["smartTodayPageIds"]; !ok || settings.SmartTodayPageIds == nil {
 			settings.SmartTodayPageIds = []int{}
 		}
-		if _, ok := rawSettings["smartTodayWorkKeywords"]; !ok || strings.TrimSpace(settings.SmartTodayWorkKeywords) == "" {
+		// Emptied by hand is a choice: only a file without the key gets the words.
+		if _, ok := rawSettings["smartTodayWorkKeywords"]; !ok {
 			settings.SmartTodayWorkKeywords = "calendar,mail,gmail,outlook,notion,docs,drive,github,gitlab,jira,slack,teams"
 		}
-		if _, ok := rawSettings["smartTodayEveningKeywords"]; !ok || strings.TrimSpace(settings.SmartTodayEveningKeywords) == "" {
+		if _, ok := rawSettings["smartTodayEveningKeywords"]; !ok {
 			settings.SmartTodayEveningKeywords = "youtube,spotify,netflix,reddit"
 		}
-		if _, ok := rawSettings["smartTodayWeekendKeywords"]; !ok || strings.TrimSpace(settings.SmartTodayWeekendKeywords) == "" {
+		if _, ok := rawSettings["smartTodayWeekendKeywords"]; !ok {
 			settings.SmartTodayWeekendKeywords = "news,weather,maps"
 		}
 		if _, ok := rawSettings["smartStalePageIds"]; !ok || settings.SmartStalePageIds == nil {
@@ -6234,6 +6292,12 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 	fs.ensureDataDir()
 
 	settings.InboxEnabled = true
+
+	// With the last good settings in hand the save starts from those, so a file
+	// that cannot be read for a moment does not stop it.
+	if err := keepDamagedCopy[Settings](fs.settingsFile); err != nil && !fs.lastGoodSettingsOK {
+		return err
+	}
 
 	// Preserve migration markers from the stored file so that importing
 	// settings from another instance cannot suppress pending migrations.
@@ -7176,7 +7240,11 @@ func (fs *FileStore) GetColors() ColorTheme {
 		colors.Custom = make(map[string]ThemeColors)
 	}
 	// Ensure built-in themes are initialized and complete
-	colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
+	if colors.Redrawn < builtInThemesRedrawn {
+		colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
+	} else {
+		colors.BuiltIn = fillBuiltInThemes(colors.BuiltIn)
+	}
 
 	fs.readCache.colors = colors
 	fs.readCache.colorsOK = true
@@ -7185,6 +7253,33 @@ func (fs *FileStore) GetColors() ColorTheme {
 
 // shippedSharedLookBackdrops are the backdrops the Looks shared before each got its own.
 var shippedSharedLookBackdrops = map[string]bool{"burst": true, "splash": true, "mesh": true, "aurora": true, "leak": true, "prism": true, "oceanblue": true}
+
+/*
+builtInThemesRedrawn numbers the rounds in which shipped themes were redrawn.
+
+A stored copy with the old drawing's marks becomes the new one. That happens
+once per file: the marks are also things a reader can choose (a Look's
+backdrop, an open surface), and done on every read it undid that choice each
+time. Raise it when mergeBuiltInThemeDefaults learns another old drawing.
+*/
+const builtInThemesRedrawn = 1
+
+// fillBuiltInThemes adds the shipped themes and fields a stored set lacks, and
+// changes nothing that is there.
+func fillBuiltInThemes(stored map[string]ThemeColors) map[string]ThemeColors {
+	if stored == nil {
+		stored = make(map[string]ThemeColors)
+	}
+	for themeID, defaults := range getDefaultBuiltInThemes() {
+		current, ok := stored[themeID]
+		if !ok {
+			stored[themeID] = defaults
+			continue
+		}
+		stored[themeID] = fillThemeCharacter(current, defaults)
+	}
+	return stored
+}
 
 /*
 mergeBuiltInThemeDefaults folds this build's built-in themes into what is
@@ -7346,13 +7441,47 @@ func fillThemeCharacter(current, defaults ThemeColors) ThemeColors {
 	return current
 }
 
+// ResetColors puts the shipped themes back and keeps the reader's own, in a
+// single locked read and write. A colors.json that cannot be read is an error:
+// saving over it would lose the custom themes.
+func (fs *FileStore) ResetColors() (ColorTheme, error) {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+
+	fs.ensureDataDir()
+
+	var current ColorTheme
+	if err := readJSONForWrite(fs.colorsFile, &current); err != nil {
+		return ColorTheme{}, err
+	}
+	colors := ColorTheme{
+		Light:       getDefaultLightTheme(),
+		Dark:        getDefaultDarkTheme(),
+		BuiltIn:     getDefaultBuiltInThemes(),
+		Custom:      current.Custom,
+		CustomOrder: current.CustomOrder,
+		Redrawn:     builtInThemesRedrawn,
+	}
+	if colors.Custom == nil {
+		colors.Custom = map[string]ThemeColors{}
+	}
+	return colors, fs.writeStoreJSONFile(fs.colorsFile, colors, 0)
+}
+
 func (fs *FileStore) SaveColors(colors ColorTheme) error {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
 
 	fs.ensureDataDir()
 
-	colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
+	if err := keepDamagedCopy[ColorTheme](fs.colorsFile); err != nil {
+		return err
+	}
+
+	// What a page sends was read through GetColors, so the redrawn themes are in
+	// it already; anything that still looks like an old one was chosen.
+	colors.BuiltIn = fillBuiltInThemes(colors.BuiltIn)
+	colors.Redrawn = builtInThemesRedrawn
 	if colors.Custom == nil {
 		colors.Custom = map[string]ThemeColors{}
 	}
@@ -7975,6 +8104,9 @@ func (fs *FileStore) GetDataRevision() string {
 			hash.Write([]byte(bookmarkContentFingerprint(bm)))
 			hash.Write([]byte("\x01"))
 			hash.Write([]byte(bookmarkSettingsFingerprint(bm)))
+			// Only here: a reminder is set with PATCH and is not part of the
+			// page a tab saves, nor of its history.
+			hash.Write([]byte("\x01" + strconv.FormatInt(bm.RemindAt, 10)))
 			hash.Write([]byte("\x02"))
 		}
 		hash.Write([]byte(";"))
