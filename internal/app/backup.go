@@ -1049,6 +1049,11 @@ func (h *Handlers) writeBackupZip(out io.Writer) error {
 	// Walk through the data directory
 	err := filepath.Walk(dataDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			// The data directory is live: a file listed a moment ago (a write's
+			// temp file, a deleted icon) can be gone by now.
+			if os.IsNotExist(err) && path != dataDir {
+				return nil
+			}
 			return err
 		}
 
@@ -1146,15 +1151,18 @@ func (h *Handlers) writeBackupZip(out io.Writer) error {
 
 		zipEntryPath := strings.ReplaceAll(canonicalDataAssetPath(relPath), "\\", "/")
 
-		// Create zip file entry
-		zipFile, err := zipWriter.Create(zipEntryPath)
+		// Opened before its entry is made: a file deleted since the listing
+		// leaves no empty entry behind and does not fail the backup.
+		file, err := os.Open(path)
+		if os.IsNotExist(err) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-
-		// Open the file
-		file, err := os.Open(path)
+		zipFile, err := zipWriter.Create(zipEntryPath)
 		if err != nil {
+			_ = file.Close()
 			return err
 		}
 		_, err = io.Copy(zipFile, file)

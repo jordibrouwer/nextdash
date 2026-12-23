@@ -400,7 +400,7 @@ func (h *Handlers) ConfirmAutoBackupShrink(w http.ResponseWriter, r *http.Reques
 }
 
 // countBackupContentsChecked is countBackupContents with whether the archive
-// could be opened at all, so an unreadable one is not taken for an empty one.
+// could be read, so a damaged one is not taken for an empty or smaller one.
 func countBackupContentsChecked(path string) (bookmarks int, pages int, ok bool) {
 	// The central directory only, entries opened as needed: read whole, a
 	// listing of a few backups with local copies held hundreds of MB at once.
@@ -414,14 +414,16 @@ func countBackupContentsChecked(path string) (bookmarks int, pages int, ok bool)
 		if !strings.HasPrefix(name, "bookmarks-") || !strings.HasSuffix(name, ".json") {
 			continue
 		}
+		// A damaged entry makes the count unknown, not smaller: counted as
+		// zero, it read as a shrink or as a small backup.
 		rc, err := f.Open()
 		if err != nil {
-			continue
+			return 0, 0, false
 		}
 		body, err := io.ReadAll(io.LimitReader(rc, importEntryLimit))
 		rc.Close()
 		if err != nil {
-			continue
+			return 0, 0, false
 		}
 		var page struct {
 			Bookmarks []json.RawMessage `json:"bookmarks"`
