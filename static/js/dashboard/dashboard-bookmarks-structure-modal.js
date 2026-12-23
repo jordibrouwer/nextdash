@@ -173,9 +173,11 @@
             if (!ok) return;
             let removed = 0;
             for (const p of empty) {
+                const timers = await window.DashboardWidgetTimer?.idsOnPage?.(p.id) || [];
                 try {
                     const res = await this.writeFetch(`/api/pages/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
                     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    window.DashboardWidgetTimer?.park?.(timers);
                     this.dash.pages = (this.dash.pages || []).filter((x) => Number(x.id) !== Number(p.id));
                     removed += 1;
                 } catch {

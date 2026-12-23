@@ -649,7 +649,7 @@ class DashboardCategoryMenu {
             return false;
         }
         widget.config = { ...(widget.config || {}), enabled: false };
-        window.DashboardWidgetTimer?.park?.([widget.id, ...(widget.config.members || [])]);
+        window.DashboardWidgetTimer?.park?.([widget.id]);
         d.renderCore?.redrawKeepingPlace?.(widget.id);
         // The toast carries this for anyone looking at it; the live region
         // carries it for anyone who is not. A block leaving the page is exactly

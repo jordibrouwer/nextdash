@@ -152,12 +152,18 @@ func monitorDayStates(samples []HealthSample, days []HealthDay, inWindow func(at
 		n, up     int
 		maintFail bool
 	}
+	// A day the sample limit cuts through is in both: its dropped checks in the
+	// summary, the rest as samples. The two are added up.
+	summary := map[int64]HealthDay{}
+	for _, d := range days {
+		summary[d.D] = d
+	}
 	per := map[int64]*tally{}
 	for _, s := range samples {
 		d := dayStartMs(s.T)
 		t := per[d]
 		if t == nil {
-			t = &tally{}
+			t = &tally{n: summary[d].N, up: summary[d].U}
 			per[d] = t
 		}
 		if s.Maint && inWindow != nil && inWindow(s.T) {

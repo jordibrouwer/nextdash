@@ -111,6 +111,52 @@ type MastodonResult struct {
 	NewestID  string
 	Pages     int
 	Truncated bool
+	// Next is the page a truncated walk stopped before.
+	Next string
+}
+
+/*
+mastodonResumePrefix marks a cursor that is a place in the list instead of the
+newest post: "resume:" and then, separated by spaces, the newest post of the
+walk, the post the walk was going down to ("-" for none) and the next page.
+
+A walk stops after mastodonMaxPages. Started from the top again it read the
+same posts every round, and everything older was never reached.
+*/
+const mastodonResumePrefix = "resume:"
+
+type mastodonResume struct{ newest, until, next string }
+
+func parseMastodonResume(cursor string) (mastodonResume, bool) {
+	rest, ok := strings.CutPrefix(cursor, mastodonResumePrefix)
+	parts := strings.Fields(rest)
+	if !ok || len(parts) != 3 {
+		return mastodonResume{}, false
+	}
+	until := parts[1]
+	if until == "-" {
+		until = ""
+	}
+	return mastodonResume{newest: parts[0], until: until, next: parts[2]}, true
+}
+
+// cursor is what a round leaves for the next one.
+func (r MastodonResult) cursor(source SourceState) string {
+	if !r.Truncated {
+		return r.NewestID
+	}
+	until := source.Cursor
+	if resume, ok := parseMastodonResume(source.Cursor); ok {
+		until = resume.until
+	}
+	if until == "" {
+		until = "-"
+	}
+	cursor := mastodonResumePrefix + strings.Join([]string{r.NewestID, until, r.Next}, " ")
+	if r.NewestID == "" || r.Next == "" || len(cursor) > sourceMaxCursorLen {
+		return ""
+	}
+	return cursor
 }
 
 /*
@@ -146,6 +192,15 @@ func (h *Handlers) fetchMastodonAt(ctx context.Context, base string, source Sour
 	token := strings.TrimSpace(source.Token)
 
 	next := fmt.Sprintf("%s/api/v1/bookmarks?limit=%d", base, mastodonPerPage)
+	until := source.Cursor
+	if resume, ok := parseMastodonResume(source.Cursor); ok {
+		// What was bookmarked since the walk began is above its newest post,
+		// and is read once the walk is done. Only on the instance the token is for.
+		until, out.NewestID = resume.until, resume.newest
+		if strings.HasPrefix(resume.next, base+"/") {
+			next = resume.next
+		}
+	}
 	client := h.outboundHTTPClient(mastodonTimeout, 3)
 	seen := map[string]struct{}{}
 
@@ -172,7 +227,7 @@ func (h *Handlers) fetchMastodonAt(ctx context.Context, base string, source Sour
 			// that post. Not at the first id below it: a post from last week
 			// bookmarked today has an older id and was skipped for good, and
 			// ids compared as strings are not even ordered by length.
-			if source.Cursor != "" && status.ID == source.Cursor {
+			if until != "" && status.ID == until {
 				return out, nil
 			}
 
@@ -197,6 +252,7 @@ func (h *Handlers) fetchMastodonAt(ctx context.Context, base string, source Sour
 	// Stopped by the page bound with posts unread, so the caller must not move
 	// the cursor past them.
 	out.Truncated = true
+	out.Next = next
 	return out, nil
 }
 
@@ -209,7 +265,7 @@ func (h *Handlers) fetchMastodonPage(ctx context.Context, client *http.Client, u
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", mastodonAgent)
 
-	resp, err := client.Do(req)
+	resp, err := sourceDo(client, req)
 	if err != nil {
 		return nil, "", err
 	}

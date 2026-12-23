@@ -223,6 +223,13 @@ func backupComposeFile(host, project string, f composeFile, old []byte) (string,
 	}
 	key := composeFileKey(f.HostPath)
 	t := time.Now().UTC()
+	// Made while the clock ran ahead, the copies there are newer than now, and
+	// pruning took the new one for the oldest.
+	if had := listComposeBackups(dir, key); len(had) > 0 {
+		if newest, err := time.Parse("20060102T150405Z", had[0].Stamp); err == nil && !newest.Before(t.Truncate(time.Second)) {
+			t = newest.Add(time.Second)
+		}
+	}
 	for {
 		stamp := t.Format("20060102T150405Z")
 		path := filepath.Join(dir, key+"."+stamp)

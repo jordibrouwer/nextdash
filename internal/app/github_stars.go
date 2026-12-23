@@ -271,7 +271,7 @@ func fetchGitHubStarPage(ctx context.Context, client *http.Client, url, token st
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	req.Header.Set("User-Agent", githubStarsUserAgent)
 
-	resp, err := client.Do(req)
+	resp, err := sourceDo(client, req)
 	if err != nil {
 		return nil, err
 	}

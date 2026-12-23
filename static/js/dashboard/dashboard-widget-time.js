@@ -436,7 +436,12 @@
         }
         panel.appendChild(wrap);
         runHands(body, face, config);
-        keepTicking(body, 60000, () => drawClock(body, widget, dash));
+        // On the minute, as the hands turn: counted from the moment it was
+        // drawn, the places under the face ran up to a minute behind them.
+        const minute = Math.floor(now.getTime() / 60000);
+        keepTicking(body, 1000, () => {
+            if (Math.floor(Date.now() / 60000) !== minute) drawClock(body, widget, dash);
+        });
     }
 
     function drawClock(body, widget, dash) {

@@ -148,6 +148,10 @@ class SwipeNavigation {
         if (typeof dashboard.isInlineEditActive === 'function' && dashboard.isInlineEditActive()) {
             return true;
         }
+        // The phone's Search or More sheet covers the page.
+        if (document.body.hasAttribute('data-mobile-panel')) {
+            return true;
+        }
         if (document.querySelector('.modal-overlay.show')) {
             return true;
         }

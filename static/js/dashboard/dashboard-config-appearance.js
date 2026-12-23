@@ -680,6 +680,9 @@
             const readout = container.querySelector(`[data-theme-char-readout="${prop}"]`);
             const read = () => {
                 const n = Number(range.value);
+                // The server reads 0 as "the character's own"; half a turn
+                // draws the same grain.
+                if (prop === 'grainAngle' && n === 0) return 180;
                 return unit === 'em' ? `${n}em` : n;
             };
             range.addEventListener('input', () => {
@@ -2198,11 +2201,28 @@
                     d.settings.glowStrength = body?.getAttribute('data-glow') || 'off';
                     d.settings.themeEffects = body?.getAttribute('data-effects') || 'held';
                     d.settings.categorySurface = body?.getAttribute('data-cat-surface') || 'glass';
+                    // The rest of what this theme was given goes along: the
+                    // card glass, the backdrop and the quiet centre.
+                    const own = d.settings.themeSurfacePrefs?.[this.currentThemeId()] || {};
+                    const glass = {};
+                    ['alpha', 'blur', 'border'].forEach((key) => { if (own[key] !== undefined) glass[key] = own[key]; });
+                    d.settings.cardGlass = glass;
+                    d.settings.themeBackdrop = this.backdropChoice?.() || own.backdrop || 'follow';
+                    if (typeof own.calm === 'number') {
+                        this._calmBeforeForce = d.settings.backdropTuning?.calm;
+                        d.settings.backdropTuning = { ...(d.settings.backdropTuning || {}), calm: own.calm };
+                    }
                 } else {
                     d.settings.themeDepth = 'follow';
                     d.settings.glowStrength = 'follow';
                     d.settings.themeEffects = 'follow';
                     d.settings.categorySurface = 'follow';
+                    // Left as it was, it kept outranking every theme's own.
+                    d.settings.themeBackdrop = 'follow';
+                    if (typeof this._calmBeforeForce === 'number') {
+                        d.settings.backdropTuning = { ...(d.settings.backdropTuning || {}), calm: this._calmBeforeForce };
+                    }
+                    this._calmBeforeForce = undefined;
                 }
                 void this.applyResolvedSurfaces();
                 this.repaintAppearanceBody();

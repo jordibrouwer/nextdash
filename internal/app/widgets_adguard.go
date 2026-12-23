@@ -60,7 +60,11 @@ func (h *Handlers) fetchAdguard(ctx context.Context, spec dnsSpec, credential He
 	}
 	// With a longer statistics period the arrays are per day, not per hour:
 	// a day series under a "last 24 h" strip would be a lie, so none is sent.
+	// A period of several days can still be by the hour: the last day of it.
 	for i, q := range stats.DNS {
+		if i < len(stats.DNS)-24 {
+			continue
+		}
 		if stats.TimeUnits == "days" {
 			break
 		}

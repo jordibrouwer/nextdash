@@ -212,6 +212,10 @@
             return server;
         }
         const merged = { ...server, ...device };
+        // Only a pair is looked for here: this tab's list of themes can be older
+        // than a theme just made in another. One that is gone altogether is
+        // settled as the page loads (theme-loader.js).
+        merged.theme = global.ThemeUtils?.existingThemeId?.(merged.theme) || merged.theme;
         for (const key of GLOBAL_SERVER_SETTING_KEYS) {
             if (Object.prototype.hasOwnProperty.call(server, key)) {
                 merged[key] = server[key];

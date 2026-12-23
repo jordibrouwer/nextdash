@@ -204,7 +204,8 @@
         if (deviceSpecific) {
             parsedSettings = readDeviceLocalSettings();
             if (parsedSettings) {
-                const normalizedTheme = normalizeTheme(parsedSettings.theme || DEFAULT_THEME);
+                const chosen = normalizeTheme(parsedSettings.theme || DEFAULT_THEME);
+                const normalizedTheme = themeUtils().existingThemeId?.(chosen, DEFAULT_THEME) || chosen;
                 storedTheme = normalizedTheme;
                 autoDarkMode = shouldUseAutoDarkMode(parsedSettings);
 

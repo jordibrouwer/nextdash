@@ -817,7 +817,7 @@
             const status = this._$('[data-docker-compose-status]');
             if (status) status.textContent = this.t('dockerComposeChecking', 'Checking…');
             const text = ta.value;
-            const r = await this._check(ed.dirty ? { file: ed.id, content: text } : null);
+            const r = await this._check(ed.dirty ? { file: ed.id, content: this._onDisk(text) } : null);
             ed.checking = false;
             if (!this._editor()) return;
             if (status) status.textContent = '';
@@ -1102,7 +1102,7 @@
                 // Check first: a text compose refuses is never written.
                 st.check = 'run';
                 show('info', this.t('dockerComposeApplying', 'Applying'));
-                const r = await this._check({ file: ed.id, content: text });
+                const r = await this._check({ file: ed.id, content: this._onDisk(text) });
                 if (!this._editor()) return;
                 if (r.tooLarge) {
                     // Up validates the saved file anyway, so a long text goes on to Save.
@@ -1187,7 +1187,7 @@
                 this._notify(this.t('dockerComposeBackupReadFailed', 'The copy could not be read. Reading it needs the write token when one is set.'), 'error');
                 return;
             }
-            const diff = this._diff(cur.content, old.content);
+            const diff = this._diff(cur.content, old.content.replace(/\r\n?/g, '\n'));
             const why = this._whyNot(this._fileById(id));
             const msg = this._diffMessage(diff);
             const row = document.createElement('li');
@@ -1284,7 +1284,13 @@
                 const res = await global.nextDashFetch(this._url(`/files/raw?file=${encodeURIComponent(id)}`));
                 if (!res.ok) return null;
                 const data = await res.json();
-                return typeof data?.content === 'string' ? data : null;
+                if (typeof data?.content !== 'string') return null;
+                // A textarea only knows \n: a file with Windows line endings is
+                // compared without them, and gets them back when it is sent.
+                const lines = data.content.split('\n');
+                data.crlf = lines.length > 1 && lines.slice(0, -1).every((line) => line.endsWith('\r'));
+                data.content = data.content.replace(/\r\n?/g, '\n');
+                return data;
             } catch {
                 return null;
             }
@@ -1308,11 +1314,16 @@
                 this._notify(this.t('dockerComposeRawFailed', 'The file could not be opened for editing. Opening it needs the write token when one is set.'), 'error');
                 return;
             }
-            this._editing = { id, env: f.role === 'env', sha: raw.sha256, original: raw.content, dirty: false, invalidAt: null, resultAt: null, diffOpen: false, lastBackup: null };
+            this._editing = { id, env: f.role === 'env', sha: raw.sha256, original: raw.content, crlf: raw.crlf, dirty: false, invalidAt: null, resultAt: null, diffOpen: false, lastBackup: null };
             this._syncEditorButtons();
             el.replaceWith(this._html(this._editorHTML(f, raw)));
             const ta = this._editor();
             ta?.focus();
+        }
+
+        /** The editor's text the way the file on disk is written. */
+        _onDisk(content) {
+            return this._editing?.crlf ? content.replace(/\n/g, '\r\n') : content;
         }
 
         _editor() {
@@ -1425,7 +1436,7 @@
                 this._notify(this.t('dockerComposeRawFailed', 'The file could not be opened for editing. Opening it needs the write token when one is set.'), 'error');
                 return;
             }
-            Object.assign(ed, { sha: raw.sha256, original: raw.content, dirty: false, invalidAt: null, resultAt: null, diskSha: null, readOnly: false, diffOpen: false });
+            Object.assign(ed, { sha: raw.sha256, original: raw.content, crlf: raw.crlf, dirty: false, invalidAt: null, resultAt: null, diskSha: null, readOnly: false, diffOpen: false });
             this._clearResult();
             ta.value = raw.content;
             ['[data-docker-compose-error]', '[data-docker-compose-conflict]', '[data-docker-compose-readonly]', '[data-docker-compose-warnings]']
@@ -1475,7 +1486,7 @@
                 res = await global.nextDashFetch(this._url(`/files?file=${encodeURIComponent(ed.id)}`), {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ content, sha256: ed.sha }),
+                    body: JSON.stringify({ content: this._onDisk(content), sha256: ed.sha }),
                 });
                 body = await res.json().catch(() => null);
             } catch {

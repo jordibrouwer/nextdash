@@ -544,7 +544,8 @@ func (h *Handlers) mediaSend(ctx context.Context, method, server string, credent
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		resp.Body.Close()
 		return nil, fmt.Errorf("%w: HTTP %d from %s", errMediaRefused, resp.StatusCode, path)
-	case resp.StatusCode != http.StatusOK:
+	// Sonarr and Radarr answer a command they took with 201.
+	case resp.StatusCode < 200 || resp.StatusCode > 299:
 		resp.Body.Close()
 		return nil, fmt.Errorf("%w: %w", errMediaUnreachable, &mediaHTTPError{Status: resp.StatusCode})
 	}

@@ -340,14 +340,7 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 func (h *Handlers) clearStarterLinks() (bool, error) {
 	pageTemplateImportMu.Lock()
 	defer pageTemplateImportMu.Unlock()
-	if !h.isUntouchedMainPage() {
-		return false, nil
-	}
-	pageID := defaultMainPage().Page.ID
-	if err := h.store.SaveBookmarksByPage(pageID, []Bookmark{}); err != nil {
-		return false, err
-	}
-	if err := h.store.SaveCategoriesByPage(pageID, []Category{}); err != nil {
+	if cleared, err := h.clearStarterMainLocked(); !cleared || err != nil {
 		return false, err
 	}
 	if err := h.removeUntouchedNewsPage(); err != nil {
@@ -356,6 +349,28 @@ func (h *Handlers) clearStarterLinks() (bool, error) {
 	// The starter Inbox is starter content too: an empty start with ten links
 	// waiting in the Inbox is not empty.
 	if err := h.clearStarterInbox(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// clearStarterMain is clearStarterLinks for main alone: what "Replace starter
+// links" says it does, and all that its Undo puts back.
+func (h *Handlers) clearStarterMain() (bool, error) {
+	pageTemplateImportMu.Lock()
+	defer pageTemplateImportMu.Unlock()
+	return h.clearStarterMainLocked()
+}
+
+func (h *Handlers) clearStarterMainLocked() (bool, error) {
+	if !h.isUntouchedMainPage() {
+		return false, nil
+	}
+	pageID := defaultMainPage().Page.ID
+	if err := h.store.SaveBookmarksByPage(pageID, []Bookmark{}); err != nil {
+		return false, err
+	}
+	if err := h.store.SaveCategoriesByPage(pageID, []Category{}); err != nil {
 		return false, err
 	}
 	return true, nil

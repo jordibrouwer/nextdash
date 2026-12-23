@@ -445,7 +445,7 @@
         } else {
             let back = 'auto';
             try { back = localStorage.getItem(DENSITY_KEY) || 'auto'; } catch (_e) { /* no storage */ }
-            d.settings.densityMode = back === 'compact' || back === 'dense' ? 'auto' : back;
+            d.settings.densityMode = back === 'compact' ? 'auto' : back;
         }
         d.setupDOM?.();
         if ((await d.saveSettings?.()) === false) {

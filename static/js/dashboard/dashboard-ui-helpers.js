@@ -1113,9 +1113,11 @@ class DashboardUiHelpers {
         const confirmDelete = async (id) => {
             disarm();
             const leaving = d.samePageId(id, d.currentPageId);
+            const timers = await window.DashboardWidgetTimer?.idsOnPage?.(id) || [];
             try {
                 const res = await dashFetch(`/api/pages/${encodeURIComponent(id)}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                window.DashboardWidgetTimer?.park?.(timers);
             } catch {
                 d.showNotification?.(
                     this.formatDashboardLabel('pageOverviewDeleteFailed', {}, 'Could not delete the page.'),

@@ -8753,6 +8753,32 @@ class DashboardConfig {
         return this._colorsData;
     }
 
+    /**
+     * Read the colours again after a change made elsewhere. The document in
+     * hand stays until the answer is in: emptied first, a colour edited in that
+     * moment was posted as the whole document, without a single theme.
+     */
+    async reloadColorsData() {
+        const held = this._colorsData;
+        if (!held || held._unloaded) {
+            await this.loadColorsData();
+            return;
+        }
+        const before = JSON.stringify(held);
+        let data = null;
+        try {
+            const res = await fetch('/api/colors', { cache: 'no-store' });
+            data = res && res.ok ? await res.json() : null;
+        } catch { data = null; }
+        if (!data || typeof data !== 'object') return;
+        // An edit made while it was read is this tab's own, and is kept.
+        if (this._colorsData !== held || this._lookStudio || this._colorsSavePromise
+            || JSON.stringify(held) !== before) return;
+        this._colorsData = DashboardConfig.orderCustomThemes(data);
+        if (!this._colorsData.custom || typeof this._colorsData.custom !== 'object') this._colorsData.custom = {};
+        this.syncCustomThemeIds();
+    }
+
     /** Keep custom-theme id lists in sync for pairing and harmonisation helpers. */
     syncCustomThemeIds() {
         const ids = Object.keys(this._colorsData?.custom || {});
@@ -9062,7 +9088,7 @@ class DashboardConfig {
             return true;
         }
         const run = async () => {
-            if (this._colorsData?._unloaded) {
+            if (!this._colorsData || this._colorsData._unloaded) {
                 this.notify(this.t('config.themeSaveError', 'Could not save the theme.'), 'error');
                 return false;
             }
@@ -17091,14 +17117,22 @@ class DashboardConfig {
         // it put the old name back, and this one then stored that.
         const waiting = this._pagesUnsaved || (this._pagesUnsaved = new Map());
         edited.map(Number).forEach((id) => waiting.set(id, (waiting.get(id) || 0) + 1));
-        const run = (this._pagesSaveChain || Promise.resolve())
-            .catch(() => {})
-            .then(() => this.savePagesNow(edited))
-            .finally(() => edited.map(Number).forEach((id) => {
-                const left = (waiting.get(id) || 0) - 1;
-                if (left > 0) waiting.set(id, left);
-                else waiting.delete(id);
-            }));
+        this._pagesSavesWaiting = (this._pagesSavesWaiting || 0) + 1;
+        const save = () => this.savePagesNow(edited);
+        const nav = this.dash.pageNav;
+        // The same queue as the tabs' own editor (dashboard-page-nav.js): each
+        // re-reads the list and posts all of it, so side by side one of the two
+        // put the other's change back.
+        const run = (nav?.queuePagesSave ? nav.queuePagesSave(save)
+            : (this._pagesSaveChain || Promise.resolve()).catch(() => {}).then(save))
+            .finally(() => {
+                this._pagesSavesWaiting -= 1;
+                edited.map(Number).forEach((id) => {
+                    const left = (waiting.get(id) || 0) - 1;
+                    if (left > 0) waiting.set(id, left);
+                    else waiting.delete(id);
+                });
+            });
         this._pagesSaveChain = run;
         return run;
     }
@@ -17385,6 +17419,10 @@ class DashboardConfig {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(picked),
             });
+            if (res.status === 413) {
+                this.notify(this.t('config.pageTemplateTooLarge', 'This page is too large for a template: at most 500 bookmarks, 100 categories and 50 widgets.'), 'error');
+                return;
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const disposition = res.headers.get('Content-Disposition') || '';
             const name = /filename="([^"]+)"/.exec(disposition)?.[1] || 'page.nextdash-page.json';
@@ -17783,11 +17821,7 @@ class DashboardConfig {
         if (!await this.confirmAction(this.t('config.pageDeleteConfirm', 'Delete this page and its bookmarks?'))) return;
 
         // Read before the page goes: a timer running on it has to stop with it.
-        // A widget on every page stays, and so does its run.
-        const timers = await fetch(`/api/pages/${encodeURIComponent(id)}/blocks`, { cache: 'no-store' })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((blocks) => (blocks?.widgets || []).filter((w) => w.type === 'timer' && !w.everywhere).map((w) => w.id))
-            .catch(() => []);
+        const timers = await window.DashboardWidgetTimer?.idsOnPage?.(id) || [];
         try {
             const res = await this.writeFetch(`/api/pages/${encodeURIComponent(id)}`, { method: 'DELETE' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);

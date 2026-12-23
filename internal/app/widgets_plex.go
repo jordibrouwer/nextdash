@@ -438,7 +438,10 @@ func (h *Handlers) fetchPlexLatest(ctx context.Context, spec plexSpec, imageURL 
 			logWarn(logComponentWidgets, "plex library %s: %v", library.Name, answers[i].err)
 			continue
 		}
-		result.Items = append(result.Items, plexMapRecent(answers[i].raw, library, serverID, imageURL, images)...)
+		// Cut per library: a busy one would otherwise push the others out.
+		items := plexMapRecent(answers[i].raw, library, serverID, imageURL, images)
+		sort.SliceStable(items, func(a, b int) bool { return items[a].AddedAt > items[b].AddedAt })
+		result.Items = append(result.Items, items[:min(len(items), spec.Rows)]...)
 	}
 	if len(result.Items) == 0 && firstErr != nil {
 		return result, images, firstErr
@@ -446,9 +449,6 @@ func (h *Handlers) fetchPlexLatest(ctx context.Context, spec plexSpec, imageURL 
 	sort.SliceStable(result.Items, func(i, j int) bool {
 		return result.Items[i].AddedAt > result.Items[j].AddedAt
 	})
-	if len(result.Items) > spec.Rows {
-		result.Items = result.Items[:spec.Rows]
-	}
 	return result, images, nil
 }
 

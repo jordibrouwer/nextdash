@@ -178,7 +178,7 @@ func (h *Handlers) registerHandlerSources() {
 		if err != nil {
 			return nil, "", false, err
 		}
-		return result.Bookmarks, result.NewestID, result.Truncated, nil
+		return result.Bookmarks, result.cursor(source), result.Truncated, nil
 	}
 }
 
@@ -250,6 +250,9 @@ func (h *Handlers) RunSourceHandler(w http.ResponseWriter, r *http.Request) {
 	// is not new again.
 	rows = withoutSeenRows(rows, source.Seen)
 	preview := h.previewImport(pageID, rows)
+	// There is more to read than this round did, or this round goes on where an
+	// earlier one stopped: it has to be recorded even with nothing new in it.
+	more := truncated || strings.HasPrefix(source.Cursor, mastodonResumePrefix)
 
 	if r.Method == http.MethodGet || r.URL.Query().Get("dryRun") == "1" {
 		preview.Inbox = h.previewInboxImport(rows)
@@ -263,12 +266,13 @@ func (h *Handlers) RunSourceHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, struct {
 			ImportPreview
 			Truncated bool `json:"truncated"`
+			More      bool `json:"more"`
 			Page      int  `json:"page"`
-		}{ImportPreview: preview, Truncated: truncated, Page: pageID})
+		}{ImportPreview: preview, Truncated: truncated, More: more, Page: pageID})
 		return
 	}
 
-	if truncated {
+	if truncated && !strings.HasPrefix(cursor, mastodonResumePrefix) {
 		// The walk hit its page bound with stars unread. Importing what was read
 		// is right; advancing the cursor past it is not, so the next round picks
 		// up the remainder rather than skipping it forever.
@@ -314,4 +318,25 @@ func (h *Handlers) RunSourceHandler(w http.ResponseWriter, r *http.Request) {
 // sourceRunSummary is the one line the config panel shows per source.
 func sourceRunSummary(preview ImportPreview) string {
 	return strconv.Itoa(preview.New) + " new, " + strconv.Itoa(preview.Duplicates) + " already here"
+}
+
+// sourceLimitPoll is how often a source looks whether the shared outbound limit
+// has room again.
+var sourceLimitPoll = 2 * time.Second
+
+// sourceDo sends a source's request, and waits when nextDash's own outbound
+// limit is full: a library of thousands takes more requests than a minute
+// allows, and failing on it threw away everything read so far.
+func sourceDo(client *http.Client, req *http.Request) (*http.Response, error) {
+	for {
+		resp, err := client.Do(req)
+		if err == nil || !errors.Is(err, errOutboundRateLimited) {
+			return resp, err
+		}
+		select {
+		case <-req.Context().Done():
+			return nil, err
+		case <-time.After(sourceLimitPoll):
+		}
+	}
 }

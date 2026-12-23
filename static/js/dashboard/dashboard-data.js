@@ -1281,6 +1281,13 @@ class DashboardData {
         if (quiet && (d._foregroundPageLoads || 0) > 0) {
             return false;
         }
+        // A note being written goes with its page. Left by Back or a swipe, no
+        // click took the focus away first, and by the time the page was drawn
+        // its widgets were gone: the save found nothing to save to.
+        const writing = document.activeElement;
+        if (!quiet && targetPageId !== Number(d.currentPageId) && writing?.matches?.('.dashboard-widget-note-area')) {
+            writing.blur();
+        }
         const loadId = ++d._pageBookmarksLoadId;
         d.renderCore?.forgetBlockMoveOnLeave?.(targetPageId);
         if (!quiet) {

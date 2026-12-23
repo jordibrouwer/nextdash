@@ -122,11 +122,14 @@ test.describe('the weather widget', () => {
 
     test('the 24h range asks for hourly data and lists it in 3-hour steps', async ({ page }) => {
         await open(page);
-        const rendered = await page.evaluate(async () => {
+        // The place is five hours ahead of UTC. The answer is new, then seven hours old.
+        const draw = (age) => page.evaluate(async (hoursAgo) => {
             const d = window.dashboardInstance;
-            Object.assign(d.settings, { weatherSource: 'manual', weatherLocation: 'Berlin' });
+            Object.assign(d.settings, { weatherSource: 'manual', weatherLocation: `Berlin ${hoursAgo}` });
             const realFetch = window.fetch;
-            const hours = Array.from({ length: 24 }, (_, i) => `2026-09-08T${String(i).padStart(2, '0')}:00`);
+            const OFFSET = 5 * 3600;
+            const first = Math.floor(Date.now() / 3600000) - hoursAgo;
+            const hours = Array.from({ length: 24 }, (_, i) => new Date((first + i) * 3600000 + OFFSET * 1000).toISOString().slice(0, 16));
             window.fetch = async (url, ...rest) => {
                 const address = String(url);
                 if (address.includes('geocoding-api.open-meteo.com')) {
@@ -136,6 +139,7 @@ test.describe('the weather widget', () => {
                 }
                 if (address.includes('api.open-meteo.com') && address.includes('hourly=')) {
                     return new Response(JSON.stringify({
+                        utc_offset_seconds: OFFSET,
                         current: { temperature_2m: 21, weather_code: 0 },
                         hourly: {
                             time: hours,
@@ -153,12 +157,12 @@ test.describe('the weather widget', () => {
             } finally {
                 window.fetch = realFetch;
             }
-            return {
-                rowCount: body.querySelectorAll('.dashboard-widget-weather-row').length,
-            };
-        });
+            return body.querySelectorAll('.dashboard-widget-weather-row').length;
+        }, age);
         // Every third hour across 24: eight points, not twenty-four.
-        expect(rendered.rowCount).toBe(8);
+        expect(await draw(0)).toBe(8);
+        // Seven hours on, the first two of them are over.
+        expect(await draw(7)).toBe(6);
     });
 
     /*

@@ -86,6 +86,8 @@ class TagAutocomplete {
 
     _handleKeydown(e) {
         if (!this._dropdown) return;
+        // While an input method is composing, these keys are its own.
+        if (e.isComposing || e.keyCode === 229) return;
 
         if (e.key === 'ArrowDown') {
             e.preventDefault();

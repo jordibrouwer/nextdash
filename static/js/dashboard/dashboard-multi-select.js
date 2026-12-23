@@ -95,6 +95,17 @@ class DashboardMultiSelect {
     }
 
     /**
+     * Whether a row can be picked in bulk: the same rule the keyboard uses. A
+     * row behind "+N more", in a folded category or hidden by a filter is not
+     * on screen, and Shift+D deleted it along with the ones that were.
+     */
+    _isPickable(row) {
+        const nav = this.dash.keyboardNavigation;
+        if (nav?._isNavigableRow) return nav._isNavigableRow(row);
+        return !row.matches('.is-overflow-hidden, .grid-filter-hidden, .find-hidden, .launcher-dim');
+    }
+
+    /**
      * Row keys in grid order, one entry per distinct bookmark.
      *
      * A bookmark shown in a smart collection is rendered twice — once in the
@@ -105,7 +116,7 @@ class DashboardMultiSelect {
      */
     uniqueRowKeys() {
         const seen = new Set();
-        this.rows().forEach((row) => {
+        this.rows().filter((row) => this._isPickable(row)).forEach((row) => {
             const key = this.keyForRow(row);
             if (key) {
                 seen.add(key);
@@ -164,7 +175,8 @@ class DashboardMultiSelect {
         if (!list) {
             return;
         }
-        const rows = Array.from(list.querySelectorAll('.bookmark-link[data-bookmark-index]'));
+        const rows = Array.from(list.querySelectorAll('.bookmark-link[data-bookmark-index]'))
+            .filter((r) => this._isPickable(r));
         const keys = rows.map((r) => this.keyForRow(r)).filter(Boolean);
         // Selecting an already fully selected category clears it, so the same
         // keystroke undoes itself.

@@ -257,6 +257,9 @@
             const studio = this._lookStudio;
             const data = this._colorsData;
             if (!studio || !data) return null;
+            // Colours that were never read are an empty document: posted with
+            // the new theme in it, every other theme was gone.
+            if (data._unloaded || studio.colorsBefore?._unloaded) return null;
             if (!data.custom) data.custom = {};
             const current = this.dash.settings.theme || 'dark';
             const fresh = (sourceId, themeName) => {
@@ -295,6 +298,8 @@
             const body = copy(studio.colorsBefore || data);
             body.custom = body.custom || {};
             added.forEach((k) => { body.custom[k] = copy(data.custom[k]); });
+            // The server writes the map sorted; the order travels as a list.
+            body.customOrder = Object.keys(body.custom);
 
             studio.colorsPosting = true;
             let ok = false;

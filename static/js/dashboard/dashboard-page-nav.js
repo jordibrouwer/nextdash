@@ -59,6 +59,13 @@ class DashboardPageNav {
      */
     async readPagesKeeping(page) {
         const d = this.dash;
+        // Config has a rename or a new order waiting in the same queue: its
+        // reading keeps those and this tab's order.
+        const cfg = d.config?.instance || d.config;
+        if (cfg?._pagesSavesWaiting > 0 && cfg.refreshPagesInPlace) {
+            await cfg.refreshPagesInPlace([page.id]);
+            return;
+        }
         try {
             const res = await fetch('/api/pages', { cache: 'no-store' });
             const fresh = res.ok ? await res.json() : null;

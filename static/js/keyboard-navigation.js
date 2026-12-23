@@ -177,6 +177,7 @@ class KeyboardNavigation {
                 || document.getElementById('date-popover')
                 || document.getElementById('multi-select-tags-popover')
                 || document.getElementById('multi-select-check-popover')
+                || document.getElementById('multi-select-feed-watch-popover')
                 || document.getElementById('bookmark-context-menu')
                 || document.getElementById('bookmark-check-mode-menu')
                 /*
@@ -697,7 +698,7 @@ class KeyboardNavigation {
             this.dashboard?.isModalOpen?.()
             || this.dashboard?.isInlineEditActive?.()
             || document.querySelector('.modal-overlay.show, #tag-popover, #move-popover, #delete-popover, #date-popover, '
-                + '#multi-select-tags-popover, #multi-select-check-popover, #bookmark-context-menu, #reminder-menu, #related-menu, '
+                + '#multi-select-tags-popover, #multi-select-check-popover, #multi-select-feed-watch-popover, #bookmark-context-menu, #reminder-menu, #related-menu, '
                 + '#bookmark-check-mode-menu, .bookmark-context-menu, .feed-news-pop')
             || document.body.classList.contains('bookmark-inline-edit-active')
             || document.querySelector('.category-title--renaming')
@@ -1707,7 +1708,9 @@ class KeyboardNavigation {
             const atLast = this.currentIndex === this.navigableElements.length - 1;
             const atFirst = this.currentIndex === 0;
             if ((!e.shiftKey && atLast) || (e.shiftKey && atFirst)) {
-                this.clearSelection();
+                // Forward, the browser's own Tab goes on from the last row: put
+                // back on the first link, the walk began again and never left.
+                this.clearSelection({ restoreFocus: e.shiftKey });
                 return;
             }
             e.preventDefault();
@@ -2577,18 +2580,23 @@ class KeyboardNavigation {
                 this.dashboard.showNotification(msg, 'success', { duration: 2000 });
             }
         };
-        navigator.clipboard.writeText(url).then(notify).catch(() => {
-            // Fallback for browsers without clipboard API permission
+        const copyByHand = () => {
+            // Without the clipboard API (plain http) or its permission.
+            const focused = document.activeElement;
             const ta = document.createElement('textarea');
             ta.value = url;
             ta.style.position = 'fixed';
             ta.style.opacity = '0';
             document.body.appendChild(ta);
             ta.select();
-            try { document.execCommand('copy'); } catch { /* ignore */ }
+            let copied = false;
+            try { copied = document.execCommand('copy'); } catch { /* ignore */ }
             document.body.removeChild(ta);
-            notify();
-        });
+            focused?.focus?.({ preventScroll: true });
+            if (copied) notify();
+        };
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(notify).catch(copyByHand);
+        else copyByHand();
     }
 
     deleteCurrentBookmark() {
@@ -2918,6 +2926,7 @@ class KeyboardNavigation {
         const rows = [...list.querySelectorAll('.bookmark-link')].filter((el) =>
             !el.classList.contains('is-overflow-hidden')
             && !el.classList.contains('find-hidden')
+            && !el.classList.contains('grid-filter-hidden')
             && !el.classList.contains('launcher-dim'));
         const index = rows.indexOf(row);
         const target = index + (direction < 0 ? -1 : 1);

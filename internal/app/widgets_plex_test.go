@@ -161,9 +161,9 @@ func TestPlexLatestMergesGroupsSortsAndCuts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Severance (400, two episodes), Dune (300), Slow Horses (250); Heat (100)
-	// is cut by rows.
-	if len(result.Items) != 3 || result.Items[0].Title != "Severance" || result.Items[1].Title != "Dune: Part Two" ||
+	// Severance (400, two episodes), Dune (300), Slow Horses (250), Heat (100):
+	// rows cuts per library, so neither pushes the other out.
+	if len(result.Items) != 4 || result.Items[3].Title != "Heat" || result.Items[0].Title != "Severance" || result.Items[1].Title != "Dune: Part Two" ||
 		result.Items[2].Title != "Slow Horses" {
 		t.Fatalf("items: %+v", result.Items)
 	}

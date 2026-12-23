@@ -279,7 +279,7 @@ func raindropGet(ctx context.Context, client *http.Client, url, token string) ([
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("User-Agent", raindropUserAgent)
 
-	resp, err := client.Do(req)
+	resp, err := sourceDo(client, req)
 	if err != nil {
 		return nil, err
 	}

@@ -83,7 +83,7 @@ class DashboardStructureCreate {
             const existing = await res.json();
             const list = Array.isArray(existing) ? existing : [];
             if (list.some((p) => String(p.name || '').trim().toLowerCase() === name.toLowerCase())) {
-                return { error: cfg('pageExists', 'That page already exists.') };
+                return { error: cfg('pageExists', 'That page already exists.'), code: 'exists' };
             }
             // Past the ids in the trash too: a new page on a deleted page's id
             // made that page impossible to restore (see Config's highestPageId).

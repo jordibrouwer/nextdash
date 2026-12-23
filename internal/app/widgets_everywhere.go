@@ -402,3 +402,58 @@ func (fs *FileStore) mirrorEverywhereIntoNewPage(page *PageWithBookmarks) {
 		page.BlockOrder = resolveBlockOrder(page.BlockOrder, page.Categories, normalizeWidgets(page.Widgets))
 	}
 }
+
+// rejoinEverywhereLocked brings the "on every page" widgets of a page out of
+// the trash in line with the copies that lived on: a copy edited since gives
+// its title and settings, and a widget that is no longer on every page comes
+// back as this page's own. Without it the old state was saved over the newer
+// copies at the page's next change.
+func (fs *FileStore) rejoinEverywhereLocked(page *PageWithBookmarks) {
+	if !slices.ContainsFunc(page.Widgets, Widget.mirrorable) {
+		return
+	}
+	others := fs.everywherePageIDs(page.Page.ID)
+	if len(others) == 0 {
+		return
+	}
+	live := map[string]Widget{}
+	taken := map[string]bool{}
+	for _, id := range others {
+		other, err := fs.readPageWithBookmarksLocked(id)
+		if err != nil {
+			continue
+		}
+		for _, widget := range normalizeWidgets(other.Widgets) {
+			taken[widget.ID] = true
+			if _, have := live[widget.ID]; !have && widget.mirrorable() {
+				live[widget.ID] = widget
+			}
+		}
+	}
+	page.Widgets = slices.Clone(page.Widgets)
+	page.BlockOrder = slices.Clone(page.BlockOrder)
+	for i := range page.Widgets {
+		widget := page.Widgets[i]
+		if !widget.mirrorable() {
+			continue
+		}
+		if source, ok := live[widget.ID]; ok && source.Type == widget.Type {
+			page.Widgets[i] = mirroredInto(source, &widget)
+			page.Widgets[i].EverywhereRev = max(widget.EverywhereRev, source.EverywhereRev) + 1
+			continue
+		}
+		page.Widgets[i].Everywhere = nil
+		page.Widgets[i].EverywhereSkip = nil
+		if !taken[widget.ID] {
+			continue
+		}
+		if fresh := newWidgetID(); fresh != "" {
+			page.Widgets[i].ID = fresh
+			for at, id := range page.BlockOrder {
+				if id == widget.ID {
+					page.BlockOrder[at] = fresh
+				}
+			}
+		}
+	}
+}

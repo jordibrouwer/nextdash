@@ -495,7 +495,7 @@
         for (let n = 1; n <= 20; n += 1) {
             const created = await this.dash.structureCreate?.createPageFromForm?.(n === 1 ? base : `${base} ${n}`);
             if (created && !created.error && created.id) return Number(created.id);
-            if (!created?.error || !/exist/i.test(String(created.error))) break;
+            if (created?.code !== 'exists') break;
         }
         this.notify(this.t('config.sourcePageCreateError', 'Could not create that page.'), 'error');
         return 0;
@@ -2800,9 +2800,16 @@
             return;
         }
         this.hideProgressOverlay();
+        const moreText = () => this.t('config.sourceMoreToRead', 'There is more on {s} than one import reads. Import again for the rest.')
+            .replace('{s}', serviceName);
 
         if (!Number(preview.new)) {
-            this.notify(this.t('config.sourceNothingNew', 'Nothing new to import.'), 'info');
+            if (preview.more) {
+                // Nothing new in this stretch, but the list goes on below it:
+                // recorded, so the next run reads on from there.
+                try { await this.writeFetch(url, { method: 'POST' }); } catch { /* the next run reads it again */ }
+            }
+            this.notify(preview.truncated ? moreText() : this.t('config.sourceNothingNew', 'Nothing new to import.'), 'info');
             void this.loadSourceStates();
             return;
         }
@@ -2835,7 +2842,8 @@
             const imported = result.imported ?? preview.new;
             if (toInbox) {
                 this.finishProgressOverlay(this.t('config.importedToInbox', 'Added {n} to the inbox.').replace('{n}', String(imported)));
-                this.notify(this.t('config.importedToInbox', 'Added {n} to the inbox.').replace('{n}', String(imported)), 'success');
+                this.notify(this.t('config.importedToInbox', 'Added {n} to the inbox.').replace('{n}', String(imported))
+                    + (preview.truncated ? ` ${moreText()}` : ''), 'success');
                 await this.dash.inbox?.refreshBadge?.();
                 void this.loadSourceStates();
                 return;
@@ -2843,7 +2851,7 @@
             this.finishProgressOverlay(
                 this.t('config.sourceImported', 'Imported {n} bookmarks.').replace('{n}', String(imported)));
             this.notify(this.t('config.sourceImported', 'Imported {n} bookmarks.')
-                .replace('{n}', String(imported)), 'success');
+                .replace('{n}', String(imported)) + (preview.truncated ? ` ${moreText()}` : ''), 'success');
             /*
              * Refresh the page the import actually wrote to, not just the one
              * being looked at. Those are the same only by luck: the target is

@@ -571,6 +571,10 @@ func (h *Handlers) CaptureLocallyHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// A capture can wait for the one before it and then take its own time, both
+	// longer than the server's 60 s write limit: the copy was made and the
+	// reader was told it failed.
+	extendWriteDeadline(w, 2*monolithTimeout+30*time.Second)
 	capture, err := h.CaptureLocally(r.Context(), r.URL.Query().Get("url"))
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {

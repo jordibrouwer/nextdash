@@ -54,6 +54,19 @@
         }
     }
 
+    /**
+     * The hours from now on, on the clock of the place: a forecast kept from
+     * earlier still starts at the hour it was fetched. Each covers three hours.
+     */
+    function hoursFrom(hours, utcOffset, now = Date.now()) {
+        const known = typeof utcOffset === 'number' && Number.isFinite(utcOffset);
+        const from = known ? now + utcOffset * 1000 : now;
+        return hours.filter((hour) => {
+            const at = Date.parse(known ? `${hour.time}Z` : hour.time);
+            return Number.isNaN(at) || at + 3 * 3600 * 1000 > from;
+        });
+    }
+
     function hourLabel(dash, timeStr) {
         try {
             return new Intl.DateTimeFormat(localeOf(dash), { hour: 'numeric' }).format(new Date(timeStr));
@@ -239,7 +252,7 @@
                 forecast.appendChild(row);
             });
         } else if (Array.isArray(result.hours)) {
-            result.hours.forEach((hour) => {
+            hoursFrom(result.hours, result.utcOffset).forEach((hour) => {
                 const row = document.createElement('div');
                 row.className = 'dashboard-widget-weather-row';
                 const hourText = document.createElement('span');

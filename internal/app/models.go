@@ -1538,6 +1538,9 @@ type ColorTheme struct {
 	// CustomOrder is the order the reader put Custom in. A Go map is written
 	// with its keys sorted, so ↑/↓ in Custom themes lasted until a reload.
 	CustomOrder []string `json:"customOrder,omitempty"`
+	// Redrawn is the round of shipped-theme changes this file has been through,
+	// see builtInThemesRedrawn. A file without it is still from before.
+	Redrawn int `json:"redrawn,omitempty"`
 }
 
 type ThemeColors struct {
@@ -4842,6 +4845,7 @@ func (fs *FileStore) RestorePage(snapshot TrashedPage) error {
 	if restored.Bookmarks == nil {
 		restored.Bookmarks = []Bookmark{}
 	}
+	fs.rejoinEverywhereLocked(&restored)
 	// A restore always creates a new bookmarks-N.json — not single-page-scoped.
 	if err := fs.writeStoreJSONFile(filePath, restored, 0); err != nil {
 		return err
@@ -7236,7 +7240,11 @@ func (fs *FileStore) GetColors() ColorTheme {
 		colors.Custom = make(map[string]ThemeColors)
 	}
 	// Ensure built-in themes are initialized and complete
-	colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
+	if colors.Redrawn < builtInThemesRedrawn {
+		colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
+	} else {
+		colors.BuiltIn = fillBuiltInThemes(colors.BuiltIn)
+	}
 
 	fs.readCache.colors = colors
 	fs.readCache.colorsOK = true
@@ -7245,6 +7253,33 @@ func (fs *FileStore) GetColors() ColorTheme {
 
 // shippedSharedLookBackdrops are the backdrops the Looks shared before each got its own.
 var shippedSharedLookBackdrops = map[string]bool{"burst": true, "splash": true, "mesh": true, "aurora": true, "leak": true, "prism": true, "oceanblue": true}
+
+/*
+builtInThemesRedrawn numbers the rounds in which shipped themes were redrawn.
+
+A stored copy with the old drawing's marks becomes the new one. That happens
+once per file: the marks are also things a reader can choose (a Look's
+backdrop, an open surface), and done on every read it undid that choice each
+time. Raise it when mergeBuiltInThemeDefaults learns another old drawing.
+*/
+const builtInThemesRedrawn = 1
+
+// fillBuiltInThemes adds the shipped themes and fields a stored set lacks, and
+// changes nothing that is there.
+func fillBuiltInThemes(stored map[string]ThemeColors) map[string]ThemeColors {
+	if stored == nil {
+		stored = make(map[string]ThemeColors)
+	}
+	for themeID, defaults := range getDefaultBuiltInThemes() {
+		current, ok := stored[themeID]
+		if !ok {
+			stored[themeID] = defaults
+			continue
+		}
+		stored[themeID] = fillThemeCharacter(current, defaults)
+	}
+	return stored
+}
 
 /*
 mergeBuiltInThemeDefaults folds this build's built-in themes into what is
@@ -7425,6 +7460,7 @@ func (fs *FileStore) ResetColors() (ColorTheme, error) {
 		BuiltIn:     getDefaultBuiltInThemes(),
 		Custom:      current.Custom,
 		CustomOrder: current.CustomOrder,
+		Redrawn:     builtInThemesRedrawn,
 	}
 	if colors.Custom == nil {
 		colors.Custom = map[string]ThemeColors{}
@@ -7442,7 +7478,10 @@ func (fs *FileStore) SaveColors(colors ColorTheme) error {
 		return err
 	}
 
-	colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
+	// What a page sends was read through GetColors, so the redrawn themes are in
+	// it already; anything that still looks like an old one was chosen.
+	colors.BuiltIn = fillBuiltInThemes(colors.BuiltIn)
+	colors.Redrawn = builtInThemesRedrawn
 	if colors.Custom == nil {
 		colors.Custom = map[string]ThemeColors{}
 	}

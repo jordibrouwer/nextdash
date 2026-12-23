@@ -36,6 +36,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -62,7 +63,7 @@ const (
 	templateMaxBookmarks   = 500
 	templateMaxCategories  = 100
 	templateMaxWidgets     = 50
-	templateMaxVariables   = 50
+	templateMaxVariables   = templateMaxBookmarks // each link can be on a host of its own
 	templateMaxLabelLength = 60
 )
 
@@ -293,7 +294,39 @@ func scrubTemplateURL(raw string) string {
 		}
 		parsed.RawQuery = query.Encode()
 	}
+	if parsed.Fragment != "" {
+		parsed.RawFragment = scrubTemplateFragment(parsed.EscapedFragment())
+		parsed.Fragment, _ = url.PathUnescape(parsed.RawFragment)
+	}
 	return parsed.String()
+}
+
+// scrubTemplateFragment drops the secret-looking parameters after the #: a page
+// that routes there keeps its own query in it (#/board?apikey=...), and some
+// have nothing else (#access_token=...).
+func scrubTemplateFragment(fragment string) string {
+	path, query, routed := strings.Cut(fragment, "?")
+	if !routed {
+		if !strings.Contains(fragment, "=") {
+			return fragment
+		}
+		path, query = "", fragment
+	}
+	kept := []string{}
+	for _, part := range strings.Split(query, "&") {
+		name, _, _ := strings.Cut(part, "=")
+		if plain, err := url.QueryUnescape(name); err == nil {
+			name = plain
+		}
+		if !templateSecretParam.MatchString(name) {
+			kept = append(kept, part)
+		}
+	}
+	rest := strings.Join(kept, "&")
+	if routed && rest != "" {
+		return path + "?" + rest
+	}
+	return path + rest
 }
 
 // templatizeURL replaces an address's origin with its variable, when the host
@@ -302,8 +335,13 @@ func templatizeURL(raw string, variables map[string]string) string {
 	clean := scrubTemplateURL(raw)
 	origin := templateOrigin(clean)
 	if key, ok := variables[origin]; ok && origin != "" {
-		// The origin as written may differ in case from the lower-cased key.
-		return "{{" + key + "}}" + clean[len(origin):]
+		// From the address itself: written differently (a host with escapes),
+		// the origin as it stands there is not as long as the key.
+		rest := clean[strings.Index(clean, "://")+3:]
+		if at := strings.IndexAny(rest, "/?#"); at >= 0 {
+			return "{{" + key + "}}" + rest[at:]
+		}
+		return "{{" + key + "}}"
 	}
 	return clean
 }
@@ -558,11 +596,16 @@ func parsePageTemplate(raw []byte) (PageTemplate, error) {
 	if tpl.Version < 1 || tpl.Version > pageTemplateVersion {
 		return tpl, fmt.Errorf("this template is version %d; this nextDash reads up to version %d", tpl.Version, pageTemplateVersion)
 	}
-	if len(tpl.Bookmarks) > templateMaxBookmarks || len(tpl.Categories) > templateMaxCategories ||
-		len(tpl.Widgets) > templateMaxWidgets || len(tpl.Variables) > templateMaxVariables {
+	if templateTooLarge(tpl) {
 		return tpl, fmt.Errorf("this template is larger than a page can be")
 	}
 	return tpl, nil
+}
+
+// templateTooLarge is whether a template holds more than an import takes.
+func templateTooLarge(tpl PageTemplate) bool {
+	return len(tpl.Bookmarks) > templateMaxBookmarks || len(tpl.Categories) > templateMaxCategories ||
+		len(tpl.Widgets) > templateMaxWidgets || len(tpl.Variables) > templateMaxVariables
 }
 
 // resolveTemplateValue checks a receiver's address for a variable: an http(s)
@@ -961,7 +1004,8 @@ func (h *Handlers) writePageTemplate(plan pageTemplatePlan) (newID int, err erro
 	if widgets == nil {
 		widgets = []Widget{}
 	}
-	if err := h.store.SavePageBlocks(pageID, widgets, plan.order); err != nil {
+	widgets, order := h.keepEverywhereWidgets(pageID, widgets, plan.order)
+	if err := h.store.SavePageBlocks(pageID, widgets, order); err != nil {
 		return 0, err
 	}
 	if err := h.store.AppendToPageOrder(pageID); err != nil {
@@ -982,7 +1026,9 @@ func (h *Handlers) emptyTemplateTarget(pageID int) (Page, bool) {
 			continue
 		}
 		widgets, _ := h.store.GetPageBlocks(pageID)
-		if len(h.store.GetBookmarksByPage(pageID)) > 0 || len(widgets) > 0 {
+		// A widget that is on every page is not something somebody put here.
+		own := slices.ContainsFunc(widgets, func(w Widget) bool { return !w.mirrorable() })
+		if len(h.store.GetBookmarksByPage(pageID)) > 0 || own {
 			return Page{}, false
 		}
 		return page, true
@@ -1026,7 +1072,26 @@ func (h *Handlers) fillPageWithTemplate(page Page, plan pageTemplatePlan) error 
 	if widgets == nil {
 		widgets = []Widget{}
 	}
-	return h.store.SavePageBlocks(page.ID, widgets, plan.order)
+	widgets, order := h.keepEverywhereWidgets(page.ID, widgets, plan.order)
+	return h.store.SavePageBlocks(page.ID, widgets, order)
+}
+
+// keepEverywhereWidgets adds the page's "on every page" widgets to what a
+// template brings. A template knows nothing of them, and saved without them the
+// page counted as one the reader had taken them off.
+func (h *Handlers) keepEverywhereWidgets(pageID int, widgets []Widget, order []string) ([]Widget, []string) {
+	current, _ := h.store.GetPageBlocks(pageID)
+	for _, widget := range current {
+		if !widget.mirrorable() || len(widgets) >= widgetMaxPerPage ||
+			slices.ContainsFunc(widgets, func(w Widget) bool { return w.ID == widget.ID }) {
+			continue
+		}
+		widgets = append(slices.Clone(widgets), widget)
+		if len(order) > 0 {
+			order = append(slices.Clone(order), widget.ID)
+		}
+	}
+	return widgets, order
 }
 
 // ---- routes ---------------------------------------------------------------
@@ -1120,6 +1185,12 @@ func (h *Handlers) ExportPageTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := buf.Bytes()
+	// A file no nextDash can read back is not an export.
+	if templateTooLarge(tpl) || len(body) > pageTemplateMaxBytes {
+		http.Error(w, fmt.Sprintf("This page is too large for a template: at most %d bookmarks, %d categories and %d widgets",
+			templateMaxBookmarks, templateMaxCategories, templateMaxWidgets), http.StatusRequestEntityTooLarge)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", templateFileName(page.Page.Name)))
 	_, _ = w.Write(body)

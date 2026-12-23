@@ -952,11 +952,19 @@
         const signature = list.map((item) => item.id).join(',');
         const saved = slideState.get(widget.id);
         const same = saved && saved.signature === signature;
+        // A new photo in the album is a new list, not a new slideshow: the one
+        // on screen stays, and so does a pause, until Autoplay itself is changed.
+        const kept = same ? saved.index % list.length : list.findIndex((item) => saved && item.id === saved.item);
+        const autoplay = config.autoplay !== false;
+        const wanted = saved && saved.autoplay === autoplay ? saved.wanted : autoplay && !calm;
         const state = {
             signature,
-            index: same ? saved.index % list.length : 0,
-            playing: list.length > 1 && (same ? saved.playing : (config.autoplay !== false && !calm)),
-            moved: same ? saved.moved : Date.now(),
+            index: Math.max(0, kept),
+            item: list[Math.max(0, kept)].id,
+            autoplay,
+            wanted,
+            playing: list.length > 1 && wanted,
+            moved: kept >= 0 ? saved.moved : Date.now(),
         };
         slideState.set(widget.id, state);
         let hovered = false;
@@ -998,6 +1006,7 @@
             const hadFocus = !!leaving && leaving.contains(document.activeElement);
             const forward = first || to >= state.index;
             state.index = (to + list.length) % list.length;
+            state.item = list[state.index].id;
             state.moved = Date.now();
             slideState.set(widget.id, state);
             const entering = slideNode(dash, widget, list[state.index]);
@@ -1028,6 +1037,7 @@
         };
 
         const setPlaying = (on) => {
+            state.wanted = on;
             state.playing = on && list.length > 1;
             state.moved = Date.now();
             toggle.textContent = state.playing ? '❚❚' : '▶';

@@ -161,7 +161,7 @@ func (h *Handlers) qbittorrentSetupHandler(w http.ResponseWriter, r *http.Reques
 		Version    string         `json:"version,omitempty"`
 		Categories []JellyfinUser `json:"categories"`
 		Error      string         `json:"error,omitempty"`
-	}{Categories: []JellyfinUser{}}
+	}{} // categories stays null when the list could not be read
 	reply := func(err error) {
 		if err != nil {
 			logWarn(logComponentWidgets, "qBittorrent setup for %s: %v", hostOf(stringOr(body["server"])), err)
@@ -194,7 +194,9 @@ func (h *Handlers) qbittorrentSetupHandler(w http.ResponseWriter, r *http.Reques
 	var categories map[string]struct {
 		Name string `json:"name"`
 	}
-	_ = h.qbittorrentGet(r.Context(), server, credential, "/api/v2/torrents/categories", nil, &categories)
+	if err := h.qbittorrentGet(r.Context(), server, credential, "/api/v2/torrents/categories", nil, &categories); err == nil {
+		answer.Categories = []JellyfinUser{}
+	}
 	for key, c := range categories {
 		name := c.Name
 		if name == "" {

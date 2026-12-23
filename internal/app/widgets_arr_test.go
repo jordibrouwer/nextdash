@@ -45,6 +45,7 @@ func newFakeArr(t *testing.T) *fakeArr {
 			fake.mu.Lock()
 			fake.posts = append(fake.posts, r.URL.Path+" "+readBody(r))
 			fake.mu.Unlock()
+			w.WriteHeader(http.StatusCreated) // as Sonarr and Radarr do
 			_, _ = w.Write([]byte(`{"id":1}`))
 			return
 		}

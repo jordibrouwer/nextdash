@@ -1309,7 +1309,11 @@
                 await this.loadWidgetsEditor();
                 return;
             }
-            for (const block of removedBlocks) if (!block.everywhere) await this.forgetWidgetCredential(block);
+            for (const block of removedBlocks) {
+                if (block.everywhere) continue;
+                await this.forgetWidgetCredential(block);
+                window.DashboardWidgetTimer?.forget?.(block.id);
+            }
 
             this.widgetSelection.clear();
             this.notify(this.t('config.widgetsBulkDeleted', '{n} widgets removed.')
@@ -6035,7 +6039,7 @@
         d.renderCore?.forgetWidgetCaches?.();
         // A timer turned off here has no widget left to stop it with.
         const off = (this._widgetBlocks || []).filter((b) => b.isWidget && b.config?.enabled === false);
-        window.DashboardWidgetTimer?.park?.(off.flatMap((b) => [b.id, ...(b.config.members || [])]));
+        window.DashboardWidgetTimer?.park?.(off.map((b) => b.id));
         // "All pages" holds this page's widgets too.
         if (!Number.isFinite(pageId) || (!this.isAllPagesView() && pageId !== Number(this._widgetPageId))) return;
         try {

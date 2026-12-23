@@ -713,12 +713,26 @@
         paintAlarm();
     }
 
+    /**
+     * The timers that go when a page does, read before it is deleted. One that
+     * is on every page stays, and so does its run.
+     */
+    async function idsOnPage(pageId) {
+        try {
+            const res = await fetch(`/api/pages/${encodeURIComponent(pageId)}/blocks`, { cache: 'no-store' });
+            const blocks = res.ok ? await res.json() : null;
+            return (blocks?.widgets || []).filter((w) => w.type === 'timer' && !w.everywhere).map((w) => w.id);
+        } catch {
+            return [];
+        }
+    }
+
     window.DashboardWidgets = window.DashboardWidgets || {};
     window.DashboardWidgets.timer = drawTimer;
     // For the tests and the bell row: the arithmetic apart from the drawing.
     window.DashboardWidgetTimer = {
         cfgOf, fresh, settle, advance, phaseAfter, remaining, stateOf, sane, start, pause, reset, acknowledge,
-        format, finished, acknowledgeAll, phaseName, settleAll, forget, park,
+        format, finished, acknowledgeAll, phaseName, settleAll, forget, park, idsOnPage,
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => settleAll(), { once: true });
