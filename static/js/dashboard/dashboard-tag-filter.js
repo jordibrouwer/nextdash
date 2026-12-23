@@ -77,7 +77,7 @@ class DashboardTagFilter {
             return;
         }
 
-        if (d.isInlineEditActive()) {
+        if (d.isInlineEditActive() || d.docker?.hasUnsavedEdit?.()) {
             if (!(await d.confirmInlineEditBeforeNavigation())) {
                 window.DashboardTagCloud?.setActiveTags?.(d._tagFilters);
                 return;

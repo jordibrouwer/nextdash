@@ -379,6 +379,57 @@ func (hs *glancesHost) loadHistory() {
 	hs.readHistoryLocked()
 }
 
+/*
+holdGlancesFilesForRestore keeps every known host from writing its files until
+the returned function is called, which reads the files that were replaced in the
+meantime. A running host never looks at them again by itself, so its next save
+would write the record from before the restore over the restored one.
+
+The order is the one saveHistory takes: saveMu, then incidents. Two restores
+never hold at once (settingsMu).
+*/
+func holdGlancesFilesForRestore() func() {
+	type heldHost struct {
+		hs                 *glancesHost
+		history, incidents os.FileInfo
+	}
+	glancesHosts.Lock()
+	held := make([]heldHost, 0, len(glancesHosts.byID))
+	for _, hs := range glancesHosts.byID {
+		held = append(held, heldHost{hs: hs})
+	}
+	glancesHosts.Unlock()
+	for i := range held {
+		hs := held[i].hs
+		hs.saveMu.Lock()
+		hs.incidents.Lock()
+		held[i].history, _ = os.Stat(hs.historyPath())
+		held[i].incidents, _ = os.Stat(hs.incidentsPath())
+	}
+	// A restore renames a new file into place, so it is another file.
+	replaced := func(before os.FileInfo, path string) bool {
+		now, err := os.Stat(path)
+		return err == nil && (before == nil || !os.SameFile(before, now))
+	}
+	return func() {
+		for _, host := range held {
+			hs := host.hs
+			if replaced(host.history, hs.historyPath()) {
+				hs.loadHistory()
+			}
+			if replaced(host.incidents, hs.incidentsPath()) {
+				hs.incidentsResetLocked()
+				hs.readIncidentsLocked()
+			}
+			hs.incidents.Unlock()
+			hs.saveMu.Unlock()
+		}
+		glancesInsightsCache.Lock()
+		glancesInsightsCache.entries = map[string]glancesInsightsEntry{}
+		glancesInsightsCache.Unlock()
+	}
+}
+
 // readHistoryLocked puts the recorded file in front of what is in memory. A
 // file that cannot be read leaves unread set: it is tried again at the next
 // save, and nothing is written over it until then.

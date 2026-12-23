@@ -120,6 +120,23 @@ test.describe('appearance in the command palette', () => {
         expect(saved.inkGap).toBeLessThan(0.54);
     });
 
+    test('a surface picked before Config was loaded belongs to the theme, and the tick shows it', async ({ page }) => {
+        await dashboard(page);
+        expect(await page.evaluate(() => Boolean(window.dashboardInstance.config.instance)),
+            'config was already loaded, so this proves nothing').toBe(false);
+        for (const [command, option, field, key] of [
+            ['effects', 'off', 'themeEffects', 'effects'], ['depth', 'flat', 'themeDepth', 'depth'],
+            ['surface', 'card', 'categorySurface', 'catSurface'], ['glow', 'soft', 'glowStrength', 'glow'],
+        ]) {
+            await pick(page, command, option);
+            await expect.poll(async () => {
+                const s = await settings(page);
+                return [s[field] || 'follow', s.themeSurfacePrefs?.[s.theme]?.[key]];
+            }).toEqual(['follow', option]);
+            await expect(page.locator('#search-matches .search-match:has-text("✓")')).toHaveCount(1);
+        }
+    });
+
     test('harmonisation writes through config, not around it', async ({ page }) => {
         await dashboard(page);
         const entry = () => page.evaluate(() =>

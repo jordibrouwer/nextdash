@@ -477,6 +477,22 @@
             // theme picker already works this way; type is the other choice you
             // cannot judge from its label.
             const size = btn.getAttribute('data-appearance-font');
+            // Closing Config or drawing another section takes the button away
+            // from under the pointer, and a removed button gets no pointerleave:
+            // the preview then stayed and the next save stored it.
+            let gone = null;
+            const stopWatching = () => { gone?.disconnect(); gone = null; };
+            const watchRemoval = () => {
+                if (gone) return;
+                const studio = this._lookStudio || null;
+                gone = new MutationObserver(() => {
+                    if (btn.isConnected) return;
+                    // A closed studio has already put its own settings back.
+                    if ((this._lookStudio || null) !== studio) this._fontSizeBeforePreview = null;
+                    revert();
+                });
+                gone.observe(document, { childList: true, subtree: true });
+            };
             const preview = () => {
                 if (this._fontSizeBeforePreview == null) {
                     this._fontSizeBeforePreview = this.currentFontSize();
@@ -485,8 +501,10 @@
                 this.holdConfigTypeScale();
                 this.dash.settings.fontSize = size;
                 this.dash.applyFontSize?.();
+                watchRemoval();
             };
             const revert = () => {
+                stopWatching();
                 const previous = this._fontSizeBeforePreview;
                 this._fontSizeBeforePreview = null;
                 this.releaseConfigTypeScale();
@@ -501,6 +519,7 @@
             btn.addEventListener('click', () => {
                 // Taken, so there is nothing to put back — and the panel takes
                 // the new size with everything else.
+                stopWatching();
                 this._fontSizeBeforePreview = null;
                 this.releaseConfigTypeScale();
                 this.setFontSize(size);

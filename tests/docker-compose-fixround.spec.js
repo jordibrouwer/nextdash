@@ -89,6 +89,74 @@ test.describe('docker compose panel, fix round', () => {
     await expect(panel).toBeVisible();
   });
 
+  test('unsaved text survives ticking a second container: Cancel takes the tick back, Discard keeps it', async ({ page }) => {
+    const { panel } = await openPanel(page);
+    const ta = await startEdit(panel);
+    await ta.fill(RAW.replace('postgres:15', 'postgres:16'));
+    const tick = (name) => page.locator(`[data-docker-tick="${name}"]`);
+    const press = async (name) => {
+      await page.locator(`[data-docker-row="${name}"]`).hover();
+      await tick(name).click();
+    };
+    await press('media-jellyfin-1');
+    await expect(page.locator('#app-modal.show')).toHaveCount(0);
+    await press('media-radarr-1');
+    await expect(modal(page)).toContainText('unsaved changes in /opt/stacks/media/compose.yml');
+    await modal(page).getByRole('button', { name: /cancel/i }).click();
+    await expect(ta).toHaveValue(/postgres:16/);
+    await expect(tick('media-jellyfin-1')).toBeChecked();
+    await expect(tick('media-radarr-1')).not.toBeChecked();
+    await expect(page.locator('[data-docker-bulk-count]')).toContainText('1');
+    await press('media-radarr-1');
+    await modal(page).getByRole('button', { name: /^discard$/i }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(tick('media-radarr-1')).toBeChecked();
+    await expect(page.locator('[data-docker-bulk-count]')).toContainText('2');
+  });
+
+  test('unsaved text asks before the view or the host is left; Cancel leaves everything as it was', async ({ page }) => {
+    const { panel } = await openPanel(page);
+    const ta = await startEdit(panel);
+    await ta.fill(RAW.replace('postgres:15', 'postgres:16'));
+    const cancel = async () => {
+      await expect(modal(page)).toContainText('unsaved changes in /opt/stacks/media/compose.yml');
+      await modal(page).getByRole('button', { name: /cancel/i }).click();
+      await expect(page.locator('#app-modal.show')).toHaveCount(0);
+      await expect(ta).toHaveValue(/postgres:16/);
+      expect(await page.evaluate(() => [window.dashboardInstance.activeView, window.location.hash,
+        window.dashboardInstance.docker._module.hostId])).toEqual(['docker', '#docker', 'local']);
+    };
+    const go = (what) => page.evaluate((w) => {
+      const d = window.dashboardInstance;
+      if (w === 'page') void d.requestPageNavigation(d.currentPageId);
+      if (w === 'config') void d.config.openConfigView();
+      if (w === 'inbox') void d.inbox.openInboxView();
+      if (w === 'tags') void d.tagView.openAllTags();
+      if (w === 'host') void d.docker._module.switchHost('d_0123456789ab');
+      if (w === 'close') d.docker.closeDockerView();
+    }, what);
+    for (const way of ['page', 'config', 'inbox', 'tags', 'host', 'close']) {
+      await go(way);
+      await cancel();
+    }
+    await go('config');
+    await modal(page).getByRole('button', { name: /^discard$/i }).click();
+    await expect.poll(() => page.evaluate(() => window.dashboardInstance.activeView)).toBe('config');
+    await expect(page.locator('#app-modal.show')).toHaveCount(0);
+  });
+
+  test('Edit on a second file before the first one has loaded opens one editor', async ({ page }) => {
+    const { panel } = await openPanel(page, { answerOver: { files: [file(), file({ id: 'c1', hostPath: '/opt/stacks/media/override.yml' })] } });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route('**/files/raw?file=*', async (route) => { await held; await route.fallback(); });
+    await panel.locator('[data-docker-compose-edit="c0"]').click();
+    await panel.locator('[data-docker-compose-edit="c1"]').click();
+    release();
+    await expect(page.locator('body')).toContainText('Another file is open in the editor');
+    await expect(panel.locator('[data-docker-compose-editor]')).toHaveCount(1);
+  });
+
   test('Restore with an edit that is not saved says so; Cancel keeps the edit and sends nothing', async ({ page }) => {
     const { state, panel } = await openPanel(page);
     state.composeBackups = { c0: [{ stamp: '20261116T101500Z', size: 40 }] };

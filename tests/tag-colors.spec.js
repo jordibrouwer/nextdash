@@ -66,4 +66,30 @@ test.describe('tag colours', () => {
         await select.selectOption('');
         await expect.poll(async () => (await storedColors(page))[String(tag).toLowerCase()], { timeout: 10_000 }).toBeUndefined();
     });
+
+    test('undoing a tag rename or delete gives the tag its colour back', async ({ page }) => {
+        await openDashboard(page);
+        await waitForConfigReady(page);
+        const out = await page.evaluate(async () => {
+            const d = window.dashboardInstance;
+            const c = d.config;
+            const f = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
+            await f('/api/bookmarks/add', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ page: 1, bookmark: { name: 'Tag undo', url: 'https://tag-undo-r3.example/', category: '', tags: ['r3old'] } }),
+            });
+            let undo = null;
+            d.showNotification = (_m, _t, options) => { if (options?.undoCallback) undo = options.undoCallback; };
+            const steps = [];
+            const note = () => steps.push({ ...d.settings.tagColors });
+            await c.setTagColor('r3old', 'red');
+            await c.rewriteTag('r3old', 'r3new'); note();
+            await undo(); note();
+            await c.rewriteTag('r3old', null); note();
+            await undo(); note();
+            await c.setTagColor('r3old', '');
+            return steps;
+        });
+        expect(out).toEqual([{ r3new: 'red' }, { r3old: 'red' }, {}, { r3old: 'red' }]);
+    });
 });

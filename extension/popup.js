@@ -709,6 +709,14 @@ async function saveToInbox() {
             showMessage(extT('msgInboxDuplicate', 'This URL is already in Inbox.'), 'info');
             return;
         }
+        if (response.status === 400) {
+            // Refused with a reason, a note that is too long: said as it is.
+            const reason = String((await response.json().catch(() => null))?.error || '');
+            if (reason) {
+                showMessage(reason, 'error');
+                return;
+            }
+        }
         if (!response.ok) throw new Error('inbox save failed');
         const base = normalizeServerUrl(data.serverUrl);
         const panel = document.getElementById('save-success-panel');
@@ -810,15 +818,18 @@ async function showSaveSuccess(serverUrl, pageId, bookmarkName) {
 
 async function performSave(serverUrl, pageId, name, url, category, note, tags, shortcut = '') {
     try {
+        // Enter right after typing another address: the draft still holds what
+        // was fetched for the last one.
+        const draft = extDraftState.forUrl && extDraftState.forUrl !== url ? {} : extDraftState;
         // The favicon is stored now, for the bookmark that refers to it.
-        if (!extDraftState.icon && extDraftState.iconSource && typeof BookmarkPreviewService !== 'undefined') {
-            extDraftState.icon = await BookmarkPreviewService.uploadIconFromUrl(extDraftState.iconSource, serverUrl);
+        if (!draft.icon && draft.iconSource && typeof BookmarkPreviewService !== 'undefined') {
+            draft.icon = await BookmarkPreviewService.uploadIconFromUrl(draft.iconSource, serverUrl);
         }
         const extras = {
-            icon: extDraftState.icon || undefined,
-            previewTitle: extDraftState.previewTitle || undefined,
-            previewDesc: extDraftState.previewDesc || undefined,
-            previewImage: extDraftState.previewImage || undefined,
+            icon: draft.icon || undefined,
+            previewTitle: draft.previewTitle || undefined,
+            previewDesc: draft.previewDesc || undefined,
+            previewImage: draft.previewImage || undefined,
             shortcut,
             // Another page only: the server refuses the same page whatever is sent.
             allowDuplicate: extAllowDuplicateUrls,

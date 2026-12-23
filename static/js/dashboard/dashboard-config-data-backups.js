@@ -882,8 +882,7 @@
         try {
             for (const [i, backup] of backups.entries()) {
                 try {
-                    await this.downloadStoredBackup(backup.name, { quiet: true });
-                    saved += 1;
+                    if (await this.downloadStoredBackup(backup.name, { quiet: true })) saved += 1;
                 } catch {
                     // Reported in the total below rather than one toast per file.
                 }
@@ -1100,7 +1099,16 @@
             // new token does not bring back what was deleted since.
             const res = await this.writeFetch(`/api/sources/${encodeURIComponent(id)}/forget`, { method: 'POST' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            this.notify(this.t('config.sourceForgotten', 'Token forgotten.'), 'success');
+            if (def.needsToken === false) {
+                // No token to forget: the account itself is gone, so the fields that named it go too.
+                ['handle', 'category'].forEach((name) => {
+                    const field = document.getElementById(`config-${def.slug}-${name}`);
+                    if (field) field.value = '';
+                });
+                this.notify(`${this.t(`config.${def.titleKey}`, def.titleFallback)}: ${this.t('config.sourceChipUnused', 'not set up')}`, 'success');
+            } else {
+                this.notify(this.t('config.sourceForgotten', 'Token forgotten.'), 'success');
+            }
             void this.loadSourceStates();
         } catch {
             this.notify(this.t('config.sourceSaveError', 'Could not save that source.'), 'error');
@@ -1193,8 +1201,8 @@
                     this.notify(this.t('config.trashRestored', 'Bookmark restored.'), 'success');
                 }
                 // Whatever came back is back on a page, so the grid behind config
-                // is stale until it reloads.
-                await this.dash.data?.refreshAfterBookmarkMutation?.({});
+                // is stale until it reloads. The page it came back on may be another one.
+                await this.dash.data?.refreshAfterBookmarkMutation?.({ pageIds: [this.dash.currentPageId, result?.pageId] });
             } else if (action === 'delete') {
                 const ok = await this.confirmAction(
                     this.t('config.trashDeleteConfirm', 'Delete this bookmark permanently?'),
@@ -1256,6 +1264,13 @@
         const id = String(field('id')?.value || '').trim();
         if (!id) {
             say(this.t('config.webhookNeedsName', 'Give it a name first.'));
+            return;
+        }
+        // The add form saves with the same call as the edit form, so a name in
+        // use would replace that receiver.
+        if (action === 'save' && !form.getAttribute('data-webhook-form')
+                && (this._webhookEndpoints || []).some((e) => e.id === id)) {
+            say(this.t('config.nameDuplicate', 'That name is already in use.'));
             return;
         }
 
@@ -1373,6 +1388,11 @@
         try {
             this._trashData = await window.DashboardTrash.list();
             this._trashLoadFailed = false;
+            // What left the trash another way is no longer selected.
+            if (this._trashSelected instanceof Set) {
+                const present = new Set((this._trashData?.items || []).map((it) => String(it.id)));
+                this._trashSelected = new Set([...this._trashSelected].filter((id) => present.has(id)));
+            }
         } catch (_error) {
             // Kept apart from a genuinely empty trash — see renderDataTrash.
             this._trashData = { items: [], count: 0, retentionDays: 30 };
@@ -2682,9 +2702,12 @@
         // restore endpoint, and a page whose id was reused legitimately refuses
         // — so a single failure must not take the rest of the batch with it.
         const failures = [];
+        const pageIds = [this.dash.currentPageId];
         for (const id of ids) {
             try {
-                await window.DashboardTrash.restore(id);
+                const result = await window.DashboardTrash.restore(id);
+                if (result?.pageId) pageIds.push(result.pageId);
+                if (result?.kind === 'category') this.invalidateBookmarkCategoriesCache(result.pageId);
             } catch (error) {
                 failures.push(String(error?.message || id));
             }
@@ -2697,7 +2720,7 @@
             this.dash.pages = await pagesRes.json();
             this.dash.pageNav?.renderPageNavigation?.();
         }
-        await this.dash.data?.refreshAfterBookmarkMutation?.({});
+        await this.dash.data?.refreshAfterBookmarkMutation?.({ pageIds });
 
         if (failures.length) {
             this.notify(this.t('config.trashRestoredSomeFailed',

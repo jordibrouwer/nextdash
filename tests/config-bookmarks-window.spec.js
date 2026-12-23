@@ -120,4 +120,22 @@ test.describe('a long list draws a screenful', () => {
         expect(walked.unique).toBe(60);
         expect(walked.last).not.toBe(walked.first);
     });
+
+    test('g and End reach the first and last row, not the edge of the window', async ({ page }) => {
+        await openBookmarks(page);
+        await withManyBookmarks(page, 1000);
+        const at = (key) => page.evaluate((k) => {
+            const c = window.dashboardInstance.config;
+            const row = document.querySelector('#config-bm-list .config-bm-row');
+            row.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+            const list = c.visibleBookmarks();
+            const drawn = [...document.querySelectorAll('#config-bm-list .config-bm-row')].map((r) => c.bookmarkRowKey(r));
+            return {
+                index: list.findIndex((b) => c.bookmarkKey(b) === c._bmKeyboardKey),
+                drawn: drawn.includes(c._bmKeyboardKey),
+            };
+        }, key);
+        expect(await at('End')).toEqual({ index: 999, drawn: true });
+        expect(await at('g')).toEqual({ index: 0, drawn: true });
+    });
 });

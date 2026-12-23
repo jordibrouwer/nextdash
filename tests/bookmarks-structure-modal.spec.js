@@ -199,6 +199,19 @@ test.describe('pages and categories modal: the rest of its actions', () => {
     await expect.poll(() => deleted.some((url) => url.includes(`/api/pages/${emptyId}`))).toBe(true);
   });
 
+  test('removing the empty page the dashboard is on leaves it', async ({ page }) => {
+    await openWithSecondPage(page);
+    const emptyId = Number(await modal(page).locator('[data-page-row]').last().getAttribute('data-page-row'));
+    await page.evaluate((id) => { window.dashboardInstance.currentPageId = id; }, emptyId);
+    await modal(page).locator('[data-structure-remove-empty]').click();
+    await page.locator('#config-confirm-modal button, #app-modal.show button').filter({ hasText: /remove|delete|confirm/i }).last().click();
+    await expect(modal(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => {
+      const d = window.dashboardInstance;
+      return d.pages.some((p) => Number(p.id) === Number(d.currentPageId));
+    })).toBe(true);
+  });
+
   test('Open on the dashboard goes to that page', async ({ page }) => {
     await openBookmarksWithHealth(page, undefined, { view: 'library' });
     await openFromHeader(page);

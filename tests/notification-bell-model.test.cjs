@@ -55,6 +55,13 @@ const daily = { ...tip, ids: ['2026-11-05'] };
 assert.strictEqual(M.rowStatus(daily, { read: { count: 1, ids: ['2026-11-05'] } }).visible, false);
 assert.deepStrictEqual(M.rowStatus(daily, { read: { count: 1, ids: ['2026-11-04'] } }), { visible: true, unread: true });
 
+// An outage's id: its start tells it from the next one
+assert.strictEqual(M.outageId('nas', 100, false, null), 'nas @100');
+assert.strictEqual(M.outageId('nas', 500, false, { ids: ['nas @100'] }), 'nas @500');
+assert.strictEqual(M.outageId('nas', 500, true, { ids: ['nas2 @1', 'nas @100'] }), 'nas @100', 'a start that moved is still the outage answered');
+assert.strictEqual(M.outageId('nas', 500, true, null), 'nas', 'and it does not move the id');
+assert.strictEqual(M.outageId('nas', 0, false, null), 'nas');
+
 // badge
 const rows = [
     { kind: 'urgent', unread: true, visible: true },
@@ -67,6 +74,6 @@ const rows = [
 assert.deepStrictEqual(M.badge(rows), { red: 1, grey: 2 });
 assert.deepStrictEqual(M.badge([]), { red: 0, grey: 0 });
 
-assert.deepStrictEqual(M.GROUP_ORDER, ['health', 'cleanup', 'system', 'privacy', 'tips']);
+assert.deepStrictEqual(M.GROUP_ORDER, ['health', 'news', 'cleanup', 'system', 'privacy', 'tips']);
 
 console.log('notification-bell-model: ok');

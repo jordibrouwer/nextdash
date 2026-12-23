@@ -560,6 +560,26 @@ test.describe('Assistant panel', () => {
         await expect(thread).not.toContainText('The answer was cut off.');
     });
 
+    test('a refused delete of the open conversation says so and keeps the answer on its way', async ({ page }) => {
+        await askFromPalette(page);
+        await page.route('**/api/ai/conversations/*', (route) => (route.request().method() === 'DELETE'
+            ? route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Unauthorized"}' })
+            : route.continue()));
+        let releaseAnswer = () => {};
+        const answerHeld = new Promise((resolve) => { releaseAnswer = resolve; });
+        await page.route('**/api/ai/ask', async (route) => {
+            await answerHeld;
+            await route.continue().catch(() => {});
+        });
+        await panel(page).locator('[data-ai-input]').fill('and which are running');
+        await page.keyboard.press('Enter');
+        await expect(panel(page).locator('.assistant-msg--user')).toHaveCount(2);
+        await panel(page).locator('[data-ai-conv].is-active [data-ai-delete]').click();
+        await expect(page.getByText('Deleting needs the write token.')).toBeVisible();
+        releaseAnswer();
+        await expect(panel(page).locator('.assistant-msg--assistant').last()).toContainText('Two containers need an update.');
+    });
+
     test('Escape with Delete all open cancels the question first, and the next Escape closes the panel', async ({ page }) => {
         await askFromPalette(page);
         const foot = panel(page).locator('[data-ai-side-foot]');

@@ -14,6 +14,7 @@
     'use strict';
 
     const U = () => window.DashboardWidgetUtils;
+    const RETRY_MS = 15_000;
 
     function label(dash, key, fallback) {
         return U().label(dash, key, fallback);
@@ -21,15 +22,19 @@
 
     async function load(dash) {
         if (dash._widgetBackups) return dash._widgetBackups;
+        // A failed read is tried again on a later repaint, not on every one of them.
+        if (Date.now() - (dash._widgetBackupsFailedAt || 0) < RETRY_MS) return null;
         try {
             const res = await U().authFetch('/api/auto-backups');
+            if (!res.ok && res.status !== 401 && res.status !== 403) throw new Error(String(res.status));
             if (!res.ok) {
-                dash._widgetBackups = { denied: res.status === 401 || res.status === 403 };
+                dash._widgetBackups = { denied: true };
                 return dash._widgetBackups;
             }
             dash._widgetBackups = await res.json();
             return dash._widgetBackups;
         } catch (_error) {
+            dash._widgetBackupsFailedAt = Date.now();
             return null;
         }
     }

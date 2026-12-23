@@ -75,16 +75,20 @@ func (hs *glancesHost) beatRules() (openAfter, closeAfter int, lostAfter time.Du
 
 func (hs *glancesHost) incidentsReset() {
 	hs.incidents.Lock()
+	hs.incidentsResetLocked()
+	hs.incidents.Unlock()
+}
+
+func (hs *glancesHost) incidentsResetLocked() {
 	hs.incidents.log = nil
 	hs.incidents.watch = map[string]*glancesWatch{}
 	hs.incidents.index = map[string]int{}
 	hs.incidents.unread = false
-	hs.incidents.Unlock()
 }
 
 func (hs *glancesHost) loadIncidents() {
-	hs.incidentsReset()
 	hs.incidents.Lock()
+	hs.incidentsResetLocked()
 	hs.readIncidentsLocked()
 	hs.incidents.Unlock()
 }

@@ -11,7 +11,7 @@ const { mockDocker } = require('./helpers/docker-mock');
 const PI = 'd_0123456789ab';
 
 /** The remote host, answered on top of the local mock; the local mock still gets whatever has no host. */
-async function mockRemote(page, { hosts = true, control = false, socket = true, reason = 'refused', statusDelay = 0, listDenied = false, checkDelay = 0 } = {}) {
+async function mockRemote(page, { hosts = true, control = false, socket = true, reason = 'refused', statusDelay = 0, listDenied = false, checkDelay = 0, actionDelay = 0 } = {}) {
     const state = { requests: [], control, checked: false };
     const containers = [
         { id: '1'.repeat(64), shortId: '1'.repeat(12), name: 'pihole', image: 'pihole/pihole:latest', tag: 'latest',
@@ -53,6 +53,7 @@ async function mockRemote(page, { hosts = true, control = false, socket = true, 
         const m = path.match(/^\/containers\/([^/]+)\/(.+)$/);
         if (m && route.request().method() === 'POST') {
             if (!state.control) return json({ reason: 'docker-control-off' }, 403);
+            if (actionDelay) await new Promise((resolve) => setTimeout(resolve, actionDelay));
             return json({ ok: true, state: 'running' });
         }
         return json({ reason: 'not-found' }, 404);
@@ -270,5 +271,101 @@ test.describe('several Docker hosts', () => {
         // The tab, not the page: the table below has its own width on a phone.
         const box = await hostTab(page, PI).boundingBox();
         expect(box.x + box.width).toBeLessThanOrEqual(375);
+    });
+
+    // The same names on this machine: what a wrong host would hit, or mark.
+    const twins = () => ['pihole', 'redis'].map((name, i) => ({ id: String(i + 5).repeat(64), shortId: String(i + 5).repeat(12), name,
+        image: `${name}:1`, tag: '1', state: 'running', status: 'Up 1 hour', health: '', created: 1790000000, ports: [] }));
+    const posts = (list) => list.filter((r) => r.startsWith('POST'));
+
+    async function removeBoth(page) {
+        await hostTab(page, PI).click();
+        await expect(page.locator('[data-docker-row="pihole"]')).toContainText('Up 3 days');
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.locator('[data-docker-bulk-action="remove"]').click();
+        await page.locator('.modal[role="dialog"]').getByRole('button', { name: /^remove$/i }).click();
+    }
+
+    test('a bulk remove stays on its host when the reader leaves the view', async ({ page }) => {
+        const local = await mockDocker(page, { containers: twins() });
+        const remote = await mockRemote(page, { control: true, actionDelay: 700 });
+        await page.goto('/#docker');
+        await removeBoth(page);
+        await expect.poll(() => posts(remote.requests).length).toBe(1);
+        // Escape drops the ticks, then the view.
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-docker-host]')).toHaveCount(0);
+        await expect.poll(() => posts(remote.requests).length + posts(local.calls).length, { timeout: 8000 }).toBe(3);
+        expect(posts(remote.requests)).toEqual([
+            `POST /containers/pihole/stop?host=${PI}`, `POST /containers/pihole/remove?host=${PI}`, `POST /containers/redis/remove?host=${PI}`,
+        ]);
+        expect(posts(local.calls)).toEqual([]);
+    });
+
+    test('a bulk remove on another host marks nothing on the tab switched to', async ({ page }) => {
+        const local = await mockDocker(page, { containers: twins() });
+        const remote = await mockRemote(page, { control: true, actionDelay: 700 });
+        await page.goto('/#docker');
+        await removeBoth(page);
+        await expect.poll(() => posts(remote.requests).length).toBe(1);
+        // The progress overlay covers the tabs, so the switch is made the way a key would.
+        await page.evaluate(() => {
+            window.__marked = 0;
+            new MutationObserver(() => {
+                if (document.querySelector('[data-docker-host="local"][aria-selected="true"]')
+                    && document.querySelector('[data-docker-row][data-docker-busy]')) window.__marked += 1;
+            }).observe(document.body, { subtree: true, childList: true, attributes: true });
+            return window.dashboardInstance.docker._module.switchHost('local');
+        });
+        await expect.poll(() => posts(remote.requests).length + posts(local.calls).length, { timeout: 8000 }).toBe(3);
+        await expect(page.locator('body')).toContainText('2 removed');
+        expect(posts(local.calls)).toEqual([]);
+        expect(await page.evaluate(() => window.__marked)).toBe(0);
+    });
+
+    test('a confirm answered after the tab changed acts on the host it named', async ({ page }) => {
+        const local = await mockDocker(page, { containers: twins() });
+        const remote = await mockRemote(page, { control: true });
+        await page.goto('/#docker');
+        await hostTab(page, PI).click();
+        await expect(page.locator('[data-docker-row="redis"]')).toContainText('Exited');
+        await page.evaluate(() => {
+            const view = window.dashboardInstance.docker._module;
+            void view.actions.run('remove', view.containers.find((c) => c.name === 'redis'));
+        });
+        const dialog = page.locator('.modal[role="dialog"]');
+        await expect(dialog).toContainText('redis');
+        await page.evaluate(() => window.dashboardInstance.docker._module.switchHost('local'));
+        await dialog.getByRole('button', { name: /^remove$/i }).click();
+        await expect.poll(() => posts(remote.requests)).toEqual([`POST /containers/redis/remove?host=${PI}`]);
+        expect(posts(local.calls)).toEqual([]);
+    });
+
+    test('leaving while a slow host loads does not draw the list over the page', async ({ page }) => {
+        await mockDocker(page);
+        await mockRemote(page, { statusDelay: 1000 });
+        await page.goto('/#docker');
+        await expect(page.locator('[data-docker-row]')).toHaveCount(4);
+        await hostTab(page, PI).click();
+        await page.evaluate(() => window.dashboardInstance.requestPageNavigation(window.dashboardInstance.currentPageId));
+        await expect(page.locator('[data-docker-host]')).toHaveCount(0);
+        // The slow host answers after the view was left: waits for it to prove nothing is drawn.
+        await page.waitForTimeout(1500);
+        await expect(page.locator('.docker-layout')).toHaveCount(0);
+        expect(await page.evaluate(() => window.location.hash)).not.toContain('docker');
+        expect(await page.evaluate(() => window.dashboardInstance.docker._module._pollTimer)).toBeNull();
+    });
+
+    test('an action from outside the view asks this host whether it may, not the tab left last', async ({ page }) => {
+        const local = await mockDocker(page);
+        await mockRemote(page, { control: false });
+        await page.goto('/#docker');
+        await hostTab(page, PI).click();
+        await expect(page.locator('[data-docker-readonly]')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-docker-host]')).toHaveCount(0);
+        await page.evaluate(() => window.dashboardInstance.docker.runAction('restart', 'sonarr'));
+        expect(posts(local.calls)).toEqual(['POST /containers/sonarr/restart']);
     });
 });

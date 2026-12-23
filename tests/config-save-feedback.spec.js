@@ -143,4 +143,69 @@ test.describe('config save feedback', () => {
         await expect(state(page)).toHaveAttribute('role', 'status');
         await expect(state(page)).toHaveAttribute('aria-live', 'polite');
     });
+
+    /*
+     * The panel is drawn again when a save returns. The focus was put back on
+     * the next field, without what had been typed in it by then.
+     */
+    test('text typed while the field before it saves stays, and is saved', async ({ page }) => {
+        await page.goto('/');
+        await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+        await dismissOnboardingIfPresent(page);
+        await dismissBlockingOverlays(page);
+        await page.evaluate(async () => {
+            const d = window.dashboardInstance;
+            d.settings.monitorNotifyPreset = 'pushover';
+            await d.saveSettings();
+            d.config.monitoringTab = 'notifications';
+            await d.config.openConfigView('monitoring');
+        });
+        const token = page.locator('[data-behavior-field="monitorNotifyPushoverToken"]');
+        const user = page.locator('[data-behavior-field="monitorNotifyPushoverUserKey"]');
+        await expect(token).toBeVisible();
+
+        // The first save is let go on its own; one the repaint itself sets off
+        // waits, or its answer would put the lost text back.
+        const gates = [0, 1].map(() => {
+            let open = () => {};
+            const held = new Promise((resolve) => { open = () => resolve(null); });
+            return { held, open };
+        });
+        let posts = 0;
+        await page.route('**/api/settings', async (route) => {
+            if (route.request().method() === 'POST') await gates[Math.min(posts++, 1)].held;
+            await route.fallback();
+        });
+        try {
+            await token.fill('app-token');
+            await token.press('Tab');
+            await user.focus();
+            await page.keyboard.type('u8f');
+            // Chrome fires `change` on a field as it is taken off the page,
+            // which stores the text by luck. Not counted on here.
+            await user.evaluate((el) => {
+                window.__drawnBefore = el;
+                window.addEventListener('change', (e) => { if (e.target === el) e.stopImmediatePropagation(); }, true);
+            });
+            gates[0].open();
+            await page.waitForFunction(() => window.__drawnBefore.isConnected === false);
+            await expect(user).toBeFocused();
+            await expect(user).toHaveValue('u8f');
+            await page.keyboard.type('rest');
+            gates[1].open();
+            await expect(user).toHaveValue('u8frest');
+            // Left without another key press: the browser fires no change for it.
+            await user.blur();
+            await expect.poll(async () => page.evaluate(async () =>
+                window.dashboardInstance.settings.monitorNotifyPushoverUserKey)).toBe('u8frest');
+            await expect(state(page)).toHaveClass(/is-saved/);
+        } finally {
+            gates.forEach((gate) => gate.open());
+            await page.evaluate(async () => {
+                const d = window.dashboardInstance;
+                Object.assign(d.settings, { monitorNotifyPreset: '', monitorNotifyPushoverToken: '', monitorNotifyPushoverUserKey: '' });
+                await d.saveSettings();
+            });
+        }
+    });
 });

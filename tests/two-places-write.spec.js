@@ -245,6 +245,65 @@ test.describe('B: finders', () => {
             await page.request.post('/api/finders', { data: before, headers: auth });
         }
     });
+
+    test('Config → Finders: quick edits all land, and Reload list keeps every refused one', async ({ page }) => {
+        const before = await (await page.request.get('/api/finders')).json();
+        const finder = (name, shortcut) => ({ name, shortcut, searchUrl: `https://${shortcut}.test/?q=%s` });
+        await page.request.post('/api/finders', { data: [finder('R3 a', 'ra'), finder('R3 b', 'rb'), finder('R3 c', 'rc')], headers: auth });
+        const server = async () => (await (await page.request.get('/api/finders')).json()).map((f) => `${f.name}/${f.shortcut}`);
+        try {
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await markWhatsNewSeen(page);
+            await page.goto(`/?_=${Date.now()}#config/finders`);
+            await dismissBlockingOverlays(page);
+            const field = (key, i) => page.locator(`#config-finders-body [data-finder="${key}"][data-index="${i}"]`);
+            await expect(field('name', 2)).toHaveValue('R3 c', { timeout: 15_000 });
+            const type = (key, i, value) => field(key, i).evaluate((el, v) => {
+                el.value = v;
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }, value);
+
+            // A slow link: the second edit is made while the first is on its way.
+            await page.route('**/api/finders', async (route) => {
+                await new Promise((r) => setTimeout(r, 150));
+                return route.continue();
+            });
+            await type('name', 0, 'R3 a2');
+            await type('name', 1, 'R3 b2');
+            await type('shortcut', 1, 'rb2');
+            await expect.poll(server, { timeout: 10_000 }).toEqual(['R3 a2/ra', 'R3 b2/rb2', 'R3 c/rc']);
+            await page.evaluate(() => window.dashboardInstance.config._findersSaveChain);
+            const banner = page.locator('#config-finders-body .config-stale-banner');
+            await expect(banner).toHaveCount(0);
+
+            // Now a real change elsewhere, to the row edited twice here.
+            const now = await (await page.request.get('/api/finders')).json();
+            now[0].name = 'R3 phone';
+            await page.request.post('/api/finders', { data: now, headers: auth });
+            await type('shortcut', 0, 'ra2');
+            await expect(banner).toHaveCount(1);
+            await type('searchUrl', 0, 'https://mine.test/?q=%s');
+            await type('name', 1, 'R3 b3');
+            await page.locator('#config-finders-body [data-finder-delete="2"]').click();
+            await page.locator('#config-confirm-modal button, #app-modal.show button').filter({ hasText: /delete/i }).last().click();
+            await expect(field('name', 2)).toHaveCount(0);
+
+            await banner.getByRole('button', { name: 'Reload list' }).click();
+            await expect(banner).toHaveCount(0);
+            await expect(page.locator('#config-finders-body [data-finder="name"]')).toHaveCount(2);
+            await expect(field('name', 0)).toHaveValue('R3 phone');
+            await expect(field('shortcut', 0)).toHaveValue('ra2');
+            await expect(field('searchUrl', 0)).toHaveValue('https://mine.test/?q=%s');
+            await expect(field('name', 1)).toHaveValue('R3 b3');
+
+            // The next edit saves them all.
+            await type('name', 1, 'R3 b4');
+            await expect.poll(server, { timeout: 10_000 }).toEqual(['R3 phone/ra2', 'R3 b4/rb2']);
+        } finally {
+            await page.unroute('**/api/finders');
+            await page.request.post('/api/finders', { data: before, headers: auth });
+        }
+    });
 });
 
 test.describe('C: settings', () => {

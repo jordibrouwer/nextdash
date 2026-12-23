@@ -38,7 +38,8 @@
             .filter((entry) => entry && entry.bookmark && (entry.bookmark.url || entry.bookmark.name))
             .map((entry) => ({
                 pageId: Number(entry.pageId) || 0,
-                index: Number.isFinite(entry.index) && entry.index >= 0 ? entry.index : 0,
+                // -1: position unknown; the restore puts it at the end of its page.
+                index: Number.isFinite(entry.index) && entry.index >= 0 ? entry.index : -1,
                 bookmark: entry.bookmark,
             }));
         if (!items.length) {

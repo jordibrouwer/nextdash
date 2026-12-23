@@ -28,6 +28,7 @@
 
     let popover = null;   // { el, badge, key, bookmark }
     let opening = false;  // between the click and the news arriving
+    let clicks = 0;       // the newest click, the only one that may open
     let watcher = null;   // MutationObserver on the page, while a popover is open
     let resizer = null;   // ResizeObserver on the page, while a popover is open
 
@@ -421,8 +422,11 @@
         if (!watch) return;
         const key = watch.key(bookmark.url);
         opening = true;
+        clicks += 1;
+        const click = clicks;
         let news;
-        try { news = await watch.news(key); } finally { opening = false; }
+        try { news = await watch.news(key); } finally { if (click === clicks) opening = false; }
+        if (click !== clicks) return;
         const items = news.items.filter((item) => item.unread !== false);
         // Counted but nothing left to show (read in the paper meanwhile): the
         // click was for the site, so it goes there rather than nowhere.

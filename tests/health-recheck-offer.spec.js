@@ -59,7 +59,7 @@ test.describe('re-check offer', () => {
         await expect(page.locator('.health-recheck-offer-card')).toHaveCount(0);
         await expect(page.locator(ROW).getByRole('button', { name: /Remind me|Not now/ })).toHaveCount(0);
         const row = await state(page);
-        expect(row.count).toBe(10);
+        expect(row.count).toBe(1);
         expect(row.ids).toHaveLength(1);
     });
 
@@ -92,6 +92,17 @@ test.describe('re-check offer', () => {
         await page.evaluate(() => { window.HealthBadgeUtils.fetchBookmarkHealthSummary = async () => ({ monitoredCount: 4, lastCheckedAt: Date.now() - 10 * 86400000 }); });
         await openBell(page);
         await expect(page.locator(ROW)).toHaveCount(0);
+        // Nor is the same check a day later.
+        await page.evaluate(() => {
+            const at = Date.now() - 10 * 86400000;
+            const real = Date.now;
+            window.HealthBadgeUtils.fetchBookmarkHealthSummary = async () => ({ monitoredCount: 4, lastCheckedAt: at });
+            window.__realNow = real;
+            Date.now = () => real() + 86400000;
+        });
+        await openBell(page);
+        await expect(page.locator(ROW)).toHaveCount(0);
+        await page.evaluate(() => { Date.now = window.__realNow; });
         // A different check date is a new id, so the row is back.
         await page.evaluate(() => { window.HealthBadgeUtils.fetchBookmarkHealthSummary = async () => ({ monitoredCount: 4, lastCheckedAt: Date.now() - 20 * 86400000 }); });
         await openBell(page);

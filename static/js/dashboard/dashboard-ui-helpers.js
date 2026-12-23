@@ -1365,11 +1365,15 @@ class DashboardUiHelpers {
                 return;
             }
             if (e.key === 'Delete' || e.key === 'Backspace') {
+                // In the filter they correct the word being typed.
+                if (typing) return;
                 const page = pages[focusedIndex];
                 if (page && focusedIndex !== newPageIndex) {
                     e.preventDefault();
                     e.stopPropagation();
-                    remove?.arm(page.id);
+                    // A held key repeats: the first press armed the row and
+                    // the repeat confirmed the delete.
+                    if (!e.repeat) remove?.arm(page.id);
                 }
                 return;
             }

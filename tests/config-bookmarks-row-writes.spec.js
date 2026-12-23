@@ -284,3 +284,94 @@ test('settings saves land in the order they were made', async ({ page }) => {
     const stored = await page.evaluate(async () => Boolean((await (await fetch('/api/settings')).json()).showCheatSheetButton));
     expect(stored).toBe(before);
 });
+
+// One page refused and the toast still said every bookmark was done.
+test('a bulk edit a page refused does not claim success, and undoes the rest', async ({ page }) => {
+    await openBookmarks(page);
+    await page.evaluate(() => window.dashboardInstance.config.addPage());
+    await page.waitForFunction(() => window.dashboardInstance.pages.length > 1, null, { timeout: 15_000 });
+    const other = await page.evaluate(() => Math.max(...window.dashboardInstance.pages.map((p) => Number(p.id)).filter((id) => id < 999999)));
+    const rows = await seed(page, 'rw-part', [{ name: 'Part A', pageId: 1 }, { name: 'Part B', pageId: other }]);
+    await page.route('**/api/bookmarks', async (route) => {
+        const req = route.request();
+        if (req.method() === 'PATCH' && req.postDataJSON().page === other) return route.fulfill({ status: 500, body: 'no' });
+        return route.continue();
+    });
+    const toasts = await page.evaluate(async (urls) => {
+        const d = window.dashboardInstance;
+        const c = d.config;
+        const seen = [];
+        c.notify = (message, type, options = {}) => seen.push({ type, undo: options.undoCallback });
+        const wanted = () => d.allBookmarks.filter((b) => urls.includes(b.url));
+        await c.bulkPin(wanted(), true);
+        const pinned = () => wanted().map((b) => b.pinned === true);
+        const after = pinned();
+        const types = seen.map((s) => s.type);
+        await seen[0].undo();
+        return { types, after, undone: pinned() };
+    }, rows.map((r) => r.url));
+    expect(toasts.types).toEqual(['error']);
+    expect(toasts.after.filter(Boolean)).toHaveLength(1);
+    expect(toasts.undone).toEqual([false, false]);
+    await page.unroute('**/api/bookmarks');
+    await api(page, 'DELETE', `/api/pages/${other}`);
+});
+
+// Category ids are made up (cat-…): the list sorted and searched on them, and
+// one failed read left them on screen as names.
+test('category names sort and search the list, and a failed read is asked again', async ({ page }) => {
+    await openBookmarks(page);
+    const cats = await page.evaluate(async () => (await (await fetch('/api/categories?page=1')).json()));
+    await api(page, 'POST', '/api/categories?page=1', [...cats, { id: 'cat-r3-1', name: 'Zoo r3' }, { id: 'cat-r3-2', name: 'Apps r3' }]);
+    const [zoo, apps] = await seed(page, 'rw-cat', [
+        { name: 'One', pageId: 1, category: 'cat-r3-1' }, { name: 'Two', pageId: 1, category: 'cat-r3-2' },
+    ]);
+    let fail = true;
+    await page.route('**/api/categories?page=1', (route) => (fail ? route.fulfill({ status: 503, body: '' }) : route.continue()));
+    const look = () => page.evaluate(async (urls) => {
+        const d = window.dashboardInstance;
+        const c = d.config;
+        const list = () => c.visibleBookmarks().map((b) => b.url).filter((u) => urls.includes(u));
+        c.bmGroup = '';
+        c.bmSort = 'category';
+        c.bmQuery = '';
+        const old = list();
+        await c.loadMissingBookmarkCategories();
+        // No repaint in between: the names alone must renew the list.
+        const sorted = list();
+        c.bmQuery = 'apps r3';
+        const found = list();
+        c.bmQuery = '';
+        return { old, sorted, found, cached: c._bmCategoriesCache.has('1') };
+    }, [zoo.url, apps.url]);
+    await page.evaluate(() => {
+        const d = window.dashboardInstance;
+        d.categories = [];
+        d.config.invalidateBookmarkCategoriesCache(1);
+    });
+    const failed = await look();
+    expect(failed.cached).toBe(false);
+    expect(failed.sorted).toEqual([zoo.url, apps.url]);
+    fail = false;
+    const read = await look();
+    expect(read.old, 'the ids stand in until then').toEqual([zoo.url, apps.url]);
+    expect(read.sorted).toEqual([apps.url, zoo.url]);
+    expect(read.found).toEqual([apps.url]);
+    await page.unroute('**/api/categories?page=1');
+    await api(page, 'POST', '/api/categories?page=1', cats);
+});
+
+test('the check filter is in the address, and a link without it clears it', async ({ page }) => {
+    await openBookmarks(page);
+    const out = await page.evaluate(() => {
+        const c = window.dashboardInstance.config;
+        c.bmCheckFilter = 'tls';
+        const query = c.bookmarksFilterQuery();
+        const moved = c.applyBookmarksFiltersFromHash('#config/bookmarks?health=broken');
+        const cleared = c.bmCheckFilter;
+        c.applyBookmarksFiltersFromHash(`#config/bookmarks${query}`);
+        return { query, moved, cleared, back: c.bmCheckFilter };
+    });
+    expect(out.query).toContain('check=tls');
+    expect(out).toMatchObject({ moved: true, cleared: '', back: 'tls' });
+});

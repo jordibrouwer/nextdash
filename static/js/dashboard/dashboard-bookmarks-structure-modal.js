@@ -189,6 +189,14 @@
             await this.refreshTrashIfVisible?.();
             this.notify(this.t('config.bmStructureRemovedEmpty', 'Removed {n} empty pages. They are in the trash.')
                 .replace('{n}', String(removed)), removed === empty.length ? 'success' : 'error');
+            // The dashboard's own page was one of them: every edit there would
+            // be refused. Go to the first page left, as deletePage does.
+            const pages = this.dash.pages || [];
+            const current = Number(this.dash.currentPageId);
+            if (empty.some((p) => Number(p.id) === current) && !pages.some((p) => Number(p.id) === current)) {
+                await this.closeStructureModal();
+                void this.dash.pageNav?.requestPageNavigation?.(pages[0]?.id ?? 1);
+            }
         },
 
         /* ── A row's ⋯ menu ─────────────────────────────────────────────── */

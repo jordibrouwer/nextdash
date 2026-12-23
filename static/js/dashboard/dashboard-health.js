@@ -1935,11 +1935,14 @@ class DashboardHealth {
         if (certSel) {
             const host = String(certSel.dataset.certHost || '');
             const value = Number(certSel.value) || 0;
-            const map = { ...(this.dash.settings.certWarnByHost || {}) };
+            const previous = this.dash.settings.certWarnByHost;
+            const map = { ...(previous || {}) };
             if ((Number(map[host]) || 0) !== value) {
                 if (value) map[host] = value; else delete map[host];
                 this.dash.settings.certWarnByHost = map;
                 if ((await this.dash.saveSettings()) === false) {
+                    // Not saved: do not keep it locally, or the next save writes it.
+                    this.dash.settings.certWarnByHost = previous;
                     this.dash.showNotification?.(this.t('dashboard.healthExpectFailed', 'Could not save what to expect.'), 'error');
                     return 'failed';
                 }

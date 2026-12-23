@@ -1236,7 +1236,7 @@ class DashboardCategoryMenu {
             {
                 duration: 8000,
                 undoCallback: async () => {
-                    const undone = await d.structureCreate.restoreCategories(pageId, result.before);
+                    const undone = await d.structureCreate.restoreCategories(pageId, result.before, category.id);
                     if (undone.error) {
                         d.showErrorNotification?.(undone.error);
                         return;

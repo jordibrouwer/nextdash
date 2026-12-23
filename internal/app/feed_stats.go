@@ -438,8 +438,8 @@ func (h *Handlers) recordBookmarkOpenReads(bookmarkURL string) {
 	bookmarks := h.store.GetAllBookmarks()
 	feedWatchMu.Lock()
 	defer feedWatchMu.Unlock()
-	file := readFeedWatchFile()
-	if watchIndexByKey(file.Watches, key) < 0 {
+	file, err := readFeedWatchFileForWrite()
+	if err != nil || watchIndexByKey(file.Watches, key) < 0 {
 		return
 	}
 	if h.sweepWatchReads(&file, bookmarks) {

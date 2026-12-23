@@ -310,7 +310,7 @@
                 else this.writeHash();
                 return true;
             } else if (!this.isActiveView()) {
-                if (d.isInlineEditActive?.() && !(await d.confirmInlineEditBeforeNavigation?.())) {
+                if ((d.isInlineEditActive?.() || d.docker?.hasUnsavedEdit?.()) && !(await d.confirmInlineEditBeforeNavigation?.())) {
                     return false;
                 }
                 d._abortInlineEditForRender?.();

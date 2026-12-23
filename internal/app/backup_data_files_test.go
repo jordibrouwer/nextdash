@@ -28,7 +28,15 @@ func TestEveryDataFileHasABackupPolicy(t *testing.T) {
 	}
 	joined := regexp.MustCompile(`Join\(([^,()]+(?:\(\))?),\s*"([^"/]+\.(?:json|jsonl|log))"\)|"%s/([^"%]+\.(?:json|log))"`)
 
-	seen := 0
+	// A name can also sit in a constant: Join(dir, streaksFileName).
+	constant := regexp.MustCompile(`(?m)^\s*(?:const\s+|var\s+)?(\w+)(?:\s+string)?\s*=\s*"([^"/]+\.(?:json|jsonl|log))"`)
+	joinedConst := regexp.MustCompile(`Join\(([^,()]+(?:\(\))?),\s*([A-Za-z_]\w*)\)`)
+
+	// These live in a folder of their own, decided on as a whole.
+	inFolder := map[string]bool{"pageHistoryIndexName": true, "iconSetsStateName": true}
+
+	texts := map[string]string{}
+	constants := map[string]string{}
 	for _, path := range sources {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -37,7 +45,22 @@ func TestEveryDataFileHasABackupPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, m := range joined.FindAllStringSubmatch(string(src), -1) {
+		texts[path] = string(src)
+		for _, m := range constant.FindAllStringSubmatch(string(src), -1) {
+			constants[m[1]] = m[2]
+		}
+	}
+
+	seen, named := 0, 0
+	for path, src := range texts {
+		found := joined.FindAllStringSubmatch(src, -1)
+		for _, m := range joinedConst.FindAllStringSubmatch(src, -1) {
+			if name, ok := constants[m[2]]; ok && !inFolder[m[2]] {
+				named++
+				found = append(found, []string{m[0], m[1], name, ""})
+			}
+		}
+		for _, m := range found {
 			base, name := m[1], m[2]
 			if name == "" {
 				name = m[3]
@@ -59,6 +82,9 @@ func TestEveryDataFileHasABackupPolicy(t *testing.T) {
 	// The scan itself must find something, or a changed idiom passes silently.
 	if seen < 20 {
 		t.Fatalf("the scan found only %d data files; the pattern no longer matches how paths are built", seen)
+	}
+	if named < 2 {
+		t.Fatalf("the scan found only %d data files named by a constant", named)
 	}
 }
 

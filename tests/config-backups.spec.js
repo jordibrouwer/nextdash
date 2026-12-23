@@ -166,3 +166,20 @@ test.describe('Backups & data is read top to bottom', () => {
         await expect(page.locator('#app-modal.show')).toHaveCount(0);
     });
 });
+
+test('Download all counts only the backups that arrived', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => !!window.dashboardInstance?.config, null, { timeout: 20_000 });
+    await page.evaluate(() => window.dashboardInstance.config.openConfigView('data-backups'));
+    await page.waitForSelector('#config-db-body', { timeout: 15_000 });
+    const said = await page.evaluate(async () => {
+        const c = window.dashboardInstance.config;
+        c._backupData = { backups: [{ name: 'a.zip' }, { name: 'b.zip' }] };
+        c.downloadViaBlob = async (url) => url.endsWith('a.zip');
+        const out = [];
+        c.notify = (msg) => { out.push(msg); };
+        await c.downloadAllBackups();
+        return out;
+    });
+    expect(said).toEqual(['Saved 1 of 2 backups.']);
+});

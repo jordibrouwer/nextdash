@@ -40,6 +40,8 @@ type HealthFactsRow struct {
 	Uptime24h      float64 `json:"uptime24h,omitempty"`
 	Uptime24hCount int     `json:"uptime24hSamples,omitempty"`
 	DownSince      int64   `json:"downSince,omitempty"`
+	// DownSinceCut: see MonitorStats. The bell tells one outage from the next by it.
+	DownSinceCut bool `json:"downSinceCut,omitempty"`
 	// Heartbeat is the bar's states and nothing else: the sparkline colours a
 	// tick per bucket and reads no other field, while a full HeartbeatBucket
 	// carries from, to, up, down, avgMs and reason. Forty of those per monitor
@@ -126,6 +128,7 @@ func buildHealthFactsReport(report BookmarkHealthReport) HealthFactsReport {
 				row.Uptime7dCount = stats.Uptime7d.Samples
 			}
 			row.DownSince = stats.DownSince
+			row.DownSinceCut = stats.DownSinceCut
 			row.Heartbeat = heartbeatStates(stats.Heartbeat)
 		}
 		// A monitored bookmark keeps its row whatever it has to say. It is the

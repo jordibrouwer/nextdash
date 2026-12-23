@@ -1632,7 +1632,12 @@ class DashboardPageNav {
             popover.remove();
             const newName = nameInput.value.trim();
             const newIcon = iconInput.value.trim();
-            if (!newName) { this._renderPageTabContent(btn, page, index); return; }
+            if (!newName) {
+                // The rename is dropped, and the colour picked with it.
+                page.color = previousColor;
+                this._renderPageTabContent(btn, page, index);
+                return;
+            }
             const previousName = page.name;
             const previousIcon = page.icon;
             page.name = newName;

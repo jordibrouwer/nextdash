@@ -130,6 +130,31 @@ test.describe('the bookmark icon', () => {
         expect(opened).toBe(false);
     });
 
+    test('a long press that ends without a click does not swallow the next one', async ({ page }) => {
+        await openDashboard(page);
+        const icon = page.locator(rowSel).first().locator('.bookmark-icon-slot');
+        const fire = (type) => icon.evaluate((el, name) => {
+            const r = el.getBoundingClientRect();
+            el.dispatchEvent(new PointerEvent(name, {
+                bubbles: true, cancelable: true, composed: true, pointerId: 1, button: 0, isPrimary: true,
+                clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+            }));
+        }, type);
+        await fire('pointerdown');
+        await expect(page.locator('#bookmark-form-modal')).toHaveClass(/show/, { timeout: 10_000 });
+        await fire('pointerup');
+        // About time: the blocker goes a moment after the release.
+        await page.waitForTimeout(800);
+        const reached = await icon.evaluate((el) => {
+            // This listener runs after the blocker's: a blocked click is already cancelled here.
+            let free = false;
+            el.addEventListener('click', (e) => { free = !e.defaultPrevented; e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true, once: true });
+            el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+            return free;
+        });
+        expect(reached).toBe(true);
+    });
+
     test('a bookmark can still be dragged by its icon', async ({ page }) => {
         await openDashboard(page);
         // An onboarding-locked grid takes no pointer events, so no drag at all;

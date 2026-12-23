@@ -86,7 +86,7 @@
     }
 
     function isBusy() {
-        if (document.querySelector('.whats-new-modal, #app-modal.modal-overlay.active, .look-studio-open')) return true;
+        if (document.querySelector('.whats-new-modal, #app-modal.modal-overlay.show, .look-studio-open')) return true;
         return false;
     }
 

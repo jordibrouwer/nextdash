@@ -65,6 +65,23 @@ test.describe('Config → Status page', () => {
         await expect(page.locator('[data-sp-notice]')).toHaveValue('Guest wifi: HomeGuest');
     });
 
+    test('a change made while the previous save is on its way is saved too', async ({ page, request }) => {
+        await openSection(page);
+        let puts = 0;
+        // Slower than the save delay, so the second save queues behind the first.
+        await page.route('**/api/status-page', async (route) => {
+            if (route.request().method() !== 'PUT') return route.fallback();
+            puts += 1;
+            if (puts === 1) await new Promise((resolve) => { setTimeout(resolve, 1500); });
+            return route.continue();
+        });
+        await page.locator('[data-sp-title]').fill('Home');
+        await expect.poll(() => puts).toBe(1);
+        await page.locator('[data-sp-title]').fill('Home lab');
+        await expect.poll(() => puts).toBe(2);
+        await expect.poll(async () => (await savedConfig(request)).title).toBe('Home lab');
+    });
+
     test('LAN-only switch saves', async ({ page, request }) => {
         await openSection(page);
         await page.locator('[data-sp-lan]').check();

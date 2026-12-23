@@ -80,6 +80,47 @@ test.describe('Work through', () => {
         await expect(page.locator('.health-focus-card--done')).toBeVisible();
     });
 
+    /** Hold the ignore write until the returned function is called. */
+    async function holdIgnore(page) {
+        let release;
+        const held = new Promise((resolve) => { release = resolve; });
+        await page.route('**/api/health/ignore', async (route) => {
+            await held;
+            await route.fulfill({ status: 200, contentType: 'application/json', body: '{"changed":1}' });
+        });
+        return release;
+    }
+    const focus = (page, read) => page.evaluate((name) => window.dashboardInstance.config.instance._libFocus[name], read);
+
+    test('leaving while a snooze is being written does not bring the overlay back', async ({ page }) => {
+        await openWalk(page);
+        // The last card left: the one whose removal draws the summary.
+        await page.evaluate(() => { const f = window.dashboardInstance.config.instance._libFocus; f.queue = [f.queue[f.position]]; f.position = 0; });
+        const release = await holdIgnore(page);
+        const asked = page.waitForRequest('**/api/health/ignore');
+        await page.keyboard.press('z');
+        await asked;
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.health-focus-overlay')).toHaveCount(0);
+        release();
+        await expect.poll(() => focus(page, '_busy')).toBe(false);
+        await expect(page.locator('.health-focus-overlay')).toHaveCount(0);
+    });
+
+    test('moving on while a snooze is being written drops the snoozed card, not the one on screen', async ({ page }) => {
+        await openWalk(page);
+        const before = await focus(page, 'queue');
+        const release = await holdIgnore(page);
+        const asked = page.waitForRequest('**/api/health/ignore');
+        await page.keyboard.press('z');
+        await asked;
+        await page.keyboard.press('j');
+        const second = (await title(page).textContent())?.trim();
+        release();
+        await expect.poll(() => focus(page, 'queue')).toEqual(before.slice(1));
+        await expect(title(page)).toHaveText(second || '');
+    });
+
     test('the list behind the overlay does not also act on the keys', async ({ page }) => {
         await openWalk(page);
         await page.keyboard.press('x');

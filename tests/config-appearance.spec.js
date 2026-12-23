@@ -226,3 +226,35 @@ test.describe('a theme can be handed to someone', () => {
         expect(counts.after).toBe(counts.before);
     });
 });
+
+test.describe('pointing at a font size', () => {
+    const size = (page) => page.evaluate(() => window.dashboardInstance.settings.fontSize || 'm');
+    const hoverOther = async (page) => {
+        await openAppearance(page);
+        await openConfigPanel(page, 'Type');
+        const before = await size(page);
+        // The page may still be moving into place, which slides the button out
+        // from under the pointer: hover until the preview holds.
+        await expect(async () => {
+            await page.locator(`[data-appearance-font="${before === 'xl' ? 'xs' : 'xl'}"]`).hover();
+            // About time: the preview has to hold, not only to appear.
+            await page.waitForTimeout(300);
+            expect(await size(page)).not.toBe(before);
+        }).toPass({ timeout: 15_000 });
+        return before;
+    };
+
+    test('Escape puts the previewed size back', async ({ page }) => {
+        const before = await hoverOther(page);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#config-appearance-body')).toHaveCount(0);
+        expect(await size(page)).toBe(before);
+    });
+
+    test('so does going to another section', async ({ page }) => {
+        const before = await hoverOther(page);
+        await page.evaluate(() => window.dashboardInstance.config.openConfigView('data-backups'));
+        await expect(page.locator('#config-appearance-body')).toHaveCount(0);
+        expect(await size(page)).toBe(before);
+    });
+});

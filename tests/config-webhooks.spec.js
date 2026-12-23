@@ -122,6 +122,32 @@ test.describe('Data & backups → Webhooks', () => {
         await expect(page.locator('[data-webhook-id="spec-local"]')).toHaveCount(0);
     });
 
+    test('a new receiver under a name in use is refused, not saved over the old one', async ({ page }) => {
+        await openWebhooks(page);
+        const puts = [];
+        await page.route('**/api/webhooks', (route) => {
+            if (route.request().method() === 'PUT') puts.push(route.request().postDataJSON());
+            return route.fulfill({ status: 200, contentType: 'application/json', body: '{"endpoints":[]}' });
+        });
+        await page.evaluate(() => {
+            const c = window.dashboardInstance.config;
+            c._webhookEndpoints = [{ id: 'taken', url: 'https://old.example/hook', enabled: true, events: [] }];
+            c.repaintWebhooks();
+        });
+        await openFold(page, 'webhook-new');
+        const form = page.locator('[data-fold="webhook-new"] [data-webhook-form]');
+        await form.locator('[data-webhook-field="id"]').fill('taken');
+        await form.locator('[data-webhook-field="url"]').fill('https://new.example/hook');
+        await form.locator('[data-webhook-action="save"]').click();
+        await expect(form.locator('[data-webhook-status]')).toHaveText('That name is already in use.');
+        expect(puts).toEqual([]);
+
+        // The saved one can still be edited under its own name.
+        await openFold(page, 'webhook:taken');
+        await page.locator('[data-webhook-id="taken"] [data-webhook-action="save"]').click();
+        await expect.poll(() => puts.map((p) => p.id)).toEqual(['taken']);
+    });
+
     // A name is the key the endpoint is stored under; without one there is
     // nothing to save it as.
     test('saving without a name says so instead of failing quietly', async ({ page }) => {

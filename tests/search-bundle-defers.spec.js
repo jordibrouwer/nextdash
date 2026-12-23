@@ -80,3 +80,23 @@ test('pressing > before the prefetch lands still opens search', async ({ page })
             { timeout: 15_000 })
         .toBe(true);
 });
+
+test('a bundle that fails to load once gives the keys back and is asked for again', async ({ page }) => {
+    let requests = 0;
+    let fail = true;
+    await page.route('**/static/bundle/search.js*', async (route) => {
+        requests += 1;
+        if (fail) await route.abort();
+        else await route.continue();
+    });
+    await gotoDashboard(page);
+    await page.keyboard.press('>');
+    await expect.poll(() => requests).toBeGreaterThan(0);
+    await expect(page.locator('script[src*="/bundle/search.js"]')).toHaveCount(0);
+    fail = false;
+    await page.keyboard.press('>');
+    await expect
+        .poll(() => page.evaluate(() => Boolean(window.dashboardInstance?.searchComponent?.isActive?.())),
+            { timeout: 15_000 })
+        .toBe(true);
+});

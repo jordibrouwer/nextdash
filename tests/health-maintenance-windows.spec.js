@@ -120,4 +120,34 @@ test.describe('maintenance windows', () => {
         // typo the user should correct.
         await expect(page.locator('.config-maint-hint').first()).toBeVisible();
     });
+
+    /*
+     * The server leaves out a window without a start. With its shorter list
+     * taken over, row one was matched to window two and took its status groups.
+     */
+    test('retyping a start time leaves each window its own status groups', async ({ page }) => {
+        await openStatusTab(page);
+        await page.evaluate(async () => {
+            const d = window.dashboardInstance;
+            d.settings.maintenanceWindows = [
+                { days: [], start: '02:00', end: '03:00', label: 'one' },
+                { days: [], start: '04:00', end: '05:00', label: 'two', statusGroups: ['g2'] },
+            ];
+            await d.saveSettings({ keys: ['maintenanceWindows'] });
+            d.config.render();
+        });
+        const start = maint(page, '[data-maint-start]').first();
+        await expect(start).toHaveValue('02:00');
+        const answered = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'POST');
+        await start.fill('');
+        await start.blur();
+        await answered;
+        await expect.poll(async () => (await storedWindows(page)).length).toBe(1);
+
+        await expect(maint(page, '[data-maint-start]')).toHaveCount(2);
+        await start.fill('02:30');
+        await start.blur();
+        await expect.poll(async () => (await storedWindows(page)).map((w) => [w.label, w.start, w.statusGroups || []]))
+            .toEqual([['one', '02:30', []], ['two', '04:00', ['g2']]]);
+    });
 });

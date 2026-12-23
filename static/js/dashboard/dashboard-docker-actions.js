@@ -200,6 +200,15 @@
             return this.view.t(`dashboard.${key}`, fallback, params);
         }
 
+        /** The host an action is for: '' is this machine. Read when it is chosen, never after an await. */
+        activeHost() {
+            return window.dockerActiveHost?.() || '';
+        }
+
+        isBusy(name, host = this.activeHost()) {
+            return this.view.busy.has(this.view.busyKey(name, host));
+        }
+
         allowed(container) {
             return window.DockerSearchIndex?.allowedActions?.(container, this.view.status?.control === true) || [];
         }
@@ -261,7 +270,7 @@
                 }
                 if (action === 'remove') btn.classList.add('docker-action-btn--danger');
                 btn.textContent = this.label(action);
-                btn.disabled = this.view.busy.has(container.name);
+                btn.disabled = this.isBusy(container.name);
                 btn.addEventListener('click', () => { void this.run(action, container, { via: 'drawer' }); });
                 host.appendChild(btn);
             });
@@ -332,13 +341,14 @@
          * sends nothing: it was not taken.
          */
         async run(action, container, { confirm = true, via } = {}) {
+            const host = this.activeHost();
             if (!container || !this.allowed(container).includes(action)) return { ok: false };
-            if (this.view.busy.has(container.name)) {
+            if (this.isBusy(container.name, host)) {
                 this.notify(this.t('dockerBusy', 'Another action is still running on this container.'), 'error');
                 return { ok: false };
             }
             if (confirm && !(await this.confirm(action, container))) return { ok: false };
-            const result = await this.send(action, container);
+            const result = await this.send(action, container, { host });
             this.track(action, result.ok, via);
             return result;
         }
@@ -346,13 +356,14 @@
         /**
          * `quiet` is the bulk run's: it owns the overlay and the one notice at
          * the end, so a single container's overlay and error notice would
-         * only talk over it.
+         * only talk over it. `host` is the one the action was chosen on; the
+         * reader may be on another tab, or out of the view, by now.
          */
-        async send(action, container, { quiet = false, run = null } = {}) {
+        async send(action, container, { quiet = false, run = null, host = this.activeHost() } = {}) {
             const name = container.name;
             const recreate = action === 'update' || action === 'rollback';
             const overlay = !quiet && recreate ? window.ProgressOverlay : null;
-            this.view.setBusy(name, { update: 'pulling', rollback: 'recreating' }[action] || action);
+            this.view.setBusy(name, { update: 'pulling', rollback: 'recreating' }[action] || action, host);
             // An update or rollback says what it is doing, step by step, in the
             // overlay: a bulk run hands its own list in, a single one gets one.
             let progress = run;
@@ -363,7 +374,7 @@
                 progress = new DockerUpdateRun(this, action, [container]);
             }
             progress?.begin(name);
-            const url = dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/${action}`);
+            const url = dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/${action}`, host);
             let res = null;
             let body = null;
             try {
@@ -371,7 +382,7 @@
                     ({ res, body } = await this.streamAction(`${url}?stream=1`, (ev) => {
                         progress?.event(name, ev);
                         if (ev.type === 'step' && ev.state === 'start') {
-                            this.view.setBusy(name, ev.step === 'pull' ? 'pulling' : 'recreating');
+                            this.view.setBusy(name, ev.step === 'pull' ? 'pulling' : 'recreating', host);
                         }
                     }));
                 } else {
@@ -381,13 +392,13 @@
             } catch {
                 res = null;
             } finally {
-                this.view.setBusy(name, null);
+                this.view.setBusy(name, null, host);
             }
             window.DockerSearchIndex?.invalidate?.();
 
             if (!res || !res.ok) {
                 // The overlay holds the reason; a notice as well would say it twice.
-                const text = await this.explain(res, body, { quiet: quiet || Boolean(overlay) });
+                const text = await this.explain(res, body, { quiet: quiet || Boolean(overlay), host });
                 progress?.end(name, { ok: false, text });
                 overlay?.settle?.(text, this.t('dockerRunClose', 'Close'));
                 return { ok: false, text };
@@ -411,8 +422,7 @@
                     ? this.t('dockerUpdateAlreadyCurrent', '{name} already runs the newest image.', { name })
                     : this.t('dockerUpdateDone', '{name} is up to date.', { name }));
             }
-            await this.view.refreshContainers();
-            this.view.drawerRefresh?.();
+            await this.refreshAfter(host);
             // An update that put the old container back did not do what was asked.
             if (phase === 'rolled-back') return { ...body, ok: false, text: rolledBackText };
             return { ok: true, ...body };
@@ -458,14 +468,21 @@
             return { res: { ok: result.status < 400, status: result.status }, body: result.body || null };
         }
 
-        async explain(res, body, { quiet = false } = {}) {
+        /** Reads the list again after an action, unless another host is on show by now. */
+        async refreshAfter(host) {
+            if (host !== this.activeHost()) return;
+            await this.view.refreshContainers();
+            if (host === this.activeHost()) this.view.drawerRefresh?.();
+        }
+
+        async explain(res, body, { quiet = false, host = this.activeHost() } = {}) {
             const reason = body?.reason;
             if (reason === 'docker-control-off') {
                 // The setting changed under an open page: show the view as it
                 // now is rather than a button that keeps failing. From the
                 // palette, outside the view, there is nothing to repaint.
                 window.DockerSearchIndex?.invalidate?.();
-                if (this.view.isActiveView()) {
+                if (this.view.isActiveView() && host === this.activeHost()) {
                     await this.view.loadAndRender();
                 } else {
                     this.notify(this.t('dockerReadOnly', 'Read-only — set NEXTDASH_DOCKER_CONTROL=1 to manage containers.'), 'error');
@@ -497,10 +514,9 @@
                 ? this.t(entry[0], entry[1], { containers: (body?.containers || []).join(', '), code: body?.exitCode ?? '?' })
                 : (body?.message || this.t('dockerActionFailed', 'Docker did not do that.'));
             if (!quiet) this.notify(text, 'error');
-            await this.view.refreshContainers();
             // A failed update may have left a container under another id or
             // none; the side panel shows what is there now.
-            this.view.drawerRefresh?.();
+            await this.refreshAfter(host);
             return text;
         }
 
@@ -510,8 +526,9 @@
          * server says the previous image is still there.
          */
         async rollback(container, offer, { via = 'drawer' } = {}) {
+            const host = this.activeHost();
             if (!container || this.view.status?.control !== true || container.self) return { ok: false };
-            if (this.view.busy.has(container.name)) {
+            if (this.isBusy(container.name, host)) {
                 this.notify(this.t('dockerBusy', 'Another action is still running on this container.'), 'error');
                 return { ok: false };
             }
@@ -529,7 +546,7 @@
                 })
                 : window.confirm(message);
             if (!ok) return { ok: false };
-            const result = await this.send('rollback', container);
+            const result = await this.send('rollback', container, { host });
             this.track('rollback', result.ok, via);
             return result;
         }
@@ -618,6 +635,9 @@
          * the page doing the stopping.
          */
         async runBulk(action, containers, { via = 'bulk' } = {}) {
+            // Fixed for the whole run: leaving the view or switching tabs must
+            // not send the rest of the list to another machine.
+            const host = this.activeHost();
             let skipped = [];
             // An update of a selection takes only what has an update on offer:
             // the rest would be pulled for nothing and reported as updated.
@@ -686,10 +706,10 @@
                     let result = null;
                     try {
                         if (action === 'remove' && DockerActions.isUp(targets[i])) {
-                            const stopped = await this.send('stop', targets[i], { quiet: true });
-                            result = stopped?.ok ? await this.send('remove', targets[i], { quiet: true }) : stopped;
+                            const stopped = await this.send('stop', targets[i], { quiet: true, host });
+                            result = stopped?.ok ? await this.send('remove', targets[i], { quiet: true, host }) : stopped;
                         } else {
-                            result = await this.send(action, targets[i], { quiet: true, run });
+                            result = await this.send(action, targets[i], { quiet: true, run, host });
                         }
                     } catch {
                         result = null;

@@ -102,6 +102,9 @@ type SourceState struct {
 	// bounded. A source without a cursor (Hacker News) checked only the target
 	// page as it is now, so a favourite deleted or moved came back every run.
 	Seen []string `json:"seen,omitempty"`
+	// ForgottenHandle is the account Seen and Cursor belong to after a forget,
+	// so setting up the same one again does not bring back deleted bookmarks.
+	ForgottenHandle string `json:"forgottenHandle,omitempty"`
 }
 
 // SourceStateFile is the whole register on disk.
@@ -291,9 +294,14 @@ func SaveSource(id string, next SourceState) (SourceStatus, error) {
 	merged.Handle = strings.TrimSpace(next.Handle)
 	merged.AsRows = next.AsRows
 	merged.Enabled = next.Enabled
+	lastHandle := strings.TrimSpace(existing.Handle)
+	if lastHandle == "" && merged.Handle != "" {
+		lastHandle = existing.ForgottenHandle
+		merged.ForgottenHandle = ""
+	}
 	// Another account or channel starts from the top: its older items are not
 	// behind this one's position.
-	if merged.Handle != strings.TrimSpace(existing.Handle) || merged.Kind != strings.TrimSpace(existing.Kind) {
+	if merged.Handle != lastHandle || merged.Kind != strings.TrimSpace(existing.Kind) {
 		merged.Cursor = ""
 		merged.Seen = nil
 	}
@@ -314,7 +322,14 @@ func SaveSource(id string, next SourceState) (SourceStatus, error) {
 	return sourceStatusOf(id, merged), nil
 }
 
-// ClearSourceToken forgets the credential and the position behind it.
+// sourceKindHasNoToken: these are set up by naming an account, nothing else.
+func sourceKindHasNoToken(kind string) bool {
+	return kind == "hackernews" || kind == "youtube"
+}
+
+// ClearSourceToken forgets the credential and the position behind it. For a
+// source without a token it forgets the account and its settings instead, and
+// keeps only what was already imported.
 func ClearSourceToken(id string) error {
 	id = normalizeSourceID(id)
 	if id == "" {
@@ -329,6 +344,17 @@ func ClearSourceToken(id string) error {
 	source, ok := state.Sources[id]
 	if !ok {
 		return nil
+	}
+	if sourceKindHasNoToken(source.Kind) {
+		forgotten := strings.TrimSpace(source.Handle)
+		if forgotten == "" {
+			forgotten = source.ForgottenHandle
+		}
+		state.Sources[id] = SourceState{
+			Kind: source.Kind, Label: source.Label,
+			Cursor: source.Cursor, Seen: source.Seen, ForgottenHandle: forgotten,
+		}
+		return writeSourceStateFile(state)
 	}
 	source.Token = ""
 	// The cursor goes with it. Keeping a position for a credential that is gone

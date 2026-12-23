@@ -68,3 +68,17 @@ test.describe('modal close order', () => {
         await expect.poll(() => page.evaluate(() => window.__answer)).toBe(false);
     });
 });
+
+test('a dialog opened over a wide one does not leave its width behind', async ({ page }) => {
+    await openDashboard(page);
+    const width = await page.evaluate(() => {
+        const panel = window.AppModal.modalPanel;
+        const before = panel.style.maxWidth;
+        window.AppModal.show({ title: 'wide', message: 'a', modalMaxWidth: '82rem' });
+        window.AppModal.show({ title: 'second', message: 'b', modalMaxWidth: '50rem' });
+        const over = panel.style.maxWidth;
+        window.AppModal.hide();
+        return { over, same: panel.style.maxWidth === before };
+    });
+    expect(width).toEqual({ over: '50rem', same: true });
+});

@@ -70,6 +70,23 @@ test.describe('Glances in the Containers view', () => {
         await expect(page).toHaveURL(/#glances/);
     });
 
+    test('a container of another Docker host shows nothing of this machine\'s record', async ({ page }) => {
+        const state = await mockGlancesLink(page);
+        await openResources(page);
+        await expect(page.locator('[data-glances-embed]')).toBeVisible();
+        const asked = state.histories.length;
+        const shown = await page.evaluate(async () => {
+            const view = window.dashboardInstance.docker._module;
+            view.hostId = 'd_0123456789ab';
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            await view.drawer._mountGlances(host);
+            return host.childElementCount;
+        });
+        expect(shown).toBe(0);
+        expect(state.histories.length).toBe(asked);
+    });
+
     test('not one machine: nothing is drawn', async ({ page }) => {
         await mockGlancesLink(page, { link: { ...LINK, same: false, reason: 'different-name', matches: [] } });
         await openResources(page);

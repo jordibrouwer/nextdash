@@ -1530,7 +1530,7 @@ class SearchCommandsComponent {
     handlePinCommand(args, fullQuery) {
         const dashboard = window.dashboardInstance;
         if (!dashboard) return [];
-        const isUnpin = fullQuery.trimStart().startsWith(':unpin');
+        const isUnpin = /^\s*:\s*unpin\b/i.test(fullQuery);
         const ctx = this.contextBookmark;
 
         if (!ctx) {
@@ -1969,8 +1969,9 @@ class SearchCommandsComponent {
     }
 
     _jumpToCategoryIndex(dashboard, index) {
-        dashboard?.keyboardNavigation?.jumpToCategory?.(index);
+        // Closed first: closing puts the cursor back on the row it was on.
         this._closeCommandPalette();
+        dashboard?.keyboardNavigation?.jumpToCategory?.(index);
         return { refresh: false };
     }
 
@@ -2806,6 +2807,24 @@ class SearchCommandsComponent {
         return this._paletteRefresh(stateId);
     }
 
+    /**
+     * Writes a surface (depth, glow, effects, category surface) through config's
+     * own writer, loaded first if need be: it keeps the value with the theme on
+     * screen, where a plain write would force it on every theme.
+     */
+    async _applySurface(field, value, stateId) {
+        const config = await window.dashboardInstance?.config?.load?.();
+        config?.setSurface?.(field, value);
+        return this._paletteRefresh(stateId);
+    }
+
+    /** The surface choice in force: a forced one, then this theme's own, else follow. */
+    _currentSurface(settings, field, key) {
+        const forced = settings[field];
+        if (forced && forced !== 'follow') return forced;
+        return settings.themeSurfacePrefs?.[settings.theme || 'dark']?.[key] || 'follow';
+    }
+
     handleDepthCommand(args) {
         const t = (key, fb) => this._t(key, fb);
         return this._appearanceCommand({
@@ -2826,12 +2845,10 @@ class SearchCommandsComponent {
                 { value: 'vivid', label: t('config.themeDepthVivid', 'Vivid') },
                 { value: 'glass', label: t('config.themeDepthGlass', 'Glass') },
             ],
-            current: (d) => d.settings.themeDepth || 'follow',
+            current: (d) => this._currentSurface(d.settings, 'themeDepth', 'depth'),
             // Through config's own writer, so a depth picked here belongs to
             // the theme on screen exactly as it would from the Surfaces panel.
-            apply: (value) => this._applyAppearance(window.dashboardInstance, 'themeDepth', value,
-                (v) => window.dashboardInstance?.config?.setSurface?.('themeDepth', v)
-                    ?? window.ThemeLoader?.applyThemeDepth?.(v), `depth:${value}`),
+            apply: (value) => this._applySurface('themeDepth', value, `depth:${value}`),
         }, args);
     }
 
@@ -3072,10 +3089,8 @@ class SearchCommandsComponent {
                 { value: 'card', label: t('config.categorySurfaceCard', 'Card') },
                 { value: 'open', label: t('config.categorySurfaceOpen', 'Open') },
             ],
-            current: (d) => d.settings.categorySurface || 'follow',
-            apply: (value) => this._applyAppearance(window.dashboardInstance, 'categorySurface', value,
-                (v) => window.dashboardInstance?.config?.setSurface?.('categorySurface', v)
-                    ?? window.ThemeLoader?.applyCatSurface?.(v), `surface:${value}`),
+            current: (d) => this._currentSurface(d.settings, 'categorySurface', 'catSurface'),
+            apply: (value) => this._applySurface('categorySurface', value, `surface:${value}`),
         }, args);
     }
 
@@ -3091,9 +3106,8 @@ class SearchCommandsComponent {
                 { value: 'held', label: t('config.themeEffectsHeld', 'Held back') },
                 { value: 'off', label: t('config.themeEffectsOff', 'Off') },
             ],
-            current: (d) => d.settings.themeEffects || 'follow',
-            apply: (value) => this._applyAppearance(window.dashboardInstance, 'themeEffects', value,
-                (v) => window.dashboardInstance?.config?.setSurface?.('themeEffects', v), `effects:${value}`),
+            current: (d) => this._currentSurface(d.settings, 'themeEffects', 'effects'),
+            apply: (value) => this._applySurface('themeEffects', value, `effects:${value}`),
         }, args);
     }
 
@@ -3145,10 +3159,8 @@ class SearchCommandsComponent {
                 { value: 'soft', label: t('config.glowStrengthSoft', 'Soft') },
                 { value: 'full', label: t('config.glowStrengthFull', 'Full') },
             ],
-            current: (d) => d.settings.glowStrength || 'follow',
-            apply: (value) => this._applyAppearance(window.dashboardInstance, 'glowStrength', value,
-                (v) => window.dashboardInstance?.config?.setSurface?.('glowStrength', v)
-                    ?? window.ThemeLoader?.applyGlowStrength?.(v), `glow:${value}`),
+            current: (d) => this._currentSurface(d.settings, 'glowStrength', 'glow'),
+            apply: (value) => this._applySurface('glowStrength', value, `glow:${value}`),
         }, args);
     }
 
@@ -4666,11 +4678,13 @@ class SearchCommandsComponent {
         ];
         const save = async (body, done) => {
             this._closeCommandPalette();
+            let saved = false;
             try {
                 const res = await window.nextDashFetch(Host.url('/api/glances/config', status.hostId), {
                     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
                 });
                 if (!res.ok) throw new Error(String(res.status));
+                saved = true;
                 await status.refresh?.({ force: true });
                 dash.showNotification?.(done, 'success');
             } catch (err) {
@@ -4679,7 +4693,7 @@ class SearchCommandsComponent {
                     ? t('glancesTrackFull', 'Too many items are recorded (at most 15). Stop recording another one first.')
                     : t('glancesFailed', 'Glances could not be changed'), 'error');
             }
-            return { navigate: false };
+            return { navigate: false, saved };
         };
 
         // Look at another host: the page opens on it (or moves there when it is open).
@@ -4773,13 +4787,15 @@ class SearchCommandsComponent {
                 const [cts, procs, cfg] = await Promise.all([
                     fetch(Host.url('/api/glances/containers', hostId)).then((r) => (r.ok ? r.json() : [])).catch(() => []),
                     fetch(Host.url('/api/glances/processlist', hostId)).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-                    window.nextDashFetch(Host.url('/api/glances/config', hostId)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+                    window.nextDashFetch(Host.url('/api/glances/config', hostId)).then((r) => (r.ok ? r.json() : null)).catch(() => null),
                 ]);
                 const names = new Set();
                 (Array.isArray(cts) ? cts : []).forEach((c) => c?.name && names.add(`ct:${c.name}`));
                 (Array.isArray(procs) ? procs : []).slice(0, 60).forEach((p) => p?.name && names.add(`proc:${p.name}`));
                 cache.names = [...names];
-                cache.tracked = Array.isArray(cfg.trackedHistory) ? cfg.trackedHistory : [];
+                // Null when the config could not be read: a track on top of an
+                // empty list would replace the stored one.
+                cache.tracked = !cfg ? null : (Array.isArray(cfg.trackedHistory) ? cfg.trackedHistory : []);
                 cache.at = Date.now();
             } finally {
                 cache.loading = false;
@@ -4790,20 +4806,29 @@ class SearchCommandsComponent {
 
     _glancesTrackRows(adding, query, row, save, t) {
         const cache = this._glancesWarm();
+        if (!cache.tracked) return [];
         const pool = adding ? cache.names.filter((k) => !cache.tracked.includes(k)) : cache.tracked;
         const want = query.toLowerCase();
         return pool.filter((k) => k.slice(k.indexOf(':') + 1).toLowerCase().includes(want)).slice(0, 10).map((key) => {
             const name = key.slice(key.indexOf(':') + 1);
             const kind = key.startsWith('ct:') ? t('glancesKindContainer', 'container') : t('glancesKindProcess', 'process');
-            const next = adding ? [...cache.tracked, key] : cache.tracked.filter((k) => k !== key);
+            const shown = cache.tracked;
+            const change = (on) => {
+                const rest = (cache.tracked || shown).filter((k) => k !== key);
+                cache.tracked = on ? [...rest, key] : rest;
+                return cache.tracked;
+            };
             return row(adding
                 ? t('glancesTrackOne', 'Record the history of {kind} {name}', { kind, name })
                 : t('glancesUntrackOne', 'Stop recording {kind} {name}', { kind, name }),
-            () => {
-                cache.tracked = next;
-                return save({ trackedHistory: next }, adding
+            async () => {
+                // At once, so a second change made before the answer builds on
+                // this one; taken back when the server refuses it.
+                const result = await save({ trackedHistory: change(adding) }, adding
                     ? t('glancesTracked', 'Recording {name}', { name })
                     : t('glancesUntracked', 'Stopped recording {name}', { name }));
+                if (!result.saved) change(!adding);
+                return result;
             });
         });
     }

@@ -126,7 +126,7 @@
                 if (all) return this.showAll({ fromHash });
                 return this.updateTags(next, { fromHash, mode });
             }
-            if (d.isInlineEditActive?.() && !(await d.confirmInlineEditBeforeNavigation?.())) {
+            if ((d.isInlineEditActive?.() || d.docker?.hasUnsavedEdit?.()) && !(await d.confirmInlineEditBeforeNavigation?.())) {
                 return false;
             }
             d._abortInlineEditForRender?.();
@@ -951,12 +951,25 @@
                 : () => {};
             const fetcher = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
             const queue = targets.slice();
+            // Sixty a minute: a refusal says how long to wait, and the page is
+            // asked for again. In short steps, so Stop answers at once.
+            const waitOut = async (seconds) => {
+                overlay?.update?.(done, total, this.t('config.bulkSweepWaiting', 'Rate limit reached — waiting {seconds}s')
+                    .replace('{seconds}', String(seconds)));
+                const until = Date.now() + (seconds + 1) * 1000;
+                while (!stopped && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 250));
+            };
             const worker = async () => {
                 while (queue.length && !stopped) {
                     const b = queue.shift();
                     try {
-                        await fetcher(`/api/bookmark-preview?refresh=1&url=${encodeURIComponent(b.url)}`);
+                        for (let tries = 0; tries < 4 && !stopped; tries += 1) {
+                            const res = await fetcher(`/api/bookmark-preview?refresh=1&url=${encodeURIComponent(b.url)}`);
+                            if (res.status !== 429) break;
+                            await waitOut(Number(res.headers.get('Retry-After')) || 60);
+                        }
                     } catch { /* a page that cannot be read adds nothing */ }
+                    if (stopped) break;
                     done += 1;
                     overlay?.update?.(done, total, status());
                 }

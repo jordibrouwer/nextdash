@@ -112,7 +112,8 @@ class DockerDrawer {
             defaultSections: DOCKER_SECTIONS_DEFAULT,
             closeLabel: this.t('dockerDrawerClose', 'Close'),
             onClose: () => this._onBaseClosed(),
-            guardClose: (proceed) => this.guardStack(proceed),
+            // Discarded for good: the given-up text must not ask again over the next panel.
+            guardClose: (proceed) => this.guardStack(() => { this._compose?.discard?.(); proceed(); }),
             // As in Bookmarks and Inbox: a press beside the panel closes it, a
             // press on another row moves it there, unless Config keeps it open.
             closeOnOutside: (target) => this.view.dash?.settings?.dockerViewCloseOutside !== false
@@ -588,8 +589,10 @@ class DockerDrawer {
     }
 
     async _loadDetail(name) {
+        // The panel this is for: the same name may be open for another host by the time it answers.
+        const els = this._els;
         const data = await dockerDrawerFetchJSON(dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}`));
-        if (name !== this._name || !this._els) return;
+        if (name !== this._name || !els || els !== this._els) return;
         this._detail = data;
         this._renderDetail(data);
     }
@@ -1064,7 +1067,8 @@ class DockerDrawer {
     /** Glances' own record of this container, drawn under the figures; nothing when the two are not one machine. */
     async _mountGlances(host) {
         const dash = this.view.dash;
-        if (!dash?.glancesStatus?.configured || !this._name) return;
+        // The link is with this machine's Docker: a name it shares with a container elsewhere is another container.
+        if (!dash?.glancesStatus?.configured || !this._name || this.view.isRemote()) return;
         try {
             await window.LazyScript.loadScriptOnce('js/dashboard/dashboard-glances-embed.js', 'dashboardGlancesEmbed',
                 () => typeof window.DashboardGlancesEmbed !== 'undefined');
@@ -1104,6 +1108,7 @@ class DockerDrawer {
     async _loadStats() {
         const name = this._name;
         if (!name) return;
+        const els = this._els;
         /*
          * The hour moves once every thirty seconds on the server, so it is
          * asked for on the first beat and every fifteenth after -- the beats
@@ -1113,7 +1118,7 @@ class DockerDrawer {
         const withHistory = this._statsBeat % 15 === 1 || this._history?.name !== name;
         const query = withHistory ? '?history=1' : '';
         const data = await dockerDrawerFetchJSON(dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/stats${query}`));
-        if (name !== this._name || !this._els) return;
+        if (name !== this._name || els !== this._els || !this._els) return;
         if (this._els.cpuEl) this._els.cpuEl.textContent = dockerFormatCpu(data?.cpuPercent);
         if (this._els.memEl) {
             this._els.memEl.textContent = `${dockerFormatBytes(data?.memoryUsed)} / ${dockerFormatBytes(data?.memoryLimit)}`;
@@ -1352,8 +1357,9 @@ class DockerDrawer {
     async _loadLogs() {
         const name = this._name;
         if (!name) return;
+        const els = this._els;
         const data = await dockerDrawerFetchJSONAuth(dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/logs?tail=${this.logLines()}`));
-        if (name !== this._name || !this._els?.logsEl) return;
+        if (name !== this._name || els !== this._els || !this._els?.logsEl) return;
         // A log that could not be read says so, rather than looking empty.
         this._els.logsEl.textContent = Array.isArray(data?.lines)
             ? data.lines.join('\n')
@@ -1519,8 +1525,9 @@ class DockerDrawer {
     async _loadTimeline() {
         const name = this._name;
         if (!name) return;
+        const els = this._els;
         const data = await dockerDrawerFetchJSON(`/api/docker/containers/${encodeURIComponent(name)}/timeline`);
-        if (name !== this._name || !this._els?.sections.timeline) return;
+        if (name !== this._name || els !== this._els || !this._els?.sections.timeline) return;
         this._renderTimeline(this._els.sections.timeline, data);
     }
 
@@ -1608,8 +1615,9 @@ class DockerDrawer {
     async _loadHealth() {
         const name = this._name;
         if (!name) return;
+        const els = this._els;
         const data = await dockerDrawerFetchJSONAuth(dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/health`));
-        if (name !== this._name || !this._els?.sections.health) return;
+        if (name !== this._name || els !== this._els || !this._els?.sections.health) return;
         this._renderHealth(this._els.sections.health, data);
     }
 
@@ -1699,8 +1707,9 @@ class DockerDrawer {
     async _loadChanges() {
         const name = this._name;
         if (!name) return;
+        const els = this._els;
         const data = await dockerDrawerFetchJSON(dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/changelog`));
-        if (name !== this._name || !this._els?.changesEl) return;
+        if (name !== this._name || els !== this._els || !this._els?.changesEl) return;
         this._renderChanges(this._els.changesEl, data);
     }
 

@@ -178,3 +178,27 @@ test('the tag popover offers Read page when nothing is known about a site', asyn
         });
     });
 });
+
+test('a filed bookmark keeps its own suggestion when the collection comes back in another order', async ({ page }) => {
+    await bootstrap(page, { kept: [] });
+    const offers = await page.evaluate(async () => {
+        const d = window.dashboardInstance;
+        const rows = [
+            { url: 'https://ruled.example/a', name: 'Ruled', pageId: 1, tags: [] },
+            { url: 'https://plain.example/b', name: 'Plain', pageId: 1, tags: [] },
+        ];
+        const real = window.fetch;
+        window.fetch = (url, ...rest) => (String(url).startsWith('/api/bookmarks?all=true')
+            ? Promise.resolve(new Response(JSON.stringify(rows))) : real(url, ...rest));
+        const read = () => Object.fromEntries(d.allBookmarks.map((b) =>
+            [b.name, window.TagSuggestLive.forDashBookmark(d, b).map((o) => o.tag).includes('reading')]));
+        try {
+            await d.loadAllBookmarks();
+            const first = read();
+            rows.reverse();
+            await d.loadAllBookmarks();
+            return [first, read()];
+        } finally { window.fetch = real; }
+    });
+    expect(offers).toEqual([{ Ruled: true, Plain: false }, { Ruled: true, Plain: false }]);
+});

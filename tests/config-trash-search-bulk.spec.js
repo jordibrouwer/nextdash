@@ -105,6 +105,43 @@ test.describe('trash search and bulk restore', () => {
         expect(outcome.said).toMatch(/could not be restored/i);
     });
 
+    test('a restored category refreshes its own page, not only the current one', async ({ page }) => {
+        await openTrash(page);
+        const asked = await page.evaluate(async () => {
+            window.DashboardTrash.restore = async () => ({ kind: 'category', pageId: 42 });
+            window.DashboardTrash.list = async () => ({ items: [], count: 0, retentionDays: 30 });
+            const d = window.dashboardInstance;
+            const out = [];
+            d.data.refreshAfterBookmarkMutation = async (options) => { out.push(options.pageIds); };
+            d.config._bmCategoriesCache.set('42', []);
+            await d.config.handleTrashAction('restore', 't1');
+            d.config._trashSelected = new Set(['t2']);
+            d.config._bmCategoriesCache.set('42', []);
+            await d.config.restoreSelectedTrash();
+            return { out, current: d.currentPageId, cached: d.config._bmCategoriesCache.has('42') };
+        });
+        expect(asked.out).toEqual([[asked.current, 42], [asked.current, 42]]);
+        expect(asked.cached).toBe(false);
+    });
+
+    test('an item restored with its own button leaves the selection', async ({ page }) => {
+        await openTrash(page);
+        const left = await page.evaluate(async () => {
+            const c = window.dashboardInstance.config;
+            const items = c._trashData.items;
+            window.DashboardTrash.restore = async () => ({ kind: 'bookmark', pageId: 1 });
+            window.DashboardTrash.list = async () => ({ items: items.slice(1), count: 2, retentionDays: 30 });
+            c._trashSelected = new Set(['t1', 't2']);
+            await c.handleTrashAction('restore', 't1');
+            const afterRestore = [...c._trashSelected];
+            // A failed read says nothing about what is still there.
+            window.DashboardTrash.list = async () => { throw new Error('offline'); };
+            await c.loadTrash();
+            return { afterRestore, afterFailure: [...c._trashSelected] };
+        });
+        expect(left).toEqual({ afterRestore: ['t2'], afterFailure: ['t2'] });
+    });
+
     test('a failed load is not reported as an empty trash', async ({ page }) => {
         await openTrash(page);
         const text = await page.evaluate(() => {

@@ -749,3 +749,21 @@ test.describe('on a touch screen, against the real server', () => {
         await expect(badge(page)).toHaveText('2');
     });
 });
+
+test('two quick clicks on a badge leave one popover, and it closes', async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 950 });
+    await stubNews(page);
+    await openDashboard(page);
+    await expect(badge(page)).toBeVisible();
+    await badge(page).evaluate((el) => {
+        const watch = window.dashboardInstance.feedWatch;
+        const news = watch.news.bind(watch);
+        watch.news = async (...args) => { await new Promise((resolve) => setTimeout(resolve, 200)); return news(...args); };
+        el.click();
+        el.click();
+    });
+    await expect(pop(page)).toBeVisible();
+    await expect(pop(page)).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(pop(page)).toHaveCount(0);
+});

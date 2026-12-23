@@ -176,6 +176,31 @@ test.describe('extension popup', () => {
         }
     });
 
+    // Enter goes out before the 450 ms wait that clears the last address's draft.
+    test('Enter right after another address saves nothing fetched for the last one', async ({ baseURL }) => {
+        const { context, close, extensionId } = await launchConfigured(baseURL);
+        try {
+            const popup = await context.newPage();
+            await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+            await expect(popup.locator('#page-select option')).not.toHaveCount(0, { timeout: 15_000 });
+            const url = `https://extension-enter-${Date.now()}.example.com/`;
+            await popup.evaluate(() => {
+                extDraftState = { forUrl: 'https://last.example/', icon: 'last.png', iconSource: '',
+                    previewTitle: 'Last page', previewDesc: 'Last', previewImage: '' };
+            });
+            const sent = popup.waitForRequest((r) => r.url().endsWith('/api/bookmarks/add'));
+            await popup.locator('#bookmark-name').fill('Enter');
+            await popup.locator('#bookmark-url').fill(url);
+            await popup.locator('#bookmark-url').press('Enter');
+            const { bookmark } = (await sent).postDataJSON();
+            expect(bookmark.url).toBe(url);
+            expect(bookmark.previewTitle || '').toBe('');
+            expect(bookmark.icon || '').toBe('');
+        } finally {
+            await close();
+        }
+    });
+
     // The panel is shown and hidden through the `hidden` attribute that popup.js sets.
     // A `hidden` class beside it only held while popup.css lost its .hidden rule;
     // once the rule was back, the warning could never show.

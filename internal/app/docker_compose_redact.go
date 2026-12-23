@@ -33,8 +33,9 @@ var composeSecretKey = regexp.MustCompile(`(?i)pass|secret|token|key|cred|privat
 var composeURLCreds = regexp.MustCompile(`://[^/@\s]*:[^/@\s]+@`)
 
 // composeFlagValue finds a command-line flag and the word after it, inside one
-// string such as `redis-server --requirepass x`.
-var composeFlagValue = regexp.MustCompile(`(?:^|[\s"';|&(\[,])(--?[A-Za-z][\w.-]*)(?:=|[ \t\r\n\\]+)("[^"]*"|'[^']*'|[^\s"';|&,\]]+)`)
+// string such as `redis-server --requirepass x`. A bare word that starts with a
+// dash is the next flag, not a value: --tls --password x.
+var composeFlagValue = regexp.MustCompile(`(?:^|[\s"';|&(\[,])(--?[A-Za-z][\w.-]*)(?:=|[ \t\r\n\\]+)("[^"]*"|'[^']*'|[^\s"';|&,\]-][^\s"';|&,\]]*)`)
 
 // composeEnvPrefix finds a variable set in front of a command, inside one
 // string such as `PGPASSWORD=x pg_dump`.
@@ -57,7 +58,7 @@ func composeHasSecretFlag(text string) bool {
 			val = val[1:] // compose's escape for the shell's own $
 		}
 		switch strings.ToLower(val) {
-		case "", "true", "false", "yes", "no", "on", "off":
+		case "", `\`, "true", "false", "yes", "no", "on", "off":
 			continue
 		}
 		if strings.HasPrefix(val, "-") || strings.HasPrefix(val, "$(") || composeIsRef(val) {

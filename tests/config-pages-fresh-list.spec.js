@@ -125,4 +125,58 @@ test.describe('the pages list in config', () => {
         await page.waitForTimeout(500);
         expect(await page.evaluate(() => window.dashboardInstance.pages.length)).toBe(before);
     });
+
+    test('a second rename made while the first is saving is kept', async ({ page }) => {
+        await pagesTab(page);
+        while (await page.evaluate(() => window.dashboardInstance.pages.length) < 2) {
+            await page.evaluate(() => window.dashboardInstance.config.addPage());
+        }
+        const [a, b] = await page.evaluate(() => window.dashboardInstance.pages.slice(0, 2).map((p) => Number(p.id)));
+        const names = await serverPages(page);
+        let release = () => {};
+        const held = new Promise((resolve) => { release = () => resolve(null); });
+        let reading = false;
+        await page.route('**/api/pages', async (route) => {
+            if (route.request().method() === 'GET' && !reading) {
+                reading = true;
+                await held;
+            }
+            await route.fallback();
+        });
+        const rename = async (id, name) => {
+            const input = page.locator(`[data-page="name"][data-id="${id}"]`);
+            await input.fill(name);
+            await input.blur();
+        };
+        await rename(a, 'First renamed');
+        await expect.poll(() => reading).toBe(true);
+        await rename(b, 'Second renamed');
+        release();
+        await expect.poll(async () => (await pagesElsewhere(page)).map((p) => p.name), { timeout: 10_000 })
+            .toEqual(expect.arrayContaining(['First renamed', 'Second renamed']));
+        await page.evaluate(() => window.dashboardInstance.config._pagesSaveChain);
+        expect((await pagesElsewhere(page)).find((p) => Number(p.id) === b)?.name).toBe('Second renamed');
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await savePagesElsewhere(page, (await pagesElsewhere(page)).map((p) => ({ ...p, name: names.find((n) => n.id === Number(p.id))?.name || p.name })));
+    });
+
+    test('a duplicate does not take the reminders and the opens along', async ({ page }) => {
+        await pagesTab(page);
+        const id = await addPageElsewhere(page, 'With a reminder', 'https://remind-me.example/');
+        const at = Date.now() + 86_400_000;
+        const set = await page.request.patch('/api/bookmarks', { headers: writeHeaders,
+            data: { page: id, updates: [{ url: 'https://remind-me.example/', fields: { remindAt: at } }] } });
+        expect(set.ok()).toBe(true);
+        await page.evaluate(() => window.dashboardInstance.config.refreshPagesInPlace()
+            .then(() => window.dashboardInstance.config.repaintPtBody()));
+        await page.locator(`[data-page-duplicate="${id}"]`).click();
+        await confirmDialog(page, /duplicate/i);
+        await confirmDialog(page, /with bookmarks/i);
+        const rows = async (pid) => (await page.request.get(`/api/bookmarks?page=${pid}`)).json();
+        const copyId = async () => Math.max(...(await pagesElsewhere(page)).map((p) => Number(p.id)));
+        await expect.poll(copyId, { timeout: 10_000 }).toBeGreaterThan(id);
+        await expect.poll(async () => (await rows(await copyId())).length, { timeout: 10_000 }).toBe(1);
+        expect((await rows(id))[0].remindAt).toBe(at);
+        expect((await rows(await copyId()))[0].remindAt || 0).toBe(0);
+    });
 });

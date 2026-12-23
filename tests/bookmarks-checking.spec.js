@@ -69,6 +69,18 @@ test.describe('bookmarks view: turning on checking', () => {
     await expect(modal.locator('[data-checking-mode="periodic"]')).toHaveAttribute('aria-pressed', 'true');
     // The home address is left out by default.
     await expect(modal.locator('[data-checking-apply]')).toContainText(String(unchecked - 1));
+    // "Check them now" checks the chosen ones, waits out the ping limit, and then reads the report.
+    const pinged = [];
+    let refused = false;
+    await page.route('**/api/ping?**', (route) => {
+      if (!refused) {
+        refused = true;
+        return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, body: '' });
+      }
+      pinged.push(new URL(route.request().url()).searchParams.get('url'));
+      return route.fulfill({ json: { status: 'online', ping: 5, httpStatus: 200 } });
+    });
+    await page.route(/\/api\/health\/(cache-scan|update-status)/, (route) => route.fulfill({ json: {} }));
     const refreshed = page.waitForRequest((r) => /\/api\/bookmark-health\?refresh=1/.test(r.url()));
     await modal.locator('[data-checking-apply]').click();
     await expect(modal).toHaveCount(0);
@@ -76,6 +88,7 @@ test.describe('bookmarks view: turning on checking', () => {
     expect(mergedRow(writes, bookmarks[bookmarks.length - 1].url)?.checkStatus).toBeUndefined();
     expect(mergedRow(writes, bookmarks[0].url)).toBeNull();
     await refreshed;
+    expect(pinged.slice().sort()).toEqual(bookmarks.slice(2, -1).map((b) => b.url).sort());
   });
 
   test('Monitor, and the list as it stands, are choices too', async ({ page }) => {

@@ -175,6 +175,9 @@
         mount(panel, project, { onBack = null } = {}) {
             this._panel = panel;
             this._project = project;
+            // The panel stays with the host it was opened on: a run or a save
+            // still going when the reader moves on must not reach another one.
+            this._host = global.dockerActiveHost?.() || '';
             this._data = null;
             this._editing = null;
             this._backups = null;
@@ -244,7 +247,7 @@
 
         _url(path) {
             const base = `/api/docker/compose/${encodeURIComponent(this._project)}${path}`;
-            return typeof global.dockerHostURL === 'function' ? global.dockerHostURL(base) : base;
+            return typeof global.dockerHostURL === 'function' ? global.dockerHostURL(base, this._host) : base;
         }
 
         async load() {
@@ -253,7 +256,7 @@
             const bodies = this._bodies();
             // A remote host is answered here: the server refuses it too, but
             // there is nothing to ask.
-            if (global.dockerActiveHost?.()) {
+            if (this._host) {
                 this._data = { state: 'remote' };
                 this._paint();
                 this._syncRun();
@@ -445,7 +448,7 @@
         /** Whether this stack may be changed from here: control on, not nextDash's own. */
         _canChange() {
             const d = this._data || {};
-            return d.state === 'ok' && this._control() && !d.self && !global.dockerActiveHost?.();
+            return d.state === 'ok' && this._control() && !d.self && !this._host;
         }
 
         /** The words for why a file or the stack cannot be changed; '' when it can. */
@@ -617,7 +620,7 @@
             global.DockerSearchIndex?.invalidate?.();
             let out;
             if (!res || !res.ok) {
-                const text = await actions.explain(res, body, { quiet: true });
+                const text = await actions.explain(res, body, { quiet: true, host: this._host });
                 const tail = Array.isArray(body?.tail) ? body.tail : [];
                 const row = progress?.rows?.get(target);
                 if (row && tail.length) progress.appendLog(row, tail.join('\n'));
@@ -786,7 +789,7 @@
                 return { ok: false, line: body.line || 0, column: body.column || 0, tail };
             }
             if (res && res.status === 400) return { ok: false, text: this.t('dockerComposeCheckNotThis', 'This file cannot be checked before it is saved. Save it, then run Up: compose reads it then.') };
-            const text = (await this.view.actions?.explain?.(res, body, { quiet: true })) || this.t('dockerComposeCheckFailedRun', 'The check could not run.');
+            const text = (await this.view.actions?.explain?.(res, body, { quiet: true, host: this._host })) || this.t('dockerComposeCheckFailedRun', 'The check could not run.');
             return { ok: false, text };
         }
 
@@ -1299,6 +1302,8 @@
             const project = this._project;
             const raw = await this._fetchRaw(id);
             if (this._project !== project || !el.isConnected) return;
+            // Another file's editor opened while this one was read: one at a time.
+            if (this._editing) return this._edit(id);
             if (!raw) {
                 this._notify(this.t('dockerComposeRawFailed', 'The file could not be opened for editing. Opening it needs the write token when one is set.'), 'error');
                 return;
@@ -1525,7 +1530,7 @@
                     : this.t('dockerComposeDenied403', 'Permission denied: the user nextDash runs as cannot write this file. Set NEXTDASH_RUN_AS_ROOT=true, or change the file\'s owner.'));
                 if (note) note.className = 'docker-compose-note docker-compose-readonly';
             } else {
-                const text = await this.view.actions?.explain?.(res, body, { quiet: true })
+                const text = await this.view.actions?.explain?.(res, body, { quiet: true, host: this._host })
                     || this.t('dockerComposeSaveFailed', 'The file could not be saved.');
                 show('[data-docker-compose-error]', text);
             }
@@ -1645,7 +1650,7 @@
             }
             const text = body?.reason === 'compose-stale'
                 ? this.t('dockerComposeStale', 'The file changed on disk since it was opened.') + ' ' + this.t('dockerComposeReloadFirst', 'Press Reload, then restore again.')
-                : (await this.view.actions?.explain?.(res, body, { quiet: true })) || this.t('dockerComposeRestoreFailed', 'The copy could not be restored.');
+                : (await this.view.actions?.explain?.(res, body, { quiet: true, host: this._host })) || this.t('dockerComposeRestoreFailed', 'The copy could not be restored.');
             this._notify(text, 'error');
         }
 

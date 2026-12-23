@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
-const { dismissOnboardingIfPresent, dismissBlockingOverlays } = require('./e2e-helpers');
+const { dismissOnboardingIfPresent, dismissBlockingOverlays, WRITE_TOKEN } = require('./e2e-helpers');
 
 /**
  * The rule picker names the category it is offering.
@@ -47,4 +47,66 @@ test('a category rule offers each id with its name beside it', async ({ page }) 
     const offered = pairs.map((p) => p.value);
     expect(known.some((id) => offered.some((v) => v.endsWith(id))),
         `no offered value matches a category id: ${JSON.stringify(offered.slice(0, 5))}`).toBe(true);
+});
+
+/*
+ * The server leaves out a rule without a value and answers with the shorter
+ * list. Taken over, the open editor was editing a collection no longer in the
+ * settings: "Saved", and gone after a reload.
+ */
+test('a value typed after "Add" is stored, next to an existing collection', async ({ page }) => {
+    const stored = async () => (await (await page.request.get('/api/settings')).json()).collections || [];
+    const store = async (collections) => {
+        const res = await page.request.post('/api/settings', { headers: { 'X-NextDash-Token': WRITE_TOKEN }, data: { collections } });
+        expect(res.ok()).toBe(true);
+    };
+    const answered = () => page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'POST');
+    const value = (i) => page.locator(`[data-rule-value="${i}"]`);
+    const fill = async (i, text) => {
+        const done = answered();
+        await value(i).fill(text);
+        await value(i).blur();
+        await done;
+    };
+    const values = (cols, id) => cols.find((c) => c.id === id)?.rules?.map((r) => r.value);
+
+    await page.goto('/');
+    await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+    await dismissOnboardingIfPresent(page);
+    await dismissBlockingOverlays(page);
+    const before = await stored();
+    try {
+        await store([{ id: 'col-first', name: 'First', logic: 'and', rules: [{ field: 'tag', operator: 'includes', value: 'one' }] }]);
+        await page.evaluate(async () => {
+            await window.dashboardInstance.loadData({ skipPageBookmarks: true });
+            await window.dashboardInstance.config.openConfigView('structure');
+        });
+        await page.locator('[data-pt-tab="collections"]').click();
+
+        let done = answered();
+        await page.locator('[data-collection-add]').click();
+        await done;
+        await fill(0, 'two');
+        await expect.poll(async () => (await stored()).length).toBe(2);
+        const id = (await stored())[1].id;
+        expect(values(await stored(), id)).toEqual(['two']);
+
+        // A second rule on it, then the first one cleared and typed again.
+        done = answered();
+        await page.locator('[data-collection-add-rule]').click();
+        await done;
+        await fill(1, 'three');
+        await expect.poll(async () => values(await stored(), id)).toEqual(['two', 'three']);
+        await fill(0, '');
+        await expect.poll(async () => values(await stored(), id)).toEqual(['three']);
+        await expect(value(0)).toHaveCount(1);
+        await fill(0, 'four');
+        await expect.poll(async () => values(await stored(), id)).toEqual(['four', 'three']);
+
+        // Finished, so leaving the tab has nothing to report.
+        await page.locator('[data-pt-tab="pages"]').click();
+        await expect(page.getByText(/^Not saved:/)).toHaveCount(0);
+    } finally {
+        await store(before);
+    }
 });

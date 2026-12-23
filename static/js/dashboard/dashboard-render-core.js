@@ -2631,6 +2631,13 @@ class DashboardRenderCore {
             }
         } catch (_error) {
             this._widgetSaves = this._widgetSaves.filter((j) => j !== job);
+            // The changes still waiting were made on top of this one: what
+            // they go back to when they fail too must not hold it.
+            this._widgetSaves.filter((j) => j.pageId === pageId && j.id === id)
+                .reduce((base, j) => {
+                    j.before = base;
+                    return this.patchedWidget(base, j.patch);
+                }, job.before);
             this.takeStoredWidgets(pageId, stored
                 || (d.widgets || []).map((w) => (String(w?.id) === id ? job.before : w)));
             d.showErrorNotification?.(d.formatDashboardLabel?.('widgetSaveFailed', {},

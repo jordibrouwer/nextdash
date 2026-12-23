@@ -92,6 +92,7 @@
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', card.autoStart, { once: true });
+    } else {
         card.autoStart();
     }
 

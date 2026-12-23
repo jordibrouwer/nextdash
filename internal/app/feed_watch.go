@@ -116,6 +116,16 @@ func readFeedWatchFile() FeedWatchFile {
 	return file
 }
 
+// readFeedWatchFileForWrite is readFeedWatchFile before a save; see readStateFile.
+func readFeedWatchFileForWrite() (FeedWatchFile, error) {
+	var file FeedWatchFile
+	if err := readStateFile(feedWatchFilePath(), logComponentFeeds, &file); err != nil {
+		return FeedWatchFile{}, err
+	}
+	file.Watches = dropDuplicateWatches(file.Watches)
+	return file, nil
+}
+
 // dropDuplicateWatches keeps the first of every (bookmark, feed) pair. Two
 // tabs saving one feed at once used to store it twice.
 func dropDuplicateWatches(in []FeedWatch) []FeedWatch {

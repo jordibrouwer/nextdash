@@ -188,6 +188,11 @@ class DashboardData {
             }
 
             if (!settingsOutrun) {
+                // Together with the server's settings, so no save in between
+                // can send this device's look to every other one.
+                if (options.leaveDeviceOnly) {
+                    localStorage.setItem('deviceSpecificSettings', 'false');
+                }
                 // Before anything on the page changes them in place.
                 this.rememberServerSettings(serverSettings);
                 // Load settings from localStorage or server based on device-specific flag
@@ -491,6 +496,8 @@ class DashboardData {
                 }
             }
         } catch (error) {
+            // The switch says it itself.
+            if (options.leaveDeviceOnly) throw error;
             const msg = d.language?.t?.('dashboard.loadFailed')
                 || 'Failed to load dashboard. Please reload the page.';
             const translated = (typeof msg === 'string' && msg !== 'dashboard.loadFailed') ? msg : 'Failed to load dashboard. Please reload the page.';
@@ -1430,6 +1437,8 @@ class DashboardData {
             window.Celebrate?.bookmarkCount(rows.filter((bookmark) => bookmark.example !== true).length);
             d.allBookmarks = rows.filter((bookmark) => !isUnsorted(bookmark));
             d.unsortedBookmarks = rows.filter(isUnsorted);
+            // Its answers are kept by position in the list that was just replaced.
+            window.TagSuggestLive?.invalidate?.();
             window.TagSuggestLive?.autoSearch?.(d);
             // Startup skips this whole load when no setting needs other pages'
             // bookmarks; readers of unsortedBookmarks (the Unsorted widget) ask
@@ -1701,6 +1710,9 @@ class DashboardData {
                 const dropped = Array.isArray(body?.droppedCollections) ? body.droppedCollections : [];
                 if (dropped.length) {
                     d._droppedCollections = dropped;
+                } else if (serverPayload && 'collections' in serverPayload) {
+                    // Finished since, and stored: nothing left to report.
+                    d._droppedCollections = null;
                 }
                 /*
                  * Take back what the server actually stored.
@@ -1718,6 +1730,8 @@ class DashboardData {
                  */
                 if (body?.settings && typeof body.settings === 'object') {
                     for (const [key, value] of Object.entries(body.settings)) {
+                        // The row being filled in stays (see above).
+                        if (DashboardData.lostRows(key, serverPayload?.[key], value)) continue;
                         if (key in d.settings && d.settings[key] !== value
                             && JSON.stringify(d.settings[key]) !== JSON.stringify(value)
                             && JSON.stringify(serverPayload?.[key]) === JSON.stringify(d.settings[key])) {
@@ -1830,6 +1844,21 @@ class DashboardData {
         return moved;
     }
 }
+
+/*
+ * Whether the server left out rows it was sent: a rule without a value, a
+ * collection without rules, a window without a time.
+ */
+DashboardData.lostRows = function lostRows(key, sent, stored) {
+    if (!['collections', 'maintenanceWindows', 'quietHours'].includes(key)) return false;
+    if (!Array.isArray(sent)) return false;
+    const kept = Array.isArray(stored) ? stored : [];
+    if (kept.length < sent.length) return true;
+    return key === 'collections' && sent.some((col) => {
+        const now = kept.find((c) => c?.id === col?.id);
+        return (now?.rules?.length || 0) < (col?.rules?.length || 0);
+    });
+};
 
 DashboardData.EFFECTIVE_SETTING_KEYS = new Set(['analyticsOptIn', 'installPingEnabled', 'updateCheckEnabled']);
 

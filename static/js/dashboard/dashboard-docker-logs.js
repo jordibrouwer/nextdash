@@ -475,11 +475,12 @@
                         if (line.s === 'end') { this.onEndMarker(c, conn, abort); continue; }
                         attempt = 0;
                         this.dead.delete(c);
-                        conn.got.add(c);
                         if (lastKey) {
                             const k = timeKey(line.t);
                             if (k < lastKey || (k === lastKey && seenAtLast.delete(`${c}|${line.m}`))) continue;
                         }
+                        // Only a new line says it runs again: `since` includes the last one seen.
+                        conn.got.add(c);
                         this.queue(line);
                     }
                 }
@@ -788,6 +789,8 @@
             const name = typeof container === 'string' ? container : container?.name;
             if (!name) return;
             const summary = typeof container === 'string' ? { name } : container;
+            // A reconnect stays with the host the window was opened on.
+            const host = window.dockerActiveHost?.() || '';
             this.show({
                 name,
                 badge: summary.state || '',
@@ -795,7 +798,7 @@
                 url: (since, tail) => {
                     const q = new URLSearchParams({ tail: String(tail) });
                     if (since) q.set('since', since);
-                    return dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/logs/stream?${q}`);
+                    return dockerHostURL(`/api/docker/containers/${encodeURIComponent(name)}/logs/stream?${q}`, host);
                 },
             });
         }

@@ -1598,6 +1598,26 @@ test.describe('Config → Glances: every change is kept', () => {
         await expect.poll(() => state.saved.notify.join(',')).toBe('disk');
     });
 
+    test('a box ticked while the previous save is on its way stays ticked', async ({ page }) => {
+        const state = await mockGlances(page);
+        let puts = 0;
+        await page.route('**/api/glances/config*', async (route) => {
+            if (route.request().method() === 'PUT') {
+                puts += 1;
+                if (puts === 1) await new Promise((resolve) => { setTimeout(resolve, 1500); });
+            }
+            return route.fallback();
+        });
+        await markWhatsNewSeen(page);
+        await gotoConfig(page, '/#config/glances/notices');
+        await page.locator('[data-glances-notify="down"]').check();
+        await expect.poll(() => puts).toBe(1);
+        await page.locator('[data-glances-notify="disk"]').check();
+        await expect.poll(() => puts).toBe(2);
+        await expect.poll(() => state.saved.notify.slice().sort().join(',')).toBe('disk,down');
+        await expect(page.locator('[data-glances-notify="disk"]')).toBeChecked();
+    });
+
     test('Show Glances without an address says so and stays off', async ({ page }) => {
         const state = await mockGlances(page, { status: { ...STATUS, enabled: false, configured: false } });
         await page.route('**/api/glances/config', async (route) => {

@@ -78,6 +78,30 @@ test.describe('bookmark health, in large', () => {
     });
   });
 
+  test('closing it during a re-check leaves it closed', async ({ page }) => {
+    await stubHistory(page);
+    const { bookmarks } = await open(page);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route('**/api/ping?**', async (route) => { await held; await route.fulfill({ json: { status: 'online', ping: 5, httpStatus: 200 } }); });
+    await page.route(/\/api\/health\/(cache-scan|update-status)/, (route) => route.fulfill({ json: {} }));
+    await row(page, bookmarks[0].name).click();
+    const drawer = page.locator('.lvs-drawer-host[data-lvs-drawer="library"] .lvs-drawer');
+    await drawer.locator('[data-bm-tab-panel="health"]').click();
+    await drawer.locator('[data-bm-panel-action="health-large"]').click();
+    await expect(modal(page)).toHaveAttribute('data-loading', '0');
+    const asked = page.waitForRequest('**/api/ping?**');
+    await modal(page).locator('[data-bm-large-action="recheck"]').click();
+    await asked;
+    await page.keyboard.press('Escape');
+    await expect(modal(page)).toHaveCount(0);
+    const done = page.waitForRequest((r) => /\/api\/bookmark-health\?refresh=1/.test(r.url()));
+    release();
+    await done;
+    await expect.poll(() => page.evaluate(() => window.dashboardInstance.config.instance._bmHealthModule._busyKeys.size)).toBe(0);
+    await expect(modal(page)).toHaveCount(0);
+  });
+
   test('Open charts in the Health tab opens it, every card filled from the checks', async ({ page }) => {
     const asked = await stubHistory(page);
     const { bookmarks } = await open(page);

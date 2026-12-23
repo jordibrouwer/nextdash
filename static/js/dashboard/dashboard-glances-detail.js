@@ -434,6 +434,11 @@
             const key = `${item.kind === 'container' ? 'ct' : 'proc'}:${item.name}`;
             const state = await this._trackedState();
             if (seq !== this._seq || this.item !== item || !this.base.panel) return;
+            if (state.failed) {
+                // Not known is not "not recorded": what is on screen stays until a read works.
+                if (!host.childElementCount) host.replaceChildren(el('p', 'glances-note', this.view.failureText(null)));
+                return;
+            }
             if (!state.list.includes(key)) {
                 host.replaceChildren(this._trackPrompt(key, state));
                 return;
@@ -486,7 +491,8 @@
             if (res && res.kind === 'ok' && Array.isArray(res.body?.trackedHistory ?? [])) {
                 return { list: res.body.trackedHistory || [], denied: false };
             }
-            return { list: [], denied: !res || res.kind === 'denied' };
+            const denied = res?.kind === 'denied';
+            return { list: [], denied, failed: !denied };
         }
 
         _trackPrompt(key, state) {
@@ -516,10 +522,17 @@
 
         async _setTracked(key, on) {
             const item = this.item;
+            // The list is one host's: it goes back to the host it was read from.
+            const host = window.DashboardGlancesHost.id || '';
             const state = await this._trackedState();
+            // A save replaces the whole list, so one that was not read is not written over.
+            if (state.failed || state.denied) {
+                this.view.dash.showNotification?.(this.t('dashboard.glancesTrackFailed', 'Could not change the recording'), 'error');
+                return;
+            }
             const list = state.list.filter((k) => k !== key);
             if (on) list.push(key);
-            const res = await window.nextDashFetch(window.DashboardGlancesHost.url('/api/glances/config'), {
+            const res = await window.nextDashFetch(window.DashboardGlancesHost.url('/api/glances/config', host), {
                 method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trackedHistory: list }),
             }).catch(() => null);
             if (!res || !res.ok) {

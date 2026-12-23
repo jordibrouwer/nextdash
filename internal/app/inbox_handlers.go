@@ -44,6 +44,11 @@ func (h *Handlers) AddInboxItem(w http.ResponseWriter, r *http.Request) {
 		// anything posting tags — the extension, a script — lost them on the
 		// way in with no error to notice.
 		Tags []string `json:"tags"`
+		// Sent by an import of an exported inbox: when each link was saved and
+		// read, and until when it sleeps (Unix ms).
+		AddedAt      int64 `json:"addedAt"`
+		ReadAt       int64 `json:"readAt"`
+		SnoozedUntil int64 `json:"snoozedUntil"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -68,18 +73,29 @@ func (h *Handlers) AddInboxItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := checkInboxNoteLength(request.Note); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	settings := h.store.GetSettings()
 	dedupe := settings.InboxDedupeUrls
 	// No cap: the inbox keeps every link until you deal with it. The store
 	// still takes a limit (0 = none), so nothing here drops an older link.
 	const maxItems = 0
 
+	now := time.Now().UnixMilli()
 	link := InboxLink{
-		URL:    url,
-		Title:  strings.TrimSpace(request.Title),
-		Source: strings.TrimSpace(request.Source),
-		Note:   strings.TrimSpace(request.Note),
-		Tags:   request.Tags,
+		URL:     url,
+		Title:   strings.TrimSpace(request.Title),
+		Source:  strings.TrimSpace(request.Source),
+		Note:    strings.TrimSpace(request.Note),
+		Tags:    request.Tags,
+		AddedAt: inboxTimeUpTo(request.AddedAt, now),
+		ReadAt:  inboxTimeUpTo(request.ReadAt, now),
+	}
+	if request.SnoozedUntil > now {
+		link.SnoozedUntil = request.SnoozedUntil
 	}
 
 	created, evicted, err := h.store.AddInboxLink(link, dedupe, maxItems)
@@ -128,7 +144,7 @@ func (h *Handlers) AddInboxItem(w http.ResponseWriter, r *http.Request) {
 	h.store.RecordInboxEvent(InboxEvent{
 		Type:   inboxEventAdded,
 		Source: created.Source,
-		AtMs:   created.AddedAt,
+		AtMs:   now, // not AddedAt: an imported link is added today
 	})
 
 	// Respond immediately; enrich preview metadata asynchronously.
@@ -552,6 +568,11 @@ func (h *Handlers) PatchInboxItem(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(request.ID)
 	if id == "" {
 		http.Error(w, "id required", http.StatusBadRequest)
+		return
+	}
+
+	if err := checkInboxNoteLength(request.Note); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 

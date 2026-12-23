@@ -35,3 +35,21 @@ test('two theme refreshes in a row leave one stylesheet, the newest', async ({ p
         .map((l) => Number(new URL(l.href).searchParams.get('t')) || 0)));
     expect(new URL(last, 'http://x').searchParams.get('t')).toBe(String(newest));
 });
+
+test('a theme change takes the old theme off the body and leaves its state classes', async ({ page }) => {
+    await markWhatsNewSeen(page);
+    await page.goto('/');
+    await page.waitForFunction(() => window.ThemeLoader?.applyTheme && window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+    const classes = await page.evaluate(() => {
+        // As in a session that never opened Config: the ids come with the page.
+        delete window.CustomThemeIds;
+        delete window.UserCustomThemeIds;
+        document.documentElement.setAttribute('data-custom-theme-ids', 'theme-mine');
+        window.ThemeLoader.applyTheme('moss-stone-dark');
+        document.body.classList.add('status-color-lock', 'bookmark-form-modal-open', 'theme-mine');
+        window.ThemeLoader.applyTheme('paper-ink-light');
+        return ['moss-stone-dark', 'theme-mine', 'paper-ink-light', 'status-color-lock', 'bookmark-form-modal-open']
+            .filter((c) => document.body.classList.contains(c));
+    });
+    expect(classes).toEqual(['paper-ink-light', 'status-color-lock', 'bookmark-form-modal-open']);
+});

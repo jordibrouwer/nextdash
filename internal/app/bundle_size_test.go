@@ -16,7 +16,7 @@ file on demand). If it has to be in the first load, raise the limit here in the
 same commit and say why in the commit message.
 */
 const (
-	dashboardJSBudget  = 4_360_000
+	dashboardJSBudget  = 4_380_000
 	dashboardCSSBudget = 1_920_000
 )
 

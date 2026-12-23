@@ -40,6 +40,36 @@ test.describe('bookmarks: the collection health modal', () => {
     await expect(stand.locator('[data-bm-health-modal-count="broken"]')).toHaveText('1');
   });
 
+  test('closing it during Refresh leaves it closed', async ({ page }) => {
+    await openBookmarksWithHealth(page, (i) => i, { report: (issues) => ({ summary: fullSummary(issues) }) });
+    await page.locator('[data-bm-health-summary]').click();
+    // The refresh lands after the modal is gone.
+    await page.evaluate(() => {
+      const c = window.dashboardInstance.config.instance;
+      c.refreshBmHealth = () => new Promise((resolve) => { window.__land = resolve; });
+    });
+    await page.locator('#app-modal.show [data-bm-health-modal-action="refresh"]').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#app-modal.show')).toHaveCount(0);
+    await page.evaluate(async () => { window.__land(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await expect(page.locator('#app-modal.show')).toHaveCount(0);
+  });
+
+  test('a certificate warning that could not be saved is not kept', async ({ page }) => {
+    await openBookmarksWithHealth(page, (i) => i, { report: (issues) => ({ summary: fullSummary(issues) }) });
+    const after = await page.evaluate(async () => {
+      const d = window.dashboardInstance;
+      const health = d.config.instance._bmHealthModule;
+      d.settings.certWarnByHost = { 'a.example': 7 };
+      d.saveSettings = async () => false;
+      const wrap = document.createElement('div');
+      wrap.innerHTML = '<select data-cert-warn data-cert-host="a.example"><option value="30" selected>30</option></select>';
+      const answer = await health.saveExpectations(health.report.issues[0], wrap);
+      return [answer, d.settings.certWarnByHost];
+    });
+    expect(after).toEqual(['failed', { 'a.example': 7 }]);
+  });
+
   test('clicking Broken in the modal closes it and filters the list to 1 row', async ({ page }) => {
     await openBookmarksWithHealth(page, (i) => i, {
       report: (issues) => ({ summary: fullSummary(issues) }),

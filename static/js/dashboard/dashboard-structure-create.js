@@ -286,33 +286,56 @@ class DashboardStructureCreate {
 
 
     /**
-     * Put a category list back exactly as `deleteCategory` found it.
+     * Put the category `deleteCategory` took out back at its old place. `rows`
+     * is the list from before the delete; only the one category is taken from
+     * it, so what changed on the page since stays.
      * Resolves to `{ ok }` or `{ error }`.
      */
-    async restoreCategories(pageId, rows) {
+    async restoreCategories(pageId, rows, categoryId) {
         return this._serializeStructureWrite(
             `categories:${pageId}`,
-            () => this._restoreCategories(pageId, rows)
+            () => this._restoreCategories(pageId, rows, categoryId)
         );
     }
 
-    async _restoreCategories(pageId, rows) {
+    async _restoreCategories(pageId, rows, categoryId) {
         const d = this.dash;
         const cfg = (key, fb) => d.configLabel(key, fb);
         try {
-            const save = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)(
-                `/api/categories?page=${encodeURIComponent(pageId)}`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(rows),
+            const index = rows.findIndex((c) => String(c.id) === String(categoryId));
+            if (index < 0) {
+                throw new Error('category not in the list from before the delete');
+            }
+            // An order dragged a moment ago is still waiting to be saved: first,
+            // or it is missing from the list read here.
+            if (Number(pageId) === Number(d.currentPageId)) {
+                await Promise.resolve(d.flushPendingDashboardSaves?.()).catch(() => {});
+            }
+            let restored = null;
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                const { list, rev } = await window.nextDashReadPageForSave('categories', pageId);
+                restored = list;
+                // Back already, from the trash or another tab.
+                if (list.some((c) => String(c.id) === String(categoryId))) break;
+                restored = [...list.slice(0, index), rows[index], ...list.slice(index)];
+                const save = await nextDashFetch(
+                    `/api/categories?page=${encodeURIComponent(pageId)}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(restored),
+                        pageRev: rev,
+                    }
+                );
+                // Changed between the read and the save: read it once more.
+                if (save.status === 409 && attempt === 0) continue;
+                if (!save.ok) {
+                    throw new Error(save.statusText);
                 }
-            );
-            if (!save.ok) {
-                throw new Error(save.statusText);
+                break;
             }
             if (Number(pageId) === Number(d.currentPageId)) {
-                d.categories = rows;
+                d.categories = restored;
             }
             await d.config?.instance?.refreshTrashIfVisible?.();
             d.data?.invalidatePageDataCache?.(Number(pageId));

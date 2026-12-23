@@ -471,3 +471,31 @@ test.describe('the Sources tab', () => {
         expect(stored.targetPage).toBe(imports.id);
     });
 });
+
+test('Forget on an account source leaves it not set up, and says so', async ({ page }) => {
+    await markWhatsNewSeen(page);
+    await page.goto('/');
+    await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+    await dismissOnboardingIfPresent(page);
+    await dismissBlockingOverlays(page);
+    await page.evaluate(() => window.dashboardInstance.config.openConfigView('data-backups'));
+    await page.locator('[data-db-tab="sources"]').click();
+    await page.locator('[data-source-panel="hn:favorites"] summary').click();
+    await page.locator('#config-hn-handle').fill('pg');
+    await page.locator('#config-hn-category').fill('Reading');
+    await saveSource(page, 'hn:favorites');
+    await expect(page.locator('#config-hn-chip')).toHaveText('set up, never run');
+
+    await page.evaluate(() => {
+        const c = window.dashboardInstance.config;
+        c.confirmAction = async () => true;
+        window.__said = [];
+        const notify = c.notify.bind(c);
+        c.notify = (msg, ...rest) => { window.__said.push(msg); return notify(msg, ...rest); };
+    });
+    await page.click('[data-source-action="forget"][data-source-id="hn:favorites"]');
+    await expect(page.locator('#config-hn-chip')).toHaveText('not set up');
+    await expect(page.locator('#config-hn-handle')).toHaveValue('');
+    await expect(page.locator('#config-hn-category')).toHaveValue('');
+    expect(await page.evaluate(() => window.__said)).toEqual(['Hacker News favorites: not set up']);
+});

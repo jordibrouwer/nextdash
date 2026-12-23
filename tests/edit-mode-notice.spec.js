@@ -47,6 +47,20 @@ test.describe('the edit mode hint', () => {
         expect(await page.evaluate(() => window.DashboardEditModeNotice.shouldShow())).toBe(false);
     });
 
+    test('it comes by itself, and nothing waits for it while the tip slot is taken', async ({ page }) => {
+        await page.clock.install();
+        await load(page);
+        await expect.poll(async () => {
+            // Another card may have the corner first on this install; answer for it.
+            await page.evaluate(() => {
+                document.querySelectorAll('.quickstart-card:not(.edit-mode-notice-card)').forEach((el) => el.remove());
+                localStorage.removeItem('nextdash:last-corner-card-at');
+            });
+            await page.clock.runFor(5000);
+            return card(page).count();
+        }, { timeout: 20_000 }).toBe(1);
+    });
+
     test('No thanks closes it for good', async ({ page }) => {
         await load(page);
         expect(await page.evaluate(() => window.DashboardEditModeNotice.render())).toBe(true);

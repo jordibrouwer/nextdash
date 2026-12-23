@@ -25,6 +25,21 @@ async function seedCheck(request) {
 }
 
 test.describe('network checks on the status page', () => {
+    test('removing the monitor takes its ticked checks along', async ({ page, request }) => {
+        const { bm, id } = await seedCheck(request);
+        await request.put('/api/status-page', {
+            headers: H,
+            data: { enabled: true, title: 'Home', groups: [{ name: 'Media', services: [{ name: 'Plex', monitorUrl: bm.url, container: 'plex', netChecks: [id] }] }] },
+        });
+        await page.goto('/#config/status-page');
+        await expect(page.locator(`[data-sp-net-check="${id}"]`)).toBeChecked();
+        const sent = page.waitForRequest((r) => r.url().endsWith('/api/status-page') && r.method() === 'PUT');
+        await page.locator('[data-sp-chip="monitor"] [data-sp-chip-clear]').click();
+        const svc = (await sent).postDataJSON().groups[0].services[0];
+        expect(svc.container).toBe('plex');
+        expect(svc.netChecks || []).toEqual([]);
+    });
+
     test('a check is on the page only after its tick, and the page shows no internals', async ({ page, request }) => {
         const { bm, pageId, id } = await seedCheck(request);
         const put = await request.put('/api/status-page', {

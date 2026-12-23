@@ -181,6 +181,11 @@ var dataFiles = map[string]dataFilePolicy{
 	"feed-stats.json":   dataKeep,
 	"inbox-stats.json":  dataKeep,
 	"site-news.json":    dataKeep,
+	// Days that are over: the ledger is never filled in afterwards.
+	"streaks.json": dataKeep,
+	// The addresses there were at the first-start choice, which settings.json
+	// holds the moment of. Of no use beside another install's bookmarks.
+	"first-start.json": dataReplace,
 	// Holds the VAPID private key next to every device's keys: together they
 	// send pushes to those devices, so it travels and is restored as a secret.
 	"push-subscriptions.json": dataSecret,
@@ -894,7 +899,10 @@ func (h *Handlers) applyStagedImport(dataDir string, staged []stagedImportFile) 
 	// under settingsMu, so a settings save that read the old file before the
 	// commit cannot write it back over the restored one after it.
 	h.settingsMu.Lock()
-	if err := h.store.ReplaceDataFiles(func() error { return commitPreparedImport(dataDir, prepared) }); err != nil {
+	reloadGlances := holdGlancesFilesForRestore()
+	err = h.store.ReplaceDataFiles(func() error { return commitPreparedImport(dataDir, prepared) })
+	reloadGlances()
+	if err != nil {
 		h.settingsMu.Unlock()
 		return 0, &importError{msg: fmt.Sprintf("commit failed: %v", err), code: http.StatusInternalServerError}
 	}

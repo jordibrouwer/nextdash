@@ -56,6 +56,8 @@
                     modalClass: 'view-explain-modal bm-health-modal bm-health-large',
                     modalMaxWidth: 'min(82rem, calc(100vw - 2.5rem))',
                     onHide: () => {
+                        // A re-check still out must not open it again.
+                        this._bmLargeKey = null;
                         this.unbindBmHealthLargeKeys();
                         this.destroyBmLargeCharts();
                     },

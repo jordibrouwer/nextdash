@@ -146,7 +146,7 @@ type TrashedCategory struct {
 // before the restore happens, so restore clamps it into range rather than
 // trusting it. Storing it is still worth it — restoring a bookmark to the
 // bottom of a 60-row page when it was third is technically a restore and
-// practically a loss.
+// practically a loss. -1 is a position nobody knew.
 type TrashedBookmark struct {
 	ID        string   `json:"id"`
 	DeletedAt int64    `json:"deletedAt"`
@@ -338,8 +338,9 @@ func (fs *FileStore) AddTrashedBookmarks(entries []TrashedBookmark) error {
 		if entry.DeletedAt == 0 {
 			entry.DeletedAt = now.UnixMilli()
 		}
+		// Unknown (a row deleted from another page): the restore puts it last.
 		if entry.Index < 0 {
-			entry.Index = 0
+			entry.Index = -1
 		}
 		trash.Items = append(trash.Items, entry)
 	}

@@ -126,3 +126,36 @@ test.describe('response-time trends on the dashboard', () => {
     }
   });
 });
+
+test('a range chosen while another is loading loads its own', async ({ page }) => {
+  await openDashboard(page);
+  const out = await page.evaluate(async () => {
+    const d = window.dashboardInstance;
+    await d.config.ensureBookmarkRenderers();
+    const c = d.config;
+    const box = document.createElement('div');
+    box.setAttribute('data-net-chart', 'a1a1a1a1a1a1');
+    box.innerHTML = '<div data-net-trend-plot></div><div data-net-trend-facts></div>';
+    document.body.append(box);
+    const asked = [];
+    const realFetch = window.fetch;
+    let answerFirst;
+    window.fetch = async (url, ...rest) => {
+      if (!String(url).includes('/api/net/trend')) return realFetch.call(window, url, ...rest);
+      const range = new URL(url, location.href).searchParams.get('range');
+      asked.push(range);
+      if (asked.length === 1) await new Promise((resolve) => { answerFirst = resolve; });
+      return new Response(JSON.stringify({ range, points: [] }), { status: 200 });
+    };
+    const b = { url: 'https://trend.example/', pageId: 1 };
+    const first = c.loadBmTrend(b, 'a1a1a1a1a1a1', box);
+    c.bmTrendState(b).byId.a1a1a1a1a1a1.range = '7d';
+    await c.loadBmTrend(b, 'a1a1a1a1a1a1', box);
+    answerFirst();
+    await first;
+    window.fetch = realFetch;
+    return { asked, text: box.querySelector('[data-net-trend-plot]').textContent };
+  });
+  expect(out.asked).toEqual(['24h', '7d']);
+  expect(out.text).toBe('Nothing measured in this range yet.');
+});

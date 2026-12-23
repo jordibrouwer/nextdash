@@ -1157,3 +1157,25 @@ test.describe('sorting, search, any or all, and adding a tag to a selection', ()
         await expect.poll(() => opens(url)).toBe(1);
     });
 });
+
+test('Read pages waits out the rate limit and asks the refused page again', async ({ page }) => {
+    await openDashboard(page);
+    const asked = [];
+    await page.route('**/api/bookmark-preview?refresh=1**', (route) => {
+        asked.push(new URL(route.request().url()).searchParams.get('url'));
+        return asked.length === 1
+            ? route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, body: '' })
+            : route.fulfill({ json: {} });
+    });
+    const url = `https://read-limit-${STAMP}.example/`;
+    await seed(page, [{ url, name: 'Limited', tags: [TAG], page: 'here' }]);
+    await page.evaluate(async ([tag, u]) => {
+        const d = window.dashboardInstance;
+        await d.loadAllBookmarks();
+        window.location.hash = `#tag/${tag}`;
+        window.__target = d.allBookmarks.find((b) => b.url === u);
+    }, [TAG, url]);
+    await page.waitForFunction(() => window.dashboardInstance.activeView === 'tags', null, { timeout: 10_000 });
+    await page.evaluate(() => window.dashboardInstance.tagView.instance.readPages([window.__target]));
+    expect(asked).toEqual([url, url]);
+});

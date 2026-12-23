@@ -18,7 +18,8 @@
  * never count on the bell. "ICMP blocked" is not a row at all; it is a status
  * in Config -> Monitoring -> Checks and in a ping check's own result.
  *
- * "No" holds until another check goes down (or recovers).
+ * "No" holds until another check goes down (or recovers), or the same one does
+ * so again.
  */
 (function initNetBellSource(global) {
     'use strict';
@@ -66,11 +67,11 @@
         return { pageId: item.pageId, url: item.url, occurrence: item.occurrence || 0, checkId: item.checkId };
     }
 
-    function rowState(items, one, many, at) {
+    function rowState(items, one, many, at, idOf = (i) => i.checkId) {
         if (!items.length) return null;
         return {
             count: items.length,
-            ids: items.map((i) => i.checkId),
+            ids: items.map(idOf),
             text: items.length === 1
                 ? t(one.key, one.fallback, { name: name(items[0]) })
                 : t(many.key, many.fallback, { count: items.length }),
@@ -82,10 +83,12 @@
     async function downState() {
         if (!enabled()) return null;
         const items = (await load()).filter((i) => i.enabled && !i.muted && i.state && i.state.ok === false && !i.state.paused);
+        const no = global.DiscoverabilityState?.getBellRecord?.('net-down')?.no;
         return rowState(items,
             { key: 'bell.netDownOne', fallback: '{name} is down' },
             { key: 'bell.netDownMany', fallback: '{count} network checks are down' },
-            (list) => Math.min(...list.map((i) => i.state.at || Infinity)) || undefined);
+            (list) => Math.min(...list.map((i) => i.state.at || Infinity)) || undefined,
+            (i) => global.NotificationBellModel.outageId(i.checkId, i.downSince, i.downSinceCut, no));
     }
 
     async function recoveredState() {
@@ -94,7 +97,8 @@
         return rowState(items,
             { key: 'bell.netUpOne', fallback: '{name} is back up' },
             { key: 'bell.netUpMany', fallback: '{count} network checks are back up' },
-            (list) => Math.max(...list.map((i) => i.recoveredAt)));
+            (list) => Math.max(...list.map((i) => i.recoveredAt)),
+            (i) => `${i.checkId} @${i.recoveredAt}`);
     }
 
     async function driftState() {

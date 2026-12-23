@@ -103,6 +103,39 @@ test.describe('Structure lists made elsewhere', () => {
         expect(after).not.toContain('Drop');
     });
 
+    test('a duplicated page has its bookmarks in the lists at once', async ({ page }) => {
+        const id = await newPage(page, 'Copy me', [{ id: 'c', name: 'C' }]);
+        const url = `https://copy-me-${Date.now()}.example/`;
+        await page.request.post('/api/bookmarks/add', { data: { page: id, bookmark: { name: 'Copied', url, category: 'c' } }, headers: auth });
+        await openStructureTab(page, 'pages');
+        const count = await page.evaluate(async ({ id, url }) => {
+            const d = window.dashboardInstance;
+            d.config.confirmAction = async () => true;
+            await d.config.duplicatePage(id);
+            return d.allBookmarks.filter((b) => b.url === url).length;
+        }, { id, url });
+        expect(count).toBe(2);
+    });
+
+    test('a moved page moves in the Bookmarks view too', async ({ page }) => {
+        const id = await newPage(page, 'Move me', [{ id: 'm', name: 'M' }]);
+        const url = `https://move-me-${Date.now()}.example/`;
+        await page.request.post('/api/bookmarks/add', { data: { page: id, bookmark: { name: 'Moved', url, category: 'm' } }, headers: auth });
+        await openStructureTab(page, 'pages');
+        const [before, after] = await page.evaluate(async (address) => {
+            const d = window.dashboardInstance;
+            const c = d.config;
+            c.bmSort = 'page';
+            const at = () => c.visibleBookmarks().findIndex((b) => b.url === address);
+            const first = at();
+            // In place, as moving a page in the list does.
+            d.pages.unshift(d.pages.pop());
+            return [first, at()];
+        }, url);
+        expect(before).toBeGreaterThan(0);
+        expect(after).toBe(0);
+    });
+
     test('deleting the page on screen leaves it', async ({ page }) => {
         const id = await newPage(page, 'Going away', [{ id: 'g', name: 'G' }]);
         await page.request.post('/api/bookmarks/add', {

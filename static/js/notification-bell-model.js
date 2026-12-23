@@ -46,6 +46,17 @@
         return { visible, unread };
     }
 
+    /**
+     * The id of one outage: what is down, and since when, so that "No" to this
+     * outage does not hide the next one. A start that is not known any more
+     * (`cut`: older than the checks kept) moves with every check, so then the
+     * id already answered for the same subject stands.
+     */
+    function outageId(key, since, cut, mark) {
+        if (since > 0 && !cut) return `${key} @${since}`;
+        return (mark?.ids || []).find((id) => id === key || id.startsWith(`${key} @`)) || key;
+    }
+
     function badge(rows) {
         let red = 0;
         let grey = 0;
@@ -57,5 +68,5 @@
         return { red, grey };
     }
 
-    global.NotificationBellModel = { isWorse, rowStatus, badge, GROUP_ORDER };
+    global.NotificationBellModel = { isWorse, rowStatus, outageId, badge, GROUP_ORDER };
 })(window);

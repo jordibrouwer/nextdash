@@ -579,7 +579,12 @@ func (fs *FileStore) RestorePageHistory(pageID int, entryID string, alsoGroup bo
 		gain := func(t target) int { return len(t.snap.Bookmarks) - len(currents[t.pageID].Bookmarks) }
 		return gain(targets[i]) > gain(targets[j])
 	})
+	// Shortcuts are unique across pages: one given to a bookmark elsewhere since
+	// is let go, as the trash restore does, or both pages refuse every save.
+	// The pages being restored count as they become, not as they are.
+	taken := fs.shortcutsOutsideLocked(currents)
 	for _, t := range targets {
+		t.snap.Bookmarks = dropTakenShortcuts(t.snap.Bookmarks, taken)
 		// A row moved to another page of the group comes back from there.
 		var movedBack []Bookmark
 		for _, other := range targets {
@@ -600,6 +605,47 @@ func (fs *FileStore) RestorePageHistory(pageID int, entryID string, alsoGroup bo
 	}
 	result.Moves = moves
 	return result, nil
+}
+
+// shortcutsOutsideLocked is every shortcut in use on a page not in except.
+// Store lock held.
+func (fs *FileStore) shortcutsOutsideLocked(except map[int]PageWithBookmarks) map[string]bool {
+	taken := map[string]bool{}
+	files, _ := os.ReadDir(fs.dataDir)
+	for _, file := range files {
+		id, ok := parseBookmarkPageIDFromFilename(file.Name())
+		if _, skip := except[id]; !ok || skip {
+			continue
+		}
+		page, err := fs.readPageWithBookmarksLocked(id)
+		if err != nil {
+			continue
+		}
+		for _, bm := range page.Bookmarks {
+			if sc := normalizeShortcut(bm.Shortcut); sc != "" {
+				taken[sc] = true
+			}
+		}
+	}
+	return taken
+}
+
+// dropTakenShortcuts is rows without the shortcuts in taken; the ones it keeps
+// are added to taken.
+func dropTakenShortcuts(rows []Bookmark, taken map[string]bool) []Bookmark {
+	out := append([]Bookmark(nil), rows...)
+	for i := range out {
+		sc := normalizeShortcut(out[i].Shortcut)
+		if sc == "" {
+			continue
+		}
+		if taken[sc] {
+			out[i].Shortcut = ""
+			continue
+		}
+		taken[sc] = true
+	}
+	return out
 }
 
 // restorePageStateLocked writes snap's categories and bookmarks over page,

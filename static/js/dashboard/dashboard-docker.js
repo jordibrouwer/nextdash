@@ -29,9 +29,10 @@ window.dockerActiveHost = () => (window.dashboardInstance?.activeView === 'docke
 /**
  * Adds ?host=<id> while a remote host is showing. The local host's requests
  * stay exactly as they were, so one-host installs send nothing new.
+ * Anything that sends after an await passes the host it started on: by then
+ * the reader may be on another tab or out of the view.
  */
-function dockerHostURL(url) {
-    const id = window.dockerActiveHost();
+function dockerHostURL(url, id = window.dockerActiveHost()) {
     if (!id) return url;
     return `${url}${url.includes('?') ? '&' : '?'}host=${encodeURIComponent(id)}`;
 }
@@ -79,7 +80,7 @@ class DashboardDocker {
         this._pollTimer = null;
         this._checkedAt = null;
         this._escapeHandler = null;
-        // Containers with an action in flight, name -> phase ("stop",
+        // Containers with an action in flight, busyKey() -> phase ("stop",
         // "pulling", ...). Kept here rather than on the row so a repaint
         // mid-action keeps showing it.
         this.busy = new Map();
@@ -212,8 +213,10 @@ class DashboardDocker {
         this.shell.toolbar.parentNode?.insertBefore(this.hostTabsEl, this.tabsEl || this.shell.toolbar);
     }
 
+    /** False when the reader kept an unsaved compose edit and so stays on this host. */
     async switchHost(id) {
-        if (id === this.hostId) return;
+        if (id === this.hostId) return true;
+        if (this.hasUnsavedEdit() && !(await this.confirmLeaveEdit())) return false;
         window.nextdashTrack?.('docker:host');
         this.stopPolling();
         // An answer still on its way belongs to the host that was left.
@@ -227,12 +230,14 @@ class DashboardDocker {
         this.drawerOpen = false;
         this.multi.clear();
         this._multiAnchor = null;
-        this.busy.clear();
         this.containers = [];
         if (this.isRemote() && this.tab === 'disk') this.tab = 'containers';
         await this.loadAndRender();
+        // Left while the host was still answering: the page is another view's.
+        if (!this.isActiveView()) return true;
         this.restoreDockerHash();
         this.startPolling();
+        return true;
     }
 
     /** A host that was down: look again, and load it once it answers. */
@@ -354,8 +359,9 @@ class DashboardDocker {
         // Before the hosts are loaded the id is taken as given: loadHosts() sends the view home when it is gone.
         const wanted = host && (!this.hosts.length || this.hosts.some((h) => h.id === host)) ? host : 'local';
         if (select && this.hostId !== wanted) {
-            if (d.activeView === DashboardDocker.VIEW) await this.switchHost(wanted);
-            else {
+            if (d.activeView === DashboardDocker.VIEW) {
+                if (!(await this.switchHost(wanted))) return false;
+            } else {
                 this.hostId = wanted;
                 this.persistHost();
                 this.applyHost();
@@ -375,7 +381,10 @@ class DashboardDocker {
         d.setActiveView(DashboardDocker.VIEW);
         window.nextdashTrack?.('view:docker');
         d.pageNav?.setActiveDockerTab?.();
+        const opened = (this._openSeq = (this._openSeq || 0) + 1);
         await this.loadAndRender();
+        // Left (or left and opened again) while it loaded: nothing here is this open's any more.
+        if (opened !== this._openSeq || !this.isActiveView()) return false;
         window.DashboardDockerUpdateNotice?.onViewReady?.();
         if (select) {
             this.selectContainer(select, { openDrawer: true, section });
@@ -476,11 +485,29 @@ class DashboardDocker {
         this.multi.clear();
     }
 
+    /** Whether the stack panel's editor holds text that is not saved. */
+    hasUnsavedEdit() {
+        return this.isActiveView() && Boolean(this.drawer?.isOpen() && this.drawer._compose?.hasUnsaved?.());
+    }
+
+    /** guardStack's question for a caller that waits for the answer: true = the edit is given up. */
+    async confirmLeaveEdit() {
+        const compose = this.drawer?._compose;
+        if (compose && !(await compose.confirmLeave())) {
+            // Back had already changed the address.
+            if (this.isActiveView()) this.restoreDockerHash();
+            return false;
+        }
+        compose?.discard?.();
+        return true;
+    }
+
     closeDockerView() {
         const d = this.dash;
         if (d.activeView !== DashboardDocker.VIEW) {
             return false;
         }
+        if (this.drawer?.guardStack?.(() => { this.drawer?._compose?.discard?.(); this.closeDockerView(); })) return false;
         this.stopPolling();
         this._closeDrawerState();
         this._destroyShell();
@@ -705,7 +732,8 @@ class DashboardDocker {
         const seq = (this._loadSeq = (this._loadSeq || 0) + 1);
         await this.loadHosts();
         const at = this.hostId;
-        const stale = () => seq !== this._loadSeq || at !== this.hostId;
+        // Nor may one that lands after the view was left: the page is another view's.
+        const stale = () => seq !== this._loadSeq || at !== this.hostId || !this.isActiveView();
         if (stale()) return;
         const remote = this.isRemote();
         const status = await dockerFetchJSON(dockerHostURL('/api/docker/status'))
@@ -749,6 +777,8 @@ class DashboardDocker {
 
     /** Re-reads the container list only, for polling and the post-check refresh. */
     async refreshContainers() {
+        // Outside the view a request means this machine, whose list is not the remote host's.
+        if (this.isRemote() && !this.isActiveView()) return;
         if (!this.status?.socket) {
             if (this.isRemote()) void this.recheckHost();
             return;
@@ -831,7 +861,7 @@ class DashboardDocker {
             const res = await window.nextDashFetch(dockerHostURL('/api/docker/updates/check'), { method: 'POST' });
             if (!res.ok) throw new Error('check failed');
             const body = await res.json().catch(() => null);
-            if (hostAtStart !== this.hostId) {
+            if (hostAtStart !== this.hostId || (this.isRemote() && !this.isActiveView())) {
                 overlay?.hide?.();
                 return;
             }
@@ -1366,6 +1396,9 @@ class DashboardDocker {
 
     render() {
         if (!this.shell) return;
+        // The ticks on screen, for a change of them that is taken back (afterCheckChange).
+        this._drawnTicks = new Set(this.multi);
+        this._drawnAnchor = this._multiAnchor;
         /*
          * A poll redraws the list under a reader who may be scrolled far down,
          * and the redraw must leave them there. Building the body before it is
@@ -1699,9 +1732,15 @@ class DashboardDocker {
         return key;
     }
 
-    setBusy(name, phase) {
-        if (phase) this.busy.set(name, phase);
-        else this.busy.delete(name);
+    /** One name can run on two hosts, so what is busy is kept per host. */
+    busyKey(name, host = window.dockerActiveHost()) {
+        return host ? `${host}::${name}` : name;
+    }
+
+    setBusy(name, phase, host) {
+        const key = this.busyKey(name, host);
+        if (phase) this.busy.set(key, phase);
+        else this.busy.delete(key);
         this.render();
     }
 
@@ -2032,7 +2071,8 @@ class DashboardDocker {
         chip.setAttribute('data-docker-stack-pending', project);
         chip.textContent = this.t('dashboard.dockerComposePending', 'Edited, not applied');
         chip.title = this.t('dashboard.dockerComposePendingTip', 'The file changed after the last Up nextDash ran. Only stacks nextDash started are tracked, so a stack changed outside nextDash is not flagged.');
-        chip.hidden = !this.composePending?.get(project);
+        // Kept by project name for this machine's stacks only.
+        chip.hidden = this.isRemote() || !this.composePending?.get(project);
         wrap.appendChild(chip);
         this.queueComposePending(project);
         return wrap;
@@ -2042,6 +2082,8 @@ class DashboardDocker {
     setComposePending(project, on) {
         if (!this.composePending) this.composePending = new Map();
         this.composePending.set(project, Boolean(on));
+        // Another host's stack may carry the same name.
+        if (this.isRemote()) return;
         this.shell?.body?.querySelectorAll(`[data-docker-stack-pending="${CSS.escape(project)}"]`).forEach((el) => { el.hidden = !on; });
     }
 
@@ -2344,7 +2386,7 @@ class DashboardDocker {
         const checked = this.multi.has(c.name);
         tr.setAttribute('aria-selected', String(this.selected === c.name || checked));
         tr.classList.toggle('is-checked', checked);
-        const busy = this.busy.get(c.name);
+        const busy = this.busy.get(this.busyKey(c.name));
         if (busy) {
             tr.setAttribute('data-docker-busy', busy);
             tr.setAttribute('data-lvs-busy', '');
@@ -2599,6 +2641,8 @@ class DashboardDocker {
      * end, so one keystroke at the top cannot tick the whole list.
      */
     extendCheckedByKey(delta) {
+        // Moving the cursor would ask as well: once, before anything changes.
+        if (this.drawer?.guardStack?.(() => { this.drawer?._compose?.discard?.(); this.extendCheckedByKey(delta); })) return;
         if (this.selected && !this.multi.has(this._multiAnchor)) {
             this._multiAnchor = this.selected;
             this.multi.add(this.selected);
@@ -2635,6 +2679,20 @@ class DashboardDocker {
         // Two or more picked is a selection to act on, not one container to
         // read: the drawer steps aside so the bulk bar is reachable.
         if (this.multi.size >= 2 && this.drawerOpen) {
+            const picked = new Set(this.multi);
+            const anchor = this._multiAnchor;
+            // An unsaved compose edit asks first; until then the ticks stay as they were drawn.
+            if (this.drawer?.guardStack?.(() => {
+                this.drawer?._compose?.discard?.();
+                this.multi = picked;
+                this._multiAnchor = anchor;
+                this.afterCheckChange();
+            })) {
+                this.multi = new Set(this._drawnTicks);
+                this._multiAnchor = this._drawnAnchor || null;
+                this.render();
+                return;
+            }
             this.drawer?.close();
             this.drawerOpen = false;
         }

@@ -724,15 +724,19 @@
 
         async remove(id) {
             if (!id) return;
-            if (id === this.convId) this.abortStream();
             const generation = this.generation;
+            // As in removeAll: an answer on its way stops only once this one is gone.
+            let res = null;
             try {
-                const res = await api(`/api/ai/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
-                if (!res.ok && res.status !== 404) throw new Error(String(res.status));
-            } catch {
+                res = await api(`/api/ai/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            } catch { /* handled below */ }
+            if (generation !== this.generation) return;
+            if (!res?.ok && res?.status !== 404) {
+                global.dashboardInstance?.showErrorNotification?.(res?.status === 401
+                    ? t('needsTokenDelete', 'Deleting needs the write token.')
+                    : t('deleteAllFailed', 'The conversations could not be deleted.'));
                 return;
             }
-            if (generation !== this.generation) return;
             if (id === this.convId) this.newConversation();
             await this.loadList();
             if (generation !== this.generation) return;

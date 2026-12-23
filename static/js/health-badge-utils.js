@@ -212,6 +212,8 @@
                 uptime7d: week.samples > 0 ? week.ratio : null,
                 uptime7dSamples: week.samples,
                 downSince: Number(rows ? entry?.downSince : entry?.monitorStats?.downSince) || 0,
+                // The outage is older than the checks kept, so its start is not known.
+                downSinceCut: Boolean(rows ? entry?.downSinceCut : entry?.monitorStats?.downSinceCut),
                 heartbeat: rows
                     ? heartbeatFromStates(entry?.heartbeat)
                     : heartbeatFromBuckets(entry?.monitorStats?.heartbeat),
@@ -227,6 +229,9 @@
             // subject of the uptime tile, and one switched on this morning has
             // nothing else to report yet.
             if (!facts.monitor && facts.uptime30d === null && !facts.certExpiresAt && !facts.brokenSince) return;
+            // The same address on another page, not monitored there: the
+            // monitored copy is the one with uptime and an outage to tell.
+            if (!facts.monitor && healthFacts.get(key)?.monitor) return;
             healthFacts.set(key, facts);
             // Down now: the bookmarks behind the red "down" count.
             if (facts.monitor && facts.downSince > 0 && !facts.errorIgnored) healthDownKeys.push(key);

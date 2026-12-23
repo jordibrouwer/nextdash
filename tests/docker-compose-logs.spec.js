@@ -91,6 +91,19 @@ test.describe('docker compose logs tab', () => {
     await expect(rows.nth(2)).toContainText('back again');
   });
 
+  test('a stopped stack ends: the last line read again is not a restart', async ({ page }) => {
+    const panel = await openLogs(page);
+    const stop = { s: 'end', service: 'jellyfin', container: 'media-jellyfin-1' };
+    await push(page, [line(1, 'one'), stop]);
+    await page.evaluate(() => window.__stack.end());
+    await expect.poll(() => page.evaluate(() => window.__stack.state.urls.length), { timeout: 8000 }).toBe(2);
+    await push(page, [line(1, 'one'), stop]);
+    await page.evaluate(() => window.__stack.end());
+    await expect(panel).toContainText('Every container has stopped');
+    await expect(panel.locator('[data-logs-line]')).toHaveCount(1);
+    expect(await page.evaluate(() => window.__stack.state.urls.length)).toBe(2);
+  });
+
   test('search counts matches and Enter goes to the next one', async ({ page }) => {
     const panel = await openLogs(page);
     await push(page, [line(1, 'tick a'), line(2, 'other', 'radarr'), line(3, 'tick b'), line(4, 'tick c', 'radarr')]);

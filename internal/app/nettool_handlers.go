@@ -252,6 +252,11 @@ func (h *Handlers) GetNetChecks(w http.ResponseWriter, r *http.Request) {
 		// check is up again and that end lies within the last 24 hours. The bell
 		// reads it for its "recovered" row.
 		RecoveredAt int64 `json:"recoveredAt,omitempty"`
+		// DownSince (ms) is when the current outage began, DownSinceCut that it
+		// may be older than the checks kept (see MonitorStats). The bell tells
+		// one outage from the next by it.
+		DownSince    int64 `json:"downSince,omitempty"`
+		DownSinceCut bool  `json:"downSinceCut,omitempty"`
 		// DriftDiff and DriftAt are a DNS check's unaccepted change; the bell
 		// reads them for its "DNS changed" row.
 		DriftDiff string `json:"driftDiff,omitempty"`
@@ -276,12 +281,14 @@ func (h *Handlers) GetNetChecks(w http.ResponseWriter, r *http.Request) {
 				if target, err := netCheckTarget(bm, c, settings); err == nil {
 					host = target.Host
 				}
+				downSince, downSinceCut := netDownSince(samples, state, now)
 				items = append(items, item{
 					Host: host, Interval: int(netCheckInterval(c, bm) / time.Minute),
 					PageID: page.ID, URL: bm.URL, Occurrence: occurrence, Name: bm.Name, CheckID: c.ID, Type: c.Type,
 					Label: netCheckLabel(c, bm), Enabled: c.Enabled, Muted: c.Muted || bm.NotifyMuted, State: state,
 					RecoveredAt: netRecoveredAt(samples, state, now),
-					DriftDiff:   c.DriftDiff, DriftAt: c.DriftAt,
+					DownSince:   downSince, DownSinceCut: downSinceCut,
+					DriftDiff: c.DriftDiff, DriftAt: c.DriftAt,
 					Spark: netSparkOf(c, samples, now),
 				})
 				counts[c.Type]++
@@ -313,6 +320,19 @@ func netRecoveredAt(samples []HealthSample, state *netStateView, now time.Time) 
 		return 0
 	}
 	return last.End
+}
+
+// netDownSince is the start of the outage a check is in, 0 when it is not down,
+// and whether that start may be older than the samples kept.
+func netDownSince(samples []HealthSample, state *netStateView, now time.Time) (int64, bool) {
+	if state == nil || state.OK || state.Paused {
+		return 0, false
+	}
+	incidents := deriveIncidents(samples, now)
+	if len(incidents) == 0 || !incidents[len(incidents)-1].Ongoing {
+		return 0, false
+	}
+	return incidents[len(incidents)-1].Start, !anySampleUp(samples)
 }
 
 // PutNetChecks replaces one bookmark's list of checks. The list is normalised

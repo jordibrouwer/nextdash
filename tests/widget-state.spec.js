@@ -84,3 +84,62 @@ test.describe('widgets report how they are doing', () => {
         });
     }
 });
+
+test.describe('backups and trash widgets', () => {
+    const CASES = [
+        { kind: 'trash', route: '/api/trash', failed: 'Could not read the trash', answer: { items: [], retentionDays: 30 }, ok: 'The trash is empty' },
+        { kind: 'backups', route: '/api/auto-backups', failed: 'Could not read the backups', answer: { backups: [], enabled: true, keep: 3 }, ok: 'no backup has been made' },
+    ];
+    for (const c of CASES) {
+        test(`${c.kind}: a server error is not "nothing there", and is retried without a request per repaint`, async ({ page }) => {
+            await open(page);
+            const got = await page.evaluate(async ({ kind, route, answer }) => {
+                const d = window.dashboardInstance;
+                for (const key of Object.keys(d)) if (key.startsWith('_widget')) delete d[key];
+                const real = window.nextDashFetch || window.fetch;
+                let calls = 0;
+                let status = 500;
+                const stub = async (url, ...rest) => {
+                    if (!String(url).includes(route)) return real(url, ...rest);
+                    calls += 1;
+                    return new Response(JSON.stringify(status === 200 ? answer : {}), { status, headers: { 'Content-Type': 'application/json' } });
+                };
+                window.fetch = stub;
+                window.nextDashFetch = stub;
+                const body = document.createElement('div');
+                document.body.appendChild(body);
+                const draw = async () => {
+                    await window.DashboardWidgets[kind](body, { id: 'probe', type: kind, config: {} }, d);
+                    return body.textContent;
+                };
+                const first = await draw();
+                await draw();
+                await draw();
+                const stormCalls = calls;
+                status = 200;
+                const now = Date.now;
+                Date.now = () => now() + 60_000;
+                const later = await draw();
+                Date.now = now;
+                return { first, stormCalls, later };
+            }, c);
+            expect(got.first).toContain(c.failed);
+            expect(got.stormCalls).toBe(1);
+            expect(got.later).toContain(c.ok);
+        });
+    }
+
+    test('a trash kept for ever names no number of days', async ({ page }) => {
+        await open(page);
+        const text = await page.evaluate(async () => {
+            const body = document.createElement('div');
+            document.body.appendChild(body);
+            const at = Date.now();
+            await window.DashboardWidgets.trash(body, { id: 'probe', type: 'trash', config: {} },
+                { _widgetTrash: { retentionDays: -1, items: [{ kind: 'bookmark', deletedAt: at, bookmark: { name: 'Old link' } }] } });
+            return body.textContent;
+        });
+        expect(text).toContain('Old link');
+        expect(text).not.toContain('Kept for');
+    });
+});
