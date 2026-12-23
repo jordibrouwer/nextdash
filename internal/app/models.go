@@ -1786,7 +1786,7 @@ type Store interface {
 	// PageHistory is a page's earlier link states (page_history.go);
 	// RestorePageHistory puts one back, checked against expectRev.
 	PageHistory(pageID int) PageHistoryView
-	RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string) (PageHistoryRestore, error)
+	RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string, trashChecks map[string][]NetCheck) (PageHistoryRestore, error)
 	SavePage(page Page) error
 	// EnsureUnsortedPage returns the reserved hidden "Unsorted" page, creating it on first use.
 	EnsureUnsortedPage() (Page, error)

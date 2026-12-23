@@ -229,7 +229,7 @@ func TestPageHistoryRestoreKeepsServerOwnedData(t *testing.T) {
 		}
 	}
 
-	if _, err := fs.RestorePageHistory(hp, target.ID, false, ""); err != nil {
+	if _, err := fs.RestorePageHistory(hp, target.ID, false, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	cats := fs.GetCategoriesByPage(hp)
@@ -344,7 +344,7 @@ func TestPageHistoryMoveRestoresBothPages(t *testing.T) {
 		if len(timeline) != 1 || len(timeline[0].Group) != 1 || timeline[0].Group[0].PageID != target || timeline[0].Group[0].Removes == nil {
 			t.Fatalf("the list does not name the other page of the move: %+v", timeline)
 		}
-		if _, err := fs.RestorePageHistory(hp, src[0].ID, alsoGroup, ""); err != nil {
+		if _, err := fs.RestorePageHistory(hp, src[0].ID, alsoGroup, "", nil); err != nil {
 			t.Fatal(err)
 		}
 		if got := bmNames(fs.GetBookmarksByPage(hp)); got != "A,B" {
@@ -418,7 +418,7 @@ func TestPageHistoryRestoreDropsTheTrashEntry(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fs.RestorePageHistory(hp, historyEntries(fs, hp)[0].ID, false, ""); err != nil {
+	if _, err := fs.RestorePageHistory(hp, historyEntries(fs, hp)[0].ID, false, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	left := map[string]bool{}
@@ -446,7 +446,7 @@ func TestPageHistoryRestoreDropsAMissingCredential(t *testing.T) {
 	if err := fs.SaveBookmarksByPage(hp, []Bookmark{hbm("A", "https://a.example", "work")}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fs.RestorePageHistory(hp, historyEntries(fs, hp)[0].ID, false, ""); err != nil {
+	if _, err := fs.RestorePageHistory(hp, historyEntries(fs, hp)[0].ID, false, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	got := fs.GetBookmarksByPage(hp)
@@ -475,7 +475,7 @@ func TestPageHistoryRestoreSettlesExamples(t *testing.T) {
 	if err := fs.MutateBookmarksOnPage(hp, func(list []Bookmark) ([]Bookmark, error) { return list[:1], nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fs.RestorePageHistory(hp, historyEntries(fs, hp)[0].ID, false, ""); err != nil {
+	if _, err := fs.RestorePageHistory(hp, historyEntries(fs, hp)[0].ID, false, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	got := fs.GetBookmarksByPage(hp)

@@ -98,6 +98,9 @@ type pageHistorySnapshot struct {
 	// Order is the block order as it stood: only where a category brought
 	// back is put among the blocks. The order itself is the layout history's.
 	Order []string `json:"order,omitempty"`
+	// Cards says the bookmarks carry Featured and PinnedUntil. A snapshot from
+	// before those were kept leaves them as they are now.
+	Cards bool `json:"cards,omitempty"`
 }
 
 func (fs *FileStore) pageHistoryRoot() string {
@@ -132,6 +135,8 @@ func historyBookmark(bm Bookmark) Bookmark {
 		Shortcut:               bm.Shortcut,
 		Category:               bm.Category,
 		Pinned:                 bm.Pinned,
+		PinnedUntil:            bm.PinnedUntil,
+		Featured:               bm.Featured,
 		CheckStatus:            bm.CheckStatus,
 		Icon:                   bm.Icon,
 		IconMode:               bm.IconMode,
@@ -300,7 +305,7 @@ func (fs *FileStore) recordPageHistoryLocked(pageID int, state pageHistorySnapsh
 	if err != nil {
 		return
 	}
-	snap := pageHistorySnapshot{Categories: state.Categories, Order: state.Order, Bookmarks: make([]Bookmark, 0, len(state.Bookmarks))}
+	snap := pageHistorySnapshot{Categories: state.Categories, Order: state.Order, Cards: true, Bookmarks: make([]Bookmark, 0, len(state.Bookmarks))}
 	for _, bm := range state.Bookmarks {
 		snap.Bookmarks = append(snap.Bookmarks, historyBookmark(bm))
 	}
@@ -491,8 +496,12 @@ entry, and with alsoGroup the other pages of the same group as theirs were.
 Checked against expectRev (the restoring tab's revision of pageID; empty is not
 checked) and written under one hold of the store lock, so other tabs holding
 the page are refused their next save and read it again.
+
+A bookmark that comes back takes what the server knew about it from its trash
+entry. trashChecks is the network checks of those entries by entry ID, already
+put through restoredNetChecks: the entry itself was reported by a tab.
 */
-func (fs *FileStore) RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string) (result PageHistoryRestore, err error) {
+func (fs *FileStore) RestorePageHistory(pageID int, entryID string, alsoGroup bool, expectRev string, trashChecks map[string][]NetCheck) (result PageHistoryRestore, err error) {
 	if pageID == unsortedPageID {
 		return result, ErrPageHistoryNotFound
 	}
@@ -571,7 +580,20 @@ func (fs *FileStore) RestorePageHistory(pageID int, entryID string, alsoGroup bo
 		return gain(targets[i]) > gain(targets[j])
 	})
 	for _, t := range targets {
-		if err := fs.restorePageStateLocked(t.pageID, currents[t.pageID], t.snap); err != nil {
+		// A row moved to another page of the group comes back from there.
+		var movedBack []Bookmark
+		for _, other := range targets {
+			if other.pageID == t.pageID {
+				continue
+			}
+			stays := bookmarkURLKeySet(other.snap.Bookmarks)
+			for _, bm := range currents[other.pageID].Bookmarks {
+				if !stays[canonicalBookmarkURLKey(bm.URL)] {
+					movedBack = append(movedBack, bm)
+				}
+			}
+		}
+		if err := fs.restorePageStateLocked(t.pageID, currents[t.pageID], t.snap, movedBack, trashChecks); err != nil {
 			return result, err
 		}
 		result.Pages = append(result.Pages, t.pageID)
@@ -582,7 +604,7 @@ func (fs *FileStore) RestorePageHistory(pageID int, entryID string, alsoGroup bo
 
 // restorePageStateLocked writes snap's categories and bookmarks over page,
 // keeping everything the server owns. Store lock held.
-func (fs *FileStore) restorePageStateLocked(pageID int, page PageWithBookmarks, snap pageHistorySnapshot) error {
+func (fs *FileStore) restorePageStateLocked(pageID int, page PageWithBookmarks, snap pageHistorySnapshot, movedBack []Bookmark, trashChecks map[string][]NetCheck) error {
 	stored := page.Bookmarks
 	next := make([]Bookmark, 0, len(snap.Bookmarks))
 	for _, bm := range snap.Bookmarks {
@@ -596,6 +618,16 @@ func (fs *FileStore) restorePageStateLocked(pageID int, page PageWithBookmarks, 
 		next = append(next, bm)
 	}
 	carryServerOwnedBookmarkFields(next, stored)
+	fs.carryReturningBookmarksLocked(pageID, next, stored, movedBack, trashChecks)
+	if snap.Cards {
+		// The carry keeps these as they are now, which is right for a page save
+		// and wrong for a restore.
+		for i, then := range snap.Bookmarks {
+			next[i].Featured, next[i].Pinned, next[i].PinnedUntil = then.Featured, then.Pinned, then.PinnedUntil
+		}
+		next = expireBookmarkPins(next, time.Now().UnixMilli())
+		enforceOneFeatured(next, -1)
+	}
 	stampBookmarkUpdatedAt(stored, next, time.Now().UnixMilli())
 	settleExampleMarkers(stored, next)
 
@@ -613,6 +645,56 @@ func (fs *FileStore) restorePageStateLocked(pageID int, page PageWithBookmarks, 
 	}
 	fs.dropRestoredFromTrashLocked(pageID, stored, next)
 	return nil
+}
+
+func bookmarkURLKeySet(rows []Bookmark) map[string]bool {
+	keys := make(map[string]bool, len(rows))
+	for _, bm := range rows {
+		keys[canonicalBookmarkURLKey(bm.URL)] = true
+	}
+	return keys
+}
+
+// carryReturningBookmarksLocked gives the rows of next that are not on the page
+// now what the server knew about them: from the page they had moved to, else
+// from their trash entry, which dropRestoredFromTrashLocked then removes.
+// Without it a bookmark came back with no opens, reminder or checks, and the
+// entry that still had them was gone.
+func (fs *FileStore) carryReturningBookmarksLocked(pageID int, next, stored, movedBack []Bookmark, trashChecks map[string][]NetCheck) {
+	twins := map[string]Bookmark{}
+	add := func(bm Bookmark) {
+		key := canonicalBookmarkURLKey(bm.URL)
+		if _, dup := twins[key]; !dup && key != "" {
+			twins[key] = bm
+		}
+	}
+	for _, bm := range movedBack {
+		add(bm)
+	}
+	// An unreadable trash is left as it is, so nothing is lost by not reading it.
+	if trash, err := fs.readTrashDataForWriteLocked(); err == nil {
+		items := append([]TrashedBookmark(nil), trash.Items...)
+		sortTrashNewestFirst(items)
+		for _, item := range items {
+			if (item.Kind == "" || item.Kind == "bookmark") && item.PageID == pageID {
+				bm := item.Bookmark
+				bm.Checks = trashChecks[item.ID]
+				add(bm)
+			}
+		}
+	}
+	onPage := bookmarkURLKeySet(stored)
+	for i := range next {
+		key := canonicalBookmarkURLKey(next[i].URL)
+		twin, ok := twins[key]
+		if !ok || onPage[key] {
+			continue
+		}
+		// One row at a time: the match by position must not see these.
+		carryServerOwnedBookmarkFields(next[i:i+1], []Bookmark{twin})
+		delete(twins, key)
+	}
+	enforceOneFeatured(next, -1)
 }
 
 // placeReturningCategories puts a category that comes back where it stood in
@@ -755,6 +837,9 @@ func describePageHistory(snap pageHistorySnapshot, nowCats []Category, nowBms []
 		if !ok {
 			brings = append(brings, bookmarkLabel(bm))
 			continue
+		}
+		if !snap.Cards {
+			bm.Featured, bm.PinnedUntil = now.Featured, now.PinnedUntil
 		}
 		thenOrder = append(thenOrder, key)
 		if strings.TrimSpace(now.Name) != strings.TrimSpace(bm.Name) {
