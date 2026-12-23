@@ -110,6 +110,18 @@ test.describe('the first screen', () => {
         expect(main.some((b) => String(b.url).includes('192.168.1.10'))).toBe(true);
     });
 
+    test('a ready-made page with an address that is refused leaves the examples alone', async ({ page, request }) => {
+        await freshInstall(page, request);
+        const before = (await (await request.get('/api/bookmarks?page=1')).json()).length;
+        await modal(page).locator('[data-sg-first="homelab"]').click();
+        await modal(page).locator('[data-sg-starter-server]').fill('http://192.168.1.10/dashboard');
+        await modal(page).locator('[data-sg-starter-create]').click();
+        await expect(modal(page).locator('[data-sg-starter-create]')).toBeEnabled();
+        await expect(firstScreen(page)).toBeVisible();
+        expect(before).toBeGreaterThan(0);
+        expect((await (await request.get('/api/bookmarks?page=1')).json()).length).toBe(before);
+    });
+
     test('Import keeps the examples and opens Config → Data & backups', async ({ page, request }) => {
         await freshInstall(page, request);
         await modal(page).locator('[data-sg-first="import"]').click();

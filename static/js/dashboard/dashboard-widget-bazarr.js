@@ -39,6 +39,7 @@
         noneRecent: ['dashboard.widgetBazarrNoneRecent', 'Nothing fetched lately.'],
         nothing: ['dashboard.widgetBazarrNothing', 'Nothing to show.'],
         noTopics: ['dashboard.widgetBazarrNoTopics', 'Choose what to show in this widget’s settings.'],
+        topicFailed: ['dashboard.widgetMediaGroupFailed', 'This part could not be read just now. It is tried again shortly.'],
         partial: ['dashboard.widgetBazarrPartial', 'Part of this could not be read just now. It is tried again shortly.'],
         notSetUp: ['dashboard.widgetMediaNotSetUp', 'Connect {name} in this widget’s settings.'],
     };
@@ -133,7 +134,7 @@
             lines = (subs.recent || []).slice(0, rows).map((entry) => recentRow(dash, widget, entry));
         }
         box.appendChild(el('span', 'bz-block-title', say(dash, widget, `title${topic[0].toUpperCase()}${topic.slice(1)}`)));
-        if (!lines.length) box.appendChild(el('span', 'bz-empty', say(dash, widget, topic === 'missing' ? 'noneMissing' : 'noneRecent')));
+        if (!lines.length) box.appendChild(el('span', 'bz-empty', say(dash, widget, (subs.failed || []).includes(topic) ? 'topicFailed' : (topic === 'missing' ? 'noneMissing' : 'noneRecent'))));
         lines.forEach((line) => box.appendChild(line));
         return box;
     }

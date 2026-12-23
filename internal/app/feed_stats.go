@@ -470,6 +470,9 @@ type feedStatsDaily struct {
 
 type feedStatsRow struct {
 	BookmarkKey string `json:"bookmarkKey"`
+	// BookmarkURL is the address as the bookmark has it: the browser makes a
+	// key of its own from it, which differs for one like münchen.de.
+	BookmarkURL string `json:"bookmarkUrl"`
 	FeedURL     string `json:"feedUrl"`
 	Name        string `json:"name"`
 	Title       string `json:"title,omitempty"`
@@ -554,10 +557,12 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 	now := feedStatsNow()
 
 	names := map[string]string{}
+	urls := map[string]string{}
 	for _, b := range bookmarks {
 		if key := canonicalBookmarkURLKey(b.URL); key != "" {
 			if _, ok := names[key]; !ok {
 				names[key] = b.Name
+				urls[key] = b.URL
 			}
 		}
 	}
@@ -600,10 +605,9 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		Read      int    `json:"read"`
 	}
 	weeklyBy := map[string]*weeklyRow{}
-	firstWeek := feedStatsWeekOf(period[0])
 	for _, feed := range stats.Feeds {
 		for wk, v := range feed.Weeks {
-			if wk < firstWeek {
+			if wk < period[0] {
 				continue
 			}
 			row := weeklyBy[wk]
@@ -644,8 +648,18 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		unread := len(watchNewItems(wt, readAt[wt.BookmarkKey], cutoff))
 		unreadNow += unread
 		p, rr := sum(id, period, pub), sum(id, period, rd)
+		if feed := stats.Feeds[id]; feed != nil {
+			// Days past the kept ones live on in their week. The week the
+			// period starts in began before it, and is left out.
+			for wk, v := range feed.Weeks {
+				if wk >= period[0] {
+					p += v.Published
+					rr += v.Read
+				}
+			}
+		}
 		row := feedStatsRow{
-			BookmarkKey: wt.BookmarkKey, FeedURL: wt.FeedURL, Name: name, Title: wt.Title,
+			BookmarkKey: wt.BookmarkKey, BookmarkURL: urls[wt.BookmarkKey], FeedURL: wt.FeedURL, Name: name, Title: wt.Title,
 			Published: p, Read: rr, ReadPct: readPct(rr, p), State: state, Unread: unread,
 		}
 		for _, list := range [][]FeedItem{wt.Items, wt.Recent} {

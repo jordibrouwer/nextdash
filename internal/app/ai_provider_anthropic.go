@@ -106,6 +106,7 @@ type anthropicEvent struct {
 		Type        string `json:"type"`
 		Text        string `json:"text"`
 		PartialJSON string `json:"partial_json"`
+		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
 	Usage struct {
 		OutputTokens int `json:"output_tokens"`
@@ -175,6 +176,10 @@ func (p *anthropicProvider) Chat(ctx context.Context, req aiChatRequest, onText 
 			}
 		case "message_delta":
 			reply.TokensOut = ev.Usage.OutputTokens
+			switch ev.Delta.StopReason {
+			case "max_tokens", "model_context_window_exceeded":
+				reply.Cut = true
+			}
 		case "message_stop":
 			finished = true
 			return errAIStreamDone

@@ -430,7 +430,11 @@
         const items = news.items.filter((item) => item.unread !== false);
         // Counted but nothing left to show (read in the paper meanwhile): the
         // click was for the site, so it goes there rather than nowhere.
-        if (!items.length) { openBookmark(bookmark); return; }
+        // Offered after a save there was no click at all.
+        if (!items.length) {
+            if (options.offer !== true) openBookmark(bookmark);
+            return;
+        }
         // What the entry counts, not what was loaded: more may be waiting.
         const waiting = Number(watch.watchFor(bookmark)?.newCount) || items.length;
         const el = build(bookmark, items, waiting, options.offer === true);

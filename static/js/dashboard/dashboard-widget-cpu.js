@@ -40,7 +40,7 @@
 
         if (!cpu || !cpu.available) {
             u.say(panel, 'dashboard-widget-empty',
-                S().unavailableText(dash, cpu?.reason || 'read-failed'));
+                S().unavailableText(dash, !cpu ? 'no-answer' : cpu.reason || 'read-failed'));
             return;
         }
 

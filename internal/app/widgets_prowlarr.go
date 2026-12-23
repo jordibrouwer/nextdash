@@ -66,6 +66,9 @@ type MediaIndexers struct {
 	// from "nothing happened".
 	Topics  []string `json:"topics"`
 	OpenURL string   `json:"openUrl"`
+	// Failed are the topics that could not be read, so the tile does not call
+	// them empty.
+	Failed []string `json:"failed,omitempty"`
 	// Partial says a topic could not be read; the next read is soon.
 	Partial bool `json:"-"`
 }
@@ -313,6 +316,9 @@ func (h *Handlers) fetchProwlarr(ctx context.Context, spec prowlarrSpec) (MediaR
 	if spec.has("issues") {
 		if errHealth != nil || errPause != nil {
 			out.Partial = true
+		}
+		if errHealth != nil {
+			out.Failed = append(out.Failed, "issues")
 		}
 		issues := []MediaIndexerIssue{}
 		for i, item := range health {

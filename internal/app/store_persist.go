@@ -192,6 +192,29 @@ func readStateFile[T any](path, component string, v *T) error {
 	return nil
 }
 
+// keepDamagedCopy copies path to <name>.broken when it no longer parses as a T,
+// before a save that starts from what could be read replaces it. A file that is
+// there and cannot be read is an error: the caller must not save.
+func keepDamagedCopy[T any](path string) error {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var parsed T
+	parseErr := json.Unmarshal(data, &parsed)
+	if parseErr == nil {
+		return nil
+	}
+	if err := writeFileAtomic(path+".broken", data, 0600); err != nil {
+		return err
+	}
+	logWarn(logComponentStore, "%s could not be parsed; it is kept as %s.broken before the save: %v", filepath.Base(path), filepath.Base(path), parseErr)
+	return nil
+}
+
 func writeIndentJSONFile(path string, v any) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {

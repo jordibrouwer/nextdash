@@ -241,6 +241,9 @@ type OnboardingTemplateRequest struct {
 	// theirs. Left out, the template takes main when it is still the untouched
 	// starter and becomes a new page otherwise.
 	Target string `json:"target,omitempty"`
+	// Check only says whether the address will do: asked before the example
+	// links are cleared, which cannot be taken back.
+	Check bool `json:"check,omitempty"`
 }
 
 // mainHoldsNothing says whether main has no bookmarks left: the starter links
@@ -277,6 +280,10 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "Enter an address like 192.168.1.10 or nas.local"})
 			return
 		}
+	}
+	if req.Check {
+		writeJSON(w, map[string]any{"status": "ok"})
+		return
 	}
 	values := bundledTemplateValues(tpl, req.Server, req.Values)
 

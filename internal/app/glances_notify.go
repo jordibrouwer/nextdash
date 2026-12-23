@@ -232,9 +232,10 @@ func glancesPushTag(n monitorNotification) string {
 	return "nextdash-glances-" + pushSubscriptionID(n.Name)
 }
 
-// glancesPushURL opens the host the notice is about.
+// glancesPushURL opens the host the notice is about. The first host is named as
+// well: without one the page opens the host that was looked at last.
 func glancesPushURL(n monitorNotification) string {
-	if n.Host == "" || n.Host == glancesMainID {
+	if n.Host == "" {
 		return "/#glances/insights"
 	}
 	return "/#glances/insights?host=" + n.Host
@@ -280,7 +281,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	}
 	host := glancesNoticeHost(cfg)
 	var out []monitorNotification
-	forecasts := glancesComputeForecast(hs.snapshot(), now)
+	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot()), now)
 	// A disk that left the forecast (unplugged, wiped) is forgotten, not announced.
 	listed := map[string]bool{}
 	for _, f := range forecasts {

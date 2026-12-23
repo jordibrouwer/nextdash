@@ -1,6 +1,7 @@
 package app
 
 import (
+	"html"
 	"regexp"
 	"strings"
 )
@@ -64,7 +65,7 @@ var softNotFoundBodyPhrases = []string{
 	"cette page n'existe pas",
 }
 
-// softNotFoundBodyWindow is how much of the body counts as "the opening". A
+// softNotFoundBodyWindow is how much of the body's text counts as "the opening". A
 // not-found template says so above the fold; an article that mentions 404 in
 // passing usually does not.
 const softNotFoundBodyWindow = 1200
@@ -85,7 +86,9 @@ func softNotFoundReason(title, body string) string {
 		return "Page says it does not exist"
 	}
 
-	opening := body
+	// What a reader sees, not the markup: on most sites the first 1200 bytes
+	// are <head>, and the sentence was never reached.
+	opening := strings.Join(strings.Fields(html.UnescapeString(stripDriftMarkup(body))), " ")
 	if len(opening) > softNotFoundBodyWindow {
 		opening = opening[:softNotFoundBodyWindow]
 	}

@@ -238,11 +238,14 @@
     async function applyChoice(field, value) {
         const d = dash();
         if (!d?.settings || d.settings[field] === value) return;
+        const before = d.settings[field];
         d.settings[field] = value;
         try {
             // saveSettings resolves false on a failed save rather than rejecting.
             if ((await d.saveSettings?.({ keys: [field] })) === false) throw new Error('not saved');
         } catch {
+            // Put back, or the same choice again looked already made.
+            if (d.settings[field] === value) d.settings[field] = before;
             d.showNotification?.(t('changesTourSaveFailed', 'Could not save that choice.'), 'error');
             return;
         }

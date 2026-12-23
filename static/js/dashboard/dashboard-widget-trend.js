@@ -38,8 +38,11 @@
      * be ignored. The window is applied here instead, and one fetch serves every
      * trend tile on the page whatever each is set to.
      */
+    // A dashboard stays open for days: a kept answer is asked for again after this.
+    const KEEP_MS = 15 * 60 * 1000;
+
     async function load(dash) {
-        if (dash._widgetTrend) return dash._widgetTrend;
+        if (dash._widgetTrend && Date.now() - (dash._widgetTrendAt || 0) < KEEP_MS) return dash._widgetTrend;
         // Tiles render side by side and each asked on its own, so a page with
         // two of them fetched the whole series twice. They share the one in flight.
         if (!dash._widgetTrendLoading) {
@@ -54,6 +57,7 @@
             if (!res.ok) return null;
             const data = await res.json();
             dash._widgetTrend = Array.isArray(data?.points) ? data.points : [];
+            dash._widgetTrendAt = Date.now();
             return dash._widgetTrend;
         } catch (_error) {
             return null;

@@ -2,6 +2,7 @@ package app
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -21,11 +22,11 @@ var (
 	noteTaskRe     = regexp.MustCompile(`^[ \t]*(?:[-*][ \t]+)?\[( |x|X)\][ \t]?([^\n]*)$`)
 	noteHeadingRe  = regexp.MustCompile(`^(#{1,3})[ \t]+([^\n]*)$`)
 	noteBulletRe   = regexp.MustCompile(`^[ \t]*[-*][ \t]+([^\n]*)$`)
-	noteOrderedRe  = regexp.MustCompile(`^[ \t]*\d+[.)][ \t]+([^\n]*)$`)
+	noteOrderedRe  = regexp.MustCompile(`^[ \t]*(\d{1,9})[.)][ \t]+([^\n]*)$`)
 	noteQuoteRe    = regexp.MustCompile(`^>[ \t]?([^\n]*)$`)
 	noteTableRowRe = regexp.MustCompile(`^[ \t]*\|[^\n]*\|[ \t]*$`)
 	noteTableSepRe = regexp.MustCompile(`^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$`)
-	noteInlineRe   = regexp.MustCompile("(`[^`]+`)|(\\*\\*[^*]+\\*\\*)|(\\*[^* \\t\\r\\n][^*]*\\*)|(\\[[^\\]]+\\]\\([^) \\t\\r\\n]+\\))")
+	noteInlineRe   = regexp.MustCompile("(`[^`]+`)|(\\*\\*[^*]+\\*\\*)|(\\*[^* \\t\\r\\n][^*]*\\*)|(\\[[^\\]]+\\]\\((?:[^() \\t\\r\\n]|\\([^() \\t\\r\\n]*\\))+\\))")
 	noteHTTPRe     = regexp.MustCompile(`(?i)^https?://[^ \t\r\n]+$`)
 	noteRelativeRe = regexp.MustCompile(`^\.{1,2}/[^ \t\r\n]*$`)
 )
@@ -153,9 +154,17 @@ func parseNoteMarkdown(text string) []map[string]any {
 				item = bullet
 			}
 			if n := len(blocks); n > 0 && blocks[n-1]["type"] == "list" && blocks[n-1]["ordered"] == isOrdered {
-				blocks[n-1]["items"] = append(blocks[n-1]["items"].([][]noteSpan), noteInline(item[1]))
+				blocks[n-1]["items"] = append(blocks[n-1]["items"].([][]noteSpan), noteInline(item[len(item)-1]))
 			} else {
-				blocks = append(blocks, map[string]any{"type": "list", "ordered": isOrdered, "items": [][]noteSpan{noteInline(item[1])}})
+				block := map[string]any{"type": "list", "ordered": isOrdered, "items": [][]noteSpan{noteInline(item[len(item)-1])}}
+				// Only said when it is not 1: a list that goes on after a gap
+				// counts on from the number that was written.
+				if isOrdered {
+					if start, err := strconv.Atoi(item[1]); err == nil && start != 1 {
+						block["start"] = start
+					}
+				}
+				blocks = append(blocks, block)
 			}
 			continue
 		}

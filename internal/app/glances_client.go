@@ -91,6 +91,16 @@ type glancesSensor struct {
 	Critical *float64 `json:"critical"`
 }
 
+// running says whether the container is up. Glances reports a container that has
+// a healthcheck by its health in place of "running".
+func (c glancesContainer) running() bool {
+	switch strings.ToLower(strings.TrimSpace(c.Status)) {
+	case "running", "healthy", "unhealthy", "starting":
+		return true
+	}
+	return false
+}
+
 // glancesPlausibleLimit is a sensor limit that can be a temperature: Glances
 // reports 65261 for sensors that have none, which is a marker, not a limit.
 func glancesPlausibleLimit(limit *float64) *float64 {

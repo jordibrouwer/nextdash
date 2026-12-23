@@ -123,6 +123,14 @@
             row.className = 'dashboard-widget-row';
             row.href = String(bookmark?.url || '#');
             row.rel = 'noopener noreferrer';
+            if (window.opensInNewTab?.(dash.settings)) row.target = '_blank';
+            // Opened from here is opened: uncounted, it stayed on this list.
+            const opened = () => {
+                dash.recordBookmarkOpened?.(bookmark, undefined, 'widget');
+                dash.renderCore?.refreshWidgets?.('neglected');
+            };
+            row.addEventListener('click', () => setTimeout(opened, 0));
+            row.addEventListener('auxclick', (event) => { if (event.button === 1) setTimeout(opened, 0); });
 
             const name = document.createElement('span');
             name.className = 'dashboard-widget-row-name';
@@ -130,10 +138,10 @@
 
             const detail = document.createElement('span');
             detail.className = 'dashboard-widget-row-detail';
-            const opened = Number(bookmark?.lastOpened) || 0;
-            detail.textContent = opened
+            const openedAt = Number(bookmark?.lastOpened) || 0;
+            detail.textContent = openedAt
                 ? label(dash, 'dashboard.widgetNeglectedDays', '{n}d')
-                    .replace('{n}', String(Math.floor((Date.now() - opened) / DAY)))
+                    .replace('{n}', String(Math.floor((Date.now() - openedAt) / DAY)))
                 : label(dash, 'dashboard.widgetNeglectedNever', 'never');
 
             row.append(name, detail);

@@ -131,6 +131,11 @@
             const tone = toneOf(key, num(item?.meters?.[key]));
             if (tone === 'bad' || (tone === 'warn' && worst !== 'bad')) worst = tone;
         });
+        // The disks beside the root, which the meters above leave out.
+        (item?.meters?.fs || []).forEach((disk) => {
+            const tone = toneOf('disk', num(disk?.pct));
+            if (tone === 'bad' || (tone === 'warn' && worst !== 'bad')) worst = tone;
+        });
         return worst;
     }
 

@@ -227,17 +227,19 @@ func (h *Handlers) mergePreviewCacheUpdates(updates map[string]BookmarkPreview) 
 // and every refresh, expiry and keyword round otherwise dropped them until a
 // hover had them downloaded again.
 func keepPreviewMedia(entry *BookmarkPreview, stored BookmarkPreview) {
+	kept := false
 	if entry.Image == "" && stored.Image != "" && entry.ImageSource == stored.ImageSource {
 		entry.Image = stored.Image
-		if stored.ImageFetchedAt > entry.ImageFetchedAt {
-			entry.ImageFetchedAt = stored.ImageFetchedAt
-		}
+		kept = true
 	}
 	if entry.Icon == "" && stored.Icon != "" && entry.IconSource == stored.IconSource {
 		entry.Icon = stored.Icon
-		if stored.ImageFetchedAt > entry.ImageFetchedAt {
-			entry.ImageFetchedAt = stored.ImageFetchedAt
-		}
+		kept = true
+	}
+	// The stamp covers both: a source that is new was never tried.
+	if kept && entry.ImageSource == stored.ImageSource && entry.IconSource == stored.IconSource &&
+		stored.ImageFetchedAt > entry.ImageFetchedAt {
+		entry.ImageFetchedAt = stored.ImageFetchedAt
 	}
 }
 

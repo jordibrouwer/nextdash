@@ -451,6 +451,11 @@ func summarizeDomains(stored map[string]HostDomain, enabled bool) DomainSummary 
 				continue
 			}
 			summary.NoDate = append(summary.NoDate, DomainNoDate{Domain: name, State: entry.State})
+		case "":
+			// Never looked up (offline), with a date typed in.
+			if entry.Manual && entry.ExpiresAt > 0 {
+				summary.Watched++
+			}
 		}
 	}
 	sort.Strings(summary.Failed)
@@ -620,6 +625,15 @@ func (h *Handlers) reconcileManualDomains(live map[string]struct{}, manual map[s
 	if readErr != nil {
 		logWarn(logComponentHealth, "the typed domain dates could not be saved (%v)", readErr)
 		return nil, false
+	}
+	// Offline no lookup ever makes the entry a typed date is stored on. Left
+	// unchecked, so the lookup is due once offline mode ends.
+	if offlineMode() {
+		for name := range live {
+			if _, ok := cache.Domains[name]; !ok && manual[name] > 0 {
+				cache.Domains[name] = HostDomain{Domain: name}
+			}
+		}
 	}
 	if len(cache.Domains) == 0 {
 		return nil, false

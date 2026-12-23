@@ -199,20 +199,27 @@ The first readable backup is full, and so is every one that does not drop far
 below the last full one: going up, or down a little, moves the reference. A
 shrunk one does not, so five shrunk backups in a row are all compared with the
 same full one. acceptedThrough is the newest backup the person said was right:
-at or before it nothing counts as shrunk.
+at or before it nothing counts as shrunk. acceptedCount is what it held, so
+what comes after is still compared with it once the rotation has taken it.
 */
-func classifyAutoBackups(names []string, counts map[string]backupCount, acceptedThrough string) []classifiedBackup {
+func classifyAutoBackups(names []string, counts map[string]backupCount, accepted autoBackupShrinkOK) []classifiedBackup {
+	acceptedThrough := accepted.AcceptedThrough
 	out := make([]classifiedBackup, len(names))
 	ref, refName, haveRef := 0, "", false
+	seeded := false
 	for i := len(names) - 1; i >= 0; i-- {
 		name := names[i]
 		c := counts[name]
+		after := acceptedThrough == "" || !autoBackupAtOrBefore(name, acceptedThrough)
+		if after && acceptedThrough != "" && accepted.Bookmarks != nil && !seeded {
+			ref, refName, haveRef = *accepted.Bookmarks, acceptedThrough, true
+			seeded = true
+		}
 		entry := classifiedBackup{Name: name, Bookmarks: c.Bookmarks, Reference: ref, RefName: refName}
 		switch {
 		case !c.OK:
 			entry.Class = backupUnreadable
-		case haveRef && isShrink(c.Bookmarks, ref) &&
-			(acceptedThrough == "" || !autoBackupAtOrBefore(name, acceptedThrough)):
+		case haveRef && isShrink(c.Bookmarks, ref) && after:
 			entry.Class = backupShrunk
 		default:
 			entry.Class = backupFull
@@ -273,7 +280,7 @@ func classifyStoredAutoBackups() ([]classifiedBackup, error) {
 		return nil, nil
 	}
 	counts := autoBackupCountsFor(names)
-	return classifyAutoBackups(names, counts, readAutoBackupShrinkOK().AcceptedThrough), nil
+	return classifyAutoBackups(names, counts, readAutoBackupShrinkOK()), nil
 }
 
 /*
@@ -281,13 +288,16 @@ The "that is right" answer, beside the backups.
 
 Beside them rather than in settings: NEXTDASH_AUTO_BACKUP_DIR can put the
 backups outside the data directory, a restore replaces the settings, and the
-answer is about these archives. It only records a name, so it outlives the
-archive it names being pruned: what is at or before it is not compared again,
-and what comes after is compared with it, so a later real shrink is noticed.
+answer is about these archives. It records the name and how many bookmarks it
+held, so it outlives the archive it names being pruned: what is at or before it
+is not compared again, and what comes after is compared with it, so a later
+real shrink is noticed.
 */
 type autoBackupShrinkOK struct {
 	AcceptedThrough string `json:"acceptedThrough"`
 	At              string `json:"at,omitempty"`
+	// Bookmarks is nil in an answer from before it was kept.
+	Bookmarks *int `json:"bookmarks,omitempty"`
 }
 
 func autoBackupShrinkOKPath() string {
@@ -383,10 +393,18 @@ func (h *Handlers) ConfirmAutoBackupShrink(w http.ResponseWriter, r *http.Reques
 	}
 	// Only forward: confirming an older row the bell still showed must not
 	// bring back a shrink that was already answered.
-	if prev := readAutoBackupShrinkOK().AcceptedThrough; prev != "" && autoBackupAtOrBefore(name, prev) {
-		name = prev
+	next := autoBackupShrinkOK{AcceptedThrough: name}
+	if prev := readAutoBackupShrinkOK(); prev.AcceptedThrough != "" && autoBackupAtOrBefore(name, prev.AcceptedThrough) {
+		name = prev.AcceptedThrough
+		next.AcceptedThrough, next.Bookmarks = name, prev.Bookmarks
 	}
-	data, err := json.Marshal(autoBackupShrinkOK{AcceptedThrough: name, At: time.Now().UTC().Format(time.RFC3339)})
+	if next.Bookmarks == nil {
+		if bookmarks, _, ok := countBackupContentsChecked(filepath.Join(autoBackupDir(), name)); ok {
+			next.Bookmarks = &bookmarks
+		}
+	}
+	next.At = time.Now().UTC().Format(time.RFC3339)
+	data, err := json.Marshal(next)
 	if err == nil {
 		err = writeFileAtomic(autoBackupShrinkOKPath(), data, 0600)
 	}

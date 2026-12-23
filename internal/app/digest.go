@@ -161,7 +161,9 @@ func (h *Handlers) digestTick(ctx context.Context, now time.Time) {
 		writeDigestState(st)
 		return
 	}
-	if st.DueKey == key {
+	// The keys are dates, so they sort. An earlier slot is no missed one: the
+	// time zone changed, or the clock was set back.
+	if key <= st.DueKey {
 		// A file from before Schedule was kept learns it here.
 		if st.Schedule == "" {
 			st.Schedule = schedule

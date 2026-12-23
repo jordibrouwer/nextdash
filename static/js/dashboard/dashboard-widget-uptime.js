@@ -120,31 +120,28 @@
     }
 
     /**
-     * The rows, from whichever report is in hand.
+     * The rows, from the facts the badge fetches on every load and every beat.
      *
-     * The full report is read first when it is there — it is the same data and
-     * it is already parsed. It is only there once the health view has been
-     * opened, though, and that used to be the whole story: a tile on the
-     * dashboard said "Open Health once to fill this in" until the reader went
-     * and did that, which is a chore invented by where the data happened to be
-     * loaded. The `?view=facts` response the badge fetches on every load now
-     * carries the same four things per monitored row, so the tile fills itself.
+     * The full report only stands in while there are none. Loading a report
+     * fills the facts as well, so they are never the older of the two -- where
+     * a report read once by Config or the health view stays as it was, and a
+     * site that went down since was not on the tile.
      */
     function rowsFrom(dash) {
+        const facts = rowsFromFacts(dash);
+        if (facts) return facts;
         const report = dash.healthReport || dash.health?.report || null;
-        if (report?.issues) {
-            return report.issues.filter((issue) => issue?.monitor).map((issue) => ({
-                url: issue.url,
-                uptime7d: issue.monitorStats?.uptime7d || null,
-                heartbeat: (issue.monitorStats?.heartbeat || []).map((bucket) => String(bucket?.state || 'empty')),
-                down: Boolean(issue.monitorStats?.downSince),
-            }));
-        }
-        return rowsFromFacts(dash);
+        if (!report?.issues) return null;
+        return report.issues.filter((issue) => issue?.monitor).map((issue) => ({
+            url: issue.url,
+            uptime7d: issue.monitorStats?.uptime7d || null,
+            heartbeat: (issue.monitorStats?.heartbeat || []).map((bucket) => String(bucket?.state || 'empty')),
+            down: Boolean(issue.monitorStats?.downSince),
+        }));
     }
 
     /**
-     * The same rows out of the facts store the badge fills.
+     * The rows out of the facts store the badge fills.
      *
      * Read through the bookmarks rather than the store's own keys: the store is
      * keyed by canonical URL, and a row has to name the address the tile opens

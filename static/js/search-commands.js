@@ -1167,22 +1167,32 @@ class SearchCommandsComponent {
         // `:page new <name>` creates instead of switching. It is offered as a
         // completion when the list is bare so the palette teaches the form.
         const newPage = this._parseCreateSubcommand(query);
+        const switchRow = (page) => ({
+            ...this._markCurrentRow(page.name || `Page ${page.id}`, dash.samePageId(page.id, dash.currentPageId)),
+            shortcut: ':PAGE',
+            stateId: `page:${page.id}`,
+            type: 'command',
+            action: () => this._switchPage(dash, page.id),
+        });
         if (newPage.matched) {
+            // A page may itself be called "New …": that one first.
+            const named = this._namedLikeQuery(dash.pages, query).map(switchRow);
             if (!newPage.name) {
-                return [{
+                return [...named, {
                     name: this._t('commands.pageNewHint', 'Type a name for the new page'),
                     shortcut: ':PAGE',
                     type: 'command',
                     action: () => ({ refresh: false }),
                 }];
             }
-            return [{
+            return [...named, {
                 name: this._t('commands.pageNewLabel', 'Create page "{name}"').replace('{name}', newPage.name),
                 shortcut: ':PAGE',
                 type: 'command',
                 action: async () => {
                     const created = await dash.structureCreate.createPageFromForm(newPage.name);
                     if (created.error) {
+                        dash.showErrorNotification?.(created.error);
                         return { refresh: false };
                     }
                     this._closeCommandPalette();
@@ -1236,16 +1246,7 @@ class SearchCommandsComponent {
             return [];
         }
 
-        return matches.map((page) => {
-            const isCurrent = dash.samePageId(page.id, dash.currentPageId);
-            return {
-                ...this._markCurrentRow(page.name || `Page ${page.id}`, isCurrent),
-                shortcut: ':PAGE',
-                stateId: `page:${page.id}`,
-                type: 'command',
-                action: () => this._switchPage(dash, page.id),
-            };
-        });
+        return matches.map(switchRow);
     }
 
     /**
@@ -1261,6 +1262,12 @@ class SearchCommandsComponent {
             return { matched: false, name: '' };
         }
         return { matched: true, name: trimmed.slice(3).trim() };
+    }
+
+    /** The pages or categories whose name starts with what was typed, "new" included. */
+    _namedLikeQuery(list, query) {
+        const q = String(query || '').trim().toLowerCase();
+        return (list || []).filter((entry) => String(entry?.name || '').toLowerCase().startsWith(q));
     }
 
 
@@ -1986,15 +1993,23 @@ class SearchCommandsComponent {
         // `:category new <name>` is most useful.
         const newCategory = this._parseCreateSubcommand(query);
         if (newCategory.matched) {
+            // One that is itself called "New" or "New …" comes first.
+            const named = this._namedLikeQuery(categories, query).map((category) => ({
+                name: category.name,
+                shortcut: ':CATEGORY',
+                meta: String(category.index),
+                type: 'command',
+                action: () => this._jumpToCategoryIndex(dashboard, category.index),
+            }));
             if (!newCategory.name) {
-                return [{
+                return [...named, {
                     name: this._t('commands.categoryNewHint', 'Type a name for the new category'),
                     shortcut: ':CATEGORY',
                     type: 'command',
                     action: () => ({ refresh: false }),
                 }];
             }
-            return [{
+            return [...named, {
                 name: this._t('commands.categoryNewLabel', 'Create category "{name}"').replace('{name}', newCategory.name),
                 shortcut: ':CATEGORY',
                 type: 'command',
@@ -2002,9 +2017,14 @@ class SearchCommandsComponent {
                     const pageId = dashboard.currentPageId;
                     const created = await dashboard.structureCreate.createCategoryFromForm(pageId, newCategory.name);
                     if (created.error) {
+                        dashboard.showErrorNotification?.(created.error);
                         return { refresh: false };
                     }
                     this._closeCommandPalette();
+                    // Another page was opened while it saved.
+                    if (Number(dashboard.currentPageId) !== Number(pageId)) return { refresh: false };
+                    // Empty categories are hidden by default; the one just made stays in view.
+                    dashboard.pinnedEmptyCategoryId = created.id;
                     await dashboard.loadPageBookmarks(pageId, { skipInlineEditConfirm: true });
                     return { refresh: false };
                 },
@@ -2054,7 +2074,8 @@ class SearchCommandsComponent {
         const matches = categories.filter((category) => {
             const name = String(category.name || '').toLowerCase();
             const id = String(category.id || '').toLowerCase();
-            return name.includes(q) || id.includes(q);
+            // An id is not on screen: only a whole one counts, or "cat" is every category.
+            return name.includes(q) || id === q;
         });
 
         if (matches.length === 0) {
@@ -2220,21 +2241,31 @@ class SearchCommandsComponent {
         });
     }
 
+    /** This page's own categories, folded ones too: opening needs no block on screen. */
+    _pageCategories(dashboard) {
+        return (dashboard.categories || []).map((category, i) => ({
+            id: String(category?.id || ''),
+            name: String(category?.name || category?.id || ''),
+            index: i + 1,
+        }));
+    }
+
     _bookmarksInCategoryOnPage(dashboard, categoryQuery) {
         const q = String(categoryQuery || '').trim().toLowerCase();
         if (!q) return [];
-        const names = new Map(this._getVisiblePageCategories()
+        const names = new Map(this._pageCategories(dashboard)
             .map((c) => [String(c.id), String(c.name || '').toLowerCase()]));
         return (dashboard.bookmarks || []).filter((bookmark) => {
             if (!bookmark || !String(bookmark.url || '').trim()) return false;
             const category = String(bookmark.category || '').trim().toLowerCase();
             const name = names.get(String(bookmark.category || '').trim()) || '';
-            return category === q || category.includes(q) || (name && name.includes(q));
+            // Part of a name, never part of an id: "cat" is in every generated one.
+            return category === q || (name && name.includes(q));
         });
     }
 
     _openCategoryCompletionRows(dashboard) {
-        return this._getVisiblePageCategories().map((category) => ({
+        return this._pageCategories(dashboard).map((category) => ({
             name: category.name,
             shortcut: ':OPEN',
             completion: `:open category ${category.name} `,
@@ -2249,7 +2280,7 @@ class SearchCommandsComponent {
             return this._openCategoryCompletionRows(dashboard);
         }
 
-        const categories = this._getVisiblePageCategories();
+        const categories = this._pageCategories(dashboard);
         const exactCategory = categories.find((category) => (
             String(category.name || '').toLowerCase() === query.toLowerCase()
             || String(category.id || '').toLowerCase() === query.toLowerCase()
@@ -2597,7 +2628,14 @@ class SearchCommandsComponent {
             return [];
         }
 
-        const blocked = span.spreadUnavailableReason(dashboard);
+        const focusedEl = span.resolveFocusedCategoryEl(dashboard);
+        const blockId = focusedEl?.getAttribute('data-widget-id')
+            || (focusedEl?.getAttribute('data-smart-collection') === 'true' ? focusedEl.getAttribute('data-category-id') : '');
+        // A widget or collection is one or two columns wide by its own setting,
+        // whatever the limit on items per category.
+        const blocked = blockId
+            ? (Number(dashboard.renderCore?.getEffectiveColumnsPerRow?.()) < 2 ? 'one-column' : '')
+            : span.spreadUnavailableReason(dashboard);
         if (blocked) {
             return [{
                 name: blocked === 'unlimited-items'
@@ -2611,8 +2649,9 @@ class SearchCommandsComponent {
             }];
         }
 
-        const categoryEl = span.resolveFocusedCategoryEl(dashboard);
-        const category = categoryEl ? span.categoryFromEl(dashboard, categoryEl) : null;
+        const category = blockId
+            ? { id: blockId, name: dashboard.renderCore?.blockName?.(blockId) || '' }
+            : (focusedEl ? span.categoryFromEl(dashboard, focusedEl) : null);
         if (!category) {
             return [{
                 name: this._t('commands.widthNoCategory', 'No category on this page yet'),
@@ -2623,7 +2662,9 @@ class SearchCommandsComponent {
         }
 
         const label = String(category.name || category.id || '').trim();
-        const current = span.isCategorySpread(dashboard, category);
+        const current = blockId
+            ? dashboard.renderCore?.blockWidth?.(blockId) === 2
+            : span.isCategorySpread(dashboard, category);
         const rows = [true, false].map((on) => ({
             ...this._markCurrentRow(
                 this._formatSpreadPaletteLabel(on, label),
@@ -2633,7 +2674,9 @@ class SearchCommandsComponent {
             stateId: `width:${on ? 'on' : 'off'}`,
             completion: `:width ${on ? 'on' : 'off'} `,
             type: 'command',
-            action: () => this.applyCategorySpread(dashboard, category.id, on),
+            action: () => (blockId
+                ? this._applyBlockWidth(dashboard, blockId, on)
+                : this.applyCategorySpread(dashboard, category.id, on)),
         }));
 
         rows.push({
@@ -2667,6 +2710,20 @@ class SearchCommandsComponent {
         return this._t('commands.widthForCategory', '{width} — {category}')
             .replace('{width}', state)
             .replace('{category}', categoryLabel);
+    }
+
+    async _applyBlockWidth(dashboard, blockId, on) {
+        const core = dashboard.renderCore;
+        const width = on ? 2 : 1;
+        if (core?.blockWidth?.(blockId) !== width) {
+            if (await core?.setBlockWidth?.(blockId, width)) {
+                core.redrawKeepingPlace?.(blockId);
+            } else if (!core?.isCollectionId?.(blockId)) {
+                dashboard.showErrorNotification?.(dashboard.formatDashboardLabel?.('blockWidthSaveFailed', {}, 'Could not change the width.')
+                    || 'Could not change the width.');
+            }
+        }
+        return this._paletteRefresh(`width:${on ? 'on' : 'off'}`);
     }
 
     applyCategorySpread(dashboard, categoryId, on) {
@@ -3558,7 +3615,9 @@ class SearchCommandsComponent {
         const current = Number(dashboard.settings.categoryItemLimit) || 0;
         const counts = [0, 5, 8, 10, 15, 20].filter((n) => !typed || String(n).startsWith(typed));
         const asked = Number(typed);
-        if (!counts.length && Number.isFinite(asked) && asked >= 0 && asked <= 200) counts.push(asked);
+        // Whole numbers only: the server refuses a save with 7.5 in it, and with it
+        // every setting changed after.
+        if (!counts.length && Number.isInteger(asked) && asked >= 0 && asked <= 200) counts.push(asked);
         return counts.map((n) => ({
             ...this._markCurrentRow(
                 n === 0
@@ -3681,7 +3740,7 @@ class SearchCommandsComponent {
             shortcut: ':IMPORT',
             type: 'command',
             action: () => this._runOverlayAction(() => {
-                window.location.hash = '#config/data/backups';
+                window.location.hash = '#config/data-backups/backups';
             }),
         }, {
             name: this._t('commands.importPageLabel', 'Import a page from a template file'),
@@ -5361,7 +5420,12 @@ class SearchCommandsComponent {
         };
 
         const health = dashboard.health;
-        const issues = Array.isArray(health?.report?.issues) ? health.report.issues : [];
+        // The report is only read once something asks for it; until then the
+        // bookmarks themselves say what is checked. Read as none, this said
+        // nothing was monitored on every fresh page.
+        const issues = Array.isArray(health?.report?.issues)
+            ? health.report.issues
+            : (dashboard.allBookmarks?.length ? dashboard.allBookmarks : dashboard.bookmarks || []);
         const monitored = issues.filter((i) => i?.monitor).length;
         const periodic = issues.filter((i) => i?.checkStatus && !i?.monitor).length;
         const total = monitored + periodic;
@@ -5422,6 +5486,10 @@ class SearchCommandsComponent {
 
     /** Health's own bulk disable (it confirms first). */
     async _disableAllChecking(dashboard) {
+        // It counts from the report, and does nothing without one.
+        if (!Array.isArray(dashboard.health?.report?.issues)) {
+            try { await dashboard.health?.fetchReport?.(); } catch { /* it reports its own failure */ }
+        }
         await dashboard.health?.disableAllChecking?.();
     }
 

@@ -832,7 +832,8 @@ func (h *Handlers) glancesSampleHost(ctx context.Context, hs *glancesHost) {
 	// Disks, sensors and file systems change slowly and cost Glances the most to
 	// read: they are asked once a minute, and the beats between repeat the last
 	// answer.
-	disks, sensors, fs = h.glancesSlowReads(ctx, cfg, hs)
+	var slowRepeated bool
+	disks, sensors, fs, slowRepeated = h.glancesSlowReads(ctx, cfg, hs)
 
 	readings := map[string]float64{}
 	put := func(name string, v *float64) {
@@ -907,7 +908,7 @@ func (h *Handlers) glancesSampleHost(ctx context.Context, hs *glancesHost) {
 	}
 	glancesConsumers(readings, procs, containers, tracked)
 	hs.record(now, readings)
-	h.glancesNotify(ctx, cfg, hs, hs.observe(now, glancesObservations(cfg, quick, fs, sensors)))
+	h.glancesNotify(ctx, cfg, hs, hs.observe(now, glancesObservations(cfg, quick, fs, sensors, slowRepeated)))
 	h.glancesNotifyForecast(ctx, cfg, hs)
 	hs.setState(now, true, glancesLevel(cfg, quick, fs, sensors), "")
 }
@@ -924,14 +925,15 @@ func glancesSlowEvery() time.Duration {
 }
 
 // glancesSlowReads returns the slow plugins' readings, asking Glances only when
-// the last ask is older than glancesSlowEvery or the host changed.
-func (h *Handlers) glancesSlowReads(ctx context.Context, cfg GlancesConfig, hs *glancesHost) ([]glancesDiskIO, []glancesSensor, []glancesFS) {
+// the last ask is older than glancesSlowEvery or the host changed. repeated says
+// these are the last ask's readings again, not new ones.
+func (h *Handlers) glancesSlowReads(ctx context.Context, cfg GlancesConfig, hs *glancesHost) (_ []glancesDiskIO, _ []glancesSensor, _ []glancesFS, repeated bool) {
 	key := cfg.Server + "|" + cfg.User
 	hs.slow.Lock()
 	if hs.slow.key == key && !hs.slow.at.IsZero() && time.Since(hs.slow.at) < glancesSlowEvery() {
 		d, s, f := hs.slow.disks, hs.slow.sensors, hs.slow.fs
 		hs.slow.Unlock()
-		return d, s, f
+		return d, s, f, true
 	}
 	hs.slow.Unlock()
 
@@ -951,7 +953,7 @@ func (h *Handlers) glancesSlowReads(ctx context.Context, cfg GlancesConfig, hs *
 	hs.slow.key, hs.slow.at = key, time.Now()
 	hs.slow.disks, hs.slow.sensors, hs.slow.fs = disks, sensors, fs
 	hs.slow.Unlock()
-	return disks, sensors, fs
+	return disks, sensors, fs, false
 }
 
 // glancesMem is the parts of /mem the history keeps.
@@ -1049,7 +1051,7 @@ func glancesConsumers(readings map[string]float64, procs []glancesProc, containe
 
 	running := make([]glancesContainer, 0, len(containers))
 	for _, c := range containers {
-		if c.Name != "" && strings.EqualFold(c.Status, "running") && c.CPUPercent != nil && tracked["ct:"+c.Name] {
+		if c.Name != "" && c.running() && c.CPUPercent != nil && tracked["ct:"+c.Name] {
 			running = append(running, c)
 		}
 	}
@@ -1135,7 +1137,7 @@ func glancesWithBusiest(tracked map[string]bool, procs []glancesProc, containers
 	}
 	running := make([]glancesContainer, 0, len(containers))
 	for _, c := range containers {
-		if c.Name != "" && strings.EqualFold(c.Status, "running") && c.CPUPercent != nil {
+		if c.Name != "" && c.running() && c.CPUPercent != nil {
 			running = append(running, c)
 		}
 	}
@@ -1150,7 +1152,8 @@ func glancesWithBusiest(tracked map[string]bool, procs []glancesProc, containers
 }
 
 // glancesObservations are this beat's readings against the red lines.
-func glancesObservations(cfg GlancesConfig, quick glancesQuicklook, fs []glancesFS, sensors []glancesSensor) []glancesObservation {
+// slowRepeated: the disks and sensors are an earlier beat's readings again.
+func glancesObservations(cfg GlancesConfig, quick glancesQuicklook, fs []glancesFS, sensors []glancesSensor, slowRepeated bool) []glancesObservation {
 	t := cfg.Thresholds
 	out := []glancesObservation{{Kind: "down", Bad: false}}
 	check := func(kind string, value *float64, bad float64) {
@@ -1163,12 +1166,24 @@ func glancesObservations(cfg GlancesConfig, quick glancesQuicklook, fs []glances
 	check("swap", quick.Swap, t.SwapBad)
 	for _, f := range fs {
 		if f.Percent != nil {
-			out = append(out, glancesObservation{Kind: "disk", Subject: f.MntPoint, Value: *f.Percent, Bad: *f.Percent >= t.DiskBad})
+			out = append(out, glancesObservation{Kind: "disk", Subject: f.MntPoint, Value: *f.Percent, Bad: *f.Percent >= t.DiskBad, Repeated: slowRepeated})
 		}
 	}
+	// Two chips can give a sensor the same label ("Composite" for each NVMe).
+	// They share one incident, so the worst of them speaks: one each, and the
+	// cool one cleared what the hot one had counted.
+	temps := map[string]int{}
 	for _, s := range sensors {
-		if s.Value != nil && strings.HasPrefix(s.Type, "temperature") {
-			out = append(out, glancesObservation{Kind: "temp", Subject: s.Label, Value: *s.Value, Bad: glancesSensorTone(s, t) == "bad"})
+		if s.Value == nil || !strings.HasPrefix(s.Type, "temperature") {
+			continue
+		}
+		o := glancesObservation{Kind: "temp", Subject: s.Label, Value: *s.Value, Bad: glancesSensorTone(s, t) == "bad", Repeated: slowRepeated}
+		i, seen := temps[s.Label]
+		if !seen {
+			temps[s.Label] = len(out)
+			out = append(out, o)
+		} else if (o.Bad && !out[i].Bad) || (o.Bad == out[i].Bad && o.Value > out[i].Value) {
+			out[i] = o
 		}
 	}
 	return out

@@ -262,7 +262,9 @@ func (h *Handlers) fetchSiteNews(ctx context.Context) ([]SiteNewsItem, int64) {
 	}
 	siteNews.triedAt = now
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, siteNewsFeedURL, nil)
+	// Shared by every reader: one closed tab must not cancel it and leave the
+	// back-off standing. The client has its own timeout.
+	req, err := http.NewRequestWithContext(context.WithoutCancel(ctx), http.MethodGet, siteNewsFeedURL, nil)
 	if err != nil {
 		return siteNews.items, siteNews.fetchedAt.UnixMilli()
 	}

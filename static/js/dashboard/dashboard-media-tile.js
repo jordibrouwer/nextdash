@@ -1085,7 +1085,8 @@
             item.runtimeMinutes ? `${item.runtimeMinutes} min` : '',
             (item.genres || []).join(', '),
             item.library,
-            item.left || (Number(item.when) > 0 ? whenText(dash, widget, item.when) : ''),
+            // A photo's date is when it was taken, not when it is due.
+            item.left || (Number(item.when) > 0 && !isPhoto(item) ? whenText(dash, widget, item.when, item.kind) : ''),
             Number(item.speed) > 0 ? speedText(dash, widget, item.speed) : '',
             Number(item.size) > 0 ? formatBytes(item.size) : '',
         ].filter(Boolean).join(' · ');

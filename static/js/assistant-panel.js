@@ -689,8 +689,15 @@
 
         newConversation() {
             this.abortStream();
+            this.dropSelect();
             this.convId = '';
             this.messages = [];
+        }
+
+        /** A conversation still loading is no longer asked for: its answer is not painted. */
+        dropSelect() {
+            this.selectTicket = (this.selectTicket || 0) + 1;
+            return this.selectTicket;
         }
 
         async select(id) {
@@ -698,7 +705,7 @@
             this.abortStream();
             const generation = this.generation;
             // A later pick wins over one still on its way: only the last asked is painted.
-            const ticket = (this.selectTicket = (this.selectTicket || 0) + 1);
+            let ticket = this.dropSelect();
             const stale = () => generation !== this.generation || ticket !== this.selectTicket;
             let conv = null;
             try {
@@ -714,6 +721,7 @@
                 this.messages = (conv.messages || []).map((m) => ({ ...m, proposals: m.proposals || [] }));
             } else {
                 this.newConversation();
+                ticket = this.selectTicket;
                 this.messages = [{ role: 'error', text: t('gone', 'That conversation no longer exists.') }];
                 await this.loadList();
                 if (stale()) return;
@@ -960,6 +968,7 @@
 
         async send(question) {
             if (this.busy || !this.panel || !this.ready()) return;
+            this.dropSelect();
             const stream = { controller: new AbortController() };
             this.stream = stream;
             const current = () => this.stream === stream;

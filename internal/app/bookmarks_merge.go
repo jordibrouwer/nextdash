@@ -67,6 +67,13 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 	// Monitoring setup is per bookmark and the source is about to be deleted:
 	// without this the merged bookmark silently stops being checked the way
 	// the duplicate was. Fill-only, so the keeper's own setup always wins.
+	if src.Monitor && !keeper.Monitor {
+		keeper.NotifyMuted = src.NotifyMuted
+	}
+	if strings.TrimSpace(keeper.CheckURL) == "" && strings.TrimSpace(src.CheckURL) == "" {
+		// Both are checked on the address they share.
+		keeper.AllowInsecureTLS = keeper.AllowInsecureTLS || src.AllowInsecureTLS
+	}
 	keeper.Monitor = keeper.Monitor || src.Monitor
 	keeper.WatchDrift = keeper.WatchDrift || src.WatchDrift
 	if keeper.MonitorIntervalMinutes == 0 {
@@ -76,6 +83,7 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 		keeper.CheckURL = strings.TrimSpace(src.CheckURL)
 		// The TLS exemption belongs to the host it was granted for.
 		keeper.AllowInsecureTLS = src.AllowInsecureTLS
+		resetDriftFields(keeper)
 	}
 	if keeper.CredentialID == "" {
 		keeper.CredentialID = src.CredentialID

@@ -159,6 +159,10 @@ func TestRecordPushDeliveryResultsDropsGone(t *testing.T) {
 // A transient failure must not drop a device on the first error — a phone that
 // is briefly unreachable should still be there when it comes back.
 func TestRecordPushDeliveryResultsTolerateTransientFailures(t *testing.T) {
+	// Every call here stands for a failure of another round.
+	gap := pushFailureGap
+	pushFailureGap = 0
+	t.Cleanup(func() { pushFailureGap = gap })
 	withTempPushData(t)
 
 	sub := testSubscription(t, "https://push.example.com/flaky")

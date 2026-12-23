@@ -35,7 +35,8 @@
      */
     const SELF_HOSTED_SUFFIXES = ['.local', '.lan', '.home', '.internal', '.home.arpa', '.ts.net', '.localhost'];
     const isIPv4 = (host) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
-    const isSelfHosted = (host) => host === 'localhost'
+    // A name without a dot ("http://nas") exists only on the reader's own network.
+    const isSelfHosted = (host) => !host.includes('.')
         || isIPv4(host)
         || host.startsWith('[')
         || SELF_HOSTED_SUFFIXES.some((suffix) => host.endsWith(suffix));

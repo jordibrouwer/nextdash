@@ -140,6 +140,10 @@ type glancesObservation struct {
 	Kind, Subject string
 	Value         float64
 	Bad           bool
+	// Repeated: the reading is an earlier beat's again (glancesSlowReads). It
+	// keeps an incident alive and counts for nothing else: counted, one spike
+	// was "two readings in a row".
+	Repeated bool
 }
 
 /*
@@ -165,12 +169,18 @@ func (hs *glancesHost) observe(now int64, observations []glancesObservation) []G
 		key := o.Kind + "\x00" + o.Subject
 		w := hs.incidents.watch[key]
 		if w == nil {
+			if o.Repeated {
+				continue
+			}
 			w = &glancesWatch{kind: o.Kind, sub: o.Subject}
 			hs.incidents.watch[key] = w
 		}
 		w.lastSeen = now
 		if i, ok := hs.incidents.index[key]; ok && w.open && i < len(hs.incidents.log) {
 			hs.incidents.log[i].Seen = now
+		}
+		if o.Repeated {
+			continue
 		}
 		if o.Bad {
 			w.ok = 0

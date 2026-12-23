@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -359,16 +358,29 @@ func (h *Handlers) mcpDeleteBookmark(r *http.Request, args json.RawMessage) map[
 	return out
 }
 
-// mcpSaveCategories writes the whole list for a page through the browser's own
-// save, which is the only way categories are written.
-func (h *Handlers) mcpSaveCategories(r *http.Request, page int, categories []Category) map[string]any {
-	rec, err := h.mcpInner(r, http.MethodPost, "/api/categories?page="+url.QueryEscape(strconv.Itoa(page)), categories, nil, h.SaveCategories)
-	if err != nil {
-		return map[string]any{"error": "Could not build the request."}
+// mcpMutateCategories changes a page's categories under one hold of the store
+// lock. Read here and saved through the browser's own save, two calls at once
+// each wrote a list without the other's change, and both answered that it was
+// made. mutate returns a refusal, or nil to save.
+func (h *Handlers) mcpMutateCategories(r *http.Request, page int, mutate func([]Category) ([]Category, map[string]any)) map[string]any {
+	var refused map[string]any
+	saved := 0
+	err := h.store.MutateCategoriesByPage(page, func(categories []Category) ([]Category, bool) {
+		var next []Category
+		next, refused = mutate(categories)
+		saved = len(next)
+		return next, refused == nil
+	})
+	if refused != nil {
+		return refused
 	}
-	if rec.status >= 400 {
+	if err != nil {
+		rec := &bufferedResponse{header: http.Header{}}
+		respondCategoriesSaveError(rec, err)
 		return mcpErrorFrom(rec)
 	}
+	h.invalidateHealthReportCache()
+	logCategoriesSave(page, saved, r)
 	return nil
 }
 
@@ -399,29 +411,31 @@ func (h *Handlers) mcpCreateCategory(r *http.Request, args json.RawMessage) map[
 	if body.Page == 0 || !h.pageExists(body.Page) {
 		return map[string]any{"error": "No page with that id. Call list_pages for the ids."}
 	}
-	categories := h.store.GetCategoriesByPage(body.Page)
-	if mcpCategoryNameTaken(categories, name, "") {
-		return map[string]any{"error": "That page already has a category named " + strconv.Quote(name) + "."}
-	}
 	base := slugify(name)
 	if base == "" {
 		// The Categories dialog does the same for a name with no letters or digits.
 		base = "category"
 	}
 	id := base
-	for n := 2; ; n++ {
-		taken := false
-		for _, c := range categories {
-			if c.ID == id {
-				taken = true
+	refused := h.mcpMutateCategories(r, body.Page, func(categories []Category) ([]Category, map[string]any) {
+		if mcpCategoryNameTaken(categories, name, "") {
+			return nil, map[string]any{"error": "That page already has a category named " + strconv.Quote(name) + "."}
+		}
+		for n := 2; ; n++ {
+			taken := false
+			for _, c := range categories {
+				if c.ID == id {
+					taken = true
+				}
 			}
+			if !taken {
+				break
+			}
+			id = fmt.Sprintf("%s-%d", base, n)
 		}
-		if !taken {
-			break
-		}
-		id = fmt.Sprintf("%s-%d", base, n)
-	}
-	if refused := h.mcpSaveCategories(r, body.Page, append(categories, Category{ID: id, Name: name})); refused != nil {
+		return append(categories, Category{ID: id, Name: name}), nil
+	})
+	if refused != nil {
 		return refused
 	}
 	return map[string]any{"created": true, "category": id, "name": name, "page": pageNameForID(h.store, body.Page)}
@@ -450,16 +464,23 @@ func (h *Handlers) mcpRenameCategory(r *http.Request, args json.RawMessage) map[
 	if !ok {
 		return map[string]any{"error": "That page has no such category. Call list_pages for the ones it has."}
 	}
-	categories := h.store.GetCategoriesByPage(body.Page)
-	if mcpCategoryNameTaken(categories, name, id) {
-		return map[string]any{"error": "That page already has a category named " + strconv.Quote(name) + "."}
-	}
-	for i := range categories {
-		if categories[i].ID == id {
-			categories[i].Name = name
+	refused := h.mcpMutateCategories(r, body.Page, func(categories []Category) ([]Category, map[string]any) {
+		if mcpCategoryNameTaken(categories, name, id) {
+			return nil, map[string]any{"error": "That page already has a category named " + strconv.Quote(name) + "."}
 		}
-	}
-	if refused := h.mcpSaveCategories(r, body.Page, categories); refused != nil {
+		found := false
+		for i := range categories {
+			if categories[i].ID == id {
+				categories[i].Name = name
+				found = true
+			}
+		}
+		if !found {
+			return nil, map[string]any{"error": "That page has no such category. Call list_pages for the ones it has."}
+		}
+		return categories, nil
+	})
+	if refused != nil {
 		return refused
 	}
 	return map[string]any{"renamed": true, "category": id, "name": name, "page": pageNameForID(h.store, body.Page)}

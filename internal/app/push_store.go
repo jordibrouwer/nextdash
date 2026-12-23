@@ -47,6 +47,8 @@ type PushSubscription struct {
 	// rejections, so a temporarily unreachable device is retried rather than
 	// dropped on the first error.
 	FailureCount int `json:"failureCount,omitempty"`
+	// LastFailure is when FailureCount last went up (unix ms).
+	LastFailure int64 `json:"lastFailure,omitempty"`
 }
 
 // PushSubscriptionsFile is the on-disk shape of push-subscriptions.json.
@@ -248,6 +250,10 @@ func deletePushSubscriptionByID(id string) (bool, error) {
 	return false, nil
 }
 
+// pushFailureGap is how far apart two failed deliveries must be to count as two.
+// A variable for the tests.
+var pushFailureGap = 10 * time.Minute
+
 // recordPushDeliveryResults applies the outcome of a dispatch round: endpoints
 // the push service rejected as gone are dropped, transient failures are counted,
 // and successes reset the counter.
@@ -279,7 +285,14 @@ func recordPushDeliveryResults(results map[string]pushDeliveryOutcome) {
 			changed = true
 			continue
 		case pushDeliveryFailed:
+			// Several alerts in one round meet the same hiccup: that is one
+			// failure, not five, and five removed a working device.
+			now := time.Now()
+			if s.FailureCount > 0 && now.Sub(time.UnixMilli(s.LastFailure)) < pushFailureGap {
+				break
+			}
 			s.FailureCount++
+			s.LastFailure = now.UnixMilli()
 			changed = true
 			if s.FailureCount >= maxPushDeliveryFailures {
 				continue
@@ -288,7 +301,7 @@ func recordPushDeliveryResults(results map[string]pushDeliveryOutcome) {
 			// Not the subscription's doing; see pushDeliveryUnreachable.
 		case pushDeliveryOK:
 			if s.FailureCount != 0 {
-				s.FailureCount = 0
+				s.FailureCount, s.LastFailure = 0, 0
 				changed = true
 			}
 		}

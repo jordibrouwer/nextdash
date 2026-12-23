@@ -21,6 +21,8 @@
     const PREFIX = 'holiday-';
     const KINDS = ['christmas', 'northern-lights', 'gingerbread', 'snow-globe', 'paper-advent', 'nutcracker'];
     let current = '';
+    // What the layers on screen were drawn for (see apply).
+    let drawn = '';
     let stopRuntime = null;
 
     // Motion is off under reduced motion and with Effects off; the runtimes
@@ -1009,8 +1011,12 @@
     }
 
     function startRuntime(kind, front, back) {
+        if (still()) {
+            // Without movement there is no opening: the curtain is simply away.
+            front.querySelectorAll('.hl-nc-curtain').forEach((c) => c.remove());
+            return null;
+        }
         if (kind === 'nutcracker') return nutcrackerStage(front, back);
-        if (still()) return null;
         if (kind === 'snow-globe') return globeSnow(front, back);
         if (kind === 'paper-advent') return adventParallax(back);
         return null;
@@ -1024,15 +1030,20 @@
         document.querySelectorAll('.holiday-layer').forEach((el) => el.remove());
         document.body?.removeAttribute('data-holiday');
         current = '';
+        drawn = '';
     }
 
     function apply() {
         if (!document.body) return;
         const kind = kindOf(document.documentElement.getAttribute('data-theme'));
-        if (kind === current) return;
+        // Drawn again when the Effects switch turns or, for the advent calendar,
+        // a day begins: both are read when the layers are made.
+        const wanted = kind && [kind, still(), kind === 'paper-advent' ? adventDay() : ''].join('|');
+        if (kind === current && wanted === drawn) return;
         remove();
         if (!kind) return;
         current = kind;
+        drawn = wanted;
         document.body.setAttribute('data-holiday', kind);
         const layers = layersFor(kind);
         const back = document.createElement('div');
@@ -1054,10 +1065,11 @@
 
     function start() {
         apply();
-        new MutationObserver(apply).observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ['data-theme'],
-        });
+        const observer = new MutationObserver(apply);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-effects'] });
+        if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ['data-effects'] });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
+        setInterval(() => { if (!document.hidden) apply(); }, 5 * 60 * 1000);
     }
 
     window.NDHolidays = { kindOf, apply };

@@ -27,17 +27,12 @@ func (h *Handlers) pushMonitorNotifications(ctx context.Context, notifications [
 	}
 
 	for _, n := range notifications {
-		name := strings.TrimSpace(n.Name)
-		if name == "" {
-			name = n.URL
-		}
+		name := monitorNotificationName(n)
 
 		msg := webPushMessage{
-			Title: monitorNotificationTitle(n),
-			Kind:  "monitor",
-			// One tag per monitor, so a recovery replaces that monitor's outage
-			// notification instead of leaving both on the lock screen.
-			Tag:      "nextdash-monitor-" + pushSubscriptionID(n.URL),
+			Title:    monitorNotificationTitle(n),
+			Kind:     "monitor",
+			Tag:      monitorPushTag(n),
 			URL:      "/health",
 			At:       n.At,
 			Renotify: true,
@@ -59,6 +54,18 @@ func (h *Handlers) pushMonitorNotifications(ctx context.Context, notifications [
 
 		h.sendWebPushNotification(ctx, msg)
 	}
+}
+
+// monitorPushTag is one tag per monitor, so a recovery replaces that monitor's
+// outage notification instead of leaving both on the lock screen. A network
+// check is a monitor of its own, as in noticeKey: under the bookmark's tag its
+// recovery replaced "is offline" about a site that was still down.
+func monitorPushTag(n monitorNotification) string {
+	tag := "nextdash-monitor-" + pushSubscriptionID(n.URL)
+	if n.CheckID != "" {
+		tag += "-" + n.CheckID
+	}
+	return tag
 }
 
 func backupPushTitle(err error) string {

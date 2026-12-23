@@ -153,6 +153,12 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 // redirects to <new host>" until Accept drift.
 func resetURLBoundFields(b *Bookmark) {
 	b.LastChecked, b.LastError, b.BrokenSince = 0, "", 0
+	resetDriftFields(b)
+}
+
+// resetDriftFields clears the drift baseline and any finding: the next check
+// takes a fresh one.
+func resetDriftFields(b *Bookmark) {
 	b.DriftURL, b.DriftTitle, b.DriftFingerprint = "", "", ""
 	b.DriftNoticed, b.DriftSince, b.DriftReason = "", 0, ""
 }

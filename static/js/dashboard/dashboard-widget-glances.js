@@ -86,6 +86,10 @@
         const host = String(config.host || '');
         const panel = u.panel(body);
         const answer = await readJSON('/api/glances/hosts');
+        if (!answer) {
+            u.say(panel, 'dashboard-widget-empty', label(dash, 'dashboard.widgetNoAnswer', 'nextDash did not answer.'));
+            return;
+        }
         const rows = answer && Array.isArray(answer.hosts) ? answer.hosts : [];
         const row = rows.find((r) => r.id === host) || (host ? null : rows[0]);
         if (!row) {

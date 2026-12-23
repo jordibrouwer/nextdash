@@ -65,7 +65,7 @@ type aiTurnResult struct {
 	Proposals []aiProposal    `json:"proposals"`
 	TokensIn  int             `json:"tokensIn"`
 	TokensOut int             `json:"tokensOut"`
-	Limit     string          `json:"limit"` // "", rounds, calls, deadline
+	Limit     string          `json:"limit"` // "", rounds, calls, deadline, length
 }
 
 const aiSystemFixedLine = "You can look things up with the tools. You cannot change anything yourself: to suggest a change, call propose_changes, and the person applies it with a click."
@@ -200,6 +200,7 @@ var aiLimitLines = map[string]string{
 	"rounds":   fmt.Sprintf("I stopped here: it took more than %d rounds of looking things up.", aiMaxRounds),
 	"calls":    fmt.Sprintf("I stopped here: it took more than %d lookups.", aiMaxCalls),
 	"deadline": "I stopped here: it took longer than two minutes.",
+	"length":   "The answer stopped here: it reached the maximum length. Ask for the rest to go on.",
 }
 
 /*
@@ -276,6 +277,9 @@ func (h *Handlers) aiRunTurn(ctx context.Context, r *http.Request, p aiProvider,
 		res.TokensIn += reply.TokensIn
 		res.TokensOut += reply.TokensOut
 		if len(reply.ToolCalls) == 0 {
+			if reply.Cut {
+				res.Limit = "length"
+			}
 			break
 		}
 

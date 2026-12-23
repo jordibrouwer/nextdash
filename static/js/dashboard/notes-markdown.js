@@ -15,11 +15,11 @@
     const TASK = /^[ \t]*(?:[-*][ \t]+)?\[( |x|X)\][ \t]?([^\n]*)$/;
     const HEADING = /^(#{1,3})[ \t]+([^\n]*)$/;
     const BULLET = /^[ \t]*[-*][ \t]+([^\n]*)$/;
-    const ORDERED = /^[ \t]*\d+[.)][ \t]+([^\n]*)$/;
+    const ORDERED = /^[ \t]*(\d{1,9})[.)][ \t]+([^\n]*)$/;
     const QUOTE = /^>[ \t]?([^\n]*)$/;
     const TABLE_ROW = /^[ \t]*\|[^\n]*\|[ \t]*$/;
     const TABLE_SEP = /^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$/;
-    const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^* \t\r\n][^*]*\*)|(\[[^\]]+\]\([^) \t\r\n]+\))/g;
+    const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^* \t\r\n][^*]*\*)|(\[[^\]]+\]\((?:[^() \t\r\n]|\([^() \t\r\n]*\))+\))/g;
     const HTTP = /^https?:\/\/[^ \t\r\n]+$/i;
     const RELATIVE = /^\.{1,2}\/[^ \t\r\n]*$/;
 
@@ -108,10 +108,16 @@
             const ordered = bullet ? null : ORDERED.exec(line);
             if (bullet || ordered) {
                 const isOrdered = !bullet;
-                const item = inline((bullet || ordered)[1]);
+                const item = inline(bullet ? bullet[1] : ordered[2]);
                 const last = blocks[blocks.length - 1];
                 if (last && last.type === 'list' && last.ordered === isOrdered) last.items.push(item);
-                else blocks.push({ type: 'list', ordered: isOrdered, items: [item] });
+                else {
+                    const block = { type: 'list', ordered: isOrdered, items: [item] };
+                    // Only said when it is not 1: a list that goes on after a
+                    // gap counts on from the number that was written.
+                    if (isOrdered && Number(ordered[1]) !== 1) block.start = Number(ordered[1]);
+                    blocks.push(block);
+                }
                 continue;
             }
             blocks.push({ type: 'para', spans: inline(line) });
@@ -178,6 +184,7 @@
                 frag.appendChild(row);
             } else if (block.type === 'list') {
                 const list = el(block.ordered ? 'ol' : 'ul', 'dashboard-widget-note-list');
+                if (block.ordered && Number.isInteger(block.start)) list.start = block.start;
                 block.items.forEach((item) => { const li = document.createElement('li'); appendSpans(li, item); list.appendChild(li); });
                 frag.appendChild(list);
             } else if (block.type === 'quote') {

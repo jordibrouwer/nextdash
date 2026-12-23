@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 /*
@@ -102,24 +103,211 @@ func (h *Handlers) carryMovedAddresses(done []httpsUpgradeDone) {
 	h.carryAddressReferences(done)
 }
 
-// carrySettingsAddresses gives the settings that hold a bookmark's address the
-// new one. gone is old key to new address, for addresses no bookmark has any
-// more; onPage counts the rows per page and address, for the container links.
-func (h *Handlers) carrySettingsAddresses(done []httpsUpgradeDone, gone map[string]string, onPage map[string]int) error {
-	links := map[string]string{}
+/*
+movedReferences is what one address's move took along, for the way back.
+
+The rule that moves things -- no bookmark has the old address any more -- does
+not run backwards: with the new address on another page as well, an Undo found
+it in use and left Quick launch, the watched feeds and the status page there.
+So a move is remembered, and its reverse gives back exactly that. Kept in
+memory: an Undo is minutes away, and after a restart the rule still applies.
+*/
+type movedReferences struct {
+	added, hidden       bool // Quick launch held the old address
+	addedOwn, hiddenOwn bool // and the new one as well
+	links               []string
+	watches             []movedWatch
+	seen                bool
+	services            []string
+}
+
+type movedWatch struct {
+	watch FeedWatch
+	// own: the new address watched the same feed already.
+	own bool
+}
+
+const movedReferencesMax = 1000
+
+var movedReferencesMu sync.Mutex
+
+// movedReferencesKey names a move by its two addresses. They are canonical,
+// unless only a slash or a fragment changed and that makes them the same.
+func movedReferencesKey(from, to string) string {
+	a, b := canonicalBookmarkURLKey(from), canonicalBookmarkURLKey(to)
+	if a == b {
+		a, b = strings.TrimSpace(from), strings.TrimSpace(to)
+	}
+	return a + "\n" + b
+}
+
+func (h *Handlers) rememberMoved(done []httpsUpgradeDone, moved map[string]*movedReferences) {
+	movedReferencesMu.Lock()
+	defer movedReferencesMu.Unlock()
+	if h.movedReferences == nil || len(h.movedReferences)+len(done) > movedReferencesMax {
+		h.movedReferences = map[string]*movedReferences{}
+	}
 	for _, d := range done {
-		from := strconv.Itoa(d.PageID) + "::" + canonicalBookmarkURLKey(d.From)
-		if onPage[from] == 0 {
-			links[from] = strconv.Itoa(d.PageID) + "::" + strings.TrimSpace(d.To)
+		key := movedReferencesKey(d.From, d.To)
+		if refs := moved[key]; refs != nil {
+			h.movedReferences[key] = refs
 		}
 	}
-	apply := func(s *Settings) bool {
+}
+
+// takeMoved is the remembered move that d undoes, once.
+func (h *Handlers) takeMoved(d httpsUpgradeDone) *movedReferences {
+	movedReferencesMu.Lock()
+	defer movedReferencesMu.Unlock()
+	key := movedReferencesKey(d.To, d.From)
+	refs := h.movedReferences[key]
+	delete(h.movedReferences, key)
+	return refs
+}
+
+// giveBackMoved puts what a move took along back under the address it is
+// undone to: d.From is the address it had meanwhile.
+func (h *Handlers) giveBackMoved(d httpsUpgradeDone, refs *movedReferences) {
+	from, to := canonicalBookmarkURLKey(d.From), canonicalBookmarkURLKey(d.To)
+	if len(refs.watches) > 0 && from != to {
+		if err := giveBackWatches(from, to, refs); err != nil {
+			logWarn(logComponentFeeds, "the watched feeds could not be given back to the old address: %v", err)
+		}
+	}
+	if len(refs.services) > 0 {
+		if err := carryStatusPageMonitors(map[string]string{from: d.To}, refs.services, nil); err != nil {
+			logWarn(logComponentHealth, "the status page could not be given back to the old address: %v", err)
+		}
+	}
+	if !refs.added && !refs.hidden && len(refs.links) == 0 {
+		return
+	}
+	target := strings.TrimSpace(d.To)
+	back := func(list []string, own bool) []string {
+		if containsString(list, target) {
+			return list
+		}
+		for i, address := range list {
+			if canonicalBookmarkURLKey(address) != from {
+				continue
+			}
+			if own {
+				return append(list, target)
+			}
+			list[i] = target
+			return list
+		}
+		return list
+	}
+	page := strconv.Itoa(d.PageID)
+	err := h.updateSettings(func(s *Settings) {
+		if refs.added {
+			s.QuickLaunchAdded = back(s.QuickLaunchAdded, refs.addedOwn)
+		}
+		if refs.hidden {
+			s.QuickLaunchHidden = back(s.QuickLaunchHidden, refs.hiddenOwn)
+		}
+		for _, name := range refs.links {
+			at, address, ok := strings.Cut(s.DockerBookmarkLinks[name], "::")
+			if ok && at == page && canonicalBookmarkURLKey(address) == from {
+				s.DockerBookmarkLinks[name] = page + "::" + target
+			}
+		}
+	})
+	if err != nil {
+		logWarn(logComponentHealth, "Quick launch and the container links could not be given back to the old address: %v", err)
+	}
+}
+
+func giveBackWatches(from, to string, refs *movedReferences) error {
+	feedWatchMu.Lock()
+	defer feedWatchMu.Unlock()
+	file, err := readFeedWatchFileForWrite()
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, m := range refs.watches {
+		at := watchIndex(file.Watches, from, m.watch.FeedURL)
+		// Unwatched since, or back already.
+		if at < 0 || watchIndex(file.Watches, to, m.watch.FeedURL) >= 0 {
+			continue
+		}
+		if m.own {
+			watch := m.watch
+			watch.BookmarkKey = to
+			file.Watches = append(file.Watches, watch)
+		} else {
+			file.Watches[at].BookmarkKey = to
+		}
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	if at, ok := file.SeenAt[from]; ok && refs.seen {
+		file.SeenAt[to] = max(at, file.SeenAt[to])
+		if watchIndexByKey(file.Watches, from) < 0 {
+			delete(file.SeenAt, from)
+		}
+	}
+	return writeFeedWatchFile(file)
+}
+
+/*
+carrySettingsAddresses gives the settings that hold a bookmark's address the
+new one. gone is old key to new address, for addresses no bookmark has any more.
+
+Quick launch and the container links are read letter for letter, where the key
+drops a closing slash and a #fragment. So an address that is gone as written is
+moved too, and a repair that only adds a slash takes them along.
+*/
+func (h *Handlers) carrySettingsAddresses(done []httpsUpgradeDone, gone map[string]string, all []Bookmark, refsFor func(from, to string) *movedReferences) error {
+	raw, rawOnPage, onPage := map[string]int{}, map[string]int{}, map[string]int{}
+	for _, bm := range all {
+		page, address := strconv.Itoa(bm.PageID)+"::", strings.TrimSpace(bm.URL)
+		raw[address]++
+		rawOnPage[page+address]++
+		onPage[page+canonicalBookmarkURLKey(address)]++
+	}
+	goneRaw, linksRaw, links := map[string]string{}, map[string]string{}, map[string]string{}
+	for _, d := range done {
+		page, from, to := strconv.Itoa(d.PageID)+"::", strings.TrimSpace(d.From), strings.TrimSpace(d.To)
+		if raw[from] == 0 {
+			goneRaw[from] = to
+		}
+		if rawOnPage[page+from] == 0 {
+			linksRaw[page+from] = to
+		}
+		if key := page + canonicalBookmarkURLKey(from); onPage[key] == 0 {
+			links[key] = to
+		}
+	}
+	moveTo := func(address, page string, exact, byKey map[string]string) (string, bool) {
+		if to, ok := exact[page+strings.TrimSpace(address)]; ok {
+			return to, true
+		}
+		to, ok := byKey[page+canonicalBookmarkURLKey(address)]
+		return to, ok
+	}
+	// note is nil for the pass that only looks.
+	apply := func(s *Settings, note func(from, to string) *movedReferences) bool {
 		changed := false
-		for _, list := range [][]string{s.QuickLaunchAdded, s.QuickLaunchHidden} {
+		for which, list := range [][]string{s.QuickLaunchAdded, s.QuickLaunchHidden} {
 			for i, address := range list {
-				if to, ok := gone[canonicalBookmarkURLKey(address)]; ok {
-					list[i], changed = to, true
+				to, ok := moveTo(address, "", goneRaw, gone)
+				if !ok {
+					continue
 				}
+				if note != nil {
+					refs, own := note(address, to), containsString(list, to)
+					if which == 0 {
+						refs.added, refs.addedOwn = true, own
+					} else {
+						refs.hidden, refs.hiddenOwn = true, own
+					}
+				}
+				list[i], changed = to, true
 			}
 		}
 		for name, link := range s.DockerBookmarkLinks {
@@ -127,17 +315,23 @@ func (h *Handlers) carrySettingsAddresses(done []httpsUpgradeDone, gone map[stri
 			if !ok {
 				continue
 			}
-			if to, ok := links[page+"::"+canonicalBookmarkURLKey(address)]; ok {
-				s.DockerBookmarkLinks[name], changed = to, true
+			to, ok := moveTo(address, page+"::", linksRaw, links)
+			if !ok {
+				continue
 			}
+			if note != nil {
+				refs := note(address, to)
+				refs.links = append(refs.links, name)
+			}
+			s.DockerBookmarkLinks[name], changed = page+"::"+to, true
 		}
 		return changed
 	}
 	// GetSettings hands out a copy, so this only looks.
-	if s := h.store.GetSettings(); !apply(&s) {
+	if s := h.store.GetSettings(); !apply(&s, nil) {
 		return nil
 	}
-	return h.updateSettings(func(s *Settings) { apply(s) })
+	return h.updateSettings(func(s *Settings) { apply(s, refsFor) })
 }
 
 // carryAddressReferences points what is filed under a converted bookmark's old
@@ -147,11 +341,24 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
 	if len(done) == 0 {
 		return
 	}
-	rows, onPage, monitored := map[string]int{}, map[string]int{}, map[string]bool{}
-	for _, bm := range h.store.GetAllBookmarks() {
+	for _, d := range done {
+		if refs := h.takeMoved(d); refs != nil {
+			h.giveBackMoved(d, refs)
+		}
+	}
+	moved := map[string]*movedReferences{}
+	refsFor := func(from, to string) *movedReferences {
+		key := movedReferencesKey(from, to)
+		if moved[key] == nil {
+			moved[key] = &movedReferences{}
+		}
+		return moved[key]
+	}
+	all := h.store.GetAllBookmarks()
+	rows, monitored := map[string]int{}, map[string]bool{}
+	for _, bm := range all {
 		key := canonicalBookmarkURLKey(bm.URL)
 		rows[key]++
-		onPage[strconv.Itoa(bm.PageID)+"::"+key]++
 		monitored[key] = monitored[key] || bm.Monitor
 	}
 	arrived, target := map[string]int{}, map[string]string{}
@@ -170,22 +377,23 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
 			status[from] = to
 		}
 	}
-	if err := carryFeedWatches(watches, func(key string) bool { return rows[key] > arrived[key] }); err != nil {
+	if err := carryFeedWatches(watches, func(key string) bool { return rows[key] > arrived[key] }, refsFor); err != nil {
 		logWarn(logComponentFeeds, "the watched feeds could not be carried to the new address: %v", err)
 	}
-	if err := carryStatusPageMonitors(status); err != nil {
+	if err := carryStatusPageMonitors(status, nil, refsFor); err != nil {
 		logWarn(logComponentHealth, "the status page could not be carried to the new address: %v", err)
 	}
-	if err := h.carrySettingsAddresses(done, gone, onPage); err != nil {
+	if err := h.carrySettingsAddresses(done, gone, all, refsFor); err != nil {
 		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the new address: %v", err)
 	}
+	h.rememberMoved(done, moved)
 }
 
 // carryFeedWatches re-keys watches and their read marks, old key to new.
 // wasInUse says whether another bookmark had the new address already: then its
 // own watch of the same feed stays, otherwise that one was left behind by a
 // deleted bookmark and gives way.
-func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool) error {
+func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool, refsFor func(from, to string) *movedReferences) error {
 	if len(moved) == 0 {
 		return nil
 	}
@@ -203,7 +411,10 @@ func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool) e
 			switch wt.BookmarkKey {
 			case from:
 				changed = true
-				if inUse && watchIndex(file.Watches, to, wt.FeedURL) >= 0 {
+				own := inUse && watchIndex(file.Watches, to, wt.FeedURL) >= 0
+				refs := refsFor(from, to)
+				refs.watches = append(refs.watches, movedWatch{watch: wt, own: own})
+				if own {
 					continue
 				}
 				wt.BookmarkKey = to
@@ -216,6 +427,7 @@ func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool) e
 		}
 		file.Watches = kept
 		if at, ok := file.SeenAt[from]; ok {
+			refsFor(from, to).seen = true
 			if inUse {
 				at = max(at, file.SeenAt[to])
 			}
@@ -231,8 +443,9 @@ func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool) e
 }
 
 // carryStatusPageMonitors gives the services of a converted bookmark its new
-// address. moved is old key to new address.
-func carryStatusPageMonitors(moved map[string]string) error {
+// address. moved is old key to new address; only limits it to those services,
+// when set.
+func carryStatusPageMonitors(moved map[string]string, only []string, refsFor func(from, to string) *movedReferences) error {
 	if len(moved) == 0 {
 		return nil
 	}
@@ -247,8 +460,12 @@ func carryStatusPageMonitors(moved map[string]string) error {
 		for si := range cfg.Groups[gi].Services {
 			s := &cfg.Groups[gi].Services[si]
 			to, ok := moved[canonicalBookmarkURLKey(s.MonitorURL)]
-			if s.MonitorURL == "" || !ok {
+			if s.MonitorURL == "" || !ok || (only != nil && !containsString(only, s.ID)) {
 				continue
+			}
+			if refsFor != nil {
+				refs := refsFor(s.MonitorURL, to)
+				refs.services = append(refs.services, s.ID)
 			}
 			// A name that is only the address is kept off the public page by
 			// being equal to it, so it moves along.

@@ -68,7 +68,8 @@
         const open = async () => {
             if (pop) return;
             const groups = await options.getGroups();
-            if (pop) return;
+            // The form may be gone by the time the other pages' lists are in.
+            if (pop || !trigger.isConnected) return;
             const value = options.getValue();
             const currentPage = groups.find((g) => String(g.pageId) === String(value.pageId));
 
@@ -147,7 +148,8 @@
                 groups.forEach((g) => {
                     const pageHit = String(g.pageName).toLowerCase().includes(ql);
                     const cats = g.categories.filter((c) => !ql || pageHit || String(c.name).toLowerCase().includes(ql));
-                    g.categories.forEach((c) => { if (ql && String(c.name).toLowerCase() === ql) exact = true; });
+                    // A new category goes on this page, so only its names are taken.
+                    if (g === currentPage) g.categories.forEach((c) => { if (ql && String(c.name).toLowerCase() === ql) exact = true; });
                     if (!cats.length) return;
                     const divider = document.createElement('div');
                     divider.className = 'move-popover-divider';

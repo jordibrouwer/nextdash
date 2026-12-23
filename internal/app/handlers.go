@@ -34,6 +34,7 @@ type Handlers struct {
 	// so two saves at once (a settings POST and an upload) cannot each start
 	// from the same snapshot and drop the other's field.
 	settingsMu        sync.Mutex
+	movedReferences   map[string]*movedReferences
 	files             assetFS
 	pageTemplates     map[string]*template.Template
 	pageTemplatesMu   sync.RWMutex
@@ -2913,11 +2914,34 @@ func (h *Handlers) ResetAllData(w http.ResponseWriter, r *http.Request) {
 	h.resetDiscovery()
 	resetDigestState()
 	resetStreaksFile()
+	h.resetLeftoverState()
 	if h.store.TakeDefaultBookmarkIconPrefetch() {
 		h.startDefaultBookmarkIconPrefetch()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+}
+
+// resetLeftoverState removes what the server keeps beside the store about the
+// data that is gone: the public status page and its link, watched feeds, uptime
+// and notices still waiting. Each under the lock its writers hold.
+func (h *Handlers) resetLeftoverState() {
+	drop := func(mu *sync.Mutex, paths ...string) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, path := range paths {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				logWarn(logComponentStore, "%s could not be removed: %v", filepath.Base(path), err)
+			}
+		}
+	}
+	drop(&statusPageMu, statusPageFilePath(), statusSecretsFilePath())
+	drop(&feedWatchMu, feedWatchFilePath())
+	drop(&feedStatsMu, feedStatsFilePath())
+	drop(&h.healthHistoryMu, healthHistoryFilePath())
+	drop(&h.healthTrendMu, healthTrendFilePath())
+	drop(&quietMu, notifyHeldFilePath(), notifyOpenFilePath())
+	h.invalidateHealthReportCache()
 }
 
 // DeleteAllBookmarks empties every page's bookmarks while keeping pages,
@@ -5009,13 +5033,14 @@ func (h *Handlers) fetchBookmarkPreview(ctx context.Context, rawURL string, cach
 	if hadPrevious {
 		if previous.ImageSource == preview.ImageSource {
 			preview.Image = previous.Image
-			preview.ImageFetchedAt = previous.ImageFetchedAt
 		}
 		if previous.IconSource == preview.IconSource {
 			preview.Icon = previous.Icon
-			if preview.ImageFetchedAt == 0 {
-				preview.ImageFetchedAt = previous.ImageFetchedAt
-			}
+		}
+		// One stamp covers both: with either source new, that one was never
+		// tried and must not wait out the other's.
+		if previous.ImageSource == preview.ImageSource && previous.IconSource == preview.IconSource {
+			preview.ImageFetchedAt = previous.ImageFetchedAt
 		}
 	}
 

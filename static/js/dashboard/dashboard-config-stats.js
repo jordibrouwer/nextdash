@@ -2813,7 +2813,9 @@
             const daily = Array.isArray(d.daily) ? d.daily : [];
             const fmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined, { day: 'numeric', month: 'short' });
             const dates = daily.map((r) => fmt.format(new Date(`${r.date}T12:00:00`)));
-            const values = daily.map((r) => Number(r[series]) || 0);
+            // A week past the kept days stands on its Monday, as the note says.
+            const weekly = new Map((Array.isArray(d.weekly) ? d.weekly : []).map((r) => [r.week, Number(r[series]) || 0]));
+            const values = daily.map((r) => (Number(r[series]) || 0) + (weekly.get(r.date) || 0));
             const label = series === 'read'
                 ? this.t('config.statsFeedsSeriesRead', 'Read')
                 : this.t('config.statsFeedsSeriesPublished', 'Published');
@@ -2914,7 +2916,7 @@
                     .replace('{name}', f.name).replace('{n}', this.statsNumber(f.published || 0))
                     .replace('{pct}', String(f.readPct || 0)).replace('{ago}', this.statsFeedsAgo(f.lastItemAt));
                 return `<li>
-                    <button type="button" class="config-stats-feed-row" data-stats-feed-open="${esc(f.bookmarkKey)}" data-stats-feed-url="${esc(f.feedUrl)}" aria-label="${esc(spoken)}">
+                    <button type="button" class="config-stats-feed-row" data-stats-feed-open="${esc((f.bookmarkUrl && this.dash.feedWatch?.key?.(f.bookmarkUrl)) || f.bookmarkKey)}" data-stats-feed-url="${esc(f.feedUrl)}" aria-label="${esc(spoken)}">
                         ${this.statsFeedsDot(f.state)}
                         <span class="config-stats-feed-name" title="${esc(f.title || f.feedUrl)}">${esc(f.name)}</span>
                         <span class="config-bar config-bar--slim${f.published ? '' : ' config-bar--empty'}" aria-hidden="true"><span class="config-bar-fill" style="width:${pct}%"></span></span>

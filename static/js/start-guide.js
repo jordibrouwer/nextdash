@@ -952,6 +952,26 @@
                 this.showFirstError(message);
             };
             if (via === 'choice' && (picked === 'empty' || isStarter)) this.renderModal();
+            // The address is checked before the example links go: a refused one
+            // left them cleared under a button that offers to keep them.
+            if (isStarter && this.replacesMain) {
+                let message = '';
+                try {
+                    const res = await this.post('/api/onboarding/template', {
+                        id: picked, server: this.starterServer.trim(), check: true,
+                    });
+                    if (!res.ok) {
+                        try { message = String((await res.json())?.error || ''); } catch { /* no body */ }
+                        message = message || tq('guideStarterFailed', 'Could not create the page');
+                    }
+                } catch {
+                    message = tq('guideStarterFailed', 'Could not create the page');
+                }
+                if (message) {
+                    failed(message);
+                    return;
+                }
+            }
             try {
                 if (picked === 'empty' || (isStarter && this.replacesMain)) {
                     const res = await this.post('/api/onboarding/start-empty', {});

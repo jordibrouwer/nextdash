@@ -72,10 +72,11 @@
             [['dashboard.glancesTipCpu', 'CPU'], 'cpu_percent', 'pct'],
             [['dashboard.glancesTipMemory', 'Memory'], 'memory_usage', 'bytes'],
             [['dashboard.glancesTipMemoryLimit', 'Memory limit'], 'memory_limit', 'bytes'],
-            [['dashboard.glancesTipNetIn', 'Network in'], 'network.rx', 'rate'],
-            [['dashboard.glancesTipNetOut', 'Network out'], 'network.tx', 'rate'],
-            [['dashboard.glancesTipDiskRead', 'Disk read'], 'io.ior', 'rate'],
-            [['dashboard.glancesTipDiskWrite', 'Disk write'], 'io.iow', 'rate'],
+            // The flat fields are per second; network.rx and io.ior are totals.
+            [['dashboard.glancesTipNetIn', 'Network in'], 'network_rx', 'rate'],
+            [['dashboard.glancesTipNetOut', 'Network out'], 'network_tx', 'rate'],
+            [['dashboard.glancesTipDiskRead', 'Disk read'], 'io_rx', 'rate'],
+            [['dashboard.glancesTipDiskWrite', 'Disk write'], 'io_wx', 'rate'],
             [['dashboard.glancesTipEngine', 'Engine'], 'engine', 'text'],
         ],
         alert: [

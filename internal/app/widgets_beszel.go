@@ -284,6 +284,12 @@ func beszelProblem(m *MediaMeters) (tone int, reason string) {
 	check("cpu", m.CPU, beszelWarnPercent, beszelBadPercent, "%")
 	check("mem", m.Mem, beszelWarnPercent, beszelBadPercent, "%")
 	check("disk", m.Disk, beszelWarnPercent, beszelBadPercent, "%")
+	// The disks beside the root: one of those filling up is what they are watched for.
+	for _, disk := range m.Fs {
+		if disk.Name != "/" {
+			check(disk.Name, &disk.Pct, beszelWarnPercent, beszelBadPercent, "%")
+		}
+	}
 	check("gpu", m.GPU, beszelWarnPercent, beszelBadPercent, "%")
 	// A temperature carries no label: 71° beside a percentage reads as heat.
 	if t := beszelTone(m.Temp, beszelWarnTemp, beszelBadTemp); t > 0 {

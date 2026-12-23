@@ -244,7 +244,7 @@ func TestUnraidOverviewStatusFollowsItsAreas(t *testing.T) {
 			{Area: "array", Status: "ok", Data: arr, FetchedAt: 8000, LastOkAt: 8000},
 			{Area: "info", Status: "unreachable", Data: UnraidInfoView{Name: "tower"}, FetchedAt: 9000, LastOkAt: 4000},
 		})
-		if r.Status != "ok" || r.LastOkAt != 4000 || r.FetchedAt != 8000 {
+		if r.Status != "ok" || r.LastOkAt != 4000 || r.FetchedAt != 4000 {
 			t.Fatalf("r = %+v", r)
 		}
 	})

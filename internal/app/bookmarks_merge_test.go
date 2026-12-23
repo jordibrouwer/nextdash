@@ -33,8 +33,10 @@ func TestMergeCarriesMonitoringSetup(t *testing.T) {
 	if len(keeper.HealthIgnored) != 1 || keeper.HealthIgnored[0].Flag != "stale" {
 		t.Errorf("ignore list not unioned: %+v", keeper.HealthIgnored)
 	}
-	if keeper.NotifyMuted {
-		t.Error("NotifyMuted stays the keeper's")
+	// The mute belongs to the monitoring that is taken over. A keeper that is
+	// monitored itself keeps its own (TestMergeTakesTheCertificateExemptionAndTheMute).
+	if !keeper.NotifyMuted {
+		t.Error("the muted monitor taken over started sending alerts")
 	}
 }
 

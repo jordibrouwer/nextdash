@@ -94,7 +94,8 @@ func sanitizeFeedHTML(raw string, maxRunes int) string {
 				continue
 			}
 			if feedDropContent[tag] {
-				if tt == xhtml.StartTagToken {
+				// <embed> has no closing tag: waited for, the rest of the article went.
+				if tt == xhtml.StartTagToken && tag != "embed" {
 					skipDepth, skipTag = 1, tag
 				}
 				continue

@@ -6033,6 +6033,9 @@
          * tiles from data fetched before the edit.
          */
         d.renderCore?.forgetWidgetCaches?.();
+        // A timer turned off here has no widget left to stop it with.
+        const off = (this._widgetBlocks || []).filter((b) => b.isWidget && b.config?.enabled === false);
+        window.DashboardWidgetTimer?.park?.(off.flatMap((b) => [b.id, ...(b.config.members || [])]));
         // "All pages" holds this page's widgets too.
         if (!Number.isFinite(pageId) || (!this.isAllPagesView() && pageId !== Number(this._widgetPageId))) return;
         try {

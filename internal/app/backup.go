@@ -192,8 +192,8 @@ var dataFiles = map[string]dataFilePolicy{
 	// Notices held for the quiet hours, and the outages still being reminded
 	// about: both are of this moment, and a restore must not bring back a night
 	// that is already over.
-	"notify-held.json": dataKeep,
-	"notify-open.json": dataKeep,
+	"notify-held.json": dataNever,
+	"notify-open.json": dataNever,
 	// Which images are held, and which update was skipped.
 	// Glances: the settings travel with a restore; the recorded history and the
 	// incident log are of this install and take a month to earn back.

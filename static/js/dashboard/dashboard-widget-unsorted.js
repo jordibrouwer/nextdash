@@ -219,7 +219,7 @@
              * which is not what the number asked for.
              */
             let left = options.rows;
-            let shown = 0;
+            const shown = new Set();
             grouped(dash, byNewest(bookmarks)).forEach(([tag, rows]) => {
                 if (left <= 0) return;
                 const heading = document.createElement('p');
@@ -228,7 +228,7 @@
                 list.appendChild(heading);
                 rows.slice(0, left).forEach((bookmark) => {
                     list.appendChild(keptRow(dash, bookmark));
-                    shown += 1;
+                    shown.add(bookmark);
                 });
                 left -= Math.min(rows.length, left);
             });
@@ -238,7 +238,7 @@
              * when there are none left would send the reader looking for links
              * that are already on the tile.
              */
-            utils?.appendOverflowRow(list, dash, bookmarks.length - shown, openKept);
+            utils?.appendOverflowRow(list, dash, bookmarks.length - shown.size, openKept);
             wrap.appendChild(list);
             return;
         }

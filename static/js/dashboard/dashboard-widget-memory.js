@@ -62,7 +62,7 @@
 
         if (!mem || !mem.available) {
             u.say(panel, 'dashboard-widget-empty',
-                s.unavailableText(dash, mem?.reason || 'read-failed'));
+                s.unavailableText(dash, !mem ? 'no-answer' : mem.reason || 'read-failed'));
             return;
         }
 

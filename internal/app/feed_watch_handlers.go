@@ -41,8 +41,11 @@ type watchFeedEntry struct {
 }
 
 type watchEntry struct {
-	NewCount int   `json:"newCount"`
-	NewAt    int64 `json:"newAt,omitempty"`
+	// BookmarkURL is the address as the bookmark has it: the browser makes a
+	// key of its own, which is not always written like the one here.
+	BookmarkURL string `json:"bookmarkUrl"`
+	NewCount    int    `json:"newCount"`
+	NewAt       int64  `json:"newAt,omitempty"`
 	// Muted is true when every feed of the bookmark is muted.
 	Muted  bool      `json:"muted,omitempty"`
 	Newest *FeedItem `json:"newest"`
@@ -136,17 +139,20 @@ func watchReadAt(file FeedWatchFile, bookmarks []Bookmark) map[string]int64 {
 }
 
 func watchListFor(file FeedWatchFile, bookmarks []Bookmark, cutoff int64) map[string]watchEntry {
-	live := map[string]bool{}
+	live := map[string]string{}
 	for _, b := range bookmarks {
-		live[canonicalBookmarkURLKey(b.URL)] = true
+		if key := canonicalBookmarkURLKey(b.URL); live[key] == "" {
+			live[key] = b.URL
+		}
 	}
 	read := watchReadAt(file, bookmarks)
 	out := map[string]watchEntry{}
 	for _, w := range file.Watches {
-		if !live[w.BookmarkKey] {
+		if live[w.BookmarkKey] == "" {
 			continue
 		}
 		entry := out[w.BookmarkKey]
+		entry.BookmarkURL = live[w.BookmarkKey]
 		entry.Feeds = append(entry.Feeds, watchFeedEntry{
 			FeedURL: w.FeedURL, Title: w.Title, IntervalMinutes: w.IntervalMinutes,
 			CheckedAt: w.CheckedAt, Failures: w.Failures, Retired: w.Failures >= feedMaxFailures,

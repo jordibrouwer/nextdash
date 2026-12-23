@@ -202,7 +202,8 @@ func readAutoBackupRunState() autoBackupRunState {
 	return state
 }
 
-// recordAutoBackupRun stores the outcome of a scheduled attempt. Best-effort:
+// recordAutoBackupRun stores the outcome of a scheduled attempt, or a backup made
+// by hand that succeeded. Best-effort:
 // failing to record that a backup failed must not itself fail anything.
 func recordAutoBackupRun(runErr error) {
 	state := autoBackupRunState{At: time.Now().UTC().Format(time.RFC3339)}
@@ -445,7 +446,7 @@ func (h *Handlers) ListAutoBackups(w http.ResponseWriter, r *http.Request) {
 	// Counted once per archive (auto_backup_retention.go), not on every listing.
 	counts := autoBackupCountsFor(names)
 	classes := map[string]backupClass{}
-	for _, b := range classifyAutoBackups(names, counts, readAutoBackupShrinkOK().AcceptedThrough) {
+	for _, b := range classifyAutoBackups(names, counts, readAutoBackupShrinkOK()) {
 		classes[b.Name] = b.Class
 	}
 	backups := make([]autoBackupInfo, 0, len(names))
@@ -785,6 +786,8 @@ func (h *Handlers) RunAutoBackup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to create backup", http.StatusInternalServerError)
 		return
 	}
+	// A backup made by hand answers "the last one failed" just as well.
+	recordAutoBackupRun(nil)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]any{"status": "success"})

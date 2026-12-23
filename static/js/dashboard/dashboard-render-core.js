@@ -1438,6 +1438,12 @@ class DashboardRenderCore {
         // to a row no longer in the page.
         d.preview?.hideBookmarkPreviewCard?.();
 
+        // A note being written is saved as if the reader had clicked elsewhere:
+        // Safari and Firefox fire no blur for an element that is removed, and
+        // the text went with it.
+        const writing = document.activeElement;
+        if (writing?.matches?.('.dashboard-widget-note-area') && container.contains(writing)) writing.blur();
+
         // Clear container
         container.innerHTML = '';
         d._categoryListsCache = null;

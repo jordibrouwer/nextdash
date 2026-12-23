@@ -916,6 +916,7 @@ class DashboardInlineEdit {
             if (!urlInput.value.trim()) {
                 lastFetchedUrl = '';
                 card?.setIdle();
+                void refreshIconSuggestions();
                 return;
             }
             if (inlineAutoFetchTimer) {
@@ -1093,11 +1094,32 @@ class DashboardInlineEdit {
          * bookmark already had, is theirs and stays until Fetch again.
          */
         let fetchSeq = 0;
+        // Whether this form fetched anything yet: until then the stored name and
+        // icon belong to the stored address, and typing it back needs no read.
+        let fetchedHere = false;
+        const dropFetchedIcon = () => {
+            pendingIcon = '';
+            pendingIconSources = [];
+            iconUrlInput.value = '';
+            iconIsFetched = false;
+            syncIconState();
+        };
+        // What was fetched belongs to the address it came from. Kept until the
+        // next fetch, a corrected address saved at once took the old name and
+        // icon along, and an answer still on its way filled them in.
+        urlInput.addEventListener('input', () => {
+            if (!lastFetchedUrl || (urlInput.value || '').trim() === lastFetchedUrl) return;
+            fetchSeq += 1;
+            if (fetchedHere || lastFetchedUrl !== String(bookmark.url || '').trim()) lastFetchedUrl = '';
+            title.fetching();
+            if (iconIsFetched) dropFetchedIcon();
+        });
         const runPreviewFetch = async ({ force = false } = {}) => {
             const urlValue = (urlInput.value || '').trim();
             if (!urlValue) return;
             if (!force && urlValue === lastFetchedUrl) return;
             lastFetchedUrl = urlValue;
+            fetchedHere = true;
             const seq = ++fetchSeq;
             card.setLoading(urlValue);
             title.fetching(urlValue);
@@ -1121,9 +1143,7 @@ class DashboardInlineEdit {
                     // The old address's icon is not this one's -- and on Fetch
                     // again, an app the icon sets know gives up its favicon
                     // for the set icon, as a new bookmark would.
-                    pendingIcon = ''; pendingIconSources = [];
-                    iconUrlInput.value = '';
-                    iconIsFetched = false;
+                    dropFetchedIcon();
                 }
                 syncIconState();
             }
@@ -2054,6 +2074,7 @@ class DashboardInlineEdit {
                             feedRow?.clear();
                             card.setIdle();
                             card.setIcon('');
+                            void refreshIconSuggestions();
                             window.TagSuggestChips?.render(tagsSuggest, []);
                         },
                     }, { keepOpen });
@@ -2674,10 +2695,13 @@ class DashboardInlineEdit {
             if (!response.ok) {
                 throw new Error(d.formatDashboardLabel('errorCreatingBookmark', {}, 'Could not create bookmark.'));
             }
-            const onSaved = this._formModalContext?.onSaved;
-            const pendingInboxPromoteId = d._pendingInboxPromoteId;
+            // Closed while it saved, and perhaps opened for something else:
+            // that form, and the inbox item it is for, are not this save's.
+            const formIsOurs = !this._formModalContext || this._formModalContext.bookmarkRef === bookmarkRef;
+            const onSaved = formIsOurs ? this._formModalContext?.onSaved : null;
+            const pendingInboxPromoteId = formIsOurs ? d._pendingInboxPromoteId : null;
 
-            if (keepOpen) {
+            if (keepOpen && formIsOurs) {
                 const keepPage = fields.pageSelect ? String(fields.pageSelect.value) : String(pageId);
                 const keepCategory = fields.catSelect ? String(fields.catSelect.value) : category;
                 fields.nameInput.value = '';
@@ -2695,7 +2719,7 @@ class DashboardInlineEdit {
                 delete fields.urlInput.dataset.touched;
                 this.refreshInlineEditBaseline(bookmarkRef, fields);
                 fields.urlInput.focus({ preventScroll: true });
-            } else {
+            } else if (formIsOurs) {
                 // Close before refresh: while the modal is open, isInlineEditActive()
                 // is true and loadPageBookmarks would prompt to discard unsaved edits —
                 // often behind the modal, which looks like a freeze.
@@ -3384,12 +3408,16 @@ class DashboardInlineEdit {
                 || (targetPageId === Number(window.UnsortedPage?.PAGE_ID) && d.pageNav?.unsortedPageLabel?.())
                 || String(targetPageId);
 
-            d._inlineEditGlobalCleanup?.();
-            d._inlineEditAutoFetchClear?.();
-            d._inlineEditAutoFetchClear = null;
-            d.inlineEditingBookmarkIndex = null;
-            d._inlineEditContext = null;
-            this.finishInlineEditCommit(row);
+            // The move can take a while: a form opened for another bookmark
+            // meanwhile is not this one's to close.
+            if (!this._formModalContext || this._formModalContext.bookmarkRef === bookmarkRef) {
+                d._inlineEditGlobalCleanup?.();
+                d._inlineEditAutoFetchClear?.();
+                d._inlineEditAutoFetchClear = null;
+                d.inlineEditingBookmarkIndex = null;
+                d._inlineEditContext = null;
+                this.finishInlineEditCommit(row);
+            }
 
             await d.data?.refreshAfterBookmarkMutation?.({
                 pageIds: [sourcePageId, targetPageId],

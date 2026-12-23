@@ -17782,9 +17782,16 @@ class DashboardConfig {
         if (Number(id) === 1) return;
         if (!await this.confirmAction(this.t('config.pageDeleteConfirm', 'Delete this page and its bookmarks?'))) return;
 
+        // Read before the page goes: a timer running on it has to stop with it.
+        // A widget on every page stays, and so does its run.
+        const timers = await fetch(`/api/pages/${encodeURIComponent(id)}/blocks`, { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((blocks) => (blocks?.widgets || []).filter((w) => w.type === 'timer' && !w.everywhere).map((w) => w.id))
+            .catch(() => []);
         try {
             const res = await this.writeFetch(`/api/pages/${encodeURIComponent(id)}`, { method: 'DELETE' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            window.DashboardWidgetTimer?.park?.(timers);
             this.dash.pages = (this.dash.pages || []).filter((p) => Number(p.id) !== Number(id));
             this.dash.pageNav?.renderPageNavigation?.();
             // The page on screen: it stayed there, every edit on it a 404,

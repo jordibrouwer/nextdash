@@ -680,14 +680,25 @@ func formatOutageDuration(ms int64) string {
 	}
 }
 
-func monitorNotificationTitle(n monitorNotification) string {
-	if n.Title != "" {
-		return n.Title
-	}
+// monitorNotificationName is the bookmark, with the network check a notice is
+// about: "Plex is back online" for its TCP check read as the site itself, which
+// may still be down.
+func monitorNotificationName(n monitorNotification) string {
 	name := strings.TrimSpace(n.Name)
 	if name == "" {
 		name = n.URL
 	}
+	if n.Check != "" && !strings.Contains(n.Error, n.Check) {
+		name += " (" + n.Check + ")"
+	}
+	return name
+}
+
+func monitorNotificationTitle(n monitorNotification) string {
+	if n.Title != "" {
+		return n.Title
+	}
+	name := monitorNotificationName(n)
 	switch n.Event {
 	case "up":
 		// How long it was gone, because that is the first thing anyone asks of a

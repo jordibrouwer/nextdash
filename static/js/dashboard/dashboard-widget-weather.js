@@ -30,15 +30,22 @@
         return dash?.settings?.language || document.documentElement.getAttribute('data-lang') || 'en';
     }
 
-    /** Today on the reader's clock, in the forecast's YYYY-MM-DD. */
-    function localDate(now = new Date()) {
+    /**
+     * Today at the place, in the forecast's YYYY-MM-DD: the forecast names its
+     * days by the place's own clock. The reader's clock when the place's is not
+     * known (a forecast cached before it was kept).
+     */
+    function localDate(utcOffset, now = new Date()) {
+        if (typeof utcOffset === 'number' && Number.isFinite(utcOffset)) {
+            return new Date(now.getTime() + utcOffset * 1000).toISOString().slice(0, 10);
+        }
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
     // "Today" goes by the date, not the first row: a forecast cached before
     // midnight starts with yesterday.
-    function dayLabel(dash, dateStr) {
-        if (dateStr === localDate()) return label(dash, 'dashboard.widgetWeatherToday', 'Today');
+    function dayLabel(dash, dateStr, today) {
+        if (dateStr === today) return label(dash, 'dashboard.widgetWeatherToday', 'Today');
         try {
             const date = new Date(`${dateStr}T00:00:00`);
             return new Intl.DateTimeFormat(localeOf(dash), { weekday: 'short' }).format(date);
@@ -64,6 +71,8 @@
     }
 
     const MAX_PLACES = 3;
+    /** How long the last forecast stands in for one that could not be read. */
+    const HELD_MS = 6 * 60 * 60 * 1000;
 
     /** The places to switch between: the header's own first, then the extras. */
     function placesOf(dash, settings) {
@@ -151,6 +160,7 @@
         say(body, 'dashboard-widget-waiting', label(dash, 'dashboard.widgetWeatherWaiting', 'Checking…'));
 
         let result = null;
+        let heldAt = 0;
         try {
             // The tile's beat equals the forecast cache's age limit, and the
             // cache was written a moment after the timer started, so every
@@ -163,6 +173,15 @@
             dash._weatherTileFetchedAt = Date.now();
         } catch (error) {
             result = null;
+        }
+        // One failed refresh does not make the last forecast wrong: it stays,
+        // with its time, for a few hours.
+        if (!result && dash.weatherService.lastFetchError !== 'offline_mode') {
+            const held = dash.weatherService.getCachedForecast?.(settings, forecastRangeOf(widget));
+            if (held && Date.now() - Number(held.timestamp) < HELD_MS) {
+                result = held.data;
+                heldAt = Number(held.timestamp);
+            }
         }
         if (!result) {
             say(body, 'dashboard-widget-empty',
@@ -205,14 +224,14 @@
         forecast.className = 'dashboard-widget-weather-forecast';
 
         if (Array.isArray(result.days)) {
-            const today = localDate();
+            const today = localDate(result.utcOffset);
             // A day already past is left out rather than shown as today.
             result.days.filter((day) => !day?.date || day.date >= today).forEach((day) => {
                 const row = document.createElement('div');
                 row.className = 'dashboard-widget-weather-row';
                 const dayText = document.createElement('span');
                 dayText.className = 'dashboard-widget-weather-row-label';
-                dayText.textContent = dayLabel(dash, day.date);
+                dayText.textContent = dayLabel(dash, day.date, today);
                 const range = document.createElement('span');
                 range.className = 'dashboard-widget-weather-row-range';
                 range.textContent = `${Math.round(day.tempMax)}° / ${Math.round(day.tempMin)}°`;
@@ -277,6 +296,8 @@
             stats.classList.add('dashboard-widget-wide-only');
             wrap.appendChild(stats);
         }
+        const age = heldAt ? utils?.asOf?.(dash, heldAt, { intervalMs: 1 }) : null;
+        if (age) wrap.appendChild(age);
     }
 
     window.DashboardWidgets = window.DashboardWidgets || {};

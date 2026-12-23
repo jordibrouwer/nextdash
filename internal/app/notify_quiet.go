@@ -656,11 +656,20 @@ func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	writeHeldFile(heldFile{})
 	quietMu.Unlock()
 
+	stillOpen := map[string]bool{}
+	for _, a := range readOpenFile().Open {
+		stillOpen[a.Key] = true
+	}
 	wanted := h.openAlertWanted()
 	file.Held = dropAnsweredDowns(file.Held, func(a openAlert) bool {
 		// A container always sends its "up", so a held failure stands. One that
 		// is gone by now (docker run --rm) did fail, and nobody was told.
 		if a.Source == noticeSourceContainer {
+			// Except its use of the processor or memory: that ends without a
+			// word when the container stops, and is then no longer open.
+			if a.Key == usageAlertKey(a.Name) && !stillOpen[a.Key] {
+				return false
+			}
 			return h.dockerNotifyAllowed(a.Name, "")
 		}
 		return wanted(a)
@@ -735,7 +744,7 @@ func (h *Handlers) pushNoticeDirect(ctx context.Context, source string, n monito
 	}
 	switch source {
 	case noticeSourceMonitor:
-		msg.Tag, msg.URL = "nextdash-monitor-"+pushSubscriptionID(n.URL), "/health"
+		msg.Tag, msg.URL = monitorPushTag(n), "/health"
 	case noticeSourceContainer:
 		msg.Tag, msg.URL = "nextdash-container-"+n.Name, "/#docker"
 	case noticeSourceUnraid:

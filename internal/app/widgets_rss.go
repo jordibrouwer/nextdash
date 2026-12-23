@@ -221,9 +221,6 @@ func parseRSSItemsAt(raw []byte, baseURL string) ([]RSSItem, string) {
 	items := make([]RSSItem, 0, len(entries))
 	seen := map[string]struct{}{}
 	for _, entry := range entries {
-		if len(items) >= rssMaxItemsPerFeed {
-			break
-		}
 		link := resolveFeedURL(baseURL, entry.url())
 		if link == "" || sanitizeWidgetURL(link) == "" {
 			continue
@@ -251,6 +248,12 @@ func parseRSSItemsAt(raw []byte, baseURL string) ([]RSSItem, string) {
 			Summary:     summary,
 			Source:      source,
 		})
+	}
+	// Newest first before the cut: a feed that lists its oldest post first
+	// never showed a new one. Undated entries keep the order of the feed.
+	sort.SliceStable(items, func(i, j int) bool { return items[i].PublishedAt > items[j].PublishedAt })
+	if len(items) > rssMaxItemsPerFeed {
+		items = items[:rssMaxItemsPerFeed]
 	}
 	return items, ""
 }

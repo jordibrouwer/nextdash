@@ -47,6 +47,8 @@ type aiChatReply struct {
 	Text                string
 	ToolCalls           []aiToolCall
 	TokensIn, TokensOut int
+	// Cut: the answer stopped at the output limit, not where it was finished.
+	Cut bool
 }
 
 type aiProvider interface {

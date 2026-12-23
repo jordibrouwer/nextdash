@@ -3535,6 +3535,9 @@ func (fs *FileStore) saveFindersLocked(finders []Finder) error {
 	}
 
 	filePath := fmt.Sprintf("%s/finders.json", fs.dataDir)
+	if err := keepDamagedCopy[[]Finder](filePath); err != nil {
+		return err
+	}
 	return fs.writeStoreJSONFile(filePath, finders, 0)
 }
 
@@ -4674,6 +4677,7 @@ func (fs *FileStore) resetAllDataLocked() error {
 
 	os.Remove(fs.settingsFile)
 	os.Remove(inboxFilePath(fs.dataDir))
+	os.Remove(fs.inboxStatsFile())
 	// The first start's note goes with the settings that pointed at it.
 	os.Remove(fs.firstStartFile())
 	// A factory reset that left deleted bookmarks behind would hand the next
@@ -6285,6 +6289,12 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 
 	settings.InboxEnabled = true
 
+	// With the last good settings in hand the save starts from those, so a file
+	// that cannot be read for a moment does not stop it.
+	if err := keepDamagedCopy[Settings](fs.settingsFile); err != nil && !fs.lastGoodSettingsOK {
+		return err
+	}
+
 	// Preserve migration markers from the stored file so that importing
 	// settings from another instance cannot suppress pending migrations.
 	//
@@ -7427,6 +7437,10 @@ func (fs *FileStore) SaveColors(colors ColorTheme) error {
 	defer fs.mutex.Unlock()
 
 	fs.ensureDataDir()
+
+	if err := keepDamagedCopy[ColorTheme](fs.colorsFile); err != nil {
+		return err
+	}
 
 	colors.BuiltIn = mergeBuiltInThemeDefaults(colors.BuiltIn)
 	if colors.Custom == nil {

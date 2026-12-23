@@ -56,7 +56,11 @@ class DashboardFeedWatch {
     }
 
     _apply(data) {
-        const next = this.suppressed() ? new Map() : new Map(Object.entries(data?.watches || {}));
+        // Filed under this browser's own key: the server writes some addresses
+        // differently (münchen.de, a bare IPv6 host, quotes in a query), and a
+        // row looked up by its address then found no watch.
+        const next = this.suppressed() ? new Map() : new Map(Object.entries(data?.watches || {})
+            .map(([key, entry]) => [entry?.bookmarkUrl ? this.key(entry.bookmarkUrl) : key, entry]));
         const before = JSON.stringify([...this.byKey]);
         this.byKey = next;
         this.limit = Number(data?.limit) || this.limit;
@@ -492,7 +496,8 @@ class DashboardFeedWatch {
     /** The unread items, newest first; one bookmark's when `key` is given. */
     async items(key = '') {
         try {
-            const res = await fetch(`/api/feeds/watch/items${key ? `?key=${encodeURIComponent(key)}` : ''}`);
+            const address = this.byKey.get(key)?.bookmarkUrl || key;
+            const res = await fetch(`/api/feeds/watch/items${key ? `?key=${encodeURIComponent(address)}` : ''}`);
             if (!res.ok) return [];
             return (await res.json()).items || [];
         } catch {
@@ -507,7 +512,9 @@ class DashboardFeedWatch {
      */
     async news(key = '') {
         try {
-            const res = await fetch(`/api/feeds/watch/items${key ? `?key=${encodeURIComponent(key)}` : ''}`);
+            // The server makes its own key of what it is asked for.
+            const address = this.byKey.get(key)?.bookmarkUrl || key;
+            const res = await fetch(`/api/feeds/watch/items${key ? `?key=${encodeURIComponent(address)}` : ''}`);
             if (!res.ok) return { items: [], earlier: [] };
             const data = await res.json();
             return { items: data.items || [], earlier: (data.recent || []).map((r) => ({ ...r, earlier: true })) };

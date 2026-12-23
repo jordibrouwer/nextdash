@@ -1056,6 +1056,13 @@
             const data = {};
             let staleSince = 0;
             let missing = null;
+            // The read that speaks for the section: the first that goes to the
+            // host. nextDash itself always answers "hosts", which came first
+            // with two hosts and hid why the host did not.
+            const lead = Math.max(0, [
+                endpoints.findIndex((ep) => !LOCAL_PATH.test(ep)),
+                endpoints.findIndex((ep) => !/^hosts(\?|$)/.test(ep)),
+            ].find((n) => n >= 0) ?? 0);
             endpoints.forEach((ep, i) => {
                 const r = results[i];
                 const key = this._stableKey(ep);
@@ -1071,7 +1078,7 @@
                     staleSince = staleSince ? Math.min(staleSince, prev.at) : prev.at;
                 } else {
                     data[ep] = null;
-                    if (i === 0) missing = r;
+                    if (i === lead) missing = r;
                 }
             });
             // The section's first read has nothing to fall back on: say why.

@@ -254,17 +254,21 @@ func (h *Handlers) TestPushNotification(w http.ResponseWriter, r *http.Request) 
 
 	ctx, cancel := context.WithTimeout(r.Context(), pushSendTimeout+2*time.Second)
 	defer cancel()
-	h.sendWebPushNotification(ctx, webPushMessage{
+	sent := h.sendWebPushNotification(ctx, webPushMessage{
 		Title: "nextDash",
 		Body:  "Test notification — push is working.",
 		Tag:   "nextdash-test",
 		Kind:  "test",
 		URL:   "/",
 	})
+	if sent == 0 {
+		http.Error(w, "The push service did not accept the notification", http.StatusBadGateway)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
-		"sent":    len(subs),
+		"sent":    sent,
 	})
 }
