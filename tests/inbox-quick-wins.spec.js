@@ -85,6 +85,8 @@ test.describe('inbox quick wins', () => {
         await openInbox(page);
         await page.evaluate(async () => {
             const inbox = window.dashboardInstance.inbox;
+            // The inbox only draws while its own view is open.
+            await inbox.openInboxView();
             inbox._loadFailed = false;
             inbox.items = [];
             inbox.render();

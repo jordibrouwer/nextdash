@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // dockerTestHandlers wraps newTestHandlers (auto_backup_test.go), which
@@ -19,6 +20,20 @@ func dockerTestHandlers(t *testing.T) *Handlers {
 	h.wireDockerSettings()
 	t.Cleanup(func() { dockerSettingsFrom.Store(nil) })
 	return h
+}
+
+// waitForDockerDiskRefresh lets a background disk measurement finish, so it
+// cannot read dockerSelfOverride while the next test sets it.
+func waitForDockerDiskRefresh() {
+	for i := 0; i < 500; i++ {
+		dockerDiskCache.mu.Lock()
+		busy := dockerDiskCache.measuring
+		dockerDiskCache.mu.Unlock()
+		if !busy {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func TestDockerContainersRouteListsTheReadModel(t *testing.T) {

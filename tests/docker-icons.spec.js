@@ -36,7 +36,8 @@ async function openContainers(page, hash = '#docker') {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, containers }) });
     });
     await page.goto(`/${hash}`);
-    await expect(page.locator('[data-docker-row="sonarr"]')).toBeVisible();
+    // The first tests on a cold CI runner took 15 to 20 seconds each.
+    await expect(page.locator('[data-docker-row="sonarr"]')).toBeVisible({ timeout: 30_000 });
     return state;
 }
 

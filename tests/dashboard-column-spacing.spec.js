@@ -47,6 +47,13 @@ async function palette(page, typed) {
     await expect(page.locator('#search-query')).toContainText(typed);
 }
 
+/** The effects choice in force: a forced one for every theme, else this theme's own. */
+const effectsInForce = (page) => page.evaluate(() => {
+    const s = window.dashboardInstance.settings;
+    if (s.themeEffects && s.themeEffects !== 'follow') return s.themeEffects;
+    return s.themeSurfacePrefs?.[s.theme || 'dark']?.effects || 'follow';
+});
+
 const setting = (page, key) => page.evaluate((k) => window.dashboardInstance.settings[k], key);
 
 test.describe('space between columns', () => {
@@ -163,7 +170,7 @@ test.describe('the Surfaces settings in the palette', () => {
 
         await palette(page, 'effects off');
         await page.keyboard.press('Enter');
-        await expect.poll(() => setting(page, 'themeEffects'), { timeout: 5_000 }).toBe('off');
+        await expect.poll(() => effectsInForce(page), { timeout: 5_000 }).toBe('off');
 
         await palette(page, 'surface open');
         await page.keyboard.press('Enter');

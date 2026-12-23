@@ -56,15 +56,15 @@ test.describe('uptime, trend, inbox and neglected', () => {
         await open(page);
         const rendered = await page.evaluate(() => {
             const d = window.dashboardInstance;
-            d.healthReport = { issues: [
-                { url: 'https://fine.example/', monitor: true,
-                  monitorStats: { uptime7d: { ratio: 0.999, samples: 400 } } },
-                { url: 'https://broken.example/', monitor: true,
-                  monitorStats: { downSince: Date.now() - 3600000, uptime7d: { ratio: 0.5, samples: 400 } } },
-                { url: 'https://new.example/', monitor: true,
-                  monitorStats: { uptime7d: { ratio: 0, samples: 0 } } },
+            // The tile reads the facts the badge fetches, row by row through the bookmarks.
+            const rowsIn = [
+                { url: 'https://fine.example/', monitor: true, uptime7d: 0.999, uptime7dSamples: 400 },
+                { url: 'https://broken.example/', monitor: true, uptime7d: 0.5, uptime7dSamples: 400, downSince: Date.now() - 3600000 },
+                { url: 'https://new.example/', monitor: true, uptime7d: 0, uptime7dSamples: 0 },
                 { url: 'https://unwatched.example/', monitor: false },
-            ] };
+            ];
+            d.allBookmarks = rowsIn.map(({ url, monitor }) => ({ url, name: url, monitor }));
+            window.HealthFacts.remember({ summary: {}, rows: rowsIn });
             const body = document.createElement('div');
             window.DashboardWidgets.uptime(body, { type: 'uptime', config: { sparkline: false } }, d);
             const rows = [...body.querySelectorAll('.dashboard-widget-row')];
@@ -86,10 +86,12 @@ test.describe('uptime, trend, inbox and neglected', () => {
         await open(page);
         const names = await page.evaluate(() => {
             const d = window.dashboardInstance;
-            d.healthReport = { issues: [
-                { url: 'https://fine.example/', monitor: true, monitorStats: { uptime7d: { ratio: 1, samples: 10 } } },
-                { url: 'https://broken.example/', monitor: true, monitorStats: { downSince: Date.now() } },
-            ] };
+            const rowsIn = [
+                { url: 'https://fine.example/', monitor: true, uptime7d: 1, uptime7dSamples: 10 },
+                { url: 'https://broken.example/', monitor: true, downSince: Date.now() },
+            ];
+            d.allBookmarks = rowsIn.map(({ url, monitor }) => ({ url, name: url, monitor }));
+            window.HealthFacts.remember({ summary: {}, rows: rowsIn });
             const body = document.createElement('div');
             window.DashboardWidgets.uptime(body, { type: 'uptime', config: { downOnly: true } }, d);
             return [...body.querySelectorAll('.dashboard-widget-row-name')].map((n) => n.textContent);
@@ -101,6 +103,7 @@ test.describe('uptime, trend, inbox and neglected', () => {
         await open(page);
         const text = await page.evaluate(async () => {
             const d = window.dashboardInstance;
+            d._widgetTrendAt = Date.now();
             d._widgetTrend = [{ t: Date.now(), b: 3 }];
             const body = document.createElement('div');
             await window.DashboardWidgets.trend(body, { type: 'trend', config: { days: 30 } }, d);
@@ -116,7 +119,8 @@ test.describe('uptime, trend, inbox and neglected', () => {
         const rendered = await page.evaluate(async () => {
             const d = window.dashboardInstance;
             const day = 24 * 60 * 60 * 1000;
-            // 80% healthy three weeks ago, 95% today.
+            // 80% healthy three weeks ago, 95% today, and just read.
+            d._widgetTrendAt = Date.now();
             d._widgetTrend = [
                 { t: Date.now() - 20 * day, n: 100, h: 80, b: 12 },
                 { t: Date.now() - 10 * day, n: 100, h: 90, b: 8 },
@@ -406,6 +410,8 @@ test.describe('what does not fit is stated', () => {
 
         const rendered = await page.evaluate(async () => {
             const d = window.dashboardInstance;
+            // Stamped as just read: an older answer is asked for again.
+            d._widgetSourcesAt = Date.now();
             d._widgetSources = Array.from({ length: 9 }, (_, i) => ({
                 id: `s${i}`, label: `Source ${i}`, lastResult: 'ok',
             }));

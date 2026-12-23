@@ -53,6 +53,8 @@ test.describe('ring 0 widgets', () => {
         await open(page);
         const rendered = await page.evaluate(async () => {
             const d = window.dashboardInstance;
+            // Stamped as just read: an older answer is asked for again.
+            d._widgetSourcesAt = Date.now();
             d._widgetSources = [
                 { id: 'github:stars', label: 'GitHub stars', lastRun: Date.now(), lastResult: '12 new, 0 changed' },
                 { id: 'raindrop', label: 'Raindrop', lastRun: Date.now(), lastError: 'token rejected' },
@@ -77,6 +79,8 @@ test.describe('ring 0 widgets', () => {
         await open(page);
         const rows = await page.evaluate(async () => {
             const d = window.dashboardInstance;
+            // Stamped as just read: an older answer is asked for again.
+            d._widgetSourcesAt = Date.now();
             d._widgetSources = [
                 { id: 'a', label: 'Fine', lastResult: 'ok' },
                 { id: 'b', label: 'Broken', lastError: 'no' },

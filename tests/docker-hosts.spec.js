@@ -63,12 +63,15 @@ async function mockRemote(page, { hosts = true, control = false, socket = true, 
 
 const hostTab = (page, id) => page.locator(`[data-docker-host="${id}"]`);
 
+// The first tests on a cold CI runner took 15 to 20 seconds each.
+const OPEN_TIMEOUT = 30_000;
+
 test.describe('several Docker hosts', () => {
     test('no tabs while there is only this host', async ({ page }) => {
         await mockDocker(page);
         await mockRemote(page, { hosts: false });
         await page.goto('/#docker');
-        await expect(page.locator('[data-docker-row]')).toHaveCount(4);
+        await expect(page.locator('[data-docker-row]')).toHaveCount(4, { timeout: OPEN_TIMEOUT });
         await expect(page.locator('.docker-host-tabs')).toHaveCount(0);
         await expect(page.locator('[data-docker-tab="disk"]')).toBeVisible();
     });
@@ -77,7 +80,7 @@ test.describe('several Docker hosts', () => {
         const local = await mockDocker(page);
         const remote = await mockRemote(page);
         await page.goto('/#docker');
-        await expect(page.locator('[data-docker-row]')).toHaveCount(4);
+        await expect(page.locator('[data-docker-row]')).toHaveCount(4, { timeout: OPEN_TIMEOUT });
         await expect(hostTab(page, 'local')).toHaveAttribute('aria-selected', 'true');
         expect(remote.requests).toEqual([]);
 
@@ -189,7 +192,7 @@ test.describe('several Docker hosts', () => {
         await mockDocker(page);
         await mockRemote(page, { socket: false, statusDelay: 1200 });
         await page.goto('/#docker');
-        await expect(page.locator('[data-docker-row]')).toHaveCount(4);
+        await expect(page.locator('[data-docker-row]')).toHaveCount(4, { timeout: OPEN_TIMEOUT });
         await hostTab(page, PI).click();
         // The slow host has not answered; go back before it does.
         await hostTab(page, 'local').click();
@@ -231,7 +234,7 @@ test.describe('several Docker hosts', () => {
         await mockDocker(page);
         await mockRemote(page, { checkDelay: 1200 });
         await page.goto('/#docker');
-        await expect(page.locator('[data-docker-row]')).toHaveCount(4);
+        await expect(page.locator('[data-docker-row]')).toHaveCount(4, { timeout: OPEN_TIMEOUT });
         await expect(page.locator('[data-docker-checked-at]')).toContainText('3 h ago');
         await hostTab(page, PI).click();
         await expect(page.locator('[data-docker-row="pihole"]')).toBeVisible();
@@ -346,7 +349,7 @@ test.describe('several Docker hosts', () => {
         await mockDocker(page);
         await mockRemote(page, { statusDelay: 1000 });
         await page.goto('/#docker');
-        await expect(page.locator('[data-docker-row]')).toHaveCount(4);
+        await expect(page.locator('[data-docker-row]')).toHaveCount(4, { timeout: OPEN_TIMEOUT });
         await hostTab(page, PI).click();
         await page.evaluate(() => window.dashboardInstance.requestPageNavigation(window.dashboardInstance.currentPageId));
         await expect(page.locator('[data-docker-host]')).toHaveCount(0);

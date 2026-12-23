@@ -122,8 +122,9 @@ test.describe('the Inbox browser-extension invitation', () => {
         await openBell(page);
         await row(page).getByRole('button', { name: 'Get the extension' }).click();
         await expect(row(page)).toHaveCount(0);
-        expect(await page.evaluate(() => window.__opened.length)).toBe(1);
-        expect(await page.evaluate((id) => window.DiscoverabilityState.hasSeenSettingPromo(id), PROMO_ID)).toBe(true);
-        expect(await page.evaluate(() => window.__tracked.some(([n, p]) => n === 'inbox-ext-cta' && p.action === 'get'))).toBe(true);
+        // The row leaves first; the button's own work follows it.
+        await expect.poll(() => page.evaluate(() => window.__opened.length)).toBe(1);
+        await expect.poll(() => page.evaluate((id) => window.DiscoverabilityState.hasSeenSettingPromo(id), PROMO_ID)).toBe(true);
+        await expect.poll(() => page.evaluate(() => window.__tracked.some(([n, p]) => n === 'inbox-ext-cta' && p.action === 'get'))).toBe(true);
     });
 });

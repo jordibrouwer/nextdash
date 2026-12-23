@@ -153,6 +153,7 @@ func startFakeDocker(t *testing.T) *fakeDocker {
 	f := newFakeDockerOn(t, listener, nil)
 	f.socket = socket
 	t.Setenv("NEXTDASH_DOCKER_SOCKET", socket)
+	t.Cleanup(waitForDockerDiskRefresh)
 	return f
 }
 

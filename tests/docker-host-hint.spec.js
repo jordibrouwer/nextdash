@@ -19,7 +19,8 @@ async function open(page, settings) {
         });
     }
     await page.goto('/#docker');
-    await expect(page.locator('[data-docker-row]').first()).toBeVisible();
+    // The first tests on a cold CI runner took 15 to 20 seconds each.
+    await expect(page.locator('[data-docker-row]').first()).toBeVisible({ timeout: 30_000 });
 }
 
 test('no host address: the note, its way to the setting, and Dismiss', async ({ page }) => {
@@ -37,7 +38,8 @@ test('no host address: the note, its way to the setting, and Dismiss', async ({ 
     await page.locator('[data-docker-host-hint-dismiss]').click();
     await expect(hint).toHaveCount(0);
     await page.reload();
-    await expect(page.locator('[data-docker-row]').first()).toBeVisible();
+    // The first tests on a cold CI runner took 15 to 20 seconds each.
+    await expect(page.locator('[data-docker-row]').first()).toBeVisible({ timeout: 30_000 });
     await expect(hint).toHaveCount(0);
 });
 

@@ -147,9 +147,11 @@ async function openWithFacts(page, stamp, host) {
         [host('hostneg2')]: { expiresAt: now - DAY },
     };
     await page.route('**/api/bookmark-health*', async (route) => {
-        const response = await route.fetch();
-        const data = await response.json();
-        await route.fulfill({ response, json: { ...data, rows, certificates } });
+        // A reload while the server answers drops the request, and its response with it.
+        const response = await route.fetch().catch(() => null);
+        const data = await response?.json().catch(() => null);
+        if (!data) { await route.abort().catch(() => {}); return; }
+        await route.fulfill({ response, json: { ...data, rows, certificates } }).catch(() => {});
     });
     await page.route('**/api/ping*', (route) => {
         const bad = decodeURIComponent(route.request().url()).includes(`issues-down-${stamp}`);

@@ -7,7 +7,8 @@ const { mockDocker } = require('./helpers/docker-mock');
 test('the ℹ in the Containers header explains the view', async ({ page }) => {
     await mockDocker(page);
     await page.goto('/#docker');
-    await expect(page.locator('[data-docker-row]').first()).toBeVisible();
+    // The first tests on a cold CI runner took 15 to 20 seconds each.
+    await expect(page.locator('[data-docker-row]').first()).toBeVisible({ timeout: 30_000 });
     const help = page.locator('[data-docker-help]');
     await expect(help).toBeVisible();
     await expect(help).toHaveAttribute('aria-label', 'How the Containers view works');

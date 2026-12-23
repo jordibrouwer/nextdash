@@ -273,6 +273,10 @@ func TestFeedStatsCountsWhatTheNewsSent(t *testing.T) {
 	if g == nil || g.Webhooks != 4 || g.Targets != 1 || g.Push != 0 {
 		t.Fatalf("sent: %+v", g)
 	}
+	// Delivery runs in the background and reads what this test puts back.
+	if !hooks.wait(4) {
+		t.Fatalf("%d of 4 webhooks arrived", hooks.count())
+	}
 	h.recordFeedNotify(3, 0, 0)
 	if g := readFeedStatsFile().Days[statsToday()]; g.Push != 3 {
 		t.Fatalf("push: %+v", g)

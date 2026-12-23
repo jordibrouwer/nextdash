@@ -112,6 +112,7 @@ test('Escape on the discard question answers the question, and only that', async
     await expect(question(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(question(page)).toHaveCount(0);
+    // Guards something that must not happen: the same Escape asking the question again.
     await page.waitForTimeout(300);
     await expect(question(page)).toHaveCount(0);
     await expect(modal(page)).toHaveClass(/show/);
@@ -131,6 +132,7 @@ test('leaving with unsaved edits asks once and takes the form along', async ({ p
     await expect(question(page)).toBeVisible();
     await page.locator('#modal-actions button').first().click();
     await expect(modal(page)).not.toHaveClass(/show/);
+    // Guards something that must not happen: a second question after the form went.
     await page.waitForTimeout(300);
     await expect(question(page)).toHaveCount(0);
 });
@@ -164,6 +166,7 @@ test('an icon cleared while the page is being read stays cleared', async ({ page
         /** @type {HTMLButtonElement} */ (el).click();
     });
     answer();
+    // Guards something that must not happen: the late answer putting its icon back.
     await page.waitForTimeout(500);
     await save(form).click();
     await expect(modal(page)).not.toHaveClass(/show/, { timeout: 10_000 });
@@ -201,6 +204,7 @@ test('a letter on the row menu runs its entry, another one does nothing', async 
     await expect(menu).toBeVisible();
     await page.keyboard.press('j');
     await page.keyboard.press('/');
+    // Guards something that must not happen: the menu closing or the search opening.
     await page.waitForTimeout(200);
     await expect(menu).toBeVisible();
     expect(await page.evaluate(() => Boolean(window.dashboardInstance.searchComponent?.isActive?.()))).toBe(false);
