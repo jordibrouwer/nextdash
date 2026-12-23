@@ -182,7 +182,8 @@ func mirroredInto(source Widget, existing *Widget) Widget {
 // named and the hidden ones.
 func (fs *FileStore) everywherePageIDs(except int) []int {
 	var ids []int
-	for _, page := range fs.getPages() {
+	pages, _ := fs.getPages()
+	for _, page := range pages {
 		if page.ID == except || page.Hidden {
 			continue
 		}

@@ -20,7 +20,7 @@ func TestPageHiddenFieldRoundTrips(t *testing.T) {
 		t.Fatalf("SavePage: %v", err)
 	}
 
-	pages := store.getPages()
+	pages, _ := store.getPages()
 	var found *Page
 	for i := range pages {
 		if pages[i].ID == unsortedPageID {

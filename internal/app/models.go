@@ -3824,21 +3824,28 @@ func (fs *FileStore) GetPages() []Page {
 		return clonePages(fs.readCache.pages)
 	}
 
-	pages := fs.getPages()
-	fs.readCache.pages = clonePages(pages)
-	fs.readCache.pagesOK = true
+	pages, complete := fs.getPages()
+	// A list with a page missing is not kept: one failed read would hide that
+	// page until the next write.
+	if complete {
+		fs.readCache.pages = clonePages(pages)
+		fs.readCache.pagesOK = true
+	}
 	return clonePages(pages)
 }
 
-func (fs *FileStore) getPages() []Page {
+// getPages reads the pages in their order, and says whether every page file
+// could be read.
+func (fs *FileStore) getPages() ([]Page, bool) {
 	fs.ensureDataDir()
 
 	var pages []Page
+	complete := true
 
 	// Read all bookmarks files in data directory
 	files, err := os.ReadDir(fs.dataDir)
 	if err != nil {
-		return []Page{{ID: 1, Name: "main"}}
+		return []Page{{ID: 1, Name: "main"}}, false
 	}
 
 	// First, collect all pages from bookmark files (filename id is authoritative)
@@ -3856,11 +3863,13 @@ func (fs *FileStore) getPages() []Page {
 		filePath := fmt.Sprintf("%s/%s", fs.dataDir, file.Name())
 		data, err := os.ReadFile(filePath)
 		if err != nil {
+			complete = false
 			continue
 		}
 
 		var pageWithBookmarks PageWithBookmarks
 		if err := json.Unmarshal(data, &pageWithBookmarks); err != nil {
+			complete = false
 			continue
 		}
 
@@ -3868,7 +3877,7 @@ func (fs *FileStore) getPages() []Page {
 	}
 
 	if len(pageMap) == 0 {
-		return []Page{{ID: 1, Name: "main"}}
+		return []Page{{ID: 1, Name: "main"}}, complete
 	}
 
 	// Get the order from pages.json
@@ -3883,8 +3892,9 @@ func (fs *FileStore) getPages() []Page {
 		// were saved that way.
 		sort.Ints(order)
 		// Save the default order (best effort during read path), but never
-		// over a pages.json that exists and could not be read.
-		if orderErr == nil {
+		// over a pages.json that exists and could not be read, nor while a page
+		// is missing from it.
+		if orderErr == nil && complete {
 			_ = fs.savePageOrder(order)
 		}
 	}
@@ -3913,7 +3923,7 @@ func (fs *FileStore) getPages() []Page {
 		pages = append(pages, pageMap[id])
 	}
 
-	return finalizePagesList(pages, pageMap)
+	return finalizePagesList(pages, pageMap), complete
 }
 
 func parseBookmarkPageIDFromFilename(name string) (int, bool) {
