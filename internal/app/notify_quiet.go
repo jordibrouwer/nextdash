@@ -253,6 +253,20 @@ func readHeldFile() heldFile {
 	return f
 }
 
+// readHeldForWrite and readOpenForWrite are the reads before a save; see
+// readStateFile.
+func readHeldForWrite() (heldFile, error) {
+	var f heldFile
+	err := readStateFile(notifyHeldFilePath(), logComponentNotify, &f)
+	return f, err
+}
+
+func readOpenForWrite() (openFile, error) {
+	var f openFile
+	err := readStateFile(notifyOpenFilePath(), logComponentNotify, &f)
+	return f, err
+}
+
 func writeHeldFile(f heldFile) {
 	if len(f.Held) == 0 {
 		_ = os.Remove(notifyHeldFilePath())
@@ -335,7 +349,9 @@ func (h *Handlers) quietGate(source string, notices []monitorNotification, diges
 			}
 		}
 	}
-	h.holdNotices(source, hold, settings, now)
+	if !h.holdNotices(source, hold, settings, now) {
+		return notices
+	}
 	return pass
 }
 
@@ -347,8 +363,7 @@ func (h *Handlers) quietGateBackup(n monitorNotification) bool {
 	if !quietHolds(settings, n, now) {
 		return false
 	}
-	h.holdNotices(noticeSourceBackup, []monitorNotification{n}, settings, now)
-	return true
+	return h.holdNotices(noticeSourceBackup, []monitorNotification{n}, settings, now)
 }
 
 // sinkFlags says which sinks would have carried a notice from this source.
@@ -371,14 +386,21 @@ func sinkFlags(source string, s Settings) (push, webhook bool) {
 	return push, webhook
 }
 
-func (h *Handlers) holdNotices(source string, notices []monitorNotification, s Settings, now time.Time) {
+// holdNotices keeps notices for the end of the quiet hours. False when the file
+// they go in could not be read: the caller sends them now, since a notice at
+// night is better than one that is lost.
+func (h *Handlers) holdNotices(source string, notices []monitorNotification, s Settings, now time.Time) bool {
 	if len(notices) == 0 {
-		return
+		return true
 	}
 	push, webhook := sinkFlags(source, s)
 	quietMu.Lock()
 	defer quietMu.Unlock()
-	file := readHeldFile()
+	file, err := readHeldForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the held notices could not be read, so these are sent now: %v", err)
+		return false
+	}
 	for _, n := range notices {
 		file.Held = append(file.Held, heldNotice{Source: source, Notice: n, HeldAt: now.UnixMilli(), Push: push, Webhook: webhook})
 	}
@@ -386,6 +408,7 @@ func (h *Handlers) holdNotices(source string, notices []monitorNotification, s S
 	writeHeldFile(file)
 	logActivity(activityCategoryMutate, "notify.held", map[string]any{"source": source, "count": len(notices)},
 		fmt.Sprintf("%d held for the quiet hours", len(notices)))
+	return true
 }
 
 // trimHeld keeps the file under quietHeldMax by dropping, oldest first, an
@@ -420,7 +443,11 @@ func (h *Handlers) trackOpenAlerts(source string, notices []monitorNotification)
 	}
 	quietMu.Lock()
 	defer quietMu.Unlock()
-	file := readOpenFile()
+	file, err := readOpenForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the open alerts could not be read: %v", err)
+		return
+	}
 	changed := false
 	for _, n := range notices {
 		key := noticeKey(source, n)
@@ -471,7 +498,11 @@ func (h *Handlers) closeOpenAlerts(keys []string) {
 	}
 	quietMu.Lock()
 	defer quietMu.Unlock()
-	file := readOpenFile()
+	file, err := readOpenForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the open alerts could not be read: %v", err)
+		return
+	}
 	kept := file.Open[:0]
 	for _, alert := range file.Open {
 		if !gone[alert.Key] {
@@ -576,7 +607,12 @@ func quietDigestNotice(sum quietSummary, now time.Time) monitorNotification {
 // feature is switched off, and on the first tick after a restart.
 func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	quietMu.Lock()
-	file := readHeldFile()
+	file, err := readHeldForWrite()
+	if err != nil {
+		quietMu.Unlock()
+		logWarn(logComponentNotify, "the held notices could not be read, and are sent once they can be: %v", err)
+		return
+	}
 	if len(file.Held) == 0 {
 		quietMu.Unlock()
 		return
@@ -606,13 +642,16 @@ func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	// interval away rather than due the same minute.
 	sum := summariseHeld(file.Held)
 	quietMu.Lock()
-	open := readOpenFile()
-	for i := range open.Open {
-		if sum.StillKeys[open.Open[i].Key] {
-			open.Open[i].LastAt = now.UnixMilli()
+	if open, err := readOpenForWrite(); err != nil {
+		logWarn(logComponentNotify, "the open alerts could not be read: %v", err)
+	} else {
+		for i := range open.Open {
+			if sum.StillKeys[open.Open[i].Key] {
+				open.Open[i].LastAt = now.UnixMilli()
+			}
 		}
+		writeOpenFile(open)
 	}
-	writeOpenFile(open)
 	quietMu.Unlock()
 	logActivity(activityCategoryMutate, "notify.flushed", map[string]any{"count": len(file.Held)},
 		fmt.Sprintf("%d held notices sent after the quiet hours", len(file.Held)))
@@ -763,7 +802,12 @@ func (h *Handlers) sendReminders(ctx context.Context, now time.Time) {
 
 	wanted := h.openAlertWanted()
 	quietMu.Lock()
-	file := readOpenFile()
+	file, err := readOpenForWrite()
+	if err != nil {
+		quietMu.Unlock()
+		logWarn(logComponentNotify, "the open alerts could not be read, so no reminders went out: %v", err)
+		return
+	}
 	var due []openAlert
 	kept := file.Open[:0]
 	dropped := false

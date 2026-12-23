@@ -118,13 +118,25 @@ func readFeedStatsFile() FeedStatsFile {
 	if data, err := os.ReadFile(feedStatsFilePath()); err == nil {
 		_ = json.Unmarshal(data, &file)
 	}
-	if file.Feeds == nil {
-		file.Feeds = map[string]*FeedStatsFeed{}
-	}
-	if file.Days == nil {
-		file.Days = map[string]*FeedStatsGlobal{}
-	}
+	file.ensureMaps()
 	return file
+}
+
+// readFeedStatsForWrite is readFeedStatsFile before a save; see readStateFile.
+func readFeedStatsForWrite() (FeedStatsFile, error) {
+	file := FeedStatsFile{}
+	err := readStateFile(feedStatsFilePath(), logComponentFeeds, &file)
+	file.ensureMaps()
+	return file, err
+}
+
+func (f *FeedStatsFile) ensureMaps() {
+	if f.Feeds == nil {
+		f.Feeds = map[string]*FeedStatsFeed{}
+	}
+	if f.Days == nil {
+		f.Days = map[string]*FeedStatsGlobal{}
+	}
 }
 
 func (f *FeedStatsFile) feed(id string) *FeedStatsFeed {
@@ -198,7 +210,11 @@ func (h *Handlers) recordFeedStats(change func(f *FeedStatsFile, now time.Time))
 	now := feedStatsNow()
 	feedStatsMu.Lock()
 	defer feedStatsMu.Unlock()
-	file := readFeedStatsFile()
+	file, err := readFeedStatsForWrite()
+	if err != nil {
+		logWarn(logComponentFeeds, "feed statistics could not be read, so nothing was recorded: %v", err)
+		return
+	}
 	change(&file, now)
 	if file.Since == 0 {
 		file.Since = now.UnixMilli()

@@ -237,7 +237,11 @@ func (h *Handlers) dockerRollbackUpdate(ctx context.Context, api *dockerAPI, c d
 func (h *Handlers) markDockerImageRolledBack(image, local, skip string) {
 	h.dockerUpdatesMu.Lock()
 	defer h.dockerUpdatesMu.Unlock()
-	store := readDockerUpdateStore()
+	store, err := readDockerUpdateStoreForWrite(dockerUpdatesFilePath())
+	if err != nil {
+		logWarn(logComponentMutate, "the rollback of %s went through, but its update status could not be saved: %v", image, err)
+		return
+	}
 	store.ensureChoices()
 	if skip != "" {
 		store.Skipped[image] = skip
@@ -352,7 +356,11 @@ func (h *Handlers) DockerUpdateChoiceHandler(w http.ResponseWriter, r *http.Requ
 
 	h.dockerUpdatesMu.Lock()
 	defer h.dockerUpdatesMu.Unlock()
-	store := readDockerUpdateStore()
+	store, err := readDockerUpdateStoreForWrite(dockerUpdatesFilePath())
+	if err != nil {
+		writeDockerError(w, err)
+		return
+	}
 	store.ensureChoices()
 	switch body.Choice {
 	case "skip":
