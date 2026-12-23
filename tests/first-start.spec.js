@@ -191,8 +191,10 @@ test.describe('the quiet after the first screen', () => {
     });
 
     test('three days after the choice the quiet is over, own link or not', async ({ page, request }) => {
+        // The analytics card is answered: it takes the bar's corner within seconds,
+        // which on a slow runner is before the first look at the bar.
         await freshInstall(page, request, {
-            quickStart: { templatePicked: 'keep', choiceAt: Math.floor(Date.now() / 1000) - 3 * DAY_S - 60 },
+            quickStart: { templatePicked: 'keep', analyticsChoiceMade: true, choiceAt: Math.floor(Date.now() / 1000) - 3 * DAY_S - 60 },
         });
         await expect(bar(page)).toBeVisible({ timeout: 10_000 });
         await expect(firstScreen(page)).toHaveCount(0);
