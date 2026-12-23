@@ -12,7 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
-- [v1.37.0 — 23 December 2026](#v1370--23-december-2026)
+- [v1.37.0 — 24 December 2026](#v1370--24-december-2026)
 - [v1.36.0 — 18 December 2026](#v1360--18-december-2026)
 - [v1.35.1 — 30 November 2026](#v1351--30-november-2026)
 - [v1.35.0 — 29 November 2026](#v1350--29-november-2026)
@@ -156,9 +156,9 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
 
-## v1.37.0 — 23 December 2026
+## v1.37.0 — 24 December 2026
 
-A release of fixes only. Most of the code was read through in eight rounds, and what turned up is repaired: settings, themes, notes and history that could get lost, alerts that were wrong or never came, and many small things on the dashboard, in Config, Containers and the widgets.
+A release of fixes only. Claude Opus 5.6 read most of the code in eight rounds, and thanks to that hundreds of bugs have been squashed: settings, themes, notes and history that could get lost, alerts that were wrong or never came, and many small things on the dashboard, in Config, Containers and the widgets. To be continued.
 
 ### Your data
 
@@ -464,6 +464,12 @@ A release of fixes only. Most of the code was read through in eight rounds, and 
 ### Tests
 
 - **improved — The fixes have tests.** Go tests per round (`internal/app/fixes_review*_test.go` and others) and browser tests (`tests/review*-screen-fixes.spec.js` and others) cover the ones that a later change could quietly undo.
+
+### Docs
+
+- **improved — Three new messages and Help in all six languages.** They say that a source has more to import, that a page is too large for a template, and which album or person a media widget kept. Config → Help names the streaks in a backup and what to do when a source has more.
+- **improved — The manual follows the fixes.** It has the limits of a page template, `webcal://` addresses, saving a link twice from the extension, and a new part about a damaged data file.
+- **improved — What's new for v1.37.0.** The release notes lead the window; the release tokens in `whats-new-stub.js` moved with them.
 
 ---
 

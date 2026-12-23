@@ -1,0 +1,92 @@
+{
+  "tag": "v1.37.0",
+  "date": "24 December 2026",
+  "releasedAt": "2026-12-24",
+  "modalLead": "Only fixes this time. Thanks to Claude Opus 5.6, hundreds of bugs have been squashed all over nextDash. To be continued.",
+  "sections": [
+    {
+      "title": "Your data",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>A damaged file is no longer saved over.</strong> When nextDash cannot read your settings, themes or history, the next save no longer replaces them with an empty version."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>A note you are typing is not lost.</strong> It is saved when you switch pages or the dashboard refreshes, and stays open when a save fails."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>A failed save keeps what you typed.</strong> The bookmark form stays open with your text in it."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Page history and the trash give a bookmark back whole.</strong> Its opens, reminder and checks come along."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Backups include your streaks.</strong>"
+        }
+      ]
+    },
+    {
+      "title": "On the dashboard",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>Selecting takes only what you can see.</strong> Select all no longer includes rows behind “+N more” or in folded categories."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Pasting in the search bar no longer opens a bookmark.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Undo puts back only what you undid.</strong> Changes you made in the meantime stay, for categories and for tags."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Widget changes from two tabs or devices no longer overwrite each other.</strong>"
+        }
+      ]
+    },
+    {
+      "title": "Alerts and checks",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>“Back online” only when it is.</strong> A late result no longer replaces a newer one."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Quiet hours pass everything on.</strong> The summary afterwards says what is going on now."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>The weekly digest comes once.</strong>"
+        }
+      ]
+    },
+    {
+      "title": "Containers, feeds and imports",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>A stack can be started again after Down.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>A bulk action stays on the server you chose.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Watch feeds over 1 MB work.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Large imports finish.</strong> Raindrop and GitHub stars no longer stop halfway, and Mastodon goes on where it stopped."
+        }
+      ]
+    }
+  ]
+}
