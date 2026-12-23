@@ -7975,6 +7975,9 @@ func (fs *FileStore) GetDataRevision() string {
 			hash.Write([]byte(bookmarkContentFingerprint(bm)))
 			hash.Write([]byte("\x01"))
 			hash.Write([]byte(bookmarkSettingsFingerprint(bm)))
+			// Only here: a reminder is set with PATCH and is not part of the
+			// page a tab saves, nor of its history.
+			hash.Write([]byte("\x01" + strconv.FormatInt(bm.RemindAt, 10)))
 			hash.Write([]byte("\x02"))
 		}
 		hash.Write([]byte(";"))
