@@ -1058,7 +1058,8 @@ class DashboardRenderCore {
                 // spending another call at the service.
                 const result = await res.json();
                 d._widgetCustom = d._widgetCustom || {};
-                const ttl = Math.max(Number(widget?.config?.ttl) || 300, 30) * 1000;
+                // An error is kept 30 s, as dashboard-widget-custom.js does.
+                const ttl = result?.error ? 30000 : Math.max(Number(widget?.config?.ttl) || 300, 30) * 1000;
                 d._widgetCustom[`${pageId}:${widget.id}`] = { result, until: Date.now() + ttl };
             }
         } catch (_error) {

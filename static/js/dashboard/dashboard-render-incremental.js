@@ -89,6 +89,7 @@ class DashboardRenderIncremental {
         }
 
         const byCategoryId = new Map(blocks.map((block) => [String(block.category.id ?? ''), block]));
+        const usedRows = new Set();
 
         container.querySelectorAll('.category[data-category-id]').forEach((categoryEl) => {
             const categoryId = String(categoryEl.getAttribute('data-category-id') ?? '');
@@ -96,8 +97,8 @@ class DashboardRenderIncremental {
             if (!block) {
                 return;
             }
-            this.updateCategoryTitle(categoryEl, block.category);
-            this.patchCategoryBookmarks(categoryEl, block.category, block.bookmarks, { forceRowRefresh: true });
+            this.updateCategoryTitle(categoryEl, block.category, block.bookmarks);
+            this.patchCategoryBookmarks(categoryEl, block.category, block.bookmarks, { forceRowRefresh: true, usedRows });
         });
 
         window.ThemeIconStyling?.applyThemeIconStylingToDocument?.(d.settings);
@@ -121,13 +122,16 @@ class DashboardRenderIncremental {
         const focusedUrl = this.getFocusedBookmarkUrl();
         this.core.syncDashboardGridLayout();
 
+        // One set for the whole pass: a row a category has already claimed is
+        // not free for a collection lower on the page that holds it too.
+        const usedRows = new Set();
         desiredBlocks.forEach((block, index) => {
             const categoryEl = existingCategories[index];
             if (!categoryEl) {
                 return;
             }
-            this.updateCategoryTitle(categoryEl, block.category);
-            this.patchCategoryBookmarks(categoryEl, block.category, block.bookmarks);
+            this.updateCategoryTitle(categoryEl, block.category, block.bookmarks);
+            this.patchCategoryBookmarks(categoryEl, block.category, block.bookmarks, { usedRows });
         });
 
         this.restoreFocusedBookmark(focusedUrl);
@@ -155,10 +159,11 @@ class DashboardRenderIncremental {
         });
     }
 
-    updateCategoryTitle(categoryEl, category) {
+    updateCategoryTitle(categoryEl, category, bookmarks) {
         const d = this.dash;
-        if (category.isSmartCollection) {
-            return;
+        const countSpan = categoryEl.querySelector('.category-title-count');
+        if (countSpan && Array.isArray(bookmarks)) {
+            countSpan.textContent = String(bookmarks.length);
         }
         const nameSpan = categoryEl.querySelector('.category-title-name');
         if (!nameSpan || !category.name) {
@@ -167,8 +172,16 @@ class DashboardRenderIncremental {
         if (nameSpan.dataset.rawName !== String(category.name)) {
             window.DashboardTitleIcons.set(nameSpan, category.name, d);
             nameSpan.title = category.name;
+            categoryEl.querySelector('button.category-reorder-handle')?.setAttribute(
+                'aria-label',
+                d.formatDashboardLabel('blockMoveHandle', { name: category.name }, 'Move {name}')
+            );
         }
-        window.DashboardCategorySort?.ensureCategorySortControls?.(d, categoryEl, category, d.renderCore);
+        // A smart collection carries its count in its name ("Today (5)") and
+        // has no sort controls.
+        if (!category.isSmartCollection) {
+            window.DashboardCategorySort?.ensureCategorySortControls?.(d, categoryEl, category, d.renderCore);
+        }
         const titleEl = categoryEl.querySelector('.category-title');
         if (titleEl) {
             window.DashboardCategoryTitleFit?.fitCategoryTitle?.(titleEl);
@@ -203,7 +216,7 @@ class DashboardRenderIncremental {
             }
         });
 
-        const usedRows = new Set();
+        const usedRows = options.usedRows || new Set();
         const fragment = document.createDocumentFragment();
 
         // data-bookmark-index is a page-global index (matches the full render's
@@ -266,6 +279,7 @@ class DashboardRenderIncremental {
             }
 
             row = d.createBookmarkElement(bookmark, category.id || '', !isSmartCollection);
+            usedRows.add(row);
             applyBookmarkIndex(row, pageIndex);
             fragment.appendChild(row);
         });

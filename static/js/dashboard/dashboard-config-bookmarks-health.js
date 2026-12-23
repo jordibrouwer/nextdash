@@ -177,6 +177,7 @@
                     .replace('{url}', () => String(s.to || '')).replace('{page}', () => String(page?.name || s.pageId));
             }).join(' ');
             const refresh = async () => {
+                await this.dash.data?.adoptMovedAddresses?.();
                 await this.refreshBookmarksAfterWrite?.();
                 try { await this._bmHealthModule?.fetchReport?.({ refresh: true }); } catch { /* the next open tries again */ }
                 this.repaintWorkbenchRail?.();

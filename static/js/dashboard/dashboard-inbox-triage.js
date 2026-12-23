@@ -585,7 +585,9 @@ class DashboardInboxTriage {
             this._keyActionRunning = false;
             const next = this._keyActionNext;
             this._keyActionNext = null;
-            if (next && this.overlay) this.keyAction(next);
+            // Not once the run is over: the cursor then rests on a card that was
+            // skipped, and the waiting `d` deleted that one.
+            if (next && this.overlay && !this.finished && !this.chooser) this.keyAction(next);
         });
     }
 
@@ -656,9 +658,11 @@ class DashboardInboxTriage {
 
     actPromote() {
         const item = this.currentItem();
-        if (!item) {
+        // Not a card whose keep or delete is still on its way.
+        if (!item || !this.inbox.claimPending(item.id)) {
             return;
         }
+        this.inbox.releasePending(item.id);
         this._trackAct('promote');
         const d = this.dash;
         d._pendingInboxPromoteId = item.id;

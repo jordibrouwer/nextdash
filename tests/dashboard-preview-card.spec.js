@@ -165,6 +165,42 @@ test.describe('the preview card', () => {
         expect(Math.round(second.y)).toBe(Math.round(first.y));
     });
 
+    test('a pinned card is not taken over by hovering another row, and a refresh does not reopen a closed one', async ({ page }) => {
+        await page.route('**/api/bookmark-preview*', (route) => route.fulfill({
+            json: { title: 'Answer', description: '', image: '', imageSource: '', domain: 'x' },
+        }));
+        await openDashboard(page, 'hover');
+        const result = await page.evaluate(async () => {
+            const d = window.dashboardInstance;
+            const p = d.preview;
+            const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+            const links = [...document.querySelectorAll('#dashboard-layout .bookmark-link .bookmark-open')]
+                .filter((el) => el.getClientRects().length).slice(0, 2);
+            const pin = (link) => p.showBookmarkPreviewCard(
+                p.buildPreviewPayload(d.bookmarks[0], null), null, { openLink: link, bookmark: d.bookmarks[0], mode: 'pinned' });
+            const state = () => {
+                const card = d.previewCardElement;
+                return [card.classList.contains('is-visible'), card.dataset.previewMode, card._previewContext?.openLink === links[0]];
+            };
+            const out = {};
+            pin(links[0]);
+            links[1].dispatchEvent(new MouseEvent('mouseenter'));
+            await wait(500);
+            links[1].dispatchEvent(new MouseEvent('mouseleave'));
+            await wait(250);
+            out.hovered = state();
+            const refresh = p.refreshVisibleBookmarkPreview();
+            p.hideBookmarkPreviewCard();
+            await refresh;
+            out.closed = state()[0];
+            pin(links[0]);
+            await p.refreshVisibleBookmarkPreview();
+            out.refreshed = state();
+            return out;
+        });
+        expect(result).toEqual({ hovered: [true, 'pinned', true], closed: false, refreshed: [true, 'pinned', true] });
+    });
+
     test('keyboard-only means the pointer never opens it', async ({ page }) => {
         await openDashboard(page, 'keyboard');
         const row = page.locator('.bookmark-link .bookmark-open').first();

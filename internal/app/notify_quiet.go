@@ -608,6 +608,34 @@ func quietDigestNotice(sum quietSummary, now time.Time) monitorNotification {
 	}
 }
 
+// dropAnsweredDowns leaves out a held "down" that is no longer true: some
+// recoveries send no "up" (inside a maintenance window), and a bookmark can be
+// deleted or muted since. Only the last word on a service; a "down" that was
+// followed by an "up" is told as recovered.
+func dropAnsweredDowns(held []heldNotice, wanted func(openAlert) bool) []heldNotice {
+	settled := map[string]bool{}
+	drop := map[int]bool{}
+	for i := len(held) - 1; i >= 0; i-- {
+		e := held[i]
+		key := noticeKey(e.Source, e.Notice)
+		if settled[key] {
+			continue
+		}
+		if e.Notice.Event == "down" && !wanted(openAlert{Key: key, Source: e.Source, Name: e.Notice.Name, URL: e.Notice.URL}) {
+			drop[i] = true
+			continue
+		}
+		settled[key] = true
+	}
+	out := make([]heldNotice, 0, len(held))
+	for i, e := range held {
+		if !drop[i] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // flushHeld sends what the quiet hours kept: the notice itself when there is
 // only one, else one summary per sink. Called when the hours end or the
 // feature is switched off, and on the first tick after a restart.
@@ -628,6 +656,15 @@ func (h *Handlers) flushHeld(ctx context.Context, now time.Time) {
 	writeHeldFile(heldFile{})
 	quietMu.Unlock()
 
+	wanted := h.openAlertWanted()
+	file.Held = dropAnsweredDowns(file.Held, func(a openAlert) bool {
+		// A container always sends its "up", so a held failure stands. One that
+		// is gone by now (docker run --rm) did fail, and nobody was told.
+		if a.Source == noticeSourceContainer {
+			return h.dockerNotifyAllowed(a.Name, "")
+		}
+		return wanted(a)
+	})
 	var pushes, hooks []heldNotice
 	for _, e := range file.Held {
 		if e.Push {

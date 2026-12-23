@@ -28,8 +28,11 @@ type bookmarkPatch struct {
 	// health fix that pointed it somewhere else. A new URL drops the check
 	// result, which described the other address.
 	SetURL *string `json:"setUrl,omitempty"`
-	Name   *string `json:"name,omitempty"`
-	Note   *string `json:"note,omitempty"`
+	// Carry takes what is filed under the address along to SetURL, as the fix
+	// this undoes did.
+	Carry bool    `json:"carry,omitempty"`
+	Name  *string `json:"name,omitempty"`
+	Note  *string `json:"note,omitempty"`
 	// Fields is any set of the row's own fields, merged in as given: what
 	// Config's editors and bulk edits change, and what their undo puts back.
 	// Fields the server keeps (counts, check results, drift) are ignored.
@@ -254,10 +257,12 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	// The page before and after, for the tags this patch took off.
 	var tagsBefore, tagsAfter []Bookmark
+	var carried []httpsUpgradeDone
 	moves, err := h.store.MutateBookmarksOnPageRevs(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		for k := range applied {
 			delete(applied, k)
 		}
+		carried = carried[:0]
 		justFeatured := -1
 		next := make([]Bookmark, len(bookmarks))
 		copy(next, bookmarks)
@@ -281,12 +286,21 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 						return nil, err
 					}
 					merged.UpdatedAt = now
+					// The card of the category it left is not the card of this
+					// one, unless the change says so itself.
+					if merged.Category != next[i].Category && !patchSends(update.Fields, "featured") {
+						merged.Featured = false
+					}
 					next[i] = merged
 					if merged.Featured && !bookmarks[i].Featured {
 						justFeatured = i
 					}
 				}
+				from := next[i].URL
 				applyBookmarkPatch(&next[i], update)
+				if update.Carry && next[i].URL != from {
+					carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
+				}
 			}
 			applied[key] = true
 		}
@@ -339,6 +353,9 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	if !respondStorePersistError(w, err) {
 		return
 	}
+	if len(carried) > 0 {
+		h.carryMovedAddresses(carried)
+	}
 	if len(applied) > 0 {
 		h.invalidateHealthReportCache()
 		h.refuseRemovedTags(w, r, tagsBefore, tagsAfter)
@@ -357,6 +374,17 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 		"updated": len(applied),
 		"missing": missing,
 	})
+}
+
+// patchSends is whether fields holds key, read without regard to case as
+// json.Unmarshal does.
+func patchSends(fields map[string]json.RawMessage, key string) bool {
+	for name := range fields {
+		if strings.EqualFold(name, key) {
+			return true
+		}
+	}
+	return false
 }
 
 func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {

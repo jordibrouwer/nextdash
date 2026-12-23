@@ -1147,6 +1147,10 @@ class SearchComponent {
         if (document.getElementById('date-popover')) {
             return true;
         }
+        // The bookmark's right-click menu and its Pin submenu.
+        if (document.getElementById('bookmark-context-menu') || document.getElementById('bookmark-pin-menu')) {
+            return true;
+        }
         return false;
     }
 

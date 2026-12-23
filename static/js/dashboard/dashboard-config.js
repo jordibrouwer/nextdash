@@ -16355,11 +16355,13 @@ class DashboardConfig {
      */
     async rewriteTag(from, to) {
         const was = String(from || '').trim().toLowerCase();
-        const now = String(to || '').trim().toLowerCase();
+        // As the server stored it: "home lab" becomes "home-lab".
+        let now = '';
         // The colours both tags had before a change that moved one, for its undo.
         let before = null;
         await window.TagRewrite.rewrite(this.dash, from, to, {
-            onDone: async ({ undone } = {}) => {
+            onDone: async ({ to: stored, undone } = {}) => {
+                now = String(stored || '').trim().toLowerCase();
                 // The colour belongs to the tag: it follows a rename (a merge
                 // keeps the colour of the tag it merged into) and goes with a delete.
                 const colors = this.dash.settings.tagColors;
@@ -17182,7 +17184,7 @@ class DashboardConfig {
                 if (id > maxId && id < 999999) maxId = id;
             });
         } catch { /* the trash could not be read: live pages only, as before */ }
-        return maxId;
+        return Math.max(maxId, window.DashboardTrash?.highestPageIdInSettings?.(this.dash.settings) || 0);
     }
 
     async addPage() {
@@ -22063,6 +22065,7 @@ class DashboardConfig {
             });
             if (!applied.ok) throw new Error(`apply HTTP ${applied.status}`);
             const body = await applied.json().catch(() => ({}));
+            if (body?.previous?.carried) await this.dash.data?.adoptMovedAddresses?.();
             const stillBroken = String(body?.verifyError || '').trim();
             this.notify(
                 stillBroken
@@ -23298,7 +23301,13 @@ class DashboardConfig {
             for (const pageId of pages) {
                 await this.ensureCategoryOnPage(pageId, targetCat, [...pages, this.bmPageFilter]);
             }
-            const undo = await this.mutateSelected(applyTo, (b) => ({ ...b, category: targetCat }));
+            // A featured card belongs to its category and is dropped on leaving
+            // it. Said here, so the undo carries the old value too.
+            const undo = await this.mutateSelected(applyTo, (b) => ({
+                ...b,
+                category: targetCat,
+                ...(b.featured && String(b.category || '') !== targetCat ? { featured: false } : {}),
+            }));
             if (!undo.failed) this.notify(this.t('config.bulkMoveDone', 'Bookmarks updated.'), 'success');
             return;
         }

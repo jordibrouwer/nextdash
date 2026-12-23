@@ -1572,7 +1572,10 @@ func (h *Handlers) GetBookmarks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		bookmarks = h.store.GetBookmarksByPage(pageID)
-		w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
+		// Of the list in this answer: read a second time, the revision could
+		// describe a save that landed in between, and the next save from here
+		// then passed the check and dropped that bookmark.
+		w.Header().Set(pageRevHeader, pageContentRev(h.store.GetCategoriesByPage(pageID), bookmarks))
 	} else {
 		// Silently returning an empty array here used to mask a typo'd or
 		// missing query param as "this page has zero bookmarks" — now it is
@@ -2580,7 +2583,8 @@ func (h *Handlers) GetCategories(w http.ResponseWriter, r *http.Request) {
 	}
 
 	categories := h.store.GetCategoriesByPage(pageID)
-	w.Header().Set(pageRevHeader, h.store.PageRev(pageID))
+	// Of the list in this answer, as GetBookmarks.
+	w.Header().Set(pageRevHeader, pageContentRev(categories, h.store.GetBookmarksByPage(pageID)))
 	writeJSONWithETag(w, r, categories)
 }
 
@@ -2902,6 +2906,8 @@ func (h *Handlers) ResetAllData(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error resetting data", http.StatusInternalServerError)
 		return
 	}
+	// The copy in memory too: the next preview wrote the old ones back.
+	_ = h.replacePreviewCache(PreviewCacheFile{})
 	applyRuntimeSettings(h.store.GetSettings())
 	logDataReset(r)
 	h.resetDiscovery()
@@ -5938,6 +5944,7 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 	sweepStart := time.Now()
 	graceStart := h.graceNow()
 	pinged := make(map[retestRef]PingResult)
+	pingedAt := make(map[retestRef]int64)
 	var sweep []sweepHostResult
 	for _, page := range pages {
 		for bmIndex, bm := range pageBookmarks[page.ID] {
@@ -5954,6 +5961,7 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 				continue
 			}
 			pinged[ref] = result
+			pingedAt[ref] = time.Now().UnixMilli()
 			if r, ok := sweepHostResultFor(bm.URL, result); ok {
 				sweep = append(sweep, r)
 			}
@@ -6026,7 +6034,10 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 					errMsg = "Unreachable"
 				}
 			}
-			lastChecked := time.Now().UnixMilli()
+			// When this bookmark was pinged, not when the run ended: a run takes
+			// minutes, and a late stamp made an old answer look newer than the
+			// monitor's and said "back online" during an outage.
+			lastChecked := pingedAt[retestRef{page.ID, bmIndex}]
 
 			key := canonicalBookmarkURLKey(bm.URL)
 			if key != "" {
@@ -6085,6 +6096,10 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 				}
 				update, ok := updatesByKey[key]
 				if !ok {
+					continue
+				}
+				// Checked again since, by the monitor: that answer stands.
+				if newerCheckStored(current[i].LastChecked, update.lastChecked) {
 					continue
 				}
 				setBookmarkCheckResult(&current[i], update.lastChecked, update.lastError)
@@ -6499,6 +6514,7 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 	refreshTitle := req.RefreshTitle || req.OneClick
 	appliedURL := false
 	appliedTitle := false
+	movedFrom := ""
 	var result Bookmark
 
 	if canonicalBookmarkURLKey(strings.TrimSpace(req.URL)) == "" {
@@ -6542,6 +6558,9 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 		verified = h.pingURLExpecting(r.Context(), updatedURL, expectationFor(sourceBookmark).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings())))
 	}
 
+	// Read before the store lock is taken: text reads the settings, which wait
+	// for that lock, and the whole server stood still.
+	wasLabel := h.text("others.autoHealWasNote", "Was")
 	err := h.mutateHealthBookmarkOnPage(req.PageID, at, req.URL, func(page []Bookmark, at int) error {
 		bookmark := &page[at]
 		if updatedURL != "" && updatedURL != strings.TrimSpace(bookmark.URL) {
@@ -6551,8 +6570,9 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 				return ErrBookmarkDuplicateURL
 			}
 			if req.KeepOriginalInNote {
-				appendBookmarkNote(bookmark, h.text("others.autoHealWasNote", "Was")+": "+strings.TrimSpace(bookmark.URL))
+				appendBookmarkNote(bookmark, wasLabel+": "+strings.TrimSpace(bookmark.URL))
 			}
+			movedFrom = bookmark.URL
 			bookmark.URL = updatedURL
 			appliedURL = true
 		}
@@ -6596,6 +6616,12 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 	})
 	if !respondBookmarkMutationError(w, err) {
 		return
+	}
+	// The same service on a new address takes its uptime, feeds and status page
+	// row along. An archived copy is not the service.
+	if appliedURL && !req.KeepOriginalInNote {
+		h.carryMovedAddresses([]httpsUpgradeDone{{PageID: req.PageID, From: movedFrom, To: result.URL}})
+		previous["carried"] = true
 	}
 	h.invalidateHealthReportCache()
 

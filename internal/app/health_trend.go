@@ -154,7 +154,13 @@ func (h *Handlers) recordHealthTrend(report BookmarkHealthReport) {
 	defer h.healthTrendMu.Unlock()
 
 	now := time.Now()
-	trend := readHealthTrendFile()
+	// Not readHealthTrendFile: its empty answer to a failed read, saved with
+	// today's point, would throw the recorded days away.
+	trend := emptyHealthTrend()
+	if err := readStateFile(healthTrendFilePath(), logComponentHealth, &trend); err != nil {
+		logWarn(logComponentHealth, "the trend could not be read (%v); today's point is left out", err)
+		return
+	}
 	// The store is absent in tests that exercise the file round-trip alone, and
 	// the two collection counts are worth having only when it is there.
 	var bookmarks []Bookmark

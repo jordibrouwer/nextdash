@@ -375,3 +375,29 @@ test('the check filter is in the address, and a link without it clears it', asyn
     expect(out.query).toContain('check=tls');
     expect(out).toMatchObject({ moved: true, cleared: '', back: 'tls' });
 });
+
+// A featured card stays behind when its row changes category; the undo of the
+// bulk move has to bring it back.
+test('undoing a bulk category change puts the featured card back', async ({ page }) => {
+    await openBookmarks(page);
+    const stamp = Date.now();
+    const cats = await page.evaluate(async () => (await (await fetch('/api/categories?page=1')).json()));
+    await api(page, 'POST', '/api/categories?page=1', [...cats, { id: `cat-fa-${stamp}`, name: 'Fa' }, { id: `cat-fb-${stamp}`, name: 'Fb' }]);
+    const [a] = await seed(page, 'rw-feat', [{ name: 'RW feat', pageId: 1, category: `cat-fa-${stamp}` }]);
+    await api(page, 'PATCH', '/api/bookmarks', { page: 1, updates: [{ url: a.url, fields: { featured: true } }] });
+    await page.evaluate(() => window.dashboardInstance.config.refreshBookmarksAfterWrite({ silent: true }));
+    const stored = () => page.evaluate(async (url) => {
+        const row = (await (await fetch('/api/bookmarks?page=1', { cache: 'no-store' })).json()).find((b) => b.url === url);
+        return [row.category, Boolean(row.featured)];
+    }, a.url);
+    expect(await stored()).toEqual([`cat-fa-${stamp}`, true]);
+    await page.evaluate(async ({ rows, to }) => {
+        const c = window.dashboardInstance.config;
+        const mutate = c.mutateSelected.bind(c);
+        c.mutateSelected = async (...args) => (window.__undo = await mutate(...args));
+        try { await c.bulkMove(rows, { category: to }); } finally { delete c.mutateSelected; }
+    }, { rows: await picked(page, [a.url]), to: `cat-fb-${stamp}` });
+    expect(await stored()).toEqual([`cat-fb-${stamp}`, false]);
+    await page.evaluate(() => window.dashboardInstance.config.bulkUndo(window.__undo, 'x', 'x', 'x', 'x')());
+    expect(await stored()).toEqual([`cat-fa-${stamp}`, true]);
+});

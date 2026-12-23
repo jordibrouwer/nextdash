@@ -1,5 +1,7 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
+const path = require('path');
+const { spawnSync } = require('child_process');
 const { markWhatsNewSeen, dismissBlockingOverlays, dismissOnboardingIfPresent } = require('./e2e-helpers');
 
 // This server runs with a write token, so capture needs one in the URL — which
@@ -131,5 +133,38 @@ test.describe('Help hands you the bookmarklet', () => {
         // A token typed in ends up in the line, so nobody has to edit it by hand.
         await page.locator('[data-capture-token]').fill('abc123');
         await expect(page.locator('[data-capture-bookmarklet]')).toHaveValue(/token=abc123/);
+    });
+});
+
+test.describe('integrations/shell/nextdash-add', () => {
+    const script = path.join(__dirname, '..', 'integrations', 'shell', 'nextdash-add');
+    const run = (base, url, token = TOKEN) => {
+        const r = spawnSync('sh', [script, url, 'A title & more'], {
+            encoding: 'utf8', env: { ...process.env, NEXTDASH_URL: base, NEXTDASH_TOKEN: token },
+        });
+        return { code: r.status, out: r.stdout.trim(), err: r.stderr };
+    };
+
+    // Success was read from the English heading, so another language exited 1.
+    test('says it worked in any language, and with a slash after the address', async ({ request, baseURL }) => {
+        const headers = { 'X-NextDash-Token': TOKEN };
+        const prior = (await (await request.get('/api/settings', { headers })).json()).language || 'en';
+        await request.post('/api/settings', { headers, data: { language: 'nl' } });
+        try {
+            const url = `https://shell-${Date.now()}.example.com/`;
+            const first = run(`${baseURL}/`, url);
+            expect(first.code).toBe(0);
+            expect(first.out).not.toBe('');
+            expect(first.out).not.toMatch(/^Saved/);
+            expect(run(baseURL, url).code).toBe(0);
+            const refused = run(baseURL, url, 'wrong');
+            expect(refused.code).toBe(1);
+            expect(refused.out).not.toBe('');
+            const nobody = run('http://127.0.0.1:9', url);
+            expect(nobody.code).toBe(1);
+            expect(nobody.err).toContain('did not answer');
+        } finally {
+            await request.post('/api/settings', { headers, data: { language: prior } });
+        }
     });
 });

@@ -303,7 +303,10 @@ class DashboardTagFilter {
     }
 
 
-    /** The tag view passes its selection; without one, every match. */
+    /**
+     * The tag view passes its selection; without one, every match.
+     * @returns {Promise<boolean>} true when anything was deleted.
+     */
     async bulkDeleteTagFilterBookmarks(refsIn = null) {
         const d = this.dash;
         const fresh = () => (Array.isArray(refsIn)
@@ -311,7 +314,7 @@ class DashboardTagFilter {
             : this.getTagFilterBookmarkRefs());
         let refs = fresh();
         if (!refs.length) {
-            return;
+            return false;
         }
 
         const count = refs.length;
@@ -337,13 +340,13 @@ class DashboardTagFilter {
             );
         }
         if (!confirmed) {
-            return;
+            return false;
         }
         // Again after the dialog: a background refresh while it was open
         // replaces d.bookmarks, and the old indexes then spliced other rows.
         refs = fresh();
         if (!refs.length) {
-            return;
+            return false;
         }
 
         // The filter spans every page: rows on the page showing are spliced and
@@ -392,7 +395,7 @@ class DashboardTagFilter {
             }
         }
         if (!trashed.length) {
-            return;
+            return false;
         }
         // Recorded after the save so a delete that did not persist cannot leave
         // a phantom trash entry. The undo below is the fast path; the 30-day
@@ -410,6 +413,7 @@ class DashboardTagFilter {
                 undoCallback: () => d.multiSelect?.undoDelete?.(trashed),
             }
         );
+        return true;
     }
 
 
@@ -492,19 +496,20 @@ class DashboardTagFilter {
         }
     }
 
+    /** @returns {Promise<boolean>} true when any bookmark moved. */
     async bulkMoveTagFilterToPage(targetPageId, refsIn = null) {
         const d = this.dash;
         const targetId = Number(targetPageId);
         const sourcePageId = Number(d.currentPageId);
         if (!Number.isFinite(targetId) || targetId <= 0) {
-            return;
+            return false;
         }
         // Each match leaves from its own page; one already on the target stays.
         const fromPage = (ref) => Number(ref.pageId ?? sourcePageId);
         const refs = (refsIn || this.getTagFilterBookmarkRefs())
             .filter((ref) => fromPage(ref) !== targetId);
         if (!refs.length) {
-            return;
+            return false;
         }
 
         const sorted = [...refs].sort((a, b) => b.index - a.index);
@@ -564,7 +569,7 @@ class DashboardTagFilter {
 
         if (!movedRefs.length) {
             d.showErrorNotification(d.formatDashboardLabel('tagFilterMoveFailed', {}, 'Failed to move bookmarks.'));
-            return;
+            return false;
         }
 
         // Removed by identity, not by the indexes taken before the requests:
@@ -596,7 +601,10 @@ class DashboardTagFilter {
         d.renderDashboard();
 
         const targetPage = (d.pages || []).find((page) => Number(page.id) === targetId);
-        const targetName = targetPage?.name || String(targetId);
+        // Unsorted is not in the page list; its id is not a name to show.
+        const targetName = targetPage?.name
+            || (targetId === window.UnsortedPage?.PAGE_ID && d.pageNav?.unsortedPageLabel?.())
+            || String(targetId);
         const movedCount = movedRefs.length;
         d.showGroupedNotification(
             `move-page:${targetId}`,
@@ -628,6 +636,7 @@ class DashboardTagFilter {
                 )
             );
         }
+        return true;
     }
 
 

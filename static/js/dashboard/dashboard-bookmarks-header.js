@@ -184,6 +184,16 @@
             const menuItems = () => [...menu.querySelectorAll('[role="menuitem"]')];
             const away = (e) => {
                 if (e.type === 'keydown') {
+                    if (!menu.isConnected) {
+                        this.closeLibraryHeaderMenu();
+                        return;
+                    }
+                    // A letter is a key of the view (h, u): it opens something
+                    // else, so the menu goes and the key goes through.
+                    if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                        this.closeLibraryHeaderMenu();
+                        return;
+                    }
                     // Up and down walk the items, Home and End jump, as a menu
                     // does: role="menu" promises it, and Tab took every item
                     // one by one.

@@ -952,13 +952,27 @@ class SearchCommandNew {
     async createNewPage(name) {
         try {
             const res = await fetch('/api/pages');
-            const existing = res.ok ? await res.json() : [];
+            // A failed read is not an empty list: saving from it renamed page 1.
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const existing = await res.json();
             const list = Array.isArray(existing) ? existing : [];
             if (list.some((p) => (p.name || '').trim().toLowerCase() === name.toLowerCase())) {
                 this.notify(this.t('config.pageExists', 'That page already exists.'), 'warning');
                 return;
             }
-            const nextId = list.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0) + 1;
+            // Past the ids in the trash too, as in dashboard-structure-create.js:
+            // the server drops a new page on a deleted page's id.
+            let maxId = list.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0);
+            try {
+                const trash = await window.DashboardTrash?.list?.();
+                (trash?.items || []).forEach((item) => {
+                    const id = Number(item?.pageId) || 0;
+                    if (item?.kind === 'page' && id > maxId && id < 999999) maxId = id;
+                });
+            } catch { /* live pages only */ }
+            maxId = Math.max(maxId,
+                window.DashboardTrash?.highestPageIdInSettings?.(window.dashboardInstance?.settings) || 0);
+            const nextId = maxId + 1;
             const payload = [...list, { id: nextId, name }];
             const save = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/pages', {
                 method: 'POST',

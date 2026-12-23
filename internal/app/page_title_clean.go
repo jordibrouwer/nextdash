@@ -31,6 +31,9 @@ var (
 	loginOnly    = regexp.MustCompile(`(?i)^(?:log[\s-]?in|sign[\s-]?in|aanmelden|inloggen|anmelden|einloggen|connexion|iniciar sesi[oó]n|登录|登入)$`)
 )
 
+// loginNoName is what a login title names when it does not name the app.
+var loginNoName = regexp.MustCompile(`(?i)^(?:continue|(?:your|my|uw|je|jouw|mijn|ihrem|deinem|votre|ton|su|tu) (?:account|konto|compte|cuenta))$`)
+
 // titleTailSeparators are the joins a site puts between a title and its name.
 var titleTailSeparators = []string{" - ", " – ", " — ", " | ", " · "}
 
@@ -44,10 +47,12 @@ func cleanPageTitle(title, siteName, host string) string {
 	if loginOnly.MatchString(t) {
 		return ""
 	}
+	afterLoginTo := false
 	if m := loginLeadSep.FindStringSubmatch(t); m != nil {
 		t = strings.TrimSpace(m[1])
 	} else if m := loginLeadTo.FindStringSubmatch(t); m != nil {
 		t = strings.TrimSpace(m[1])
+		afterLoginTo = true
 	}
 	label := hostMainLabel(host)
 	for _, sep := range titleTailSeparators {
@@ -64,6 +69,10 @@ func cleanPageTitle(title, siteName, host string) string {
 			t = head
 			break
 		}
+	}
+	// "Sign in to your account" says no more than "Sign in".
+	if afterLoginTo && loginNoName.MatchString(t) {
+		return ""
 	}
 	return t
 }

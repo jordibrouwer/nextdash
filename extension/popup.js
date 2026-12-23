@@ -2,10 +2,13 @@
 
 // iconSource: the favicon's own address, stored as an icon only on save.
 let extDraftState = { icon: '', iconSource: '', previewTitle: '', previewDesc: '', previewImage: '' };
-// Set once the "already saved elsewhere" message has been shown, so pressing
-// save again means "yes, a second copy". Cleared on a successful save and
-// whenever the popup's draft is reset.
-let extDuplicateAcknowledged = false;
+// The page and address the "already saved elsewhere" message was shown for, so
+// pressing save again means "yes, a second copy" of that one only. Cleared on a
+// successful save and whenever the popup's draft is reset.
+let extDuplicateAcknowledged = '';
+// The page and category chosen by hand on the Save tab, and the server they are
+// from: { server, pageId, category }.
+let extPicked = null;
 let extFormPreview = null;
 let extServerUrl = '';
 let extPageBookmarks = [];
@@ -351,6 +354,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     // Page select change to load categories
     document.getElementById('page-select').addEventListener('change', async (event) => {
         const pageId = event.target.value;
+        rememberPick('');
         if (pageId) {
             await loadCategories(pageId);
             await refreshPageBookmarks();
@@ -358,6 +362,10 @@ document.addEventListener('DOMContentLoaded', async function() {
             extPageBookmarks = [];
             updateUrlDuplicateHint();
         }
+    });
+
+    document.getElementById('category-select').addEventListener('change', (event) => {
+        rememberPick(event.target.value);
     });
 
     // Default page select change to load categories for settings
@@ -421,7 +429,7 @@ async function loadSaveTab() {
         document.getElementById('bookmark-name').value = tab?.title || '';
         document.getElementById('bookmark-url').value = tab?.url || '';
         extDraftState = { icon: '', iconSource: '', previewTitle: '', previewDesc: '', previewImage: '' };
-        extDuplicateAcknowledged = false;
+        extDuplicateAcknowledged = '';
         updateUrlGuard(tab?.url || '');
         saveTabFilled = true;
         await loadPages();
@@ -429,6 +437,14 @@ async function loadSaveTab() {
     } catch (error) {
         console.error('Error loading save tab:', error);
     }
+}
+
+function rememberPick(category) {
+    extPicked = {
+        server: normalizeServerUrl(extServerUrl),
+        pageId: document.getElementById('page-select').value,
+        category,
+    };
 }
 
 async function loadPages(providedServerUrl) {
@@ -471,6 +487,7 @@ async function loadPages(providedServerUrl) {
             pageSelect.appendChild(new Option(page.name, page.id));
             defaultPageSelect.appendChild(new Option(page.name, page.id));
         });
+        defaultPageSelect.dataset.server = normalizeServerUrl(serverUrl);
 
         const defaultSettings = await chrome.storage.sync.get(['defaultPage', 'defaultCategory']);
         const localCtx = await chrome.storage.local.get('lastSaveContext');
@@ -491,12 +508,18 @@ async function loadPages(providedServerUrl) {
 
         let savePageId = defPage;
         let saveCategory = syncDefaults.defaultCategory || '';
-        try {
-            const r = await resolveSaveTarget(serverUrl, syncDefaults, localCtx.lastSaveContext || null);
-            savePageId = r.pageId;
-            saveCategory = r.category || '';
-        } catch (e) {
-            console.error('resolveSaveTarget:', e);
+        // Chosen by hand before a trip to Settings: that choice stays.
+        if (extPicked?.server === normalizeServerUrl(serverUrl) && pageIds.has(extPicked.pageId)) {
+            savePageId = extPicked.pageId;
+            saveCategory = extPicked.category;
+        } else {
+            try {
+                const r = await resolveSaveTarget(serverUrl, syncDefaults, localCtx.lastSaveContext || null);
+                savePageId = r.pageId;
+                saveCategory = r.category || '';
+            } catch (e) {
+                console.error('resolveSaveTarget:', e);
+            }
         }
 
         pageSelect.value = savePageId;
@@ -601,6 +624,7 @@ async function loadCategoriesForSettings(pageId) {
             const option = new Option(category.name, category.id);
             categorySelect.appendChild(option);
         });
+        categorySelect.dataset.server = normalizeServerUrl(serverUrl);
     } catch (error) {
         console.error('Error loading categories for settings:', error);
     }
@@ -745,8 +769,6 @@ async function saveSettings(event) {
     const serverUrl = document.getElementById('server-url').value;
     // Before any await: Firefox only prompts from the click itself.
     const accessRequest = requestServerAccess(serverUrl);
-    const defaultPage = document.getElementById('default-page').value;
-    const defaultCategory = document.getElementById('default-category').value;
 
     const allowDuplicateUrls = Boolean(
         document.getElementById('extension-allow-duplicate-urls')?.checked
@@ -754,10 +776,23 @@ async function saveSettings(event) {
     extAllowDuplicateUrls = allowDuplicateUrls;
     const writeToken = String(document.getElementById('write-token')?.value || '').trim();
 
+    // Only a list that loaded from this address says something: an empty one (the
+    // server was away) wiped the stored default. Another server's default page
+    // means nothing here.
+    const server = normalizeServerUrl(serverUrl);
+    const defaults = {};
+    const missing = [];
+    for (const [key, id] of [['defaultPage', 'default-page'], ['defaultCategory', 'default-category']]) {
+        const select = document.getElementById(id);
+        if (select.options.length && select.dataset.server === server) defaults[key] = select.value;
+        else missing.push(key);
+    }
+    const { serverUrl: storedUrl } = await chrome.storage.sync.get(['serverUrl']);
+    if (missing.length && normalizeServerUrl(storedUrl) !== server) await chrome.storage.sync.remove(missing);
+
     await chrome.storage.sync.set({
         serverUrl: serverUrl,
-        defaultPage: defaultPage,
-        defaultCategory: defaultCategory,
+        ...defaults,
         extensionAllowDuplicateUrls: allowDuplicateUrls,
         writeToken: writeToken,
     });
@@ -864,8 +899,9 @@ async function performSave(serverUrl, pageId, name, url, category, note, tags, s
                 // The popup has no room for a dialog, so the question is asked
                 // as a message and answered by pressing save a second time —
                 // which is the confirmation the dashboard shows a modal for.
-                if (!body.samePage && !extDuplicateAcknowledged) {
-                    extDuplicateAcknowledged = true;
+                const asked = `${pageId} ${url}`;
+                if (!body.samePage && extDuplicateAcknowledged !== asked) {
+                    extDuplicateAcknowledged = asked;
                     showMessage(
                         where
                             ? extT('msgDuplicateElsewhereWhere', 'Already saved on {where}. Save again to add a second copy.', { where })
@@ -886,7 +922,7 @@ async function performSave(serverUrl, pageId, name, url, category, note, tags, s
             }
         }
         if (!response.ok) throw new Error('Failed to save bookmark');
-        extDuplicateAcknowledged = false;
+        extDuplicateAcknowledged = '';
 
         await persistLastSaveContext(serverUrl, pageId, category);
         const toastMessage = name
@@ -915,6 +951,7 @@ async function resetSettings() {
     document.getElementById('page-select').innerHTML = '';
     document.getElementById('category-select').innerHTML = '';
 
+    extPicked = null;
     extAllowDuplicateUrls = false;
     hideAccessPanel();
     const allowCheckbox = document.getElementById('extension-allow-duplicate-urls');

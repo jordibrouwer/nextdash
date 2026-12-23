@@ -570,6 +570,70 @@ test.describe('selection, panel and edit', () => {
         await expect.poll(() => readUrls(page, ids.other), { timeout: 10_000 }).toContain(`https://sel-b-${N}.example.com/`);
     });
 
+    test('a delete cancelled, or a move that failed, keeps the selection', async ({ page }) => {
+        await page.evaluate(() => { window.AppModal.danger = async () => { window.__asked = true; return false; }; });
+        await row(page, 'Sel A').locator('.tag-view-check').click();
+        await row(page, 'Sel B').locator('.tag-view-check').click();
+        await selbar(page).getByRole('button', { name: 'Delete' }).click();
+        await expect.poll(() => page.evaluate(() => window.__asked)).toBe(true);
+        await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+        await expect(selbar(page)).toContainText('2 selected');
+
+        await row(page, 'Sel A').locator('.tag-view-check').click();
+        await page.route('**/api/bookmarks/add', (route) => route.fulfill({ status: 500, body: '' }));
+        await selbar(page).getByRole('button', { name: 'Move to…' }).click();
+        await page.locator(`#move-popover .move-popover-item[data-type="page"][data-id="${ids.here}"]`).click();
+        await expect(page.locator('.app-notification', { hasText: /move/i })).toBeVisible();
+        await expect(selbar(page)).toContainText('1 selected');
+    });
+
+    test('a move to Unsorted is named, not numbered', async ({ page }) => {
+        const message = await page.evaluate(async () => {
+            const d = window.dashboardInstance;
+            let said = '';
+            d.showGroupedNotification = (key, count, build) => { said = build(count); };
+            const ref = d.resolveBookmarkReference(d.allBookmarks.find((b) => b.name === 'Sel B'));
+            const changed = await d.tagFilter.bulkMoveTagFilterToPage(window.UnsortedPage.PAGE_ID, [ref]);
+            return { said, changed };
+        });
+        expect(message.said).toContain('Unsorted');
+        expect(message.said).not.toContain('999999');
+        expect(message.changed).toBe(true);
+    });
+
+    test('Add tag with one page refused: the others count, and can be undone', async ({ page }) => {
+        const tagsOf = (id, url) => page.evaluate(async ([id, url]) => (await (await fetch(`/api/bookmarks?page=${id}`)).json())
+            .find((b) => b.url === url)?.tags || [], [id, url]);
+        const here = `https://sel-a-${N}.example.com/`;
+        const other = `https://sel-b-${N}.example.com/`;
+        await page.route('**/api/bookmarks', (route) => {
+            const body = route.request().method() === 'PATCH' ? route.request().postDataJSON() : null;
+            return body && Number(body.page) === ids.other ? route.fulfill({ status: 500, body: '' }) : route.fallback();
+        });
+        await page.evaluate(() => {
+            const d = window.dashboardInstance;
+            window.__said = [];
+            d.showNotification = (message, type, options = {}) => {
+                window.__said.push([type, message]);
+                if (options.undoCallback) window.__undo = options.undoCallback;
+            };
+        });
+        await row(page, 'Sel A').locator('.tag-view-check').click();
+        await row(page, 'Sel B').locator('.tag-view-check').click();
+        await selbar(page).getByRole('button', { name: 'Add tag…' }).click();
+        await page.locator('#app-modal [data-tag-bulk-add]').fill('extra');
+        await page.locator('#app-modal .modal-button', { hasText: 'Add' }).click();
+        await expect.poll(() => page.evaluate(() => window.__said)).toEqual([
+            ['success', '1 bookmark got a tag.'],
+            ['error', 'Could not add the tags.'],
+        ]);
+        expect(await tagsOf(ids.here, here)).toContain('extra');
+        expect(await tagsOf(ids.other, other)).not.toContain('extra');
+        await page.evaluate(() => window.__undo());
+        expect(await tagsOf(ids.here, here)).not.toContain('extra');
+        expect(await page.evaluate(() => window.__said.length)).toBe(2);
+    });
+
     test('undo of Add tag leaves the tag on the bookmarks that had it', async ({ page }) => {
         const tagsOf = (id, url) => page.evaluate(async ([id, url]) => (await (await fetch(`/api/bookmarks?page=${id}`)).json())
             .find((b) => b.url === url)?.tags || [], [id, url]);
@@ -770,6 +834,23 @@ test.describe('tag suggestions in the rows', () => {
         await expect.poll(() => page.evaluate(async () => (await (await fetch('/api/settings')).json()).dismissedTagSuggestions || []))
             .toContain(`sug-a-${N}.example.com|${OFFER}`);
         expect(await readTags(page, ids.here, urlA())).not.toContain(OFFER);
+    });
+
+    test('undo of a refusal keeps the one turned down after it', async ({ page }) => {
+        await page.evaluate(() => {
+            const d = window.dashboardInstance;
+            window.__undos = [];
+            d.showNotification = (_message, _type, options = {}) => { if (options.undoCallback) window.__undos.push(options.undoCallback); };
+        });
+        for (const [i, name] of ['Sug A', 'Sug B'].entries()) {
+            await row(page, name).locator('.tag-view-offer').hover();
+            await row(page, name).locator('[data-tv-offer-refuse]').click();
+            await expect.poll(() => page.evaluate(() => window.__undos.length)).toBe(i + 1);
+        }
+        await page.evaluate(() => window.__undos[0]());
+        const stored = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).dismissedTagSuggestions || []);
+        expect(stored).toContain(`sug-b-${N}.example.com|${OFFER}`);
+        expect(stored).not.toContain(`sug-a-${N}.example.com|${OFFER}`);
     });
 
     test('Add all, and a on the focused row', async ({ page }) => {

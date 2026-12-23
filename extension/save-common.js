@@ -359,7 +359,12 @@ async function notifyDashboardBookmarkSaved(serverUrl, pageId, bookmarkName, toa
     try {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: (detail) => {
+        func: (payload) => {
+          // Firefox keeps an object made here out of the page's reach until it
+          // is cloned into the page. Chrome has no cloneInto and needs none.
+          const detail = typeof globalThis.cloneInto === 'function'
+            ? globalThis.cloneInto(payload, window)
+            : payload;
           window.dispatchEvent(new CustomEvent('nextdash:bookmark-saved', { detail }));
         },
         args: [payload]

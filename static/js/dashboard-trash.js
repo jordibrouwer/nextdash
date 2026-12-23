@@ -33,6 +33,23 @@
         try { window.dashboardInstance?.renderCore?.refreshBookmarkTiles?.(); } catch (_error) { /* a tile is not a reason to fail */ }
     }
 
+    /**
+     * The highest page id the settings still name: the pages a collection is
+     * limited to, and the widths and sorting of a page's loose blocks. They
+     * outlive the page and its trash entry, and a new page on that id would
+     * take them over.
+     */
+    function highestPageIdInSettings(settings) {
+        const s = settings || {};
+        const ids = [
+            s.smartTodayPageIds, s.smartRecentPageIds, s.smartStalePageIds,
+            s.smartMostUsedPageIds, s.smartAddedPageIds,
+            ...(Array.isArray(s.collections) ? s.collections.map((c) => c?.pageIds) : []),
+            Object.keys(s.categorySpreads || {}), Object.keys(s.categorySortModes || {}),
+        ].flatMap((list) => (Array.isArray(list) ? list : [])).map(Number);
+        return ids.reduce((max, id) => (id > max && id < 999999 ? id : max), 0);
+    }
+
     async function record(entries, source = '') {
         const items = (entries || [])
             .filter((entry) => entry && entry.bookmark && (entry.bookmark.url || entry.bookmark.name))
@@ -177,5 +194,5 @@
         return res.json();
     }
 
-    global.DashboardTrash = { record, recordOne, recordCategory, list, restore, restoreEntries, remove, empty };
+    global.DashboardTrash = { highestPageIdInSettings, record, recordOne, recordCategory, list, restore, restoreEntries, remove, empty };
 }(typeof window !== 'undefined' ? window : globalThis));

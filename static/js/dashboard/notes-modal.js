@@ -143,6 +143,7 @@
             if (area.value === lastSaved) return;
             const value = area.value;
             if (await save(value)) lastSaved = value;
+            else count.textContent = t('dashboard.widgetSaveFailed', 'Could not save the widget.');
         }
         area.addEventListener('input', () => {
             clearTimeout(previewTimer);

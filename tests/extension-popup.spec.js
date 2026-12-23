@@ -382,4 +382,100 @@ test.describe('extension popup', () => {
             await close();
         }
     });
+
+    // Saving while the server was away stored '' over the default page.
+    test('saving settings without loaded lists keeps the stored defaults', async ({ baseURL }) => {
+        const { close, page, serviceWorker } = await launchConfigured(baseURL);
+        const stored = () => serviceWorker.evaluate(() => chrome.storage.sync.get(['defaultPage', 'defaultCategory']));
+        const save = () => page.evaluate(() => saveSettings(new Event('submit')));
+        try {
+            await serviceWorker.evaluate(() => chrome.storage.sync.set({ defaultPage: '1', defaultCategory: 'kept' }));
+            await page.route('**/api/pages', (route) => route.abort());
+            await page.reload();
+            await page.locator('.tab-button[data-tab="settings"]').click();
+            await expect(page.locator('#server-url')).toHaveValue(baseURL);
+            await save();
+            expect(await stored()).toEqual({ defaultPage: '1', defaultCategory: 'kept' });
+
+            // "No Category", chosen from a loaded list, is a choice.
+            await page.unroute('**/api/pages');
+            await page.locator('#reload-pages-btn').click();
+            await expect.poll(() => page.locator('#default-category option').count()).toBeGreaterThan(0);
+            await page.locator('#default-category').selectOption('');
+            await save();
+            expect(await stored()).toEqual({ defaultPage: '1', defaultCategory: '' });
+
+            // Another server's page id means nothing there.
+            await page.locator('#server-url').fill('http://127.0.0.1:9');
+            await save();
+            expect(await stored()).toEqual({});
+        } finally {
+            await close();
+        }
+    });
+
+    test('a page and category chosen on the Save tab survive a visit to Settings', async ({ baseURL }) => {
+        const { close, page } = await launchConfigured(baseURL);
+        try {
+            const pages = [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }];
+            await page.route('**/api/pages', (route) => route.fulfill({ json: pages }));
+            await page.route('**/api/categories?page=*', (route) => route.fulfill({ json: [{ id: 'c1', name: 'C1' }, { id: 'c2', name: 'C2' }] }));
+            await page.reload();
+            await expect(page.locator('#page-select option')).toHaveCount(2);
+            await expect(page.locator('#category-select option')).toHaveCount(3);
+            await page.locator('#page-select').selectOption('2');
+            await expect(page.locator('#category-select')).toHaveValue('');
+            await page.locator('#category-select').selectOption('c2');
+            await page.locator('.tab-button[data-tab="settings"]').click();
+            await expect(page.locator('#default-category option')).toHaveCount(3);
+            await page.locator('.tab-button[data-tab="save"]').click();
+            await page.evaluate(() => loadPages());
+            await expect(page.locator('#page-select')).toHaveValue('2');
+            await expect(page.locator('#category-select')).toHaveValue('c2');
+        } finally {
+            await close();
+        }
+    });
+
+    test('a second copy is confirmed for the address it was asked about', async ({ baseURL }) => {
+        const { close, page } = await launchConfigured(baseURL);
+        try {
+            const sent = [];
+            await page.route('**/api/bookmarks/add', (route) => {
+                sent.push(route.request().postDataJSON());
+                return route.fulfill({ status: 409, json: { error: 'duplicate_url', samePage: false, conflict: { pageName: 'Elsewhere' } } });
+            });
+            const save = (url) => page.evaluate((u) => performSave(extServerUrl, '1', 'N', u, '', '', []), url);
+            await save('https://a.example/');
+            await save('https://b.example/');
+            expect(sent.map((s) => s.allowDuplicate)).toEqual([false, false]);
+            await save('https://b.example/');
+            expect(sent.map((s) => s.allowDuplicate)).toEqual([false, false, false, true]);
+        } finally {
+            await close();
+        }
+    });
+
+    // Chrome gives the context menu no link text.
+    test('a link saved without a name takes the title of its page', async ({ baseURL, request }) => {
+        const { close, serviceWorker } = await launchConfigured(baseURL);
+        try {
+            const run = (name, url, title) => serviceWorker.evaluate(async ([n, u, t]) => {
+                const real = BookmarkPreviewService.fetchLinkPreview;
+                BookmarkPreviewService.fetchLinkPreview = async () => ({ title: t });
+                try { return await quickSaveBookmark(n, u); } finally { BookmarkPreviewService.fetchLinkPreview = real; }
+            }, [name, url, title]);
+            const stamp = Date.now();
+            const urls = ['title', 'bare', 'named'].map((s) => `https://extension-${s}-${stamp}.example.com/`);
+            expect(await run('', urls[0], 'Qwert page')).toEqual({ ok: true });
+            expect(await run('', urls[1], '')).toEqual({ ok: true });
+            expect(await run('Link text', urls[2], 'Qwert page')).toEqual({ ok: true });
+            const all = await (await request.get('/api/bookmarks?all=true')).json();
+            const names = urls.map((u) => all.find((b) => b.url === u));
+            expect(names.map((b) => b.name)).toEqual(['Qwert page', urls[1], 'Link text']);
+            expect(names[0].shortcut).toMatch(/^Q/);
+        } finally {
+            await close();
+        }
+    });
 });

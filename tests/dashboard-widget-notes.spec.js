@@ -569,6 +569,41 @@ test.describe('the notes widget', () => {
             await removeNotes(page, pageId);
         });
 
+        test('a number key does not leave the page under an open note', async ({ page }) => {
+            await open(page);
+            await page.evaluate(async () => {
+                const d = window.dashboardInstance;
+                if (d.pages.length > 1) return;
+                await nextDashFetch('/api/pages', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify([...d.pages, { id: 2, name: 'Second' }]),
+                });
+            });
+            const pageId = await openModal(page, 'a');
+            await page.waitForFunction(() => window.dashboardInstance.pages.length > 1);
+            const modal = page.locator('.notes-modal-overlay');
+            await modal.getByRole('button', { name: 'Bold' }).focus();
+            const other = await page.evaluate(() => {
+                const d = window.dashboardInstance;
+                return d.pages.findIndex((p) => Number(p.id) !== Number(d.currentPageId)) + 1;
+            });
+            await page.keyboard.press(String(other));
+            await modal.locator('textarea').fill('kept');
+            await expect.poll(() => storedText(page, pageId)).toBe('kept');
+            expect(await page.evaluate(() => Number(window.dashboardInstance.currentPageId))).toBe(pageId);
+            await removeNotes(page, pageId);
+        });
+
+        test('a save that did not land is said beside the length', async ({ page }) => {
+            await open(page);
+            const pageId = await openModal(page, 'a');
+            const modal = page.locator('.notes-modal-overlay');
+            await page.evaluate(() => { window.dashboardInstance.renderCore.saveWidgetPatch = async () => false; });
+            await modal.locator('textarea').fill('lost');
+            await expect(modal.locator('.notes-modal-count')).toHaveText('Could not save the widget.');
+            await removeNotes(page, pageId);
+        });
+
         test('phone width shows Edit and Preview tabs', async ({ page }) => {
             await page.setViewportSize({ width: 390, height: 800 });
             await open(page);

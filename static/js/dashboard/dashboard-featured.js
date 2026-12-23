@@ -16,8 +16,12 @@
     'use strict';
 
     // The preview endpoint is asked once per address and session: a render that
-    // finds the card again must not ask the site again.
+    // finds the card again must not ask the site again. An answer that failed or
+    // whose picture is still on its way is asked for again by a later render, a
+    // few times: a site without a preview is not asked on every one.
     const asked = new Map();
+    const MAX_ASKS = 3;
+    const ASK_AGAIN_MS = 2000;
 
     function t(key, fallback) {
         const val = global.dashboardInstance?.language?.t?.(key);
@@ -169,10 +173,18 @@
         // The picture is not stored on the bookmark any more (the preview cache
         // owns it), so it comes from the same endpoint the hover card uses.
         const url = bookmark.url;
-        if (!asked.has(url) && d.preview?.fetchBookmarkPreviewData) {
-            asked.set(url, d.preview.fetchBookmarkPreviewData(openLink, bookmark).catch(() => null));
+        let ask = asked.get(url);
+        if ((!ask || (ask.again && ask.tries < MAX_ASKS && Date.now() - ask.at >= ASK_AGAIN_MS))
+            && d.preview?.fetchBookmarkPreviewData) {
+            const entry = { tries: (ask?.tries || 0) + 1, at: Date.now(), again: false };
+            entry.answer = d.preview.fetchBookmarkPreviewData(openLink, bookmark).catch(() => null).then((preview) => {
+                entry.again = !preview || Boolean(d.preview.previewMediaPending?.(preview));
+                return preview;
+            });
+            asked.set(url, entry);
+            ask = entry;
         }
-        asked.get(url)?.then((preview) => {
+        ask?.answer.then((preview) => {
             if (preview && row.isConnected) fill(preview);
         });
     }

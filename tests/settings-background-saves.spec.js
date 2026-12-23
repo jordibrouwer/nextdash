@@ -129,6 +129,57 @@ test.describe('Background settings saves', () => {
         ])).toEqual([false, 77]);
     });
 
+    /*
+     * The server leaves out a collection without a rule value. The list then
+     * differed from the server's for good, so every later save sent it again,
+     * over one changed on another device.
+     */
+    test('an unfinished collection is not sent again with later saves', async ({ page }) => {
+        const col = (id, value) => ({ id, name: id, rules: [{ field: 'tag', operator: 'includes', value }] });
+        await post(page, { collections: [col('a', 'x')], quietHours: [] });
+        await openApp(page);
+        const ids = async () => ((await serverSettings(page)).collections || []).map((c) => c.id);
+        const saveWith = (run, arg) => page.evaluate(async ([source, value]) => {
+            const d = window.dashboardInstance;
+            new Function('d', 'value', source)(d, value);
+            await d.saveSettings();
+            return { dropped: d._droppedCollections, onScreen: d.settings.collections.map((c) => c.id) };
+        }, [run, arg]);
+
+        const first = await saveWith('d.settings.collections = [...d.settings.collections, value]', col('half', ''));
+        // Said the first time, and the row stays to be finished.
+        expect(first.dropped).toEqual(['half']);
+        expect(first.onScreen).toEqual(['a', 'half']);
+        expect(await ids()).toEqual(['a']);
+
+        await post(page, { collections: [col('a', 'x'), col('b', 'y')] });
+        const second = await saveWith('d.settings.interleaveMode = !d.settings.interleaveMode');
+        expect(second.onScreen).toEqual(['a', 'half']);
+        expect(await ids()).toEqual(['a', 'b']);
+
+        // Finished: sent and stored.
+        await saveWith("d.settings.collections.find((c) => c.id === 'half').rules[0].value = 'z'");
+        expect(await ids()).toContain('half');
+        await post(page, { collections: [] });
+    });
+
+    test('a row finished while the save is on its way is sent by the next one', async ({ page }) => {
+        await post(page, { collections: [] });
+        await openApp(page);
+        await page.evaluate(async () => {
+            const d = window.dashboardInstance;
+            const row = { id: 'late', name: 'late', rules: [{ field: 'tag', operator: 'includes', value: '' }] };
+            d.settings.collections = [row];
+            const first = d.saveSettings();
+            while (!d._settingsWriteInFlight) await new Promise((r) => setTimeout(r, 0));
+            row.rules[0].value = 'typed';
+            await first;
+            await d.saveSettings();
+        });
+        expect(((await serverSettings(page)).collections || []).map((c) => c.id)).toEqual(['late']);
+        await post(page, { collections: [] });
+    });
+
     /** The other saves the page makes on its own: what sets them off, and the key each owns. */
     const SAVES = [
         {

@@ -152,3 +152,26 @@ test(':find stays on after the grid renders again', async ({ page }) => {
     });
     expect(hidden).toBeGreaterThan(0);
 });
+
+test(':tag + that could not be saved is taken back', async ({ page }) => {
+    await open(page);
+    await page.route('**/api/bookmarks?page=*', (route) => (route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, body: 'no' }) : route.continue()));
+    const out = await page.evaluate(async () => {
+        const d = window.dashboardInstance;
+        const cmds = d.searchComponent.commandsComponent;
+        const bookmark = d.bookmarks[0];
+        const before = [...(bookmark.tags || [])];
+        cmds.contextBookmark = bookmark;
+        let saved = null;
+        const persist = cmds._persistBookmarkField.bind(cmds);
+        cmds._persistBookmarkField = (...args) => (saved = persist(...args));
+        cmds._handleTagMutate('zz-undo', true)[0].action();
+        const during = [...(bookmark.tags || [])];
+        await saved;
+        delete cmds._persistBookmarkField;
+        return { before, during, after: [...(bookmark.tags || [])] };
+    });
+    expect(out.during).toContain('zz-undo');
+    expect(out.after).toEqual(out.before);
+});

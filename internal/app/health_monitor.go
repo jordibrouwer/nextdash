@@ -292,41 +292,46 @@ func (h *Handlers) dueMonitorTargetsWithHistory(now time.Time, history map[strin
 	return targets, known, liveHosts
 }
 
-// knownHealthKeys is every history key that has an owner right now: the
-// canonical URL of every bookmark, monitored or not, and a "net:<id>" key for
-// every network check. The same keys dueMonitorTargetsAll collects.
-func (h *Handlers) knownHealthKeys() map[string]bool {
-	known, _ := h.knownHealthKeysAndHosts()
-	return known
-}
-
-// knownHealthKeysAndHosts is knownHealthKeys plus the hosts whose certificate
-// is still wanted, read now: the same sets dueMonitorTargetsAll collects at the
-// start of a round, for the prunes at its end.
-func (h *Handlers) knownHealthKeysAndHosts() (map[string]bool, map[string]struct{}) {
-	known := map[string]bool{}
-	liveHosts := map[string]struct{}{}
-	for _, page := range h.store.GetPages() {
-		for _, bm := range h.store.GetBookmarksByPage(page.ID) {
-			if bm.CheckStatus || bm.Monitor {
-				if host := strings.ToLower(strings.TrimSpace(bm.CertHost)); host != "" {
-					liveHosts[host] = struct{}{}
-				}
-				if parsed, err := url.Parse(strings.TrimSpace(bm.URL)); err == nil && parsed.Hostname() != "" {
-					liveHosts[strings.ToLower(parsed.Hostname())] = struct{}{}
-				}
-			}
-			if key := canonicalBookmarkURLKey(bm.URL); key != "" {
-				known[key] = true
-			}
-			for _, chk := range bm.Checks {
-				if chk.ID != "" {
-					known[netHistoryKey(chk.ID)] = true
-				}
+// knownHealthKeysAndHosts is every history key that has an owner right now --
+// the canonical URL of every bookmark, monitored or not, and a "net:<id>" key
+// for every network check, those in the trash included, so a restore finds its
+// history again -- plus the hosts whose certificate is still wanted.
+//
+// complete is false when a page or the trash could not be read. Nothing may be
+// cleared away on such an answer: a page that failed to read is not deleted.
+func (h *Handlers) knownHealthKeysAndHosts() (known map[string]bool, liveHosts map[string]struct{}, complete bool) {
+	known = map[string]bool{}
+	liveHosts = map[string]struct{}{}
+	keep := func(bm Bookmark) {
+		if key := canonicalBookmarkURLKey(bm.URL); key != "" {
+			known[key] = true
+		}
+		for _, chk := range bm.Checks {
+			if chk.ID != "" {
+				known[netHistoryKey(chk.ID)] = true
 			}
 		}
 	}
-	return known, liveHosts
+	bookmarks, complete := h.store.getAllBookmarksChecked()
+	for _, bm := range bookmarks {
+		keep(bm)
+		if bm.CheckStatus || bm.Monitor {
+			if host := strings.ToLower(strings.TrimSpace(bm.CertHost)); host != "" {
+				liveHosts[host] = struct{}{}
+			}
+			if parsed, err := url.Parse(strings.TrimSpace(bm.URL)); err == nil && parsed.Hostname() != "" {
+				liveHosts[strings.ToLower(parsed.Hostname())] = struct{}{}
+			}
+		}
+	}
+	trashed, err := h.store.trashedBookmarks()
+	if err != nil {
+		return known, liveHosts, false
+	}
+	for _, bm := range trashed {
+		keep(bm)
+	}
+	return known, liveHosts, complete
 }
 
 // lastSampleAt is when samples was last added to, 0 when never.
@@ -345,16 +350,22 @@ func lastSampleAt(samples []HealthSample) int64 {
 func (h *Handlers) runDueMonitors() {
 	now := time.Now()
 	graceStart := h.graceNow()
-	targets, netDueList, known, liveHosts := h.dueMonitorTargetsAll(now)
+	targets, netDueList, _, liveHosts := h.dueMonitorTargetsAll(now)
 
 	// Sweep even when nothing is due, so un-monitoring or deleting a bookmark
 	// reclaims its history without needing a due check to trigger it.
 	if len(targets) == 0 && len(netDueList) == 0 {
+		known, hosts, complete := h.knownHealthKeysAndHosts()
+		if !complete {
+			known = nil // retention only
+		}
 		if err := h.sweepHealthHistory(known); err != nil {
 			logWarn(logComponentHealth, "old history could not be cleared away (%v); it will be tried again next round", err)
 		}
-		h.pruneCertificates(liveHosts)
-		h.pruneNetCertificates(known)
+		if complete {
+			h.pruneCertificates(hosts)
+			h.pruneNetCertificates(known)
+		}
 		return
 	}
 
@@ -657,7 +668,10 @@ func (h *Handlers) runDueMonitors() {
 	// known is read again here, not reused from the round's start: a round can
 	// run for minutes, and a monitor added and re-checked in that time would
 	// otherwise have its first sample swept away as belonging to nothing.
-	freshKnown, freshLiveHosts := h.knownHealthKeysAndHosts()
+	freshKnown, freshLiveHosts, complete := h.knownHealthKeysAndHosts()
+	if !complete {
+		freshKnown = nil // retention only
+	}
 	if err := h.sweepHealthHistory(freshKnown); err != nil {
 		logWarn(logComponentHealth, "old history could not be cleared away (%v); it will be tried again next round", err)
 	}
@@ -676,7 +690,9 @@ func (h *Handlers) runDueMonitors() {
 	pending = append(pending, h.netCertNotifications(netOutcomes, time.Now())...)
 	// Read again, as the sweep above: a check or bookmark added while the round
 	// ran had its certificate recorded by a manual test meanwhile.
-	h.pruneNetCertificates(freshKnown)
+	if complete {
+		h.pruneNetCertificates(freshKnown)
+	}
 	liveHosts = freshLiveHosts
 	// This round's own CertHost observations belong in the live set too, so a
 	// bookmark whose first-ever check just discovered a redirect does not have
@@ -686,7 +702,9 @@ func (h *Handlers) runDueMonitors() {
 			liveHosts[host] = struct{}{}
 		}
 	}
-	h.pruneCertificates(liveHosts)
+	if complete {
+		h.pruneCertificates(liveHosts)
+	}
 	driftResults := make(map[string]PingResult, len(outcomes))
 	for _, out := range outcomes {
 		if !out.target.secondary {
@@ -770,6 +788,10 @@ func (h *Handlers) mirrorMonitorResultsToBookmarks(updates map[string]HealthScan
 			for i := range current {
 				update, result, ok := resultFor(current[i])
 				if !ok {
+					continue
+				}
+				// A re-check done while this round was running knows better.
+				if newerCheckStored(current[i].LastChecked, update.LastScanned) {
 					continue
 				}
 				setBookmarkCheckResult(&current[i], update.LastScanned, update.Error)

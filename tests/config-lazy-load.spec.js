@@ -281,6 +281,24 @@ test.describe('config lazy load', () => {
         await expect(page.locator('[data-look-studio]')).toBeVisible({ timeout: 15_000 });
     });
 
+    // A second caller for a file still downloading gave up after 40 frames.
+    test('a second caller waits for a slow script', async ({ page }) => {
+        await page.goto('/');
+        await waitReady(page);
+        await page.route('**/static/js/slow-probe.js', async (route) => {
+            await new Promise((r) => setTimeout(r, 2000));
+            await route.fulfill({ contentType: 'text/javascript', body: 'window.__slowProbe = true;' });
+        });
+        await page.route('**/static/js/broken-probe.js', (route) => route.abort());
+        const out = await page.evaluate(async () => {
+            const load = (name) => window.LazyScript.loadScriptOnce(`js/${name}.js`, name, () => window.__slowProbe === true)
+                .then(() => 'ok', (e) => e.message);
+            const broken = [load('broken-probe'), load('broken-probe')];
+            return [...await Promise.all(broken), ...await Promise.all([load('slow-probe'), load('slow-probe')])];
+        });
+        expect(out).toEqual(['js/broken-probe.js failed to load', 'js/broken-probe.js failed to load', 'ok', 'ok']);
+    });
+
     /**
      * The section's own file must not be in the page's script tags: if it is,
      * every dashboard load pays for it again and the split bought nothing.

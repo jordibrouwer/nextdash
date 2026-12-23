@@ -225,6 +225,10 @@ func (h *Handlers) pendingMonitorNotificationsAlerted(transitions []monitorTrans
 		if n := len(prior); t.up && n > 0 && t.at <= prior[n-1].T {
 			continue
 		}
+		// The same for a failure: a good check made since says it is back.
+		if n := len(prior); !t.up && n > 0 && prior[n-1].Up && newerCheckStored(prior[n-1].T, t.at) {
+			continue
+		}
 		priorFailures := trailingFailures(prior)
 		prevUp, hadState := lastSampleUp(prior)
 

@@ -1224,17 +1224,21 @@
      * is written once rather than once per widget, so ten ticks across two
      * pages are two requests.
      */
-    async saveTouchedPages(ids) {
-        if (!this.isAllPagesView()) {
-            return this.saveWidgetBlocks(this.widgetPayloadFromBlocks());
-        }
+    async saveTouchedPages(ids, edits = []) {
+        const open = new Set(edits);
+        const undo = () => {
+            if (!this._widgetsStale) open.forEach((edit) => this.undoWidgetEdit(edit));
+        };
+        if (!this.isAllPagesView()) return this.saveWidgetBlocks(undefined, undo);
         const picked = new Set(ids);
         const pages = new Set((this._widgetBlocks || [])
             .filter((block) => block.isWidget && picked.has(block.id))
             .map((block) => Number(block.pageId)));
 
+        // The pages already written keep their change; the rest is put back.
         for (const pageId of pages) {
-            if (!await this.savePageWidgets(pageId)) return false;
+            if (!await this.savePageWidgets(pageId, undo)) return false;
+            open.forEach((edit) => { if (Number(edit.pageId) === pageId) open.delete(edit); });
         }
         return true;
     },
@@ -1298,7 +1302,7 @@
                     }
                 }
             } else {
-                saved = await this.saveWidgetBlocks(this.widgetPayloadFromBlocks());
+                saved = await this.saveWidgetBlocks(undefined, () => { this._widgetLoadedFor = null; });
             }
             if (!saved) {
                 this._widgetLoadedFor = null;
@@ -1318,6 +1322,7 @@
 
         // Show and hide: one field on each, written in a single save.
         const visible = action === 'show';
+        const edits = [];
         this._widgetBlocks = (this._widgetBlocks || []).map((block) => {
             if (!block.isWidget || !picked.has(block.id)) return block;
             const config = { ...(block.config || {}) };
@@ -1325,9 +1330,16 @@
             // showing removes one rather than writing enabled: true.
             if (visible) delete config.enabled;
             else config.enabled = false;
-            return { ...block, config };
+            const after = { ...block, config };
+            edits.push(this.trackWidgetEdit(block, after));
+            return after;
         });
-        if (!await this.saveTouchedPages(ids)) return;
+        const stored = await this.saveTouchedPages(ids, edits);
+        edits.forEach((edit) => this.endWidgetEdit(edit));
+        if (!stored) {
+            this.repaintWidgetsBody();
+            return;
+        }
 
         this.repaintWidgetsBody();
         await this.refreshDashboardBlocks();
@@ -1349,6 +1361,15 @@
         const target = Number(targetPageId);
         if (!ids.length || !target || target === Number(this._widgetPageId)) return;
 
+        // Saves still on their way change the source's revision, checked below.
+        await Promise.all([...(this._widgetSaveQueue?.values() || [])]);
+        // Refused once already: the source could not be written, so the copy
+        // on the destination would stay beside the original.
+        if (this._widgetsStale) {
+            this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+            return;
+        }
+
         const picked = new Set(ids);
         const moving = (this._widgetBlocks || [])
             // A widget that is on every page has a copy on the destination already.
@@ -1358,9 +1379,30 @@
             .filter((block) => !this.isAllPagesView() || Number(block.pageId) !== target);
         if (!moving.length) return;
 
+        const sources = new Map();
+        moving.forEach((block) => {
+            const page = this.isAllPagesView() ? Number(block.pageId) : Number(this._widgetPageId);
+            sources.set(page, (sources.get(page) || []).concat(block.id));
+        });
+
         let destination;
         let destinationRev = '';
         try {
+            // A source changed on another device is refused before anything is
+            // written, not after the destination already holds the copy.
+            for (const pageId of sources.keys()) {
+                const held = this._widgetLayoutRevs?.get(pageId);
+                if (!held) continue;
+                const res = await fetch(`/api/pages/${pageId}/blocks`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const current = res.headers.get('X-NextDash-Layout-Rev') || '';
+                if (current && current !== held) {
+                    this._widgetsStale = true;
+                    this.repaintWidgetsBody();
+                    this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+                    return;
+                }
+            }
             const res = await fetch(`/api/pages/${target}/blocks`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             destination = await res.json();
@@ -1395,16 +1437,13 @@
 
         // Only now: the widgets exist in both places for a moment, which is the
         // safe half of the trade.
-        const sources = new Map();
-        moving.forEach((block) => {
-            const page = this.isAllPagesView() ? Number(block.pageId) : Number(this._widgetPageId);
-            sources.set(page, (sources.get(page) || []).concat(block.id));
-        });
+        // Only what moved: a ticked widget that is on every page stays here.
+        const movedIds = new Set(moving.map((block) => block.id));
         this._widgetBlocks = (this._widgetBlocks || [])
-            .filter((block) => !(block.isWidget && picked.has(block.id)));
+            .filter((block) => !(block.isWidget && !block.everywhere && movedIds.has(block.id)));
 
-        // The copies are on the destination; a failed removal here has said
-        // so, and the list is reloaded to show the widgets where they are.
+        // After a failed removal the copies come off the destination again, and
+        // the list is reloaded to show the widgets where they are.
         let removedFromSource = true;
         if (this.isAllPagesView()) {
             outer: for (const [pageId, removed] of sources) {
@@ -1413,9 +1452,13 @@
                 }
             }
         } else {
-            removedFromSource = await this.saveWidgetBlocks(this.widgetPayloadFromBlocks());
+            removedFromSource = await this.saveWidgetBlocks(undefined, () => { this._widgetLoadedFor = null; });
         }
         if (!removedFromSource) {
+            // Every other failure has said so; a stale one only drew the
+            // banner, and the reload below takes that away.
+            if (this._widgetsStale) this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+            await this.takeMovedCopiesBack(target, sources);
             this._widgetLoadedFor = null;
             await this.loadWidgetsEditor();
             await this.refreshDashboardBlocks();
@@ -1436,6 +1479,30 @@
         this._widgetLoadedFor = null;
         await this.loadWidgetsEditor();
         await this.refreshDashboardBlocks();
+    },
+
+    /*
+     * Take the copies of a half-done move off the destination again.
+     *
+     * Two widgets with one id share a key, and deleting either deletes it.
+     * Only for ids the source still holds: a removal whose answer was lost may
+     * have gone through, and then the copy is the only one left. A source that
+     * cannot be read keeps both, which loses nothing.
+     */
+    async takeMovedCopiesBack(target, sources) {
+        for (const [pageId, ids] of sources) {
+            let held;
+            try {
+                const res = await fetch(`/api/pages/${pageId}/blocks`);
+                if (!res.ok) continue;
+                held = new Set(((await res.json()).widgets || []).map((widget) => widget.id));
+            } catch {
+                continue;
+            }
+            for (const id of ids) {
+                if (held.has(id) && !await this.savePageWidgetsAfterRemoval(target, id)) return;
+            }
+        }
     },
 
     /*
@@ -1875,6 +1942,12 @@
         const block = (this._widgetBlocks || [])[index];
         if (!block?.isWidget) return null;
         this._widgetDrafts = this._widgetDrafts || {};
+        const held = this._widgetDrafts[block.id];
+        if (held?.authUnknown && this.dash.healthCredentialDetails) {
+            // Made before the stored sign-ins were known, and not touched since.
+            delete held.authUnknown;
+            if (!String(held.auth?.secret || '')) held.auth = this.storedCredentialState(block);
+        }
         if (!this._widgetDrafts[block.id]) {
             if (!create) return null;
             this._widgetDrafts[block.id] = {
@@ -1888,6 +1961,9 @@
                         : undefined,
                 },
                 auth: this.storedCredentialState(block),
+                // "none" here may be a key nobody has told us about yet: Save
+                // then leaves the sign-in alone, until the reader picks one.
+                ...(this.dash.healthCredentialDetails ? {} : { authUnknown: true }),
             };
         }
         return this._widgetDrafts[block.id];
@@ -2799,7 +2875,8 @@
         const draft = this.widgetDraft(index, { create: false });
         const config = { ...(draft?.config || block?.config || {}) };
         const auth = draft?.auth || this.storedCredentialState(block);
-        if (auth?.kind === 'shared') config.credentialId = auth.shared || '';
+        if (draft?.authUnknown && !String(auth?.secret || '')) config.credentialId = block?.config?.credentialId || '';
+        else if (auth?.kind === 'shared') config.credentialId = auth.shared || '';
         else if (auth?.kind === 'header' || auth?.kind === 'basic' || auth?.kind === 'query'
             || auth?.kind === 'session') {
             config.credentialId = this.widgetCredentialId(block);
@@ -3051,12 +3128,14 @@
             // that is very much there.
             this.dash.healthCredentialDetails = data?.details || {};
         } catch (_error) {
-            this.dash.healthCredentials = {};
-            this.dash.healthCredentialDetails = {};
+            // Not kept as an empty list: that reads as "no sign-in", and Save
+            // then took the key off the widget.
+            return {};
         }
         // Redrawn once they arrive: the panel is built synchronously and would
         // otherwise offer an empty picker until something else repainted it.
-        if (this.section === 'widgets') this.repaintWidgetsBody();
+        // Only with the list on screen: the sheet over the dashboard asks too.
+        if (this.section === 'widgets' && document.getElementById('config-widgets-body')) this.repaintWidgetsBody();
         return this.dash.healthCredentials;
     },
 
@@ -3821,7 +3900,9 @@
         const draft = this.widgetDraft(index);
         const config = draft?.config || block.config || {};
         // enabled is the Shown box, which this never touches.
-        return Object.keys(config).some((key) => key !== 'enabled' && config[key] !== undefined);
+        // A note's text is what the reader wrote, not a setting.
+        return Object.keys(config).some((key) => key !== 'enabled' && config[key] !== undefined
+            && !(block.type === 'notes' && key === 'text'));
     },
 
     /*
@@ -3837,8 +3918,9 @@
         const draft = this.widgetDraft(index, { create: true });
         if (!draft) return;
 
-        const enabled = (draft.config || block.config || {}).enabled;
+        const { enabled, text } = draft.config || block.config || {};
         draft.config = enabled === undefined ? {} : { enabled };
+        if (block.type === 'notes' && text !== undefined) draft.config.text = text;
         this._widgetJustSaved = null;
         this.repaintWidgetsBody();
         this.notify(this.t('config.widgetResetNotice',
@@ -3999,6 +4081,9 @@
         const pageId = this._widgetPageId != null ? this._widgetPageId : (this.dash.currentPageId ?? pages[0]?.id);
         if (!pageId) return;
         this._widgetPageId = Number(pageId);
+        // The page this load is for: the reader may move on while it is out,
+        // and the list they moved to is then loaded by its own call.
+        const loading = this._widgetPageId;
 
         /*
          * Already loaded for this page: do not refetch and repaint.
@@ -4013,13 +4098,14 @@
 
         try {
             const [blocksRes, catsRes] = await Promise.all([
-                this.writeFetch(`/api/pages/${this._widgetPageId}/blocks`),
-                fetch(`/api/categories?page=${this._widgetPageId}`),
+                this.writeFetch(`/api/pages/${loading}/blocks`),
+                fetch(`/api/categories?page=${loading}`),
             ]);
             if (!blocksRes.ok) throw new Error(`HTTP ${blocksRes.status}`);
             const blocks = await blocksRes.json();
             const categories = catsRes.ok ? await catsRes.json() : [];
-            this.takeWidgetLayoutRev(this._widgetPageId, blocksRes);
+            if (this._widgetPageId !== loading) return;
+            this.takeWidgetLayoutRev(loading, blocksRes);
             this._widgetsStale = false;
 
             const widgetById = new Map((blocks.widgets || []).map((w) => [w.id, w]));
@@ -4036,12 +4122,13 @@
             });
             this._widgetLoadFailed = false;
         } catch {
+            if (this._widgetPageId !== loading) return;
             this._widgetBlocks = [];
             this._widgetOrder = [];
             // Read by addWidget: an empty list here is not the page's own.
             this._widgetLoadFailed = true;
         }
-        this._widgetLoadedFor = this._widgetPageId;
+        this._widgetLoadedFor = loading;
         this.repaintWidgetsBody();
     },
 
@@ -4064,9 +4151,10 @@
             const answers = await Promise.all(pages.map(async (page) => {
                 const res = await this.writeFetch(`/api/pages/${page.id}/blocks`);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                this.takeWidgetLayoutRev(page.id, res);
-                return { page, data: await res.json() };
+                return { page, res, data: await res.json() };
             }));
+            if (!this.isAllPagesView()) return;
+            answers.forEach(({ page, res }) => this.takeWidgetLayoutRev(page.id, res));
             this._widgetsStale = false;
 
             answers.forEach(({ page, data }) => {
@@ -4094,6 +4182,7 @@
             this._widgetBlocks = blocks;
             this._widgetOrder = blocks.map((b) => b.id);
         } catch {
+            if (!this.isAllPagesView()) return;
             this._widgetBlocks = [];
             this._widgetOrder = [];
         }
@@ -4353,8 +4442,15 @@
             const shown = target.closest('[data-widget-enabled]');
             if (shown) {
                 const visible = shown.checked;
-                void this.setWidgetConfig(indexOn(shown, 'data-widget-enabled'),
-                    { enabled: visible })
+                const at = indexOn(shown, 'data-widget-enabled');
+                const id = (this._widgetBlocks || [])[at]?.id;
+                void this.setWidgetConfig(at, { enabled: visible })
+                    .then((ok) => {
+                        // Not saved: the box shows what is stored again.
+                        const now = (this._widgetBlocks || [])[at];
+                        if (!ok && now?.id === id) shown.checked = now?.config?.enabled !== false;
+                        return ok;
+                    })
                     // Written straight to the server, so it says so: the panel
                     // below has a Save button and this box does not, and a row
                     // with two ways of saving needs both to be audible.
@@ -4537,15 +4633,111 @@
     },
 
     /*
+     * One save at a time per page.
+     *
+     * Two quick edits went out with the same revision, and the second was
+     * refused as a change from another device. `run` starts at once when
+     * nothing is ahead of it, and otherwise builds its request when its turn
+     * comes. `undo` runs inside the turn, so the save behind it does not write
+     * what was just refused.
+     */
+    queueWidgetSave(pageId, run, undo) {
+        const key = Number(pageId);
+        this._widgetSaveQueue = this._widgetSaveQueue || new Map();
+        const turn = async () => {
+            const saved = await run();
+            if (!saved) undo?.();
+            return saved;
+        };
+        const ahead = this._widgetSaveQueue.get(key);
+        const mine = ahead ? ahead.then(turn) : turn();
+        const settled = mine.catch(() => {}).then(() => {
+            if (this._widgetSaveQueue.get(key) === settled) this._widgetSaveQueue.delete(key);
+        });
+        this._widgetSaveQueue.set(key, settled);
+        return mine;
+    },
+
+    /*
+     * One edit of one block, from the moment it is shown until its save has
+     * been answered, so a refused save can be taken back out of the list.
+     */
+    trackWidgetEdit(before, after) {
+        const edit = { id: before.id, pageId: before.pageId, before, after };
+        this._widgetEdits = (this._widgetEdits || []).concat(edit);
+        return edit;
+    },
+
+    endWidgetEdit(edit) {
+        this._widgetEdits = (this._widgetEdits || []).filter((e) => e !== edit);
+    },
+
+    /*
+     * Put back what a refused save changed, or the next save writes it anyway.
+     *
+     * Per field, and only where the value is still this edit's own: another
+     * edit of the same widget may have landed meanwhile. Edits still waiting
+     * were made on top of this one, so what they go back to is mended too.
+     */
+    undoWidgetEdit(edit) {
+        const same = (a, b) => this.canonicalJSON(a) === this.canonicalJSON(b);
+        const was = edit.before.config || {};
+        const tried = edit.after.config || {};
+        const back = (block) => {
+            const config = { ...(block.config || {}) };
+            new Set([...Object.keys(was), ...Object.keys(tried)]).forEach((key) => {
+                if (same(was[key], tried[key]) || !same(config[key], tried[key])) return;
+                if (key in was) config[key] = was[key];
+                else delete config[key];
+            });
+            return { ...block, title: block.title === edit.after.title ? edit.before.title : block.title, config };
+        };
+        this._widgetBlocks = (this._widgetBlocks || []).map((block) =>
+            (block.isWidget && block.id === edit.id && block.pageId === edit.pageId ? back(block) : block));
+        (this._widgetEdits || []).forEach((other) => {
+            if (other !== edit && other.id === edit.id && other.pageId === edit.pageId) other.before = back(other.before);
+        });
+    },
+
+    /** Change a row and save it; on a refusal the row goes back to what it was. */
+    async saveWidgetEdit(index, after, { keepWhenStale = true } = {}) {
+        const blocks = [...(this._widgetBlocks || [])];
+        // The list was read again, or closed, while a sign-in was being saved.
+        if (blocks[index]?.id !== after.id || blocks[index].pageId !== after.pageId) {
+            this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+            return false;
+        }
+        const edit = this.trackWidgetEdit(blocks[index], after);
+        blocks[index] = after;
+        this._widgetBlocks = blocks;
+        const saved = await this.saveWidgetRow(index, () => {
+            // Behind the banner nothing more is saved, and the rows stay as
+            // they were edited until "Reload list".
+            if (!(keepWhenStale && this._widgetsStale)) this.undoWidgetEdit(edit);
+        });
+        this.endWidgetEdit(edit);
+        return saved;
+    },
+
+    /*
      * Write one page's widgets, whichever page a row belongs to.
      *
      * In the all-pages view the list spans pages, so "save the widgets" has no
      * single destination: each row is written back to the page it came from,
      * with that page's other widgets left exactly as they are.
      */
-    async savePageWidgets(pageId) {
+    async savePageWidgets(pageId, undo) {
+        return this.queueWidgetSave(pageId, () => this.writePageWidgets(pageId), undo);
+    },
+
+    async writePageWidgets(pageId) {
         const target = Number(pageId);
         if (!target) return false;
+        // Waited its turn and the list is another one now: these rows are gone.
+        if (this._widgetLoadedFor !== WIDGETS_ALL_PAGES) {
+            this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+            return false;
+        }
 
         const mine = (this._widgetBlocks || [])
             .filter((block) => block.isWidget && Number(block.pageId) === target);
@@ -4629,6 +4821,10 @@
      * deleted.
      */
     async savePageWidgetsAfterRemoval(pageId, removedId) {
+        return this.queueWidgetSave(pageId, () => this.writePageWidgetsAfterRemoval(pageId, removedId));
+    },
+
+    async writePageWidgetsAfterRemoval(pageId, removedId) {
         const target = Number(pageId);
         if (!target) return false;
         try {
@@ -4657,14 +4853,14 @@
      * One call site for every edit that starts from a row, so nothing has to
      * ask which view it is in.
      */
-    async saveWidgetRow(index) {
+    async saveWidgetRow(index, undo) {
         const block = (this._widgetBlocks || [])[index];
         if (this.isAllPagesView()) {
-            if (!block?.pageId || !await this.savePageWidgets(block.pageId)) return false;
+            if (!block?.pageId || !await this.savePageWidgets(block.pageId, undo)) return false;
             if (block.everywhere) this.followEverywhereCopies(block);
             return true;
         }
-        return this.saveWidgetBlocks(this.widgetPayloadFromBlocks());
+        return this.saveWidgetBlocks(undefined, undo);
     },
 
     /*
@@ -4689,6 +4885,8 @@
         });
         this._widgetBlocks = (this._widgetBlocks || []).map((b) => {
             if (b === source || !b.isWidget || b.id !== source.id || !b.everywhere) return b;
+            // The row itself, changed again while this save was on its way.
+            if (Number(b.pageId) === Number(source.pageId)) return b;
             const config = { ...(source.config || {}) };
             own.forEach((key) => {
                 if (b.config && key in b.config) config[key] = b.config[key];
@@ -4698,14 +4896,29 @@
         });
     },
 
-    async saveWidgetBlocks(payload) {
+    /** `build` makes the payload when the save's turn comes, from the list as it is then. */
+    async saveWidgetBlocks(build = () => this.widgetPayloadFromBlocks(), undo = undefined) {
         const pageId = this._widgetPageId;
         // The all-pages view spans pages, so there is no single page to write:
         // everything reachable from it saves through savePageWidgets instead.
         if (!pageId || pageId === WIDGETS_ALL_PAGES) return false;
+        return this.queueWidgetSave(pageId, () => this.writeWidgetBlocks(pageId, build), undo);
+    },
+
+    async writeWidgetBlocks(pageId, build) {
         // Refused once already: nothing more goes out until the list is read again.
         if (this._widgetsStale) return false;
+        /*
+         * The list is not this page's own: it could not be read, it is being
+         * read again, or the reader moved on. Saved, it would replace whatever
+         * the page holds.
+         */
+        if (this._widgetLoadFailed || this._widgetLoadedFor !== pageId) {
+            this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+            return false;
+        }
         try {
+            const payload = build();
             const res = await this.writeFetch(`/api/pages/${pageId}/blocks`, {
                 method: 'PUT',
                 headers: this.widgetLayoutHeaders(pageId, payload),
@@ -4759,24 +4972,37 @@
         // (confirmWidgetPageSwitch); the switch is the list's own.
         if (this.widgetAddMovesPage(pageId)) {
             await this.switchWidgetPage(Number(pageId));
-            /*
-             * That page could not be read: the list stands empty, and saving
-             * it plus the new widget would replace whatever the page holds.
-             */
-            if (this._widgetLoadFailed) {
-                this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
-                return false;
-            }
+        } else if (!this.isAllPagesView() && (this._widgetLoadFailed || this._widgetLoadedFor !== this._widgetPageId)) {
+            // The page on show was not read: once more before giving up.
+            this._widgetLoadedFor = null;
+            await this.loadWidgetsEditor();
         }
-        const payload = this.widgetPayloadFromBlocks();
-        payload.widgets.push({ type, title: '', config: {} });
-        // No id: the server mints one. Inventing one here would be a second
-        // place that decides what a widget id looks like.
-        if (!await this.saveWidgetBlocks(payload)) return false;
+        const page = this._widgetPageId;
+        /*
+         * That page could not be read: the list stands empty, and saving it
+         * plus the new widget would replace whatever the page holds. Nor may
+         * the list have moved to a page that was not the one named.
+         */
+        if (!this.isAllPagesView() && (this._widgetLoadFailed || this._widgetBlocks == null
+            || this._widgetLoadedFor !== page || (pageId != null && Number(pageId) !== page))) {
+            this.notify(this.t('config.widgetsSaveError', 'Could not save the widgets.'), 'error');
+            return false;
+        }
+        const saved = await this.saveWidgetBlocks(() => {
+            const payload = this.widgetPayloadFromBlocks();
+            // No id: the server mints one. Inventing one here would be a second
+            // place that decides what a widget id looks like.
+            payload.widgets.push({ type, title: '', config: {} });
+            return payload;
+        });
+        if (!saved) return false;
         // The type is one of WIDGET_TYPES; the title and config never go out.
         window.nextdashTrack?.('widget:add', { type });
+        // The reader moved the list on meanwhile: the last row is not the new one.
+        if (this._widgetPageId !== page) return false;
         this._widgetLoadedFor = null;
         await this.loadWidgetsEditor();
+        if (this._widgetPageId !== page) return false;
         /*
          * Open the new widget's settings straight away.
          *
@@ -4893,7 +5119,11 @@
         this._widgetOpenId = widgetId;
         this._widgetJustSaved = null;
         // The sheet's stylesheet is the views' bundle, which loads on demand.
-        await Promise.resolve(window.ViewStyles?.ensureViewStyles?.()).catch(() => {});
+        // The stored sign-ins too: without them the panel reads "no sign-in".
+        await Promise.all([
+            Promise.resolve(window.ViewStyles?.ensureViewStyles?.()).catch(() => {}),
+            this.loadCredentialNames(),
+        ]);
         try {
             await this.loadWidgetsEditor();
             this._widgetSettingsOpen = this.widgetIndexOfId(widgetId);
@@ -5123,20 +5353,18 @@
      * switching a widget off does not also forget what it was counting.
      */
     async setWidgetConfig(index, patch) {
-        const blocks = [...(this._widgetBlocks || [])];
-        if (!blocks[index]?.isWidget) return;
-        const merged = { ...(blocks[index].config || {}), ...patch };
+        const block = (this._widgetBlocks || [])[index];
+        if (!block?.isWidget) return;
+        const merged = { ...(block.config || {}), ...patch };
         // undefined means "use the default", and the default is the key being
         // absent — JSON.stringify would drop it anyway, so this makes the local
         // copy agree with what the server will store.
         Object.keys(patch).forEach((key) => {
             if (patch[key] === undefined) delete merged[key];
         });
-        blocks[index] = { ...blocks[index], config: merged };
-        this._widgetBlocks = blocks;
         // Answers whether it wrote, so a caller can say so without claiming a
         // save that the server refused.
-        if (!await this.saveWidgetRow(index)) return false;
+        if (!await this.saveWidgetEdit(index, { ...block, config: merged })) return false;
         await this.refreshDashboardBlocks();
         return true;
     },
@@ -5271,6 +5499,7 @@
     setWidgetAuthKind(index, field, value) {
         const draft = this.widgetDraft(index);
         if (!draft) return;
+        delete draft.authUnknown;
         if (field === 'shared') {
             draft.auth = { kind: 'shared', shared: value };
         } else if (value === 'shared') {
@@ -5312,6 +5541,7 @@
         const type = (this._widgetBlocks || [])[index]?.type;
         const normalize = DashboardConfig.MEDIA_SERVICES?.[type]?.normalizeKey;
         if (field === 'secret' && typeof normalize === 'function') value = normalize(String(value || '').trim(), draft.auth);
+        delete draft.authUnknown;
         draft.auth = { ...(draft.auth || {}), [field]: String(value || '') };
         if (field === 'headerName') this.syncSchemeHint(index, value);
         // A key typed is a change on its own: Save stayed off until something
@@ -5384,6 +5614,7 @@
         const preset = catalogue?.byId?.(presetId);
         const draft = this.widgetDraft(index);
         if (!preset || !draft) return;
+        delete draft.authUnknown;
 
         // configFor writes presetId along with the address and the figures, so
         // what the panel was started from survives being saved and reopened.
@@ -5543,7 +5774,10 @@
         else delete config.enabled;
         let dropOwnKey = false;
 
-        if (auth.kind === 'header' || auth.kind === 'basic' || auth.kind === 'query'
+        if (draft.authUnknown && !secret) {
+            // Nobody knows what is filed, and the reader did not touch it.
+            if (block.config?.credentialId) config.credentialId = block.config.credentialId;
+        } else if (auth.kind === 'header' || auth.kind === 'basic' || auth.kind === 'query'
             || auth.kind === 'session') {
             const payload = { id: own, label: block.title || block.type || own };
             if (auth.kind === 'session') {
@@ -5647,10 +5881,10 @@
             .filter((key) => key in (block.config || {}) && config[key] === undefined);
         cleared.forEach((key) => { config[key] = clearable[key]; });
 
-        const blocks = [...(this._widgetBlocks || [])];
-        blocks[index] = { ...block, config };
-        this._widgetBlocks = blocks;
-        if (!await this.saveWidgetRow(index)) {
+        // Put back on every refusal, the banner's too: the draft holds what was
+        // typed, and against the stored block it still counts as unsaved.
+        if (!await this.saveWidgetEdit(index, { ...block, config }, { keepWhenStale: false })) {
+            this.refreshWidgetSaveBar(index);
             say(this.t('config.widgetsSaveError', 'Could not save the widgets.'));
             return;
         }
@@ -5684,13 +5918,11 @@
      * reader has just typed in while the caret is still in it.
      */
     async renameWidget(index, title) {
-        const blocks = [...(this._widgetBlocks || [])];
-        if (!blocks[index]?.isWidget) return;
+        const block = (this._widgetBlocks || [])[index];
+        if (!block?.isWidget) return;
         const next = String(title || '').trim();
-        if (next === String(blocks[index].title || '')) return;
-        blocks[index] = { ...blocks[index], title: next };
-        this._widgetBlocks = blocks;
-        if (!await this.saveWidgetRow(index)) return;
+        if (next === String(block.title || '')) return;
+        if (!await this.saveWidgetEdit(index, { ...block, title: next })) return;
         // The field already shows the new name, so config is not redrawn: that
         // took the caret out of whatever field the reader had moved on to --
         // a rename fires on leaving the title, which is exactly when they have.
@@ -5710,10 +5942,17 @@
     async forgetWidgetCredential(block) {
         const id = this.widgetCredentialId(block);
         if (!id) return;
-        if (!((this.dash.healthCredentials || {})[id])) return;
+        // Names that were never read say nothing about whether there is a key.
+        if (this.dash.healthCredentials && !this.dash.healthCredentials[id]) return;
         try {
-            await this.writeFetch(`/api/health/credentials?id=${encodeURIComponent(id)}`,
+            const res = await this.writeFetch(`/api/health/credentials?id=${encodeURIComponent(id)}`,
                 { method: 'DELETE' });
+            // The answer lists what is left; the held names still had this key.
+            const data = res.ok ? await res.json() : null;
+            if (data) {
+                this.dash.healthCredentials = data.credentials || {};
+                this.dash.healthCredentialDetails = data.details || {};
+            }
         } catch (_error) {
             // A key that could not be removed is no reason to leave the widget
             // pointing at it; the config change goes ahead either way.
@@ -5747,7 +5986,9 @@
             !(b.isWidget && b.id === block.id && (fromPage == null || Number(b.pageId) === fromPage)));
         const wrote = fromPage
             ? await this.savePageWidgetsAfterRemoval(fromPage, block.id)
-            : await this.saveWidgetBlocks(this.widgetPayloadFromBlocks());
+            // Refused: the row is still on the server, so a save waiting behind
+            // this one must not write the list without it.
+            : await this.saveWidgetBlocks(undefined, () => { this._widgetLoadedFor = null; });
         if (!wrote) {
             // Shown as the server has it: the row is still there.
             this._widgetLoadedFor = null;
@@ -5792,14 +6033,19 @@
          * tiles from data fetched before the edit.
          */
         d.renderCore?.forgetWidgetCaches?.();
-        if (!Number.isFinite(pageId) || pageId !== Number(this._widgetPageId)) return;
+        // "All pages" holds this page's widgets too.
+        if (!Number.isFinite(pageId) || (!this.isAllPagesView() && pageId !== Number(this._widgetPageId))) return;
         try {
             const res = await this.writeFetch(`/api/pages/${pageId}/blocks`);
             if (!res.ok) return;
             const blocks = await res.json();
-            d.widgets = blocks.widgets || [];
-            d.blockOrder = blocks.order || [];
-            d.data?.updatePageDataCache?.(pageId, { blocks: { widgets: d.widgets, order: d.blockOrder } });
+            const widgets = blocks.widgets || [];
+            const order = blocks.order || [];
+            d.data?.updatePageDataCache?.(pageId, { blocks: { widgets, order } });
+            // The dashboard went to another page meanwhile: these are not its blocks.
+            if (Number(d.currentPageId) !== pageId) return;
+            d.widgets = widgets;
+            d.blockOrder = order;
             if (keepConfig && this.isActiveView?.()) return;
             d.renderDashboard?.({ animate: false, forceFull: true });
         } catch {

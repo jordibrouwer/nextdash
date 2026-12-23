@@ -1734,6 +1734,8 @@ type Store interface {
 	SaveBookmarksByPageCarryingAt(pageID int, bookmarks []Bookmark, carry func(next, stored []Bookmark), expectRev string) ([]Bookmark, PageRevMove, error)
 	SaveCategoriesByPageAt(pageID int, categories []Category, expectRev string) (PageRevMove, error)
 	PageRev(pageID int) string
+	getAllBookmarksChecked() ([]Bookmark, bool)
+	trashedBookmarks() ([]Bookmark, error)
 	SaveBookmarkPageUpdates(updates map[int][]Bookmark) error
 	TrackBookmarkOpen(pageID int, index int) error
 	TrackBookmarkOpenURL(pageID int, index int, url string) error
@@ -2491,6 +2493,13 @@ func (fs *FileStore) setMigrationMarker(key string) bool {
 
 func (fs *FileStore) migrateCustomThemesToUserManaged() {
 	if _, err := os.Stat(fs.customThemesMigrationMarker); err == nil {
+		return
+	}
+	// The marker is a hidden file, and a data folder copied without those came
+	// here with the reader's own themes in it. The next migration marks
+	// settings.json: once that is there, the reset has been done.
+	if fs.migrationMarkerSet("linkPreviewCardsOffMigrated") {
+		_ = writeFileAtomic(fs.customThemesMigrationMarker, []byte("migrated"), 0644)
 		return
 	}
 
@@ -4259,6 +4268,18 @@ func clampCategoryLayoutSettings(s *Settings) {
 // code that reads it — which is exactly the "said Saved, did nothing" shape
 // these settings were added to avoid.
 func clampBookmarkSettings(s *Settings) {
+	// 0 is a key an older settings file does not have; none of these controls
+	// offers it. Pulled up to the minimum, the first save of any setting made
+	// "neglected after" 7 days.
+	if s.ConfigBookmarksPageSize == 0 {
+		s.ConfigBookmarksPageSize = defaultConfigBookmarksPageSize
+	}
+	if s.DefaultMonitorIntervalMin == 0 {
+		s.DefaultMonitorIntervalMin = defaultMonitorIntervalMinutes
+	}
+	if s.BookmarkStaleDays == 0 {
+		s.BookmarkStaleDays = defaultBookmarkStaleDays
+	}
 	if !configBookmarksSortModes[s.ConfigBookmarksSort] {
 		s.ConfigBookmarksSort = defaultConfigBookmarksSort
 	}
@@ -4367,6 +4388,9 @@ func clampBookmarkSettings(s *Settings) {
 	}
 	if s.MaxHeaderActions > maxHeaderActionsCap {
 		s.MaxHeaderActions = maxHeaderActionsCap
+	}
+	if s.RowTagsMax == 0 {
+		s.RowTagsMax = 2 // not in an older settings file
 	}
 	if s.RowTagsMax < 1 {
 		s.RowTagsMax = 1
@@ -5577,13 +5601,14 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["smartTodayPageIds"]; !ok || settings.SmartTodayPageIds == nil {
 			settings.SmartTodayPageIds = []int{}
 		}
-		if _, ok := rawSettings["smartTodayWorkKeywords"]; !ok || strings.TrimSpace(settings.SmartTodayWorkKeywords) == "" {
+		// Emptied by hand is a choice: only a file without the key gets the words.
+		if _, ok := rawSettings["smartTodayWorkKeywords"]; !ok {
 			settings.SmartTodayWorkKeywords = "calendar,mail,gmail,outlook,notion,docs,drive,github,gitlab,jira,slack,teams"
 		}
-		if _, ok := rawSettings["smartTodayEveningKeywords"]; !ok || strings.TrimSpace(settings.SmartTodayEveningKeywords) == "" {
+		if _, ok := rawSettings["smartTodayEveningKeywords"]; !ok {
 			settings.SmartTodayEveningKeywords = "youtube,spotify,netflix,reddit"
 		}
-		if _, ok := rawSettings["smartTodayWeekendKeywords"]; !ok || strings.TrimSpace(settings.SmartTodayWeekendKeywords) == "" {
+		if _, ok := rawSettings["smartTodayWeekendKeywords"]; !ok {
 			settings.SmartTodayWeekendKeywords = "news,weather,maps"
 		}
 		if _, ok := rawSettings["smartStalePageIds"]; !ok || settings.SmartStalePageIds == nil {

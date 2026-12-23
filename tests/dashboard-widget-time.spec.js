@@ -45,6 +45,22 @@ test.describe('Countdown', () => {
         expect(await text('w_cccccccccccc')).toMatch(/1\s+day left/);
     });
 
+    test('a date without a time is not past on the day itself', async ({ page }) => {
+        await openDashboard(page);
+        const draw = (config) => page.evaluate((c) => {
+            const body = document.createElement('div');
+            document.body.appendChild(body);
+            window.DashboardWidgets.countdown(body, { id: 'probe', type: 'countdown', title: 'X', config: c }, window.dashboardInstance);
+            const text = body.textContent;
+            window.DashboardWidgetTime.stopTicking(body);
+            body.remove();
+            return text;
+        }, config);
+        expect(await draw({ date: isoDay(0) })).toMatch(/^0\s*days left/);
+        expect(await draw({ date: isoDay(0), showTime: true })).toMatch(/^0\s*days left/);
+        expect(await draw({ date: isoDay(-1) })).toMatch(/^1\s*day ago/);
+    });
+
     test('a date that is cleared stops the old countdown from coming back', async ({ page }) => {
         await openDashboard(page);
         const out = await page.evaluate(() => {

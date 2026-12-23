@@ -1081,23 +1081,38 @@ class DashboardMultiSelect {
             .filter((ref) => ref?.bookmark?.url && ref.scope === 'current');
         if (!targets.length || !window.CheckMode) return;
 
+        // The page the refs are from: the reader can switch pages between two writes.
+        const pageId = Number(targets[0].pageId || d.currentPageId);
         let changed = 0;
+        let stale = false;
+        let refused = false;
         for (const ref of targets) {
             const outcome = await window.CheckMode.apply({
-                pageId: d.currentPageId,
+                pageId,
                 index: ref.index,
                 url: ref.bookmark.url,
                 mode,
                 name: ref.bookmark.name || ref.bookmark.url,
             });
-            if (outcome === 'failed') continue;
-            window.CheckMode.assign(ref.bookmark, mode);
+            if (outcome === 'refused') {
+                refused = true;
+                break;
+            }
+            if (outcome === 'stale') stale = true;
+            if (outcome !== 'changed') continue;
+            window.CheckMode.syncLocalCopies({ pageId, url: ref.bookmark.url, mode });
             changed += 1;
         }
-        d.renderDashboard?.({ incremental: false });
+        if (stale) {
+            // The message said the list has been refreshed.
+            await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [pageId] });
+        } else if (changed && pageId === Number(d.currentPageId)) {
+            d.renderDashboard?.({ incremental: false });
+        }
         d.updateHealthBadge?.();
-        void d.data?.fetchAndStoreDataRevision?.();
         if (!changed) {
+            // Stale and refused have had their own message.
+            if (stale || refused) return;
             d.showErrorNotification?.(this.t('dashboard.healthCheckModeFailed', 'Could not change availability checking'));
             return;
         }
@@ -1181,12 +1196,14 @@ class DashboardMultiSelect {
         }
         this._movingToPage = true;
         window.nextdashTrack?.('multi-select:move-page', { count: resolved.length });
+        let moved = false;
         try {
-            await d.tagFilter.bulkMoveTagFilterToPage(pageId, resolved);
+            moved = await d.tagFilter.bulkMoveTagFilterToPage(pageId, resolved);
         } finally {
             this._movingToPage = false;
         }
-        this.clear();
+        // Nothing moved: the ticks stay, to try again.
+        if (moved) this.clear();
     }
 
     /** Re-check is offered where the checks are: off with the Health view. */

@@ -1860,7 +1860,7 @@ class SearchCommandsComponent {
             stateId: `tag:${tagName}`,
             type: 'command',
             action: () => {
-                ctx.tags = newTags;
+                // Applies the tags at once, and remembers the old ones for a failed save.
                 this._persistBookmarkField(ctx, { tags: newTags });
                 return this._paletteRefresh(`tag:${tagName}`);
             },

@@ -119,6 +119,21 @@ func trimSamplesTo(samples []HealthSample, cutoff int64, maxKept int) []HealthSa
 	return out
 }
 
+// carryOutageAlert keeps "this outage has alerted" when the sample that said so
+// is dropped: a long outage outlives the samples that are kept, and would be
+// announced again as new.
+func carryOutageAlert(dropped, kept []HealthSample) {
+	for i := range kept {
+		if kept[i].Maint {
+			continue
+		}
+		if !kept[i].Up && currentOutageAlerted(withoutMaintenanceSamples(dropped)) {
+			kept[i].Alerted = true
+		}
+		return
+	}
+}
+
 // pruneHealthHistory applies retention to every URL and drops entries that are no
 // longer monitored. Passing a nil known map skips the orphan sweep, which is what
 // callers that only want the age/size limits applied should do.
@@ -148,6 +163,7 @@ func pruneHealthHistory(history HealthHistoryFile, known map[string]bool, now ti
 		// monitor — and called itself thirty days regardless.
 		if dropped := droppedSamples(samples, trimmed); len(dropped) > 0 {
 			days[url] = foldSamplesIntoDays(days[url], dropped)
+			carryOutageAlert(dropped, trimmed)
 		}
 		if kept := trimDays(days[url], now); len(kept) > 0 {
 			days[url] = kept

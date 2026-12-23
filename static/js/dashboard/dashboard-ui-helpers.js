@@ -81,6 +81,8 @@ class DashboardUiHelpers {
         if (document.getElementById('omnibox-overlay')) return true;
         // The widget settings sheet, over the dashboard or in Config.
         if (document.getElementById('config-widget-overlay')) return true;
+        // A note opened large.
+        if (document.querySelector('.notes-modal-overlay')) return true;
         if (document.getElementById('date-popover')) return true;
         if (document.getElementById('move-popover')) return true;
         if (document.getElementById('delete-popover')) return true;
@@ -1218,7 +1220,7 @@ class DashboardUiHelpers {
          * on screen but the focus stays in the field -- moving it would take
          * the next letter with it.
          */
-        const setFocus = (idx, move = true) => {
+        const setFocus = (idx, move = true, step = idx >= 0 ? 1 : -1) => {
             if (pages.length === 0) {
                 return;
             }
@@ -1231,7 +1233,6 @@ class DashboardUiHelpers {
             // would land the cursor on something nobody can see.
             const visible = (i) => i === newPageIndex || !items()[i]?.hidden;
             if (!visible(focusedIndex)) {
-                const step = idx >= 0 ? 1 : -1;
                 for (let n = 0; n < ringSize; n += 1) {
                     focusedIndex = ((focusedIndex + step) % ringSize + ringSize) % ringSize;
                     if (visible(focusedIndex)) break;
@@ -1318,6 +1319,10 @@ class DashboardUiHelpers {
              * Escape -- stay with the panel.
              */
             const typing = document.activeElement?.id === 'page-overview-filter';
+            // Tab moves the focus without the ring: the keys act on the row
+            // that has the focus.
+            const focusedRow = items().indexOf(e.target?.closest?.('.page-overview-modal-item'));
+            if (focusedRow >= 0) focusedIndex = focusedRow;
             // Shift+P opened the panel and closes it again, with the filter in
             // focus too: a capital P is only a letter once there is a word to
             // put it in.
@@ -1391,13 +1396,13 @@ class DashboardUiHelpers {
                 setFocus(focusedIndex + columnsAcross());
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                setFocus(focusedIndex - columnsAcross());
+                setFocus(focusedIndex - columnsAcross(), true, -1);
             } else if (e.key === 'ArrowRight') {
                 e.preventDefault();
                 setFocus(focusedIndex + 1);
             } else if (e.key === 'ArrowLeft') {
                 e.preventDefault();
-                setFocus(focusedIndex - 1);
+                setFocus(focusedIndex - 1, true, -1);
             } else if (e.key === 'Enter' || e.key === ' ') {
                 if (e.target?.classList?.contains('page-overview-modal-link')) {
                     e.preventDefault();
@@ -1583,6 +1588,7 @@ class DashboardUiHelpers {
         window.FocusTrapUtils?.syncDashboardInert?.();
 
         const close = () => {
+            if (!overlay.isConnected) return;
             overlay.remove();
             document.removeEventListener('keydown', onKey, true);
             window.FocusTrapUtils?.syncDashboardInert?.();
@@ -1594,9 +1600,23 @@ class DashboardUiHelpers {
             }
         };
 
+        let busy = false;
         const submit = async () => {
+            if (busy) return;
+            busy = true;
+            try {
+                await add();
+            } finally {
+                busy = false;
+            }
+        };
+
+        const add = async () => {
             const raw = input.value.trim();
             if (!raw) { close(); return; }
+            // The page it was typed on, whatever is open once the icon is in.
+            const pageId = d.currentPageId;
+            const categories = d.categories || [];
 
             const parts = raw.split('|').map(p => p.trim());
             const name = parts[0] || '';
@@ -1645,6 +1665,8 @@ class DashboardUiHelpers {
                 }
             } catch { /* favicon is optional */ }
 
+            // Closed while the page was being read: not added.
+            if (!overlay.isConnected) return;
             status.textContent = t('dashboard.quickAddAdding');
 
             try {
@@ -1653,7 +1675,7 @@ class DashboardUiHelpers {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         allowDuplicate: Boolean(allowDuplicate),
-                        page: d.currentPageId,
+                        page: pageId,
                         bookmark: {
                             name,
                             url: fullUrl,
@@ -1665,12 +1687,12 @@ class DashboardUiHelpers {
                             // Only when this page has it: the setting is one id
                             // for all pages, and the server refuses a category
                             // the page does not have.
-                            category: (d.categories || []).some((c) => String(c.id) === String(d.settings?.newBookmarkCategory || ''))
+                            category: categories.some((c) => String(c.id) === String(d.settings?.newBookmarkCategory || ''))
                                 ? String(d.settings.newBookmarkCategory) : '',
                             pinned: d.settings?.newBookmarkPinned === true,
                             checkStatus: d.settings?.newBookmarkCheckMode === 'periodic'
                                 || d.settings?.newBookmarkCheckMode === 'monitor',
-                            monitorEnabled: d.settings?.newBookmarkCheckMode === 'monitor' ? true : undefined,
+                            monitor: d.settings?.newBookmarkCheckMode === 'monitor' ? true : undefined,
                             monitorIntervalMinutes: d.settings?.newBookmarkCheckMode === 'monitor'
                                 ? (Number(d.settings?.defaultMonitorIntervalMinutes) || 15)
                                 : undefined,
@@ -1705,10 +1727,10 @@ class DashboardUiHelpers {
                 if (response.ok) {
                     close();
                     if (d.data?.refreshAfterBookmarkAdded) {
-                        await d.data.refreshAfterBookmarkAdded(d.currentPageId);
+                        await d.data.refreshAfterBookmarkAdded(pageId);
                     } else {
-                        d.data?.invalidatePageDataCache?.(Number(d.currentPageId));
-                        await d.loadPageBookmarks(d.currentPageId, { forceFetch: true });
+                        d.data?.invalidatePageDataCache?.(Number(pageId));
+                        if (d.samePageId(pageId, d.currentPageId)) await d.loadPageBookmarks(pageId, { forceFetch: true });
                         if (d.settings.globalShortcuts) {
                             await d.loadAllBookmarks();
                         }
@@ -1734,6 +1756,8 @@ class DashboardUiHelpers {
         };
 
         const onKey = (e) => {
+            // The "Already saved" question over this line answers its own keys.
+            if (document.querySelector('#app-modal.show')) return;
             if (e.key === 'Tab') {
                 e.preventDefault();
                 e.stopPropagation();

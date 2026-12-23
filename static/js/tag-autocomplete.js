@@ -112,6 +112,8 @@ class TagAutocomplete {
             }
         } else if (e.key === 'Escape') {
             e.preventDefault();
+            // This Escape closes the list, not the dialog the field is in.
+            e.stopPropagation();
             this._close();
         }
     }

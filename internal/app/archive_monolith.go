@@ -190,25 +190,35 @@ disk resolves the doubt: a capture is a bare HTML file, and the key
 CaptureLocally hands back with a fresh one is not written anywhere a later
 listing could read it. Two URLs have to differ only in punctuation to collide,
 which is why this stays a documented limit rather than a sidecar file per
-capture. A slug that has to be cut gets a hash of the whole address, so long
-addresses that start alike stay apart.
+capture. A slug that has to be cut, or that loses capitals, gets a hash of the
+whole address, so addresses that start alike stay apart.
 */
 func localArchiveSlug(target string) string {
 	full := archiveNameChars(target)
-	if len(full) <= archiveSlugMax {
+	if len(full) <= archiveSlugMax && !archiveNameLosesLetters(target) {
 		return full
 	}
 	sum := sha256.Sum256([]byte(canonicalBookmarkURLKey(target)))
-	return full[:archiveSlugMax] + "-" + hex.EncodeToString(sum[:4])
+	return full[:min(len(full), archiveSlugMax)] + "-" + hex.EncodeToString(sum[:4])
+}
+
+// archiveNameLosesLetters is true when an address holds capitals or letters
+// outside a-z, which the name turns into dashes: /wiki/DNS and /wiki/HTTP were
+// one name.
+func archiveNameLosesLetters(target string) bool {
+	return strings.ContainsFunc(canonicalBookmarkURLKey(target), func(r rune) bool {
+		return r >= 'A' && r <= 'Z' || r > 127
+	})
 }
 
 const archiveSlugMax = 80
 
 // legacyArchiveSlug is the stem an earlier release gave a long address (cut,
-// no hash), so its copies are still found. Empty when the slug was never cut.
+// no hash) or one with capitals (no hash), so its copies are still found. Empty
+// when the slug never had a hash.
 func legacyArchiveSlug(target string) string {
-	if full := archiveNameChars(target); len(full) > archiveSlugMax {
-		return full[:archiveSlugMax]
+	if full := archiveNameChars(target); len(full) > archiveSlugMax || archiveNameLosesLetters(target) {
+		return full[:min(len(full), archiveSlugMax)]
 	}
 	return ""
 }

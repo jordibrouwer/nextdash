@@ -356,10 +356,22 @@ func (h *Handlers) mergeHealthCacheUpdates(updates map[string]HealthScanCache) e
 		return err
 	}
 	for key, entry := range updates {
+		// A long re-check stores its answers at the end: one taken before the
+		// answer already stored is old news.
+		if newerCheckStored(cache.Cache[key].LastScanned, entry.LastScanned) {
+			continue
+		}
 		cache.Cache[key] = entry
 	}
 	cache.GeneratedAt = time.Now().UnixMilli()
 	return writeHealthCacheFile(cache)
+}
+
+// newerCheckStored is true when the stored check was made after this one. A time
+// in the future (a clock that was ahead) does not count: it would block every
+// result until that moment.
+func newerCheckStored(stored, at int64) bool {
+	return at > 0 && stored > at && stored <= time.Now().UnixMilli()
 }
 
 // decodePreviewText turns HTML entities in a page's title or description into

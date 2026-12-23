@@ -95,6 +95,7 @@ class DashboardStructureCreate {
                     if (item?.kind === 'page' && id > maxId && id < 999999) maxId = id;
                 });
             } catch { /* live pages only */ }
+            maxId = Math.max(maxId, window.DashboardTrash?.highestPageIdInSettings?.(d.settings) || 0);
             const nextId = maxId + 1;
             const payload = [...list, { id: nextId, name }];
             const save = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/pages', {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	neturl "net/url"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -90,6 +91,55 @@ func addressOnPage(rows []Bookmark, index int, url string) bool {
 	return false
 }
 
+// carryMovedAddresses takes everything filed under a bookmark's old address to
+// the new one: uptime, watched feeds, status page rows and settings.
+func (h *Handlers) carryMovedAddresses(done []httpsUpgradeDone) {
+	history := map[string]string{}
+	for _, d := range done {
+		history[canonicalBookmarkURLKey(d.From)] = canonicalBookmarkURLKey(d.To)
+	}
+	h.copyHealthHistory(history)
+	h.carryAddressReferences(done)
+}
+
+// carrySettingsAddresses gives the settings that hold a bookmark's address the
+// new one. gone is old key to new address, for addresses no bookmark has any
+// more; onPage counts the rows per page and address, for the container links.
+func (h *Handlers) carrySettingsAddresses(done []httpsUpgradeDone, gone map[string]string, onPage map[string]int) error {
+	links := map[string]string{}
+	for _, d := range done {
+		from := strconv.Itoa(d.PageID) + "::" + canonicalBookmarkURLKey(d.From)
+		if onPage[from] == 0 {
+			links[from] = strconv.Itoa(d.PageID) + "::" + strings.TrimSpace(d.To)
+		}
+	}
+	apply := func(s *Settings) bool {
+		changed := false
+		for _, list := range [][]string{s.QuickLaunchAdded, s.QuickLaunchHidden} {
+			for i, address := range list {
+				if to, ok := gone[canonicalBookmarkURLKey(address)]; ok {
+					list[i], changed = to, true
+				}
+			}
+		}
+		for name, link := range s.DockerBookmarkLinks {
+			page, address, ok := strings.Cut(link, "::")
+			if !ok {
+				continue
+			}
+			if to, ok := links[page+"::"+canonicalBookmarkURLKey(address)]; ok {
+				s.DockerBookmarkLinks[name], changed = to, true
+			}
+		}
+		return changed
+	}
+	// GetSettings hands out a copy, so this only looks.
+	if s := h.store.GetSettings(); !apply(&s) {
+		return nil
+	}
+	return h.updateSettings(func(s *Settings) { apply(s) })
+}
+
 // carryAddressReferences points what is filed under a converted bookmark's old
 // address at the new one. While another bookmark still has the old address,
 // it stays there.
@@ -97,10 +147,11 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
 	if len(done) == 0 {
 		return
 	}
-	rows, monitored := map[string]int{}, map[string]bool{}
+	rows, onPage, monitored := map[string]int{}, map[string]int{}, map[string]bool{}
 	for _, bm := range h.store.GetAllBookmarks() {
 		key := canonicalBookmarkURLKey(bm.URL)
 		rows[key]++
+		onPage[strconv.Itoa(bm.PageID)+"::"+key]++
 		monitored[key] = monitored[key] || bm.Monitor
 	}
 	arrived, target := map[string]int{}, map[string]string{}
@@ -108,9 +159,10 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
 		arrived[canonicalBookmarkURLKey(d.To)]++
 		target[canonicalBookmarkURLKey(d.From)] = d.To
 	}
-	watches, status := map[string]string{}, map[string]string{}
+	watches, status, gone := map[string]string{}, map[string]string{}, map[string]string{}
 	for from, to := range target {
 		if rows[from] == 0 {
+			gone[from] = strings.TrimSpace(to)
 			watches[from] = canonicalBookmarkURLKey(to)
 		}
 		// The status page reads monitored bookmarks only.
@@ -123,6 +175,9 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
 	}
 	if err := carryStatusPageMonitors(status); err != nil {
 		logWarn(logComponentHealth, "the status page could not be carried to the new address: %v", err)
+	}
+	if err := h.carrySettingsAddresses(done, gone, onPage); err != nil {
+		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the new address: %v", err)
 	}
 }
 
@@ -340,12 +395,7 @@ func (h *Handlers) HTTPSUpgrade(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	history := map[string]string{}
-	for _, d := range done {
-		history[canonicalBookmarkURLKey(d.From)] = canonicalBookmarkURLKey(d.To)
-	}
-	h.copyHealthHistory(history)
-	h.carryAddressReferences(done)
+	h.carryMovedAddresses(done)
 	if len(done) > 0 {
 		h.invalidateHealthReportCache()
 	}

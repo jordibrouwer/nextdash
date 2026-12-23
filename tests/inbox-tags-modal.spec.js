@@ -26,6 +26,20 @@ test.describe('inbox tags dialog', () => {
     await expect(page.locator('.tag-ac-dropdown .tag-ac-item', { hasText: 'work' })).toBeVisible();
   });
 
+  test('Escape closes the open list and leaves the dialog and its text', async ({ page }) => {
+    await openInboxWith(page);
+    await item(page, 'Read one').locator('.inbox-item-title').click();
+    await page.locator('[data-lvs-drawer="inbox"] [data-slp-action="tags"]').click();
+    await input(page).fill('typed, wo');
+    await expect(page.locator('.tag-ac-dropdown')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.tag-ac-dropdown')).toHaveCount(0);
+    await expect(page.locator('#app-modal')).toHaveClass(/show/);
+    await expect(input(page)).toHaveValue('typed, wo');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#app-modal')).not.toHaveClass(/show/);
+  });
+
   test('a suggestion chip for this link fills the field', async ({ page }) => {
     await openInboxWith(page);
     await stubSuggestions(page);

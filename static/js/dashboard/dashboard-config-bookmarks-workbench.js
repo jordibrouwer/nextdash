@@ -2535,7 +2535,8 @@
         const esc = (v) => this.dash.escapeHtml(v);
         this._bmDuplicateUrls = null;
         const dupes = this.ensureDuplicateUrlSet();
-        if (!(this.dash.allBookmarks || []).length) {
+        // The pool as well: Unsorted holds bookmarks that allBookmarks does not.
+        if (!(this.dash.allBookmarks || []).length && !this.configBookmarkPool().length) {
             return `
                 <div class="config-panel-empty config-panel-empty--action">
                     <p>${esc(this.t('config.noBookmarksYet', 'No bookmarks yet.'))}</p>

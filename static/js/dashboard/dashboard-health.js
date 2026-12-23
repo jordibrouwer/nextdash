@@ -1565,6 +1565,7 @@ class DashboardHealth {
             });
             if (!applied.ok) throw new Error(`apply HTTP ${applied.status}`);
             const body = await applied.json().catch(() => ({}));
+            if (body?.previous?.carried) await d.data?.adoptMovedAddresses?.();
             await this.loadAndRender({ refresh: true });
             d.updateHealthBadge?.();
             // The server pings the replacement before storing it, so a fix that
@@ -1695,6 +1696,8 @@ class DashboardHealth {
             byPage.get(fix.pageId).push({
                 url: fix.url,
                 setUrl: fix.previous.url,
+                // The fix took the feeds, status page and uptime along: back too.
+                ...(fix.previous.carried ? { carry: true } : {}),
                 name: fix.previous.name ?? '',
                 note: fix.previous.note ?? '',
                 previewTitle: fix.previous.previewTitle ?? '',
@@ -1713,6 +1716,7 @@ class DashboardHealth {
                 // Counted below.
             }
         }
+        if (fixes.some((fix) => fix?.previous?.carried)) await d.data?.adoptMovedAddresses?.();
         await d.loadAllBookmarks?.();
         d.renderDashboard?.({ incremental: false });
         await this.loadAndRender({ refresh: true });

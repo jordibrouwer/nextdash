@@ -67,6 +67,21 @@ test.describe('status page for visitors', () => {
         await expect(page.locator('[data-status-overall]')).toHaveClass(/ok/);
     });
 
+    test('unknown services and an empty page are not called working', async ({ page, request }) => {
+        const unknownAll = snapshot('ok');
+        unknownAll.groups.forEach((g) => { g.working = 0; g.services.forEach((s) => { s.state = 'unknown'; }); });
+        const mixed = snapshot('ok');
+        mixed.groups[0].services[0].state = 'unknown';
+        const states = [unknownAll, mixed, { ...snapshot('ok'), groups: [] }];
+        const { path } = await openStatusPage(page, request, (n) => states[Math.min(n, 3) - 1]);
+        const overall = page.locator('[data-status-overall]');
+        for (const text of ['Unknown', '2/3 working', 'Unknown']) {
+            await expect(overall).toHaveText(text);
+            await expect(overall).toHaveClass(/unk/);
+            await page.goto(path);
+        }
+    });
+
     test('refreshes after 60 s and pauses while hidden', async ({ page, request }) => {
         await page.clock.install();
         const { calls } = await openStatusPage(page, request, (n) => snapshot(n === 1 ? 'issue' : 'ok'));

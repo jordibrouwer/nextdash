@@ -331,7 +331,11 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 		out := make(map[int][]Bookmark)
 		for id, list := range pages {
 			touched := false
+			nth := map[string]int{} // which of the rows with this address
 			for i := range list {
+				key := canonicalBookmarkURLKey(list[i].URL)
+				occurrence := nth[key]
+				nth[key]++
 				tags := normalizeTags(list[i].Tags)
 				has := false
 				next := make([]string, 0, len(tags))
@@ -347,6 +351,7 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 				}
 				changedRows = append(changedRows, map[string]any{
 					"pageId": id, "url": list[i].URL, "tags": append([]string(nil), list[i].Tags...),
+					"occurrence": occurrence,
 				})
 				if len(to) > 0 {
 					next = append(next, to[0])
@@ -365,8 +370,14 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	stored := ""
+	if len(to) > 0 {
+		stored = to[0]
+	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"status":  "success",
 		"changed": changedRows,
+		// As it is stored: a new name loses its spaces.
+		"to": stored,
 	})
 }

@@ -170,6 +170,56 @@ test.describe('dashboard incremental DOM', () => {
         expect(result.hasUpdatedName).toBe(true);
     });
 
+    test('a bookmark that joins a category and a collection below it stays in both, and the counts follow', async ({ page }) => {
+        await page.goto(`/?_=${Date.now()}`);
+        await page.waitForSelector('#dashboard-layout .bookmark-link', { timeout: 15_000 });
+
+        const result = await page.evaluate(() => {
+            const d = window.dashboardInstance;
+            const a = { ...d.bookmarks[0], name: 'Both A', url: 'https://both-a.example/', category: 'both' };
+            const b = { ...a, name: 'Both B', url: 'https://both-b.example/' };
+            const blocks = (list) => [
+                { category: { id: 'both', name: 'Both' }, bookmarks: list },
+                { category: { id: 'smart-both', name: `Today (${list.length})`, isSmartCollection: true }, bookmarks: list },
+            ];
+            const container = document.getElementById('dashboard-layout');
+            const build = d.renderCore.buildCategoryColumnBlocks;
+            const read = d.renderCore.readCategoryElementsInOrder;
+            const els = blocks([a]).map((block) => d.createCategoryElement(block.category, block.bookmarks));
+            container.replaceChildren(...els);
+            d.renderCore.readCategoryElementsInOrder = () => els;
+            const step = (list, run) => {
+                d.renderCore.buildCategoryColumnBlocks = () => blocks(list);
+                const patched = run();
+                return {
+                    patched,
+                    rows: els.map((el) => [...el.querySelectorAll('.bookmark-link')].map((r) => r.dataset.bookmarkUrl)),
+                    count: els[0].querySelector('.category-title-count').textContent,
+                    smart: els[1].querySelector('.category-title-name').textContent,
+                };
+            };
+            const inc = d.renderIncremental;
+            try {
+                return {
+                    added: step([a, b], () => inc.patchBookmarkData()),
+                    settings: step([a, b], () => inc.refreshSettingsDerivedDom()),
+                    removed: step([b], () => inc.patchBookmarkData()),
+                };
+            } finally {
+                d.renderCore.buildCategoryColumnBlocks = build;
+                d.renderCore.readCategoryElementsInOrder = read;
+            }
+        });
+        const A = 'https://both-a.example/';
+        const B = 'https://both-b.example/';
+        const both = { patched: true, rows: [[A, B], [A, B]], count: '2', smart: 'today (2)' };
+        expect(result).toEqual({
+            added: both,
+            settings: both,
+            removed: { patched: true, rows: [[B], [B]], count: '1', smart: 'today (1)' },
+        });
+    });
+
     test('patch keeps data-bookmark-index on smart-collection rows', async ({ page }) => {
         await page.goto(`/?_=${Date.now()}`);
         await page.waitForSelector('#dashboard-layout .bookmark-link', { timeout: 15_000 });

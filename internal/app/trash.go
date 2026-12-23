@@ -261,6 +261,26 @@ func (fs *FileStore) trashedIcons() ([]string, error) {
 	return icons, nil
 }
 
+// trashedBookmarks is every bookmark a restore from the trash can bring back,
+// those of a deleted page included. An unreadable trash is an error.
+func (fs *FileStore) trashedBookmarks() ([]Bookmark, error) {
+	fs.mutex.RLock()
+	defer fs.mutex.RUnlock()
+	trash, err := fs.readTrashDataForWriteLocked()
+	if err != nil {
+		return nil, err
+	}
+	var out []Bookmark
+	for _, item := range trash.Items {
+		if item.TrashedPage != nil {
+			out = append(out, item.TrashedPage.Bookmarks...)
+		} else if item.TrashedCategory == nil {
+			out = append(out, item.Bookmark)
+		}
+	}
+	return out, nil
+}
+
 func (fs *FileStore) saveTrashDataLocked(trash TrashData) error {
 	if trash.Version == 0 {
 		trash.Version = trashDataVersion
