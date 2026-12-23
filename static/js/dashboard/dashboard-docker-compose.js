@@ -617,6 +617,7 @@
                 res = null;
             }
             this._running = false;
+            this.view.disk?.markStale?.();
             global.DockerSearchIndex?.invalidate?.();
             let out;
             if (!res || !res.ok) {

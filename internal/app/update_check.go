@@ -398,7 +398,8 @@ func (h *Handlers) getGitHubJSONOnce(ctx context.Context, url, ifNoneMatch, toke
 		got.notModified = true
 		return got, nil
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+	// The listing carries every release's notes; one long release is 30 KB.
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return got, err
 	}

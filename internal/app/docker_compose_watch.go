@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -255,10 +256,12 @@ func composeRestoreFor(host string, p composeProject) composeRestoreInfo {
 // composeWatchStart begins watching after a successful Up. service narrows it
 // to one service's containers. A watch already running for the project ends.
 func (h *Handlers) composeWatchStart(api *dockerAPI, p composeProject, service string) {
-	h.composeWatchBegin(api, p, service, false)
+	h.composeWatchBegin(api, p, service, false, false)
 }
 
-func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service string, afterRestore bool) {
+// composeWatchBegin starts a watch. resumed: compose paused a running one, and
+// what the reader stopped by then is still stopped.
+func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service string, afterRestore, resumed bool) {
 	ctx, cancel := context.WithCancel(context.Background())
 	now := time.Now()
 	w := &composeWatchState{
@@ -281,6 +284,9 @@ func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service s
 		// A problem that was told stays open until an Up of its service, or of
 		// the stack, ends healthy.
 		w.notices = append([]string(nil), prev.notices...)
+		if resumed {
+			w.stopped = maps.Clone(prev.stopped)
+		}
 	}
 	composeWatches.m[p.Name] = w
 	composeWatches.mu.Unlock()
@@ -321,15 +327,25 @@ func (h *Handlers) composeWatchEnd(project string) {
 }
 
 // composeWatchStopped tells the watches that the reader stopped a container, or
-// started it again: a stop ends most programs with an error code.
-func composeWatchStopped(name string, stopped bool) {
+// started it again: a stop ends most programs with an error code. The function
+// it returns puts back what was known before, for a stop that did not work.
+func composeWatchStopped(name string, stopped bool) (undo func()) {
 	composeWatches.mu.Lock()
 	defer composeWatches.mu.Unlock()
+	was := map[*composeWatchState]bool{}
 	for _, w := range composeWatches.m {
 		if w.stopped == nil {
 			w.stopped = map[string]bool{}
 		}
+		was[w] = w.stopped[name]
 		w.stopped[name] = stopped
+	}
+	return func() {
+		composeWatches.mu.Lock()
+		defer composeWatches.mu.Unlock()
+		for w, before := range was {
+			w.stopped[name] = before
+		}
 	}
 }
 
@@ -819,5 +835,5 @@ func (h *Handlers) composeWatchRestore(ctx context.Context, api *dockerAPI, p co
 		return
 	}
 	composeAppliedStore(p.Name, shas)
-	h.composeWatchBegin(api, p, "", true)
+	h.composeWatchBegin(api, p, "", true, false)
 }

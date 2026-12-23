@@ -644,11 +644,9 @@ class DashboardSmartCollections {
      * genuinely identical between them — gets shared here.
      */
     _resolveSmartCollectionPageIdentity() {
-        const d = this.dash;
-        const currentPageId = Number(d.currentPageId);
-        const currentPageIndex = d.pages.findIndex((page) => Number(page.id) === currentPageId);
-        const currentPageNumber = currentPageIndex >= 0 ? (currentPageIndex + 1) : null;
-        return { currentPageId, currentPageNumber };
+        // The id only. The tab's place in the bar counted as well, and put a
+        // collection on whichever page stood where its own id pointed.
+        return { currentPageId: Number(this.dash.currentPageId) };
     }
 
     _normalizeSmartCollectionPageIds(pageIds) {
@@ -658,18 +656,11 @@ class DashboardSmartCollections {
     }
 
     _isSmartCollectionPageAllowed(pageIds) {
-        const { currentPageId, currentPageNumber } = this._resolveSmartCollectionPageIdentity();
+        const { currentPageId } = this._resolveSmartCollectionPageIdentity();
         if (!Array.isArray(pageIds) || pageIds.length === 0) {
             return true;
         }
-        const normalizedIds = this._normalizeSmartCollectionPageIds(pageIds);
-        if (normalizedIds.includes(currentPageId)) {
-            return true;
-        }
-        if (currentPageNumber !== null && normalizedIds.includes(currentPageNumber)) {
-            return true;
-        }
-        return false;
+        return this._normalizeSmartCollectionPageIds(pageIds).includes(currentPageId);
     }
 
 

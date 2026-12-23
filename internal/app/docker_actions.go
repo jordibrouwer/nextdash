@@ -158,8 +158,9 @@ func (h *Handlers) DockerActionHandler(w http.ResponseWriter, r *http.Request) {
 		defer func() { dockerNotifications.expect(c.name(), time.Now().Add(dockerNotifyExpectWindow)) }()
 	}
 
+	undoStopped := func() {}
 	if !remote {
-		composeWatchStopped(c.name(), action != "start" && action != "unpause" && action != "restart")
+		undoStopped = composeWatchStopped(c.name(), action != "start" && action != "unpause" && action != "restart")
 	}
 
 	// The server's WriteTimeout is a minute; pulling a large image is not. The
@@ -203,6 +204,14 @@ func (h *Handlers) DockerActionHandler(w http.ResponseWriter, r *http.Request) {
 		var outcome dockerRecreateResult
 		outcome, err = h.dockerRollbackUpdate(ctx, api, c, "manual")
 		result["update"] = outcome
+	}
+	// An update or a rollback stops the container only to start it again: a
+	// crash after it is one.
+	switch {
+	case err != nil:
+		undoStopped()
+	case !remote && (action == "update" || action == "rollback"):
+		composeWatchStopped(name, false)
 	}
 
 	logFields := map[string]any{

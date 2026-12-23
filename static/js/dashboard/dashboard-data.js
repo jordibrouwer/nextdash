@@ -84,7 +84,7 @@ class DashboardData {
     // dash.smartCollections' helpers.
     _smartCollectionFilterNeedsCrossPageData(pageIds) {
         const sc = this.dash.smartCollections;
-        const { currentPageId, currentPageNumber } = sc._resolveSmartCollectionPageIdentity();
+        const { currentPageId } = sc._resolveSmartCollectionPageIdentity();
         if (!Array.isArray(pageIds) || pageIds.length === 0) {
             return true;
         }
@@ -92,7 +92,7 @@ class DashboardData {
         if (normalizedIds.length === 0) {
             return true;
         }
-        return !normalizedIds.every((id) => id === currentPageId || id === currentPageNumber);
+        return !normalizedIds.every((id) => id === currentPageId);
     }
 
     deferredLoadAllBookmarks() {
@@ -959,7 +959,7 @@ class DashboardData {
             layoutClass: 'docker-layout',
             // #docker/<name> selects and opens a container, same shape as
             // health's own sub-hash.
-            matchesHash: (hash) => hash === '#docker' || hash.startsWith('#docker/'),
+            matchesHash: (hash) => hash === '#docker' || hash.startsWith('#docker/') || hash.startsWith('#docker?'),
             // No settings gate of its own yet — reachability is the socket and
             // control env vars the view itself checks, not something this
             // table can see — so always true, same as health's would be with

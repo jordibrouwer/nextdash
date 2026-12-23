@@ -849,6 +849,21 @@
             }
             const gate = this.dash._lookStudioCommitted;
             delete this.dash._lookStudioCommitted;
+            // Saved elsewhere while the studio was open: that is read before the
+            // save, and brings the stored look along. The one chosen here is
+            // held apart and put back over it.
+            if (this.dash._settingsChangedElsewhere) {
+                const look = {};
+                LOOK_FIELDS.forEach((field) => {
+                    if (this.dash.settings[field] !== undefined) look[field] = clone(this.dash.settings[field]);
+                });
+                try {
+                    await this.dash.data?.refreshIfDataRevisionChanged?.();
+                } catch { /* the save below still sends only what changed here */ }
+                this.dash._settingsChangedElsewhere = false;
+                this.writeLookFields(look);
+                this.applyStudioLook({ redraw: true });
+            }
             const ok = await this.saveSettingsWithFeedback();
             if (!ok) {
                 // Nothing was stored, so the preview stays a preview.

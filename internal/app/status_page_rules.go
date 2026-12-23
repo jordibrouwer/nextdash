@@ -69,13 +69,22 @@ func containerPart(c *dockerContainerSummary, dockerOK bool, timeline []dockerTi
 	default:
 		p.State = statusDown
 	}
-	kinds := map[string]bool{"stop": true, "exit": true, "crash": true}
+	kinds := map[string]bool{"stop": true, "exit": true, "crash": true, "pause": true}
 	if p.State == statusDegraded {
 		kinds = map[string]bool{"unhealthy": true, "restart-loop": true}
 	}
+	timeline = foldDockerRestartLoops(timeline)
 	for i := len(timeline) - 1; i >= 0; i-- {
-		if kinds[timeline[i].Kind] {
-			p.Since = timeline[i].At
+		e := timeline[i]
+		if kinds[e.Kind] {
+			p.Since = e.At
+			if e.First > 0 {
+				p.Since = e.First
+			}
+			break
+		}
+		// It ran again after anything older, so none of that began this.
+		if containerStateAfter(e.Kind, "") == statusOperational {
 			break
 		}
 	}
@@ -204,11 +213,15 @@ const statusBriefStop = 5 * time.Minute
 // start follows within statusBriefStop does not count. A bad event inside a
 // linked maintenance window (inWindow, may be nil) counts as maintenance.
 func containerDayStates(timeline []dockerTimelineEntry, inWindow func(atMs int64) bool) map[int64]statusState {
+	const dayMs = int64(24 * time.Hour / time.Millisecond)
 	out := map[int64]statusState{}
+	// A container that crashes and is started again all day is not a row of
+	// short stops.
+	timeline = foldDockerRestartLoops(timeline)
 	for i, e := range timeline {
 		s := statusOperational
 		switch e.Kind {
-		case "stop", "exit", "crash":
+		case "stop", "exit", "crash", "pause":
 			s = statusDown
 			if restartedSoon(timeline, i) {
 				s = statusOperational
@@ -221,6 +234,12 @@ func containerDayStates(timeline []dockerTimelineEntry, inWindow func(atMs int64
 		}
 		d := dayStartMs(e.At)
 		out[d] = worseStatus(out[d], s)
+		// A loop marks every day it went on.
+		if e.First > 0 {
+			for d = dayStartMs(e.First); d < dayStartMs(e.At); d += dayMs {
+				out[d] = worseStatus(out[d], s)
+			}
+		}
 	}
 	return out
 }
@@ -233,7 +252,7 @@ func restartedSoon(timeline []dockerTimelineEntry, i int) bool {
 		if next.At > limit {
 			return false
 		}
-		if next.Kind == "start" || next.Kind == "restart" {
+		if next.Kind == "start" || next.Kind == "restart" || next.Kind == "unpause" {
 			return true
 		}
 	}

@@ -125,6 +125,29 @@ func (h *Handlers) ForgetSourceTokenHandler(w http.ResponseWriter, r *http.Reque
 // import without a flag threaded through it.
 type sourceImporter func(ctx context.Context, source SourceState) (rows []ImportedRow, cursor string, truncated bool, err error)
 
+// pagedCursor is what a round over numbered pages leaves for the next one.
+func pagedCursor(newest, prev string, next int, truncated bool) string {
+	if !truncated {
+		return newest
+	}
+	return resumeCursor(newest, prev, strconv.Itoa(next))
+}
+
+// pagedResume reads the cursor of a source with numbered pages: what to read
+// down to, the newest row of a walk that is going on, and the page it goes on
+// at (first when it starts at the top).
+func pagedResume(cursor string, first int) (until, newest string, page int) {
+	resume, ok := parseMastodonResume(cursor)
+	if !ok {
+		return cursor, "", first
+	}
+	page, err := strconv.Atoi(resume.next)
+	if err != nil || page < first {
+		page = first
+	}
+	return resume.until, resume.newest, page
+}
+
 // sourceImporters is the register's dispatch table. A new source in cluster A is
 // an entry here plus its fetch function.
 var sourceImporters = map[string]sourceImporter{}
@@ -149,7 +172,7 @@ func (h *Handlers) registerHandlerSources() {
 		if err != nil {
 			return nil, "", false, err
 		}
-		return result.Bookmarks, result.NewestStarredAt, result.Truncated, nil
+		return result.Bookmarks, pagedCursor(result.NewestStarredAt, source.Cursor, result.Next, result.Truncated), result.Truncated, nil
 	}
 	sourceImporters["raindrop"] = func(ctx context.Context, source SourceState) ([]ImportedRow, string, bool, error) {
 		result, err := FetchRaindrops(ctx, h.outboundHTTPClient(raindropTimeout, 5),
@@ -157,7 +180,7 @@ func (h *Handlers) registerHandlerSources() {
 		if err != nil {
 			return nil, "", false, err
 		}
-		return result.Bookmarks, result.NewestCreated, result.Truncated, nil
+		return result.Bookmarks, pagedCursor(result.NewestCreated, source.Cursor, result.Next, result.Truncated), result.Truncated, nil
 	}
 	sourceImporters["hackernews"] = func(ctx context.Context, source SourceState) ([]ImportedRow, string, bool, error) {
 		result, err := h.FetchHackerNewsFavorites(ctx, source)

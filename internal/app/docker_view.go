@@ -765,6 +765,9 @@ func (h *Handlers) DockerContainersHandler(w http.ResponseWriter, r *http.Reques
 	resp := map[string]any{"available": true, "containers": out, "usageEnabled": usageEnabled}
 	if remote {
 		resp["host"] = dockerHostOf(r)
+	} else if down := composeDownNames(list); len(down) > 0 {
+		// Stacks taken down here have no row to bring them up from.
+		resp["downStacks"] = down
 	}
 	writeJSON(w, resp)
 }

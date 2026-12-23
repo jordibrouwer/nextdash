@@ -103,6 +103,9 @@ type GitHubStarResult struct {
 	// Truncated is set when the page bound stopped the walk early. The cursor
 	// then must NOT advance, or the unread remainder is skipped forever.
 	Truncated bool
+	// Next is the page a truncated walk goes on at: its last one again, since a
+	// row removed meanwhile moves the rest up.
+	Next int
 }
 
 var errGitHubUnauthorized = errors.New("github rejected the token")
@@ -210,16 +213,18 @@ func FetchGitHubStars(ctx context.Context, client *http.Client, token, since, ca
 		return out, errors.New("no github token configured")
 	}
 
+	since, newest, first := pagedResume(since, 1)
+	out.NewestStarredAt = newest
 	sinceAt := githubStarTime(since)
 	seen := map[string]struct{}{}
 
-	for page := 1; page <= githubStarsMaxPages; page++ {
+	for page := first; page < first+githubStarsMaxPages; page++ {
 		url := fmt.Sprintf("%s/user/starred?per_page=%d&page=%d", githubAPIBase, githubStarsPerPage, page)
 		rows, err := fetchGitHubStarPage(ctx, client, url, token)
 		if err != nil {
 			return out, err
 		}
-		out.Pages = page
+		out.Pages = page - first + 1
 		if len(rows) == 0 {
 			return out, nil
 		}
@@ -258,6 +263,7 @@ func FetchGitHubStars(ctx context.Context, client *http.Client, token, since, ca
 	// caller refuse to advance the cursor, which would otherwise skip the
 	// remainder permanently.
 	out.Truncated = true
+	out.Next = first + max(1, githubStarsMaxPages-1)
 	return out, nil
 }
 

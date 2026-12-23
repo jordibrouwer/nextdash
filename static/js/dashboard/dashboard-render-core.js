@@ -3170,6 +3170,10 @@ class DashboardRenderCore {
         d.bookmarks = [...d.pendingReorderSnapshot];
         d.pendingReorderSnapshot = null;
         this.renderDashboard();
+        // The save of the order taken back is out already: the old one follows it.
+        if (d._bookmarkOrderSaveInFlight) {
+            void d.saveBookmarkOrder({ pageId: d.currentPageId, payload: d.bookmarks });
+        }
     }
 
 

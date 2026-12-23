@@ -311,6 +311,23 @@
     font-size: var(--text-sm, 0.85rem);
 }
 
+.docker-down-stacks {
+    margin-top: 1rem;
+}
+
+.docker-down-stacks-title {
+    margin: 0 0 0.25rem;
+    font-size: 0.85rem;
+}
+
+.docker-down-stack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0;
+}
+
 .docker-readonly {
     margin: 0 0 var(--space-3, 0.75rem);
     padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);

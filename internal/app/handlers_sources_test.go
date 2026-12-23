@@ -161,7 +161,8 @@ func TestRunSourceImportsAndAdvancesTheCursor(t *testing.T) {
 }
 
 // A walk cut short by the page bound imported what it read, but advancing the
-// cursor past the unread remainder would skip it permanently.
+// cursor past the unread remainder would skip it permanently: it says where to
+// go on instead.
 func TestRunSourceDoesNotAdvanceTheCursorOnATruncatedWalk(t *testing.T) {
 	h := newTestHandlers(t)
 	withGitHubMaxPages(t, 3)
@@ -184,8 +185,8 @@ func TestRunSourceDoesNotAdvanceTheCursorOnATruncatedWalk(t *testing.T) {
 	if rec := doSources(t, h, http.MethodPost, "/api/sources/github:stars/run", ""); rec.Code != http.StatusOK {
 		t.Fatalf("run = %d: %s", rec.Code, rec.Body.String())
 	}
-	if source, _ := GetSource("github:stars"); source.Cursor != "" {
-		t.Errorf("cursor = %q, want it left alone while stars are unread", source.Cursor)
+	if source, _ := GetSource("github:stars"); source.Cursor != "resume:2026-01-01T00:00:00Z - 3" {
+		t.Errorf("cursor = %q, want the page to go on at while stars are unread", source.Cursor)
 	}
 }
 

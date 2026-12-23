@@ -231,13 +231,31 @@ class DashboardDocker {
         this.multi.clear();
         this._multiAnchor = null;
         this.containers = [];
+        this.downStacks = [];
         if (this.isRemote() && this.tab === 'disk') this.tab = 'containers';
+        // The rows and the menu of the host that was left go now: until the
+        // other one answers, an action on them would go to that one.
+        this.menu?.close();
+        this.syncHostTabs();
+        this.showHostLoading();
         await this.loadAndRender();
         // Left while the host was still answering: the page is another view's.
         if (!this.isActiveView()) return true;
         this.restoreDockerHash();
         this.startPolling();
         return true;
+    }
+
+    /** Stands where the list was while another host is asked for its own. */
+    showHostLoading() {
+        if (!this.shell?.body) return;
+        const p = document.createElement('p');
+        p.className = 'docker-readonly';
+        p.setAttribute('data-docker-host-loading', '');
+        p.setAttribute('role', 'status');
+        p.textContent = this.t('dashboard.dockerHostLoading', 'Loading containers…');
+        this.shell.body.replaceChildren(p);
+        this._hostLoading = true;
     }
 
     /** A host that was down: look again, and load it once it answers. */
@@ -748,6 +766,7 @@ class DashboardDocker {
             if (stale()) return;
             this.containers = Array.isArray(containersBody?.containers) ? containersBody.containers : [];
             this.usageEnabled = Boolean(containersBody?.usageEnabled);
+            this.downStacks = Array.isArray(containersBody?.downStacks) ? containersBody.downStacks : [];
             // A host that answers the ping but not the list (a socket proxy
             // without CONTAINERS) is down for this view, and says why.
             if (remote && containersBody?.available === false) {
@@ -761,6 +780,7 @@ class DashboardDocker {
             this._checkedAt = updatesBody?.checkedAt || null;
         } else {
             this.containers = [];
+            this.downStacks = [];
             this.usageEnabled = false;
             this._checkedAt = null;
         }
@@ -769,6 +789,7 @@ class DashboardDocker {
             this.sort = 'name';
             this.sortDir = 'asc';
         }
+        this._hostLoading = false;
         this.mountShell();
         this.syncHostTabs();
         this.render();
@@ -780,7 +801,8 @@ class DashboardDocker {
         // Outside the view a request means this machine, whose list is not the remote host's.
         if (this.isRemote() && !this.isActiveView()) return;
         if (!this.status?.socket) {
-            if (this.isRemote()) void this.recheckHost();
+            // This machine too: a restart of Docker is over in seconds.
+            if (this.status && this.isActiveView()) void this.recheckHost();
             return;
         }
         const hostAtStart = this.hostId;
@@ -790,8 +812,10 @@ class DashboardDocker {
         this._listSeq = seq;
         this._listInflight = true;
         const body = await dockerFetchJSON(dockerHostURL('/api/docker/containers'));
-        if (seq !== this._listSeq || hostAtStart !== this.hostId) return;
+        if (seq !== this._listSeq) return;
+        // Over, whichever host is on show now: left on, the poll stood still.
         this._listInflight = false;
+        if (hostAtStart !== this.hostId) return;
         // A read that failed -- a timeout, a restart, the daemon answering
         // "not available" -- keeps the list on screen rather than emptying it
         // (and closing the drawer of a container that is still there).
@@ -803,6 +827,7 @@ class DashboardDocker {
         if (!body || body.available === false || !Array.isArray(body.containers)) return;
         this.containers = body.containers;
         this.usageEnabled = Boolean(body.usageEnabled);
+        this.downStacks = Array.isArray(body.downStacks) ? body.downStacks : [];
         // Not while a "+N" ports list is open: the redraw threw away the row it
         // sits in, a few seconds after it was opened. The list is drawn from
         // this data once it closes.
@@ -1414,6 +1439,8 @@ class DashboardDocker {
     }
 
     _draw() {
+        // Nothing of the host being left is drawn while the next one loads.
+        if (this._hostLoading) return;
         this.shell.setActive(this.filter);
         this.shell.setSummary?.(this.shellSummary());
         this.shell.setCounts({
@@ -1466,6 +1493,8 @@ class DashboardDocker {
         else if (readOnly) parts.push(this.buildReadOnlyLine());
         if (legend && legendAt !== 'below') parts.push(legend);
         parts.push(this.buildTable());
+        const down = this.buildDownStacks();
+        if (down) parts.push(down);
         if (legend && legendAt === 'below') {
             legend.classList.add('is-below');
             parts.push(legend);
@@ -1740,7 +1769,11 @@ class DashboardDocker {
     setBusy(name, phase, host) {
         const key = this.busyKey(name, host);
         if (phase) this.busy.set(key, phase);
-        else this.busy.delete(key);
+        else {
+            this.busy.delete(key);
+            // What an action did to the images is not in the last measurement.
+            this.disk?.markStale?.();
+        }
         this.render();
     }
 
@@ -2076,6 +2109,61 @@ class DashboardDocker {
         wrap.appendChild(chip);
         this.queueComposePending(project);
         return wrap;
+    }
+
+    /**
+     * Stacks taken down here. They have no container left and so no row, but
+     * their files are still known: Files opens the panel with Up in it.
+     */
+    buildDownStacks() {
+        const stacks = this.isRemote() ? [] : (this.downStacks || []);
+        if (!stacks.length || !['all', 'stopped'].includes(this.filter)) return null;
+        const wrap = document.createElement('div');
+        wrap.className = 'docker-down-stacks';
+        wrap.setAttribute('data-docker-down-stacks', '');
+        const title = document.createElement('h3');
+        title.className = 'docker-down-stacks-title';
+        title.textContent = this.t('dashboard.dockerDownStacks', 'Stacks taken down');
+        wrap.appendChild(title);
+        stacks.forEach((project) => {
+            const row = document.createElement('div');
+            row.className = 'docker-down-stack';
+            row.setAttribute('data-docker-down-stack', project);
+            const name = document.createElement('span');
+            name.textContent = project;
+            const actions = this.buildStackFiles(project, []);
+            if (this.status?.control) {
+                const forget = document.createElement('button');
+                forget.type = 'button';
+                forget.className = 'docker-action-btn';
+                forget.setAttribute('data-docker-down-forget', project);
+                forget.textContent = this.t('dashboard.dockerDownForget', 'Remove from list');
+                forget.title = this.t('dashboard.dockerDownForgetHint', 'Only this line goes; the compose file stays where it is');
+                forget.addEventListener('click', () => void this.forgetDownStack(project, forget));
+                actions.appendChild(forget);
+            }
+            row.append(name, actions);
+            wrap.appendChild(row);
+        });
+        return wrap;
+    }
+
+    async forgetDownStack(project, btn) {
+        btn.disabled = true;
+        let ok = false;
+        try {
+            const res = await window.nextDashFetch(`/api/docker/compose/${encodeURIComponent(project)}/forget`, { method: 'POST' });
+            ok = res.ok;
+        } catch {
+            ok = false;
+        }
+        if (!ok) {
+            btn.disabled = false;
+            this.dash.showNotification?.(this.t('dashboard.dockerActionFailed', 'Docker did not do that.'), 'error');
+            return;
+        }
+        this.downStacks = (this.downStacks || []).filter((name) => name !== project);
+        this.render();
     }
 
     /** The stack panel (or the scan below) reports whether a stack's file changed since its last Up. */

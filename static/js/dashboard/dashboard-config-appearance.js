@@ -2209,8 +2209,11 @@
                     d.settings.cardGlass = glass;
                     d.settings.themeBackdrop = this.backdropChoice?.() || own.backdrop || 'follow';
                     if (typeof own.calm === 'number') {
-                        this._calmBeforeForce = d.settings.backdropTuning?.calm;
-                        d.settings.backdropTuning = { ...(d.settings.backdropTuning || {}), calm: own.calm };
+                        // Kept in the settings: switched off after a reload,
+                        // this theme's own stayed on every theme.
+                        const tuning = d.settings.backdropTuning || {};
+                        const before = typeof tuning.calm === 'number' ? { calmBefore: tuning.calm } : {};
+                        d.settings.backdropTuning = { ...tuning, calm: own.calm, ...before };
                     }
                 } else {
                     d.settings.themeDepth = 'follow';
@@ -2219,10 +2222,8 @@
                     d.settings.categorySurface = 'follow';
                     // Left as it was, it kept outranking every theme's own.
                     d.settings.themeBackdrop = 'follow';
-                    if (typeof this._calmBeforeForce === 'number') {
-                        d.settings.backdropTuning = { ...(d.settings.backdropTuning || {}), calm: this._calmBeforeForce };
-                    }
-                    this._calmBeforeForce = undefined;
+                    const { calmBefore, ...tuning } = d.settings.backdropTuning || {};
+                    if (typeof calmBefore === 'number') d.settings.backdropTuning = { ...tuning, calm: calmBefore };
                 }
                 void this.applyResolvedSurfaces();
                 this.repaintAppearanceBody();

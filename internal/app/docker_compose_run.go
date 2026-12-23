@@ -691,8 +691,34 @@ func (h *Handlers) composeRecordUpdates(ctx context.Context, api *dockerAPI, bef
 	}
 }
 
+// composeAllGone is whether a stack has no containers left.
+func composeAllGone(api *dockerAPI, project string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	list, err := api.listContainers(ctx)
+	if err != nil {
+		return false
+	}
+	_, found := composeProjectFrom(list, project)
+	return !found
+}
+
 func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Request) {
 	action := mux.Vars(r)["action"]
+	if action == "forget" {
+		// A stack that was taken down for good leaves the list.
+		p, ok := h.composeWriteGateOpen(w, r)
+		if !ok {
+			return
+		}
+		if len(p.Members) > 0 {
+			dockerRefuse(w, http.StatusConflict, "stack-running")
+			return
+		}
+		composeDownStore(p.Name, nil)
+		writeJSON(w, map[string]any{"ok": true})
+		return
+	}
 	if action != "up" && action != "down" && action != "pull" && action != "restart" && action != "update" {
 		dockerRefuse(w, http.StatusNotFound, "unknown-action")
 		return
@@ -765,16 +791,26 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 	}
 	// The watch of an earlier Up would read what happens now as a failure.
 	var paused *composeWatchState
-	if action == "down" {
-		h.composeWatchEnd(p.Name)
-	} else if action != "pull" {
+	if action != "pull" {
 		paused = composeWatchPause(p.Name)
 	}
 	out := composeExecute(ctx, api, p, action, service, r.URL.Query().Get("allowUnset") == "1" || r.URL.Query().Get("allow-unset") == "1", removeOrphans)
 	if out.OK && (action == "up" || action == "update") {
 		h.composeWatchStart(api, p, service)
+	} else if out.OK && action == "down" {
+		h.composeWatchEnd(p.Name)
 	} else if paused != nil {
-		h.composeWatchBegin(api, p, paused.Service, paused.AfterRestore)
+		if action == "restart" {
+			// Compose starts what it restarts, also what was stopped.
+			for _, m := range members {
+				composeWatchStopped(m.name(), false)
+			}
+		}
+		h.composeWatchBegin(api, p, paused.Service, paused.AfterRestore, true)
+	}
+	if !out.OK && action == "down" && composeAllGone(api, p.Name) {
+		// Cut off or not, it took the containers away.
+		composeDownStore(p.Name, &p)
 	}
 	if out.OK {
 		switch {

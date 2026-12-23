@@ -945,6 +945,8 @@ func toFloat(raw any) (float64, bool) {
 // lists print as JSON rather than Go's map[...].
 func jsonText(v any) string {
 	switch value := v.(type) {
+	case nil:
+		return "null"
 	case float64:
 		return strconv.FormatFloat(value, 'f', -1, 64)
 	case map[string]any, []any:
@@ -1415,6 +1417,9 @@ func customWidgetFigures(answer customWidgetAnswer, spec customWidgetSpec, fetch
 				for _, item := range list {
 					if len(result.Items) >= customWidgetMaxItems {
 						break
+					}
+					if item == nil {
+						continue
 					}
 					result.Items = append(result.Items, trimToLength(jsonText(item), 200))
 				}

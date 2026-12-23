@@ -403,7 +403,8 @@ func calendarEventsFrom(vevents []icsVEvent, now time.Time) []CalendarEvent {
 		// An all-day event without DTEND lasts that one day (RFC 5545 3.6.1).
 		// With no end it was over from its own midnight, and a holiday feed
 		// lost today's events at 00:00 UTC.
-		if ev.allDay && end == 0 {
+		// Some calendars write that day as DTEND equal to DTSTART.
+		if ev.allDay && end <= start {
 			end = start + 24*60*60*1000
 		}
 
@@ -420,8 +421,9 @@ func calendarEventsFrom(vevents []icsVEvent, now time.Time) []CalendarEvent {
 			var ok bool
 			if occurrences, ok = expandICSEvent(ev, from, horizon); !ok {
 				// A rule this does not read shows the event as the feed states
-				// it outright, once, rather than guessing or dropping it.
-				recurring, occurrences = false, nil
+				// it outright, once, rather than guessing or dropping it. Not
+				// when that date itself was cancelled or moved.
+				occurrences = icsWithoutExdates(ev, []time.Time{ev.start})
 			}
 		}
 		if !recurring {
@@ -509,8 +511,13 @@ func expandICSEvent(ev icsVEvent, from, horizon time.Time) ([]time.Time, bool) {
 		starts = append(starts, at)
 	}
 
+	return icsWithoutExdates(ev, starts), true
+}
+
+// icsWithoutExdates leaves out the occurrences an EXDATE cancels.
+func icsWithoutExdates(ev icsVEvent, starts []time.Time) []time.Time {
 	if len(ev.exdates) == 0 {
-		return starts, true
+		return starts
 	}
 	excluded := make(map[int64]bool, len(ev.exdates))
 	// A bare-date EXDATE on a timed event removes that whole day, read in
@@ -530,7 +537,7 @@ func expandICSEvent(ev icsVEvent, from, horizon time.Time) ([]time.Time, bool) {
 		}
 		kept = append(kept, at)
 	}
-	return kept, true
+	return kept
 }
 
 // icsWeekdayNum is one BYDAY entry: a weekday, and which of them in the month

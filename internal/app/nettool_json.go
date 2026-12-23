@@ -148,9 +148,6 @@ func normalizeNetJSON(path, op, expect string) (string, string, string, error) {
 // netJSONText is a found value as text for comparing: numbers without an
 // exponent, null as "null", an object or list as JSON.
 func netJSONText(v any) string {
-	if v == nil {
-		return "null"
-	}
 	return jsonText(v)
 }
 

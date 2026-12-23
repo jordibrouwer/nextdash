@@ -39,6 +39,8 @@
             this.data = null;
             this.loading = false;
             this.failed = false;
+            this.stale = false;
+            this.measuredAt = 0;
             this.root = el('div', 'docker-disk');
             this.root.setAttribute('data-docker-disk', '');
         }
@@ -56,13 +58,25 @@
         }
 
         ensureLoaded() {
-            if (!this.data && !this.loading) void this.load();
+            if (!this.loading && (!this.data || this.outOfDate())) void this.load();
             else this.paint();
+        }
+
+        /** An action changed what is on the disk since it was measured. */
+        markStale() {
+            this.stale = true;
+        }
+
+        /** Updates run by themselves too, so an old measurement counts as stale. */
+        outOfDate() {
+            return this.stale || Date.now() - this.measuredAt > 5 * 60 * 1000;
         }
 
         async load() {
             this.loading = true;
             this.failed = false;
+            // An action that ends while this runs may be missed by it.
+            this.stale = false;
             this.paint();
             // One /system/df read that takes as long as the host makes it;
             // the shared overlay says so after 300 ms, and not for a quick one.
@@ -79,8 +93,13 @@
                 endWait();
             }
             this.loading = false;
-            if (data) this.data = data;
-            else this.failed = true;
+            if (data) {
+                this.data = data;
+                this.measuredAt = Date.now();
+            } else {
+                this.failed = true;
+                this.stale = true;
+            }
             this.view.onDiskMeasured?.(this.data?.totals || null);
             this.paint();
         }
@@ -304,6 +323,12 @@
         }
 
         async prune(kind) {
+            // The question names sizes and which rollbacks end: ask it with
+            // figures that still hold.
+            if (this.outOfDate()) {
+                await this.load();
+                if (this.failed || this.root.querySelector(`[data-docker-prune="${kind}"]`)?.disabled !== false) return;
+            }
             const totals = this.data?.totals || {};
             const rollback = this.rollbackNames();
             const ends = rollback.length

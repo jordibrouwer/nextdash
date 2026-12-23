@@ -214,18 +214,7 @@ func (h *Handlers) SavePageBlocksHandler(w http.ResponseWriter, r *http.Request)
 
 	// A tile answers from a cache that lives for the widget's TTL -- up to a
 	// day -- so an edited url, field or label only showed once it ran out.
-	for _, widget := range widgets {
-		if widget.Type != WidgetTypeCustom {
-			continue
-		}
-		customWidgetForget(strconv.Itoa(pageID) + ":" + widget.ID)
-		// A widget on every page has the same tile on each of them.
-		if widget.everywhereOn() {
-			for _, page := range h.store.GetPages() {
-				customWidgetForget(strconv.Itoa(page.ID) + ":" + widget.ID)
-			}
-		}
-	}
+	h.forgetCustomWidgets(pageID, widgets)
 
 	savedWidgets, savedOrder := h.store.GetPageBlocks(pageID)
 	if savedWidgets == nil {
@@ -365,4 +354,21 @@ func (h *Handlers) DuplicateWidgetHandler(w http.ResponseWriter, r *http.Request
 		PageBlocksResponse
 		ID string `json:"id"`
 	}{PageBlocksResponse{PageID: pageID, Widgets: savedWidgets, Order: savedOrder}, newID})
+}
+
+// forgetCustomWidgets drops the cached answers of a page's custom widgets, once
+// what they ask for was saved.
+func (h *Handlers) forgetCustomWidgets(pageID int, widgets []Widget) {
+	for _, widget := range widgets {
+		if widget.Type != WidgetTypeCustom {
+			continue
+		}
+		customWidgetForget(strconv.Itoa(pageID) + ":" + widget.ID)
+		// A widget on every page has the same tile on each of them.
+		if widget.everywhereOn() {
+			for _, page := range h.store.GetPages() {
+				customWidgetForget(strconv.Itoa(page.ID) + ":" + widget.ID)
+			}
+		}
+	}
 }

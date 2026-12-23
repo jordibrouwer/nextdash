@@ -416,7 +416,8 @@ func (h *Handlers) PutInboxItem(w http.ResponseWriter, r *http.Request) {
 	// so nothing else held it). Restored as it was, the name pointed at nothing,
 	// was never fetched again because Icon was set, and a later Keep copied the
 	// dead name onto the bookmark.
-	needsIcon := false
+	// Nor was a link deleted before its first fetch was done ever read.
+	needsIcon := request.Item.Icon == "" && request.Item.IconFetchedAt == 0 && request.Item.AppIcon == ""
 	if request.Item.Icon != "" {
 		if _, err := os.Stat(filepath.Join(ResolveDataDir(), "icons", request.Item.Icon)); err != nil {
 			request.Item.Icon = ""

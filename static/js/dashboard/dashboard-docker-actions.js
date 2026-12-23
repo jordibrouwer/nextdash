@@ -396,7 +396,11 @@
             }
             window.DockerSearchIndex?.invalidate?.();
 
-            if (!res || !res.ok) {
+            // Gone already: a --rm container goes by itself once it stops, and
+            // Docker says so with a 404, or that the removal is under way.
+            const gone = action === 'remove' && res && !res.ok && (res.status === 404
+                || /removal of container .* is already in progress/i.test(String(body?.message || '')));
+            if ((!res || !res.ok) && !gone) {
                 // The overlay holds the reason; a notice as well would say it twice.
                 const text = await this.explain(res, body, { quiet: quiet || Boolean(overlay), host });
                 progress?.end(name, { ok: false, text });

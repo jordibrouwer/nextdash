@@ -145,15 +145,21 @@ func (r MastodonResult) cursor(source SourceState) string {
 	if !r.Truncated {
 		return r.NewestID
 	}
-	until := source.Cursor
-	if resume, ok := parseMastodonResume(source.Cursor); ok {
+	return resumeCursor(r.NewestID, source.Cursor, r.Next)
+}
+
+// resumeCursor is where a walk that stopped at its page bound goes on: the
+// newest row of it, what the round before it (prev) went down to, and the page.
+func resumeCursor(newest, prev, next string) string {
+	until := prev
+	if resume, ok := parseMastodonResume(prev); ok {
 		until = resume.until
 	}
 	if until == "" {
 		until = "-"
 	}
-	cursor := mastodonResumePrefix + strings.Join([]string{r.NewestID, until, r.Next}, " ")
-	if r.NewestID == "" || r.Next == "" || len(cursor) > sourceMaxCursorLen {
+	cursor := mastodonResumePrefix + strings.Join([]string{newest, until, next}, " ")
+	if newest == "" || next == "" || len(cursor) > sourceMaxCursorLen {
 		return ""
 	}
 	return cursor

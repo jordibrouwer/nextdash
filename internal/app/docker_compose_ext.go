@@ -193,6 +193,27 @@ func composeDownRead(name string) (composeProject, bool) {
 		EnvFiles: rec.EnvFiles, Profiles: rec.Profiles}, true
 }
 
+// composeDownNames is the stacks nextDash took down that have no containers now.
+func composeDownNames(list []dockerContainerSummary) []string {
+	composeDownMu.Lock()
+	all, err := composeDownReadAll()
+	composeDownMu.Unlock()
+	out := []string{}
+	if err != nil {
+		return out
+	}
+	for name, rec := range all {
+		if len(rec.ConfigFiles) == 0 {
+			continue
+		}
+		if _, live := composeProjectFrom(list, name); !live {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // composeDownStore remembers a project that was taken down; nil forgets it.
 func composeDownStore(name string, p *composeProject) {
 	composeDownMu.Lock()

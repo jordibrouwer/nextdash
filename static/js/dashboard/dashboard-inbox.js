@@ -352,7 +352,12 @@ class DashboardInbox {
             d.showNotification(
                 this.t('dashboard.inboxPromoteDuplicate', '{count} were already saved as bookmarks',
                     { count: filedElsewhere }),
-                'info', { duration: 4000 });
+                'info', kept ? { duration: 4000 } : {
+                    // The entries went with their notes and tags; nothing was
+                    // made, so nothing is taken off a page.
+                    duration: 8000,
+                    undoCallback: () => this.undoBulkKeep(leftSnaps, []),
+                });
         }
         if (failed) {
             d.showErrorNotification?.(
@@ -558,8 +563,8 @@ class DashboardInbox {
             // promote — it is the reason the inbox entry can go. Counted apart
             // from real errors below so the message can say which happened.
             if (res.status === 409) {
-                await this.completePromote(item.id, { skipRender: true });
-                return { snapshot, duplicate: true };
+                const gone = await this.completePromote(item.id, { skipRender: true });
+                return { snapshot, duplicate: true, stayed: gone === false };
             }
             if (!res.ok) throw new Error(`promote HTTP ${res.status}`);
             // Only clear the inbox entry once its bookmark exists, so a failure
@@ -605,7 +610,13 @@ class DashboardInbox {
                 this.t('dashboard.inboxPromoteDuplicate', '{count} were already saved as bookmarks',
                     { count: duplicates }),
                 'info',
-                { duration: 4000 }
+                {
+                    duration: 8000,
+                    // Their entries, with notes and tags; the bookmarks that
+                    // were there already stay.
+                    undoCallback: () => this.undoBulkKeep(
+                        settled.filter((r) => r.duplicate && !r.stayed).map((r) => r.snapshot), []),
+                }
             );
         }
         if (failed) {
@@ -2046,7 +2057,8 @@ class DashboardInbox {
         // (vs. a plain discard) in the durable inbox stats aggregate.
         const reasonParam = options.reason === 'promote' ? '&reason=promote' : '';
         const res = await this._inboxWrite(`/api/inbox?id=${encodeURIComponent(id)}${reasonParam}`, { method: 'DELETE' });
-        if (!res.ok) {
+        // 404: deleted on another device already, which is what was asked for.
+        if (!res.ok && res.status !== 404) {
             throw new Error(`inbox delete HTTP ${res.status}`);
         }
         this.items = this.items.filter((item) => item.id !== id);
@@ -2057,7 +2069,7 @@ class DashboardInbox {
      * One action over many items, in one request (BatchInbox in Go). Every
      * bulk path used to send a request per item, and each one rewrote the
      * whole inbox file. Local state is updated here for the ids the server
-     * found; the rest come back as `missing`.
+     * found; the rest come back as `missing`, which for a delete is as good.
      */
     async batchInbox(op, ids, extra = {}) {
         const res = await this._inboxWrite('/api/inbox/batch', {
@@ -2068,7 +2080,8 @@ class DashboardInbox {
         if (!res.ok) throw new Error(`inbox batch HTTP ${res.status}`);
         const body = await res.json().catch(() => ({}));
         const missing = new Set(Array.isArray(body.missing) ? body.missing : []);
-        const done = ids.filter((id) => !missing.has(id));
+        // A link already gone needs no deleting: it leaves this list as well.
+        const done = op === 'delete' ? [...ids] : ids.filter((id) => !missing.has(id));
         const doneSet = new Set(done);
         const now = Date.now();
         if (op === 'delete') {
@@ -2792,7 +2805,7 @@ class DashboardInbox {
         const target = e.target;
         const tag = target?.tagName;
         const isInboxSearch = target?.classList?.contains('inbox-search-input');
-        const listNavKeys = new Set(['ArrowDown', 'ArrowUp', 'Enter', ' ']);
+        const listNavKeys = new Set(['ArrowDown', 'ArrowUp', 'Enter']);
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
             if (!isInboxSearch || !listNavKeys.has(e.key)) {
                 return false;
@@ -3660,12 +3673,14 @@ class DashboardInbox {
     syncKeyboardSelectionAfterRender() {
         // The panel shows the item as the list now has it.
         this._drawer?.refresh();
-        if (document.activeElement?.classList?.contains('inbox-search-input')) {
-            return;
-        }
+        // Before the search field's early way out: a row the search hid stayed
+        // selected, and d deleted it unseen.
         const cards = this.getVisibleItemCards();
         if (!this.selectedItemId || !cards.some((card) => card.dataset.inboxId === this.selectedItemId)) {
             this.selectedItemId = null;
+        }
+        if (document.activeElement?.classList?.contains('inbox-search-input')) {
+            return;
         }
         this.applyKeyboardSelection(cards);
     }

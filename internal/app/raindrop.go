@@ -95,6 +95,9 @@ type RaindropResult struct {
 	NewestCreated string
 	Pages         int
 	Truncated     bool
+	// Next is the page a truncated walk goes on at: its last one again, since a
+	// row removed meanwhile moves the rest up.
+	Next int
 }
 
 var errRaindropUnauthorized = errors.New("raindrop rejected the token")
@@ -221,12 +224,14 @@ func FetchRaindrops(ctx context.Context, client *http.Client, token, since, fall
 		return out, errors.New("no raindrop token configured")
 	}
 
+	since, newest, first := pagedResume(since, 0)
+	out.NewestCreated = newest
 	sinceAt := raindropTime(since)
 	collections := raindropCollectionNames(ctx, client, token)
 	seen := map[string]struct{}{}
 
 	// The API pages from zero.
-	for page := 0; page < raindropMaxPages; page++ {
+	for page := first; page < first+raindropMaxPages; page++ {
 		url := fmt.Sprintf("%s/raindrops/0?perpage=%d&page=%d&sort=-created", raindropAPIBase, raindropPerPage, page)
 		body, err := raindropGet(ctx, client, url, token)
 		if err != nil {
@@ -236,7 +241,7 @@ func FetchRaindrops(ctx context.Context, client *http.Client, token, since, fall
 		if err := json.Unmarshal(body, &parsed); err != nil {
 			return out, fmt.Errorf("raindrop sent something that is not a bookmark listing: %w", err)
 		}
-		out.Pages = page + 1
+		out.Pages = page - first + 1
 		if len(parsed.Items) == 0 {
 			return out, nil
 		}
@@ -268,6 +273,7 @@ func FetchRaindrops(ctx context.Context, client *http.Client, token, since, fall
 	// Stopped by the bound with bookmarks unread; the caller must not advance
 	// the cursor past them.
 	out.Truncated = true
+	out.Next = first + max(1, raindropMaxPages-1)
 	return out, nil
 }
 
