@@ -343,49 +343,51 @@ func lookupWebhookEndpoint(id string) (WebhookEndpoint, bool) {
 }
 
 /*
-saveWebhookEndpoint writes one entry and returns it as stored.
+saveWebhookEndpoint writes one entry and returns it as stored, and whether its
+key is new to the reader: a new entry, or one that had none.
 
 An empty secret on an entry that already has one keeps the stored key: the
 screen never had the secret to send back, so treating "absent" as "clear it"
 would silently unsign every delivery the moment someone renamed the endpoint.
 A genuinely new entry gets a generated key.
 */
-func saveWebhookEndpoint(id string, endpoint WebhookEndpoint) (WebhookEndpoint, error) {
+func saveWebhookEndpoint(id string, endpoint WebhookEndpoint) (saved WebhookEndpoint, newKey bool, err error) {
 	id = normalizeWebhookID(id)
 	if id == "" {
-		return WebhookEndpoint{}, errInvalidWebhookID
+		return WebhookEndpoint{}, false, errInvalidWebhookID
 	}
 	endpoint = sanitizeWebhookEndpoint(endpoint)
 	if endpoint.URL == "" {
-		return WebhookEndpoint{}, errInvalidWebhookID
+		return WebhookEndpoint{}, false, errInvalidWebhookID
 	}
 
 	webhookMu.Lock()
 	defer webhookMu.Unlock()
 	file, err := readWebhookFileForWrite()
 	if err != nil {
-		return WebhookEndpoint{}, err
+		return WebhookEndpoint{}, false, err
 	}
 	existing, exists := file.Endpoints[id]
 	if !exists && len(file.Endpoints) >= webhookMaxEndpoints {
-		return WebhookEndpoint{}, errTooManyWebhooks
+		return WebhookEndpoint{}, false, errTooManyWebhooks
 	}
+	newKey = !exists || existing.Secret == ""
 	if endpoint.Secret == "" {
 		if exists && existing.Secret != "" {
 			endpoint.Secret = existing.Secret
 		} else {
 			secret, err := newWebhookSecret()
 			if err != nil {
-				return WebhookEndpoint{}, err
+				return WebhookEndpoint{}, false, err
 			}
 			endpoint.Secret = secret
 		}
 	}
 	file.Endpoints[id] = endpoint
 	if err := writeWebhookFile(file); err != nil {
-		return WebhookEndpoint{}, err
+		return WebhookEndpoint{}, false, err
 	}
-	return endpoint, nil
+	return endpoint, newKey, nil
 }
 
 func deleteWebhookEndpoint(id string) error {
@@ -772,10 +774,15 @@ func (h *Handlers) WebhooksHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Webhook URL refused: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		saved, err := saveWebhookEndpoint(body.ID, body.WebhookEndpoint)
+		saved, newKey, err := saveWebhookEndpoint(body.ID, body.WebhookEndpoint)
 		if err != nil {
 			if errors.Is(err, errTooManyWebhooks) {
 				http.Error(w, "Too many webhook endpoints", http.StatusBadRequest)
+				return
+			}
+			if !errors.Is(err, errInvalidWebhookID) {
+				logWarn(logComponentNotify, "webhooks.json could not be saved: %v", err)
+				http.Error(w, "The webhook could not be saved", http.StatusInternalServerError)
 				return
 			}
 			http.Error(w, "Invalid webhook endpoint", http.StatusBadRequest)
@@ -783,11 +790,14 @@ func (h *Handlers) WebhooksHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		// The one moment the secret travels back: whoever just created the
 		// endpoint needs it to configure the far side, and will never be shown
-		// it again.
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		// it again -- a rename or a switch turned off does not hand it out.
+		answer := map[string]any{
 			"endpoints": listWebhookEndpoints(),
-			"secret":    saved.Secret,
-		})
+		}
+		if newKey {
+			answer["secret"] = saved.Secret
+		}
+		_ = json.NewEncoder(w).Encode(answer)
 
 	case http.MethodDelete:
 		if err := deleteWebhookEndpoint(r.URL.Query().Get("id")); err != nil {

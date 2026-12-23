@@ -154,7 +154,7 @@ func TestAnImportIsOneWebhookEventWithItsCount(t *testing.T) {
 		"added":  {URL: added.srv.URL, Enabled: true, Events: []string{webhookEventBookmarkAdded}},
 		"health": {URL: health.srv.URL, Enabled: true, Events: []string{webhookEventHealthDown}},
 	} {
-		if _, err := saveWebhookEndpoint(id, ep); err != nil {
+		if _, _, err := saveWebhookEndpoint(id, ep); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -205,7 +205,7 @@ func TestASingleAddKeepsItsOwnWebhookEvent(t *testing.T) {
 	webhookOutboundLimiter.reset()
 	t.Cleanup(webhookOutboundLimiter.reset)
 	sink := newWebhookSink(t)
-	if _, err := saveWebhookEndpoint("all", WebhookEndpoint{URL: sink.srv.URL, Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("all", WebhookEndpoint{URL: sink.srv.URL, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(map[string]any{"page": first, "bookmark": map[string]any{"name": "One", "url": "https://one.example/"}})

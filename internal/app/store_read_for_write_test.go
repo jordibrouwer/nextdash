@@ -73,11 +73,11 @@ func TestSecretStoresDoNotSaveOverAnUnreadableFile(t *testing.T) {
 		t.Error("credential a was lost")
 	}
 
-	if _, err := saveWebhookEndpoint("one", WebhookEndpoint{URL: "https://hooks.example/1", Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("one", WebhookEndpoint{URL: "https://hooks.example/1", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	unreadable(t, webhookFilePath())
-	if _, err := saveWebhookEndpoint("two", WebhookEndpoint{URL: "https://hooks.example/2", Enabled: true}); err == nil {
+	if _, _, err := saveWebhookEndpoint("two", WebhookEndpoint{URL: "https://hooks.example/2", Enabled: true}); err == nil {
 		t.Error("webhook saved over an unreadable file")
 	}
 	readable(t, webhookFilePath())

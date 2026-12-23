@@ -61,7 +61,7 @@ func TestFeedNewsWebhookEvent(t *testing.T) {
 	h, _ := healthRecheckTestHandlers(t, `{"allowLocalBookmarks":true}`)
 	globalOutboundLimiter.reset()
 	defer webhookAllowLocalForTest(true)()
-	if _, err := saveWebhookEndpoint("news", WebhookEndpoint{URL: sink.srv.URL, Enabled: true, Events: []string{webhookEventFeedNews}}); err != nil {
+	if _, _, err := saveWebhookEndpoint("news", WebhookEndpoint{URL: sink.srv.URL, Enabled: true, Events: []string{webhookEventFeedNews}}); err != nil {
 		t.Fatal(err)
 	}
 	if webhookEventFeedNews != "feed.news" {
@@ -116,7 +116,7 @@ func TestFeedNewsWebhookRespectsEventFilter(t *testing.T) {
 	h, _ := healthRecheckTestHandlers(t, `{}`)
 	globalOutboundLimiter.reset()
 	defer webhookAllowLocalForTest(true)()
-	if _, err := saveWebhookEndpoint("other", WebhookEndpoint{URL: sink.srv.URL, Enabled: true, Events: []string{webhookEventHealthDown}}); err != nil {
+	if _, _, err := saveWebhookEndpoint("other", WebhookEndpoint{URL: sink.srv.URL, Enabled: true, Events: []string{webhookEventHealthDown}}); err != nil {
 		t.Fatal(err)
 	}
 	h.pushWatchNews(context.Background(), []watchNews{watchNewsFor("a.example", "x")})

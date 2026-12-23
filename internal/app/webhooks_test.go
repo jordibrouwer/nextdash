@@ -117,7 +117,7 @@ someone renamed the endpoint.
 func TestSavingAnEndpointKeepsItsSecret(t *testing.T) {
 	t.Setenv("NEXTDASH_DATA_DIR", t.TempDir())
 
-	first, err := saveWebhookEndpoint("n8n", WebhookEndpoint{URL: "https://x.example/", Enabled: true})
+	first, _, err := saveWebhookEndpoint("n8n", WebhookEndpoint{URL: "https://x.example/", Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestSavingAnEndpointKeepsItsSecret(t *testing.T) {
 		t.Fatalf("generated secret is %d characters", len(first.Secret))
 	}
 
-	renamed, err := saveWebhookEndpoint("n8n", WebhookEndpoint{URL: "https://x.example/", Label: "n8n", Enabled: true})
+	renamed, _, err := saveWebhookEndpoint("n8n", WebhookEndpoint{URL: "https://x.example/", Label: "n8n", Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestSavingAnEndpointKeepsItsSecret(t *testing.T) {
 
 	// A second endpoint gets its own key: one leaked secret must not be every
 	// receiver's secret.
-	second, err := saveWebhookEndpoint("ha", WebhookEndpoint{URL: "https://y.example/", Enabled: true})
+	second, _, err := saveWebhookEndpoint("ha", WebhookEndpoint{URL: "https://y.example/", Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestSavingAnEndpointKeepsItsSecret(t *testing.T) {
 // every screenshot into a leak.
 func TestListedEndpointsCarryNoSecret(t *testing.T) {
 	t.Setenv("NEXTDASH_DATA_DIR", t.TempDir())
-	if _, err := saveWebhookEndpoint("n8n", WebhookEndpoint{URL: "https://x.example/", Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("n8n", WebhookEndpoint{URL: "https://x.example/", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := json.Marshal(listWebhookEndpoints())
@@ -197,10 +197,10 @@ func TestEmitReachesOnlySubscribedEndpoints(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if _, err := saveWebhookEndpoint("all", WebhookEndpoint{URL: server.URL + "/all", Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("all", WebhookEndpoint{URL: server.URL + "/all", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := saveWebhookEndpoint("health", WebhookEndpoint{
+	if _, _, err := saveWebhookEndpoint("health", WebhookEndpoint{
 		URL: server.URL + "/health", Enabled: true,
 		Events: []string{webhookEventHealthDown},
 	}); err != nil {
@@ -338,7 +338,7 @@ func TestBookmarkChangesReachWebhooksWithTheActivityLogOff(t *testing.T) {
 		delivered <- delivery.Type
 	}))
 	defer server.Close()
-	if _, err := saveWebhookEndpoint("all", WebhookEndpoint{URL: server.URL, Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("all", WebhookEndpoint{URL: server.URL, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -377,13 +377,13 @@ func TestNothingIsWalkedWhenNobodyIsListening(t *testing.T) {
 	if webhooksConfigured() {
 		t.Fatal("an empty data directory reported a configured webhook")
 	}
-	if _, err := saveWebhookEndpoint("off", WebhookEndpoint{URL: "https://x.example/"}); err != nil {
+	if _, _, err := saveWebhookEndpoint("off", WebhookEndpoint{URL: "https://x.example/"}); err != nil {
 		t.Fatal(err)
 	}
 	if webhooksConfigured() {
 		t.Error("a disabled endpoint counted as listening")
 	}
-	if _, err := saveWebhookEndpoint("on", WebhookEndpoint{URL: "https://x.example/", Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("on", WebhookEndpoint{URL: "https://x.example/", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if !webhooksConfigured() {
@@ -487,7 +487,7 @@ func TestCertExpiringReachesASubscribedWebhook(t *testing.T) {
 	// dispatch reads a register that does not hold it.
 	h, _ := healthRecheckTestHandlers(t, `{"allowLocalBookmarks":true}`)
 
-	if _, err := saveWebhookEndpoint("certs", WebhookEndpoint{
+	if _, _, err := saveWebhookEndpoint("certs", WebhookEndpoint{
 		URL: server.URL + "/certs", Enabled: true,
 		Events: []string{webhookEventHealthCertExpiring},
 	}); err != nil {

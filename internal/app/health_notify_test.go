@@ -455,7 +455,7 @@ func TestACertificateThresholdSeenOutsideTheMonitorIsSent(t *testing.T) {
 // get health.down: the events come from this list, and the gate returned none.
 func TestPendingNotificationsWithOnlyAWebhookEndpoint(t *testing.T) {
 	h, _ := healthRecheckTestHandlers(t, `{"monitorNotifyRetries":1}`)
-	if _, err := saveWebhookEndpoint("ha", WebhookEndpoint{URL: "https://ha.example/hook", Enabled: true}); err != nil {
+	if _, _, err := saveWebhookEndpoint("ha", WebhookEndpoint{URL: "https://ha.example/hook", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()

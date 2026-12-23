@@ -262,7 +262,7 @@ func TestFeedStatsCountsWhatTheNewsSent(t *testing.T) {
 	defer webhookAllowLocalForTest(true)()
 	hooks := newNewsSink(t)
 	for _, id := range []string{"one", "two"} {
-		if _, err := saveWebhookEndpoint(id, WebhookEndpoint{URL: hooks.srv.URL, Enabled: true, Events: []string{webhookEventFeedNews}}); err != nil {
+		if _, _, err := saveWebhookEndpoint(id, WebhookEndpoint{URL: hooks.srv.URL, Enabled: true, Events: []string{webhookEventFeedNews}}); err != nil {
 			t.Fatal(err)
 		}
 	}
