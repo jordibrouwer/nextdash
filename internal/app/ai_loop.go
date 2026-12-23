@@ -361,8 +361,9 @@ count is read from.
 Only the row lists are shortened, in a fixed order, and the trend after them;
 groups, summary, totals and notes are never touched, because they are what
 the answer counts with. A row list loses its tail (it is already sorted the
-way it was asked for) and returned follows it; the trend is oldest first, so
-it keeps its newest days. Any other shape gives up and is cut as text.
+way it was asked for) and returned follows it; the trend and a log's lines are
+oldest first, so they keep their newest. Any other shape gives up and is cut as
+text.
 */
 var aiFitRowLists = []string{"bookmarks", "containers", "issues", "items", "days"}
 
@@ -377,6 +378,8 @@ func aiFitPayload(payload map[string]any, max int) (string, bool) {
 		case []map[string]any:
 			return len(list)
 		case []any:
+			return len(list)
+		case []string:
 			return len(list)
 		}
 		return 0
@@ -393,10 +396,15 @@ func aiFitPayload(payload map[string]any, max int) (string, bool) {
 				return list[len(list)-n:]
 			}
 			return list[:n]
+		case []string:
+			if tail {
+				return list[len(list)-n:]
+			}
+			return list[:n]
 		}
 		return v
 	}
-	order := append(append([]string{}, aiFitRowLists...), "trend")
+	order := append(append([]string{}, aiFitRowLists...), "trend", "lines")
 	for i := 0; i < 64; i++ {
 		text := aiJSONText(work)
 		if len(text) <= max {
@@ -413,8 +421,9 @@ func aiFitPayload(payload map[string]any, max int) (string, bool) {
 			return "", false
 		}
 		n := length(work[key]) / 2
-		work[key] = keep(work[key], n, key == "trend")
-		if key != "trend" {
+		oldestFirst := key == "trend" || key == "lines"
+		work[key] = keep(work[key], n, oldestFirst)
+		if !oldestFirst {
 			if _, ok := work["returned"]; ok {
 				work["returned"] = n
 			}
@@ -476,6 +485,12 @@ func (h *Handlers) aiCheckProposals(s Settings, args json.RawMessage) (accepted 
 	}
 	if err := json.Unmarshal(args, &body); err != nil {
 		rejected = append(rejected, map[string]any{"tool": aiProposeChangesTool, "reason": "the arguments must be an object with a changes list"})
+		return nil, map[string]any{"stored": 0, "rejected": rejected}
+	}
+	// A call cut off by the output limit arrives as {}: say so, or nothing is
+	// stored and nobody knows why.
+	if len(body.Changes) == 0 {
+		rejected = append(rejected, map[string]any{"tool": aiProposeChangesTool, "reason": "no changes arrived; a long list may have been cut off, so propose fewer changes at once"})
 		return nil, map[string]any{"stored": 0, "rejected": rejected}
 	}
 

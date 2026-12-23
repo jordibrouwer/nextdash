@@ -18830,9 +18830,6 @@ class DashboardConfig {
                     this.repaintPtBody();
                     return;
                 }
-                // The list before the splice is the whole undo payload — saving
-                // categories is a replace-the-list write.
-                const before = list.map((c) => ({ ...c }));
                 const removed = { ...list[at] };
                 list.splice(at, 1);
                 this.repaintPtBody();
@@ -18858,16 +18855,11 @@ class DashboardConfig {
                     duration: 8000,
                     undoCallback: async () => {
                         try {
-                            // The undo writes the whole list too.
-                            await this.addCategoriesMadeElsewhere(pageId, before);
-                            await this.restoreList(
-                                `/api/categories?page=${encodeURIComponent(pageId)}`,
-                                before
-                            );
+                            const restored = await this.restoreCategory(pageId, removed, at);
                             // Every page is in the table, so the restored list
                             // goes back into it whichever page is current.
                             if (this._catByPage) {
-                                this.setCategoryList(pageId, before);
+                                this.setCategoryList(pageId, restored);
                                 if (this.ptTab === 'categories') this.repaintPtBody();
                             }
                             this.invalidateBookmarkCategoriesCache(pageId);
@@ -18887,6 +18879,34 @@ class DashboardConfig {
                 });
             });
         });
+    }
+
+    /*
+     * Undo of a category delete: that one category goes back into the list as
+     * it is now. Writing back the list from before the delete reverted whatever
+     * was changed in the seconds since. Queued with the page's saves.
+     */
+    restoreCategory(pageId, category, at) {
+        const key = String(pageId);
+        if (!this._catSaveChains) this._catSaveChains = new Map();
+        const run = (this._catSaveChains.get(key) || Promise.resolve())
+            .catch(() => {})
+            .then(async () => {
+                const url = `/api/categories?page=${encodeURIComponent(pageId)}`;
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const list = await res.json();
+                if (!Array.isArray(list)) throw new Error('not a list');
+                if (!list.some((c) => String(c.id) === String(category.id))) {
+                    list.splice(Math.min(at, list.length), 0, category);
+                    await this.restoreList(url, list);
+                }
+                this.noteCategoriesSeen(pageId, list);
+                this.noteCategoriesOnServer(pageId, list);
+                return list;
+            });
+        this._catSaveChains.set(key, run);
+        return run;
     }
 
     /**
@@ -21802,7 +21822,8 @@ class DashboardConfig {
                 return;
             }
             const apply = await this.confirmAction(
-                this.t('dashboard.healthRedirectBody', 'This bookmark redirects to:\n\n{url}', { url: redirectUrl }),
+                this.t('dashboard.healthRedirectBody', 'This bookmark redirects to:\n\n{url}')
+                    .replace('{url}', () => redirectUrl),
                 {
                     title: this.t('dashboard.healthRedirectTitle', 'Apply redirect?'),
                     confirmLabel: this.t('config.confirmContinue', 'Continue'),
@@ -21826,7 +21847,8 @@ class DashboardConfig {
             const stillBroken = String(body?.verifyError || '').trim();
             this.notify(
                 stillBroken
-                    ? this.t('dashboard.healthRedirectStillBroken', 'URL updated, but it still fails: {error}', { error: stillBroken })
+                    ? this.t('dashboard.healthRedirectStillBroken', 'URL updated, but it still fails: {error}')
+                        .replace('{error}', () => stillBroken)
                     : this.t('dashboard.healthRedirectDone', 'URL updated and reachable'),
                 stillBroken ? 'info' : 'success',
                 { duration: 4000 }
@@ -23083,6 +23105,10 @@ class DashboardConfig {
             await this.refreshBookmarksAfterWrite();
             return null;
         }
+        // The panel follows its row to the end of the target page -- only when
+        // it got there, or it opens whatever bookmark is last on that page.
+        // Set before the repaint below, which is what reads it.
+        if (keepSelection && result.moved?.length) this._bmPendingFocus = { pageId: targetPage, index: -1 };
         const movedKeys = new Set(result.moved.map((m) => `${m.fromPage}\u0000${m.url}`));
         const moving = picked.filter((b) => movedKeys.has(`${Number(b.pageId)}\u0000${b.url}`)
             && String(b.pageId) !== String(targetPage));

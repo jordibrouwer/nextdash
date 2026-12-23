@@ -20,10 +20,14 @@
     /*
      * A comma before exactly three digits groups thousands (1,000 or 12,500);
      * any other comma is a decimal one, as Dutch, German and French write it
-     * (2,5 or 0,75). Stripping every comma read 2,5 as 25.
+     * (2,5 or 0,75). Stripping every comma read 2,5 as 25. After a lone 0 the
+     * comma is always a decimal one (0,125): no thousands group starts there.
      */
     function numeric(text) {
-        return String(text).replace(/,(?=\d{3}(?!\d))/g, '').replace(/,/g, '.');
+        return String(text)
+            .replace(/(^|[^\d.,])0,(?=\d)/g, (_all, lead) => `${lead}0.`)
+            .replace(/,(?=\d{3}(?!\d))/g, '')
+            .replace(/,/g, '.');
     }
 
     /* ---------- arithmetic ---------- */

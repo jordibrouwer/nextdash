@@ -326,6 +326,16 @@ func readHealthCacheFile() HealthScanCacheFile {
 	return normalizeHealthCacheFile(cache)
 }
 
+// readHealthCacheForWrite is the read before a write: an unreadable file must
+// not be saved over, or the warnings already sent are forgotten.
+func readHealthCacheForWrite() (HealthScanCacheFile, error) {
+	cache := HealthScanCacheFile{GeneratedAt: time.Now().UnixMilli()}
+	if err := readStateFile(healthCacheFilePath(), logComponentHealth, &cache); err != nil {
+		return HealthScanCacheFile{}, err
+	}
+	return normalizeHealthCacheFile(cache), nil
+}
+
 func writeHealthCacheFile(cache HealthScanCacheFile) error {
 	if cache.Cache == nil {
 		cache.Cache = map[string]HealthScanCache{}
@@ -341,9 +351,9 @@ func (h *Handlers) mergeHealthCacheUpdates(updates map[string]HealthScanCache) e
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
 
-	cache := readHealthCacheFile()
-	if cache.Cache == nil {
-		cache.Cache = make(map[string]HealthScanCache, len(updates))
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		return err
 	}
 	for key, entry := range updates {
 		cache.Cache[key] = entry

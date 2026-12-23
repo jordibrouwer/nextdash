@@ -71,6 +71,7 @@ function initExtensionPreview() {
             urlInput.value = bookmark.url;
         }
         await extFormPreview.refreshLinkPreview(bookmark);
+        extDraftState.forUrl = bookmark.url;
         extDraftState.previewTitle = bookmark.previewTitle || '';
         extDraftState.previewDesc = bookmark.previewDesc || '';
         extDraftState.previewImage = bookmark.previewImage || '';
@@ -105,6 +106,12 @@ async function autoFetchExtensionUrlMeta() {
     }
     if (normalized !== urlInput.value.trim()) urlInput.value = normalized;
     updateUrlGuard(normalized);
+    // Another address: what was fetched for the last one is not this one's.
+    if (extDraftState.forUrl && extDraftState.forUrl !== normalized) {
+        extDraftState = { icon: '', iconSource: '', previewTitle: '', previewDesc: '', previewImage: '' };
+        extFormPreview?.updateAll(getExtDraftBookmark());
+    }
+    extDraftState.forUrl = normalized;
 
     try {
         // Not stored yet: an icon file uploaded here was left behind by every
@@ -200,13 +207,11 @@ function updateUrlDuplicateHint() {
     const urlInput = document.getElementById('bookmark-url');
     const panel = document.getElementById('bookmark-url-duplicate-panel');
     const textEl = document.getElementById('bookmark-url-duplicate-text');
-    const saveAnywayBtn = document.getElementById('bookmark-url-save-anyway');
     if (!urlInput || !panel || !textEl) return;
 
     const raw = String(urlInput.value || '').trim();
     if (!raw) {
         panel.hidden = true;
-        if (saveAnywayBtn) saveAnywayBtn.hidden = true;
         urlInput.classList.remove('field-conflict');
         return;
     }
@@ -217,9 +222,9 @@ function updateUrlDuplicateHint() {
         : null;
     const duplicate = Boolean(duplicateBookmark);
 
-    if (!duplicate || extAllowDuplicateUrls) {
+    // Whatever the setting says: the server never takes a link twice on one page.
+    if (!duplicate) {
         panel.hidden = true;
-        if (saveAnywayBtn) saveAnywayBtn.hidden = true;
         urlInput.classList.remove('field-conflict');
         return;
     }
@@ -235,7 +240,6 @@ function updateUrlDuplicateHint() {
     } else {
         textEl.textContent = extT('urlConflictHint', 'This URL already exists on this page.');
     }
-    if (saveAnywayBtn) saveAnywayBtn.hidden = false;
 }
 
 async function refreshPageBookmarks() {
@@ -342,10 +346,6 @@ document.addEventListener('DOMContentLoaded', async function() {
             ? normalizeShortcutValue(input.value)
             : String(input.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
         if (input.value !== normalized) input.value = normalized;
-    });
-
-    document.getElementById('bookmark-url-save-anyway')?.addEventListener('click', () => {
-        void saveBookmarkAnyway();
     });
 
     // Page select change to load categories
@@ -654,7 +654,7 @@ function collectSaveFormData() {
     return { serverUrl, name, url, pageId, category, note, tags, shortcut };
 }
 
-async function saveBookmark(event, options = {}) {
+async function saveBookmark(event) {
     if (event) event.preventDefault();
 
     const data = collectSaveFormData();
@@ -668,15 +668,11 @@ async function saveBookmark(event, options = {}) {
         return;
     }
 
-    const allowDuplicate = options.allowDuplicate === true || extAllowDuplicateUrls;
-
-    if (!allowDuplicate) {
-        await refreshPageBookmarks();
-        if (hasUrlDuplicateOnPage(data.url)) {
-            updateUrlDuplicateHint();
-            showMessage(extT('msgDuplicateBookmarkUrl', 'This URL already exists on this page.'), 'error');
-            return;
-        }
+    await refreshPageBookmarks();
+    if (hasUrlDuplicateOnPage(data.url)) {
+        updateUrlDuplicateHint();
+        showMessage(extT('msgDuplicateBookmarkUrl', 'This URL already exists on this page.'), 'error');
+        return;
     }
 
     await performSave(
@@ -733,29 +729,6 @@ async function saveToInbox() {
         console.error('Error saving to inbox:', error);
         showMessage(extT('msgFailedInboxSave', 'Failed to save to Inbox. Check console for details.'), 'error');
     }
-}
-
-async function saveBookmarkAnyway() {
-    const data = collectSaveFormData();
-    if (!data.serverUrl) {
-        showMessage(extT('msgSetServerUrl', 'Please set the nextDash URL in settings first.'), 'error');
-        return;
-    }
-    if (!isBookmarkableUrl(data.url)) {
-        showMessage(extT('msgUrlNotSavable', 'This URL cannot be saved. Use a normal http(s) page.'), 'error');
-        return;
-    }
-    hideMessage();
-    await performSave(
-        data.serverUrl,
-        data.pageId,
-        data.name,
-        data.url,
-        data.category,
-        data.note,
-        data.tags,
-        data.shortcut
-    );
 }
 
 async function saveSettings(event) {
@@ -847,6 +820,8 @@ async function performSave(serverUrl, pageId, name, url, category, note, tags, s
             previewDesc: extDraftState.previewDesc || undefined,
             previewImage: extDraftState.previewImage || undefined,
             shortcut,
+            // Another page only: the server refuses the same page whatever is sent.
+            allowDuplicate: extAllowDuplicateUrls,
         };
         // No shortcut typed: the server suggests a free one for the name.
         if (!normalizeShortcutValue(shortcut)) {

@@ -356,7 +356,11 @@ func (h *Handlers) markOutagesAlerted(keys map[string]bool) {
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 
-	history := readHealthHistoryFile()
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		logWarn(logComponentNotify, "the alert state could not be recorded (%v); the same alert may be sent again", err)
+		return
+	}
 	changed := false
 	for key := range keys {
 		samples := history.Samples[key]

@@ -465,6 +465,44 @@ test.describe('destructive actions confirm first', () => {
             (window.dashboardInstance.config._categories || []).length)).toBe(before);
     });
 
+    // Undo put the whole list from before the delete back, and with it undid
+    // whatever had changed since.
+    test('undoing a category delete keeps a change made after it', async ({ page }) => {
+        await loadDashboard(page);
+        const pageId = await page.evaluate(() => Number(window.dashboardInstance.currentPageId));
+        const api = async (rows) => page.evaluate(async ({ id, list }) => {
+            const url = `/api/categories?page=${id}`;
+            if (!list) return (await fetch(url, { cache: 'no-store' })).json();
+            const headers = { 'Content-Type': 'application/json' };
+            if (typeof nextDashWriteHeaders === 'function') Object.assign(headers, nextDashWriteHeaders());
+            await fetch(url, { method: 'POST', headers, body: JSON.stringify(list) });
+            return list;
+        }, { id: pageId, list: rows });
+        const original = await api(null);
+        try {
+            await api([...original, { id: 'cat-undo-a', name: 'Undo A' }, { id: 'cat-undo-b', name: 'Undo B' }]);
+            await page.reload();
+            await page.waitForFunction(() => window.dashboardInstance?._bookmarksReady === true, null, { timeout: 20_000 });
+            await page.evaluate(() => window.dashboardInstance.config.openConfigView('structure'));
+            await page.locator('[data-pt-tab="categories"]').click();
+            await page.waitForSelector('[data-cat-delete]');
+            const index = await page.evaluate(() => window.dashboardInstance.config.instance?._categories
+                ?.findIndex((c) => c.id === 'cat-undo-a') ?? window.dashboardInstance.config._categories.findIndex((c) => c.id === 'cat-undo-a'));
+            await page.locator(`[data-cat-delete="${index}"]`).first().click();
+            await page.locator('[data-confirm="ok"]').click();
+            const undo = page.getByRole('button', { name: 'Undo' }).last();
+            await expect(undo).toBeVisible();
+            await api((await api(null)).map((c) => (c.id === 'cat-undo-b' ? { ...c, name: 'Renamed since' } : c)));
+            await undo.click();
+            await expect.poll(async () => (await api(null)).map((c) => c.id)).toContain('cat-undo-a');
+            const after = await api(null);
+            expect(after.find((c) => c.id === 'cat-undo-b').name).toBe('Renamed since');
+            expect(after.map((c) => c.id)).toEqual([...original.map((c) => c.id), 'cat-undo-a', 'cat-undo-b']);
+        } finally {
+            await api(original);
+        }
+    });
+
     test('Escape cancels the dialog without also leaving config', async ({ page }) => {
         await loadDashboard(page);
         await page.evaluate(() => window.dashboardInstance.config.openConfigView('structure'));

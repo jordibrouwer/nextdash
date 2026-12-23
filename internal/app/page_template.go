@@ -226,16 +226,18 @@ func detectTemplateHosts(bookmarks []Bookmark, widgets []Widget) []TemplateHost 
 			add(raw, widget.Title)
 		}
 	}
-	used := map[string]int{}
+	used := map[string]bool{}
 	out := make([]TemplateHost, 0, len(order))
 	for _, origin := range order {
 		host := byOrigin[origin]
 		host.Label = truncateRunes(host.Label, templateMaxLabelLength)
 		key := templateKeyFrom(host.Label)
-		used[key]++
-		if used[key] > 1 {
-			key = fmt.Sprintf("%s-%d", key, used[key])
+		// Looped, as a label of its own can already be "name-2".
+		for base, n := key, 2; used[key]; n++ {
+			suffix := fmt.Sprintf("-%d", n)
+			key = strings.TrimRight(base[:min(len(base), 40-len(suffix))], "-") + suffix
 		}
+		used[key] = true
 		host.Key = key
 		out = append(out, *host)
 	}
@@ -962,9 +964,7 @@ func (h *Handlers) writePageTemplate(plan pageTemplatePlan) (newID int, err erro
 	if err := h.store.SavePageBlocks(pageID, widgets, plan.order); err != nil {
 		return 0, err
 	}
-	order := h.store.GetPageOrder()
-	order = append(order, pageID)
-	if err := h.store.SavePageOrder(order); err != nil {
+	if err := h.store.AppendToPageOrder(pageID); err != nil {
 		return 0, err
 	}
 	return pageID, nil

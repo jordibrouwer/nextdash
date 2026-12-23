@@ -30,8 +30,10 @@ const digestTickEvery = time.Minute
 var digestMu sync.Mutex
 
 type digestState struct {
-	DueKey string          `json:"dueKey"`
-	Latest *digestSnapshot `json:"latest,omitempty"`
+	DueKey string `json:"dueKey"`
+	// Schedule is the weekday and time DueKey was taken under.
+	Schedule string          `json:"schedule,omitempty"`
+	Latest   *digestSnapshot `json:"latest,omitempty"`
 }
 
 func digestStatePath() string { return filepath.Join(ResolveDataDir(), "digest.json") }
@@ -136,6 +138,13 @@ func (h *Handlers) digestTick(ctx context.Context, now time.Time) {
 
 	digestMu.Lock()
 	defer digestMu.Unlock()
+	var st digestState
+	if err := readStateFile(digestStatePath(), logComponentNotify, &st); err != nil {
+		logWarn(logComponentNotify, "the digest state could not be read: %v", err)
+		return
+	}
+	hour, minute := parseDigestTime(settings.DigestTime)
+	schedule := fmt.Sprintf("%d %02d:%02d", settings.DigestWeekday, hour, minute)
 	/*
 	 * The first tick ever -- a fresh install, an upgrade to the build that has
 	 * the digest, or the digest switched on for the first time -- has no state
@@ -143,16 +152,24 @@ func (h *Handlers) digestTick(ctx context.Context, now time.Time) {
 	 * at once: a push minutes after starting the new build, about a week the
 	 * reader never asked about. So the first tick only takes the current slot,
 	 * and the first digest is the next one. A server that was down over Monday
-	 * has the file, and still sends late, once.
+	 * has the file, and still sends late, once. A damaged file starts over the
+	 * same way, and so does a changed weekday or time: the slot it points at
+	 * now is not one that was missed.
 	 */
-	if _, err := os.Stat(digestStatePath()); os.IsNotExist(err) {
-		writeDigestState(digestState{DueKey: key})
+	if st.DueKey == "" || (st.Schedule != "" && st.Schedule != schedule) {
+		st.DueKey, st.Schedule = key, schedule
+		writeDigestState(st)
 		return
 	}
-	st := readDigestState()
 	if st.DueKey == key {
+		// A file from before Schedule was kept learns it here.
+		if st.Schedule == "" {
+			st.Schedule = schedule
+			writeDigestState(st)
+		}
 		return
 	}
+	st.Schedule = schedule
 	// A new install gets its first digest a week after it started: a slot
 	// that falls earlier is marked as handled and skipped, not sent late.
 	if !digestSlotAllowed(settings, due) {
@@ -241,9 +258,13 @@ func (h *Handlers) DigestTest(w http.ResponseWriter, r *http.Request) {
 	}
 	_, snap.DueKey = digestDue(h.store.GetSettings(), now)
 	digestMu.Lock()
-	st := readDigestState()
-	st.Latest = &snap
-	writeDigestState(st)
+	var st digestState
+	if err := readStateFile(digestStatePath(), logComponentNotify, &st); err != nil {
+		logWarn(logComponentNotify, "the digest could not be saved: %v", err)
+	} else {
+		st.Latest = &snap
+		writeDigestState(st)
+	}
 	digestMu.Unlock()
 	digestDeliver(h, r.Context(), digestNotice(snap))
 	w.Header().Set("Content-Type", "application/json")

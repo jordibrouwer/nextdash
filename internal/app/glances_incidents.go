@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"os"
 	"sort"
 	"time"
 )
@@ -79,20 +78,28 @@ func (hs *glancesHost) incidentsReset() {
 	hs.incidents.log = nil
 	hs.incidents.watch = map[string]*glancesWatch{}
 	hs.incidents.index = map[string]int{}
+	hs.incidents.unread = false
 	hs.incidents.Unlock()
 }
 
 func (hs *glancesHost) loadIncidents() {
 	hs.incidentsReset()
-	data, err := os.ReadFile(hs.incidentsPath())
-	if err != nil {
-		return
-	}
-	var stored []GlancesIncident
-	if json.Unmarshal(data, &stored) != nil {
-		return
-	}
 	hs.incidents.Lock()
+	hs.readIncidentsLocked()
+	hs.incidents.Unlock()
+}
+
+// readIncidentsLocked puts the recorded log in front of what is in memory. A
+// file that cannot be read leaves unread set: nothing is written over it, and
+// the next save tries again.
+func (hs *glancesHost) readIncidentsLocked() {
+	var stored []GlancesIncident
+	err := readStateFile(hs.incidentsPath(), logComponentWidgets, &stored)
+	hs.incidents.unread = err != nil
+	if err != nil {
+		logWarn(logComponentWidgets, "Glances incidents could not be read: %v", err)
+		return
+	}
 	// An incident that was open when nextDash stopped is closed at its last
 	// known moment: the gap in between is not known to have been bad.
 	for i := range stored {
@@ -100,13 +107,20 @@ func (hs *glancesHost) loadIncidents() {
 			stored[i].End = max(stored[i].Start, stored[i].Seen)
 		}
 	}
-	hs.incidents.log = stored
-	hs.incidents.Unlock()
+	for key, i := range hs.incidents.index {
+		hs.incidents.index[key] = i + len(stored)
+	}
+	hs.incidents.log = append(stored, hs.incidents.log...)
 }
 
 func (hs *glancesHost) saveIncidentsLocked() {
 	if hs.removed.Load() {
 		return
+	}
+	if hs.incidents.unread {
+		if hs.readIncidentsLocked(); hs.incidents.unread {
+			return
+		}
 	}
 	data, err := json.Marshal(hs.incidents.log)
 	if err != nil {

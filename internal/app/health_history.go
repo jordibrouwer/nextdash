@@ -65,6 +65,20 @@ func readHealthHistoryFile() HealthHistoryFile {
 	return history
 }
 
+// readHealthHistoryForWrite is the read before a write: an unreadable file must
+// not be saved over with this round alone.
+func readHealthHistoryForWrite() (HealthHistoryFile, error) {
+	healthHistoryFileReads.Add(1)
+	history := emptyHealthHistory()
+	if err := readStateFile(healthHistoryFilePath(), logComponentHealth, &history); err != nil {
+		return HealthHistoryFile{}, err
+	}
+	if history.Samples == nil {
+		history.Samples = map[string][]HealthSample{}
+	}
+	return history, nil
+}
+
 func writeHealthHistoryFile(history HealthHistoryFile) error {
 	if history.Samples == nil {
 		history.Samples = map[string][]HealthSample{}
@@ -241,9 +255,9 @@ func (h *Handlers) appendHealthSamples(updates map[string][]HealthSample) error 
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 
-	history := readHealthHistoryFile()
-	if history.Samples == nil {
-		history.Samples = make(map[string][]HealthSample, len(updates))
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		return err
 	}
 	for url, samples := range updates {
 		if url == "" || len(samples) == 0 {
@@ -270,7 +284,10 @@ func (h *Handlers) sweepHealthHistory(known map[string]bool) error {
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 
-	history := readHealthHistoryFile()
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		return err
+	}
 	before := len(history.Samples)
 	history = pruneHealthHistory(history, known, time.Now())
 	if before == 0 && len(history.Samples) == 0 {

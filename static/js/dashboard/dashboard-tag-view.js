@@ -1011,14 +1011,21 @@
                 if (!b?.url || !tags.length) return;
                 const pageId = Number(b.pageId ?? b.pageID) || Number(d.currentPageId);
                 const updates = byPage.get(pageId) || [];
-                updates.push({ url: b.url, addTags: tags });
+                // What the undo takes off again: only tags the row did not
+                // have, in the form the server stores a new one.
+                const had = new Set((b.tags || []).map((tag) => String(tag).trim().toLowerCase()));
+                const added = tags.map((tag) => [tag, tag.trim().replace(/\s+/g, '-')])
+                    .filter(([tag, stored]) => !had.has(tag) && !had.has(stored))
+                    .map(([, stored]) => stored);
+                updates.push({ url: b.url, addTags: tags, added });
                 byPage.set(pageId, updates);
             });
             if (!byPage.size) return;
             const write = (undo) => Promise.all([...byPage].map(([pageId, updates]) => {
                 const body = undo
-                    ? updates.map(({ url, addTags }) => ({ url, removeTags: addTags }))
-                    : updates;
+                    ? updates.filter(({ added }) => added.length).map(({ url, added }) => ({ url, removeTags: added }))
+                    : updates.map(({ url, addTags }) => ({ url, addTags }));
+                if (!body.length) return Promise.resolve();
                 return nextDashFetch('/api/bookmarks', {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json', ...(undo ? { 'X-NextDash-Undo': '1' } : {}) },

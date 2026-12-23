@@ -83,6 +83,31 @@ test('a watch saved in the picker shows in the editor\'s Watch feeds row', async
     await expect(page.locator('#bookmark-form-modal [data-feed-watch-summary]')).toContainText('Watching · every day');
 });
 
+// With nothing ticked Save means "stop watching", and before the list is in
+// nothing is ticked.
+test('Save waits for the list, and a failed load keeps the current watch', async ({ page, request }) => {
+    await openDashboard(page);
+    await openPicker(page, 'Stub Blog');
+    await picker(page).getByLabel(/Posts/).check();
+    await picker(page).locator('[data-feed-watch-save]').click();
+    await expect(picker(page)).toBeHidden();
+
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    await page.route('**/api/feeds/watch/candidates*', async (route) => {
+        await held;
+        await route.fulfill({ status: 500, body: 'no' });
+    });
+    await row(page, 'Stub Blog').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Watching feed…' }).click();
+    await expect(picker(page).locator('[data-feed-watch-save]')).toBeDisabled();
+    answer();
+    await expect(picker(page).locator('[data-feed-watch-tick]:checked')).toHaveCount(1);
+    await picker(page).locator('[data-feed-watch-save]').click();
+    await expect(picker(page)).toBeHidden();
+    expect((await (await request.get('/api/feeds/watch')).json()).total).toBe(1);
+});
+
 test('the picker offers seven intervals and 30 minutes saves', async ({ page, request }) => {
     await openDashboard(page);
     await openPicker(page, 'Stub Blog');

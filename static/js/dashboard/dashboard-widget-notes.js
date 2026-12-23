@@ -27,11 +27,17 @@
         return typeof text === 'string' ? text : '';
     }
 
-    function save(dash, widget, text) {
+    /** True when stored; never rejects, so an editor can keep the text. */
+    async function save(dash, widget, text) {
         const trimmed = String(text || '').replace(/\s+$/, '');
-        return dash.renderCore?.saveWidgetPatch?.(widget.id, {
-            config: { text: trimmed === '' ? undefined : trimmed },
-        });
+        try {
+            return (await dash.renderCore?.saveWidgetPatch?.(widget.id, {
+                config: { text: trimmed === '' ? undefined : trimmed },
+            })) === true;
+        } catch (_error) {
+            dash.showErrorNotification?.(label(dash, 'dashboard.widgetSaveFailed', 'Could not save the widget.'));
+            return false;
+        }
     }
 
     function draw(body, widget, dash) {
@@ -166,8 +172,12 @@
         const finish = async (keep) => {
             if (done) return;
             done = true;
+            if (keep && area.value !== currentText(dash, widget) && !await save(dash, widget, area.value)) {
+                // Not stored: the editor stays, or the text is gone.
+                done = false;
+                return;
+            }
             slash?.destroy();
-            if (keep && area.value !== currentText(dash, widget)) await save(dash, widget, area.value);
             draw(body, widget, dash);
         };
         area.addEventListener('keydown', (event) => {

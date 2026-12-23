@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -313,6 +314,11 @@ func noticeKey(source string, n monitorNotification) string {
 	// line): each is its own alert, or one "up" would end the other's reminders.
 	if source == noticeSourceContainer && n.Kind != "" {
 		key += "#" + n.Kind
+	}
+	// Every Unraid notice is named "Unraid": by name alone the quiet hours'
+	// summary kept only the last of them.
+	if source == noticeSourceUnraid {
+		key += "#" + n.Event + " " + n.Title
 	}
 	return key
 }
@@ -750,6 +756,7 @@ func (h *Handlers) openAlertWanted() func(openAlert) bool {
 		}
 	}
 	var history map[string][]HealthSample
+	present := localContainerNames()
 	return func(alert openAlert) bool {
 		switch alert.Source {
 		case noticeSourceMonitor:
@@ -768,10 +775,40 @@ func (h *Handlers) openAlertWanted() func(openAlert) bool {
 			// kind is read off the bookmark's own failure text, as the report reads it.
 			return !last.Up && !silence[alert.Key].holds(false, failure[alert.Key])
 		case noticeSourceContainer:
+			// A removed container never sends its "up". One nextDash is
+			// replacing right now is only away for a moment.
+			if present != nil && alert.Name != "" && !present[alert.Name] &&
+				now.After(dockerNotifications.expectedUntil(alert.Name)) {
+				return false
+			}
 			return h.dockerNotifyAllowed(alert.Name, "")
 		}
 		return true
 	}
+}
+
+// localContainerNames are the containers of the local daemon, the only one that
+// raises container alerts. Nil when it is not asked (no open container alert)
+// or does not answer: nothing is dropped on a guess. Called outside quietMu.
+func localContainerNames() map[string]bool {
+	if !slices.ContainsFunc(readOpenFile().Open, func(a openAlert) bool { return a.Source == noticeSourceContainer }) {
+		return nil
+	}
+	api, _ := newDockerAPI()
+	if api == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	list, err := api.listContainers(ctx)
+	if err != nil {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, c := range list {
+		names[c.name()] = true
+	}
+	return names
 }
 
 // reminderNotice is the message for an outage that is still going.

@@ -376,15 +376,21 @@ func (hs *glancesHost) loadHistory() {
 	hs.rings.Lock()
 	defer hs.rings.Unlock()
 	hs.rings.series = map[string]*glancesRing{}
-	data, err := os.ReadFile(hs.historyPath())
-	if err != nil {
-		return
-	}
+	hs.readHistoryLocked()
+}
+
+// readHistoryLocked puts the recorded file in front of what is in memory. A
+// file that cannot be read leaves unread set: it is tried again at the next
+// save, and nothing is written over it until then.
+func (hs *glancesHost) readHistoryLocked() {
 	var stored struct {
 		Version int                     `json:"version"`
 		Series  map[string]*glancesRing `json:"series"`
 	}
-	if json.Unmarshal(data, &stored) != nil {
+	err := readStateFile(hs.historyPath(), logComponentWidgets, &stored)
+	hs.rings.unread = err != nil
+	if err != nil {
+		logWarn(logComponentWidgets, "Glances history could not be read: %v", err)
 		return
 	}
 	// A file from a newer nextDash is not read as this one's: it is set aside,
@@ -394,6 +400,7 @@ func (hs *glancesHost) loadHistory() {
 		backup := hs.historyPath() + ".v" + strconv.Itoa(stored.Version) + ".bak"
 		if err := os.Rename(hs.historyPath(), backup); err != nil {
 			logWarn(logComponentWidgets, "Glances history of a newer version could not be set aside: %v", err)
+			hs.rings.unread = true
 		}
 		return
 	}
@@ -401,9 +408,22 @@ func (hs *glancesHost) loadHistory() {
 	// each, as when recording: a file full of the latter must not push the
 	// former out, and map order is not a priority.
 	base, consumers := 0, 0
+	for name := range hs.rings.series {
+		if glancesIsConsumer(name) {
+			consumers++
+		} else {
+			base++
+		}
+	}
 	for _, name := range sortedKeys(stored.Series) {
 		ring := stored.Series[name]
 		if ring == nil {
+			continue
+		}
+		if now := hs.rings.series[name]; now != nil {
+			now.Fine = capPoints(append(ring.Fine, now.Fine...), glancesFineKeep)
+			now.Coarse = capPoints(append(ring.Coarse, now.Coarse...), glancesKeep)
+			now.Long = capPoints(append(ring.Long, now.Long...), hs.longCap())
 			continue
 		}
 		if glancesIsConsumer(name) {
@@ -434,17 +454,23 @@ func (hs *glancesHost) saveHistory() {
 	// past a slice's length and a cap makes a new slice, so encoding them later,
 	// without the lock, does not race the sampler and does not block it.
 	hs.rings.Lock()
+	if hs.rings.unread {
+		hs.readHistoryLocked()
+	}
+	unread := hs.rings.unread
 	snapshot := make(map[string]glancesRing, len(hs.rings.series))
 	for name, ring := range hs.rings.series {
 		snapshot[name] = glancesRing{Fine: ring.Fine, Coarse: ring.Coarse, Long: ring.Long}
 	}
 	hs.rings.Unlock()
-	data, err := json.Marshal(map[string]any{"version": glancesHistoryVersion, "series": snapshot})
-	if err != nil {
-		return
-	}
-	if err := writeFileAtomic(hs.historyPath(), data, 0644); err != nil {
-		logWarn(logComponentWidgets, "Glances history could not be saved: %v", err)
+	if !unread {
+		data, err := json.Marshal(map[string]any{"version": glancesHistoryVersion, "series": snapshot})
+		if err != nil {
+			return
+		}
+		if err := writeFileAtomic(hs.historyPath(), data, 0644); err != nil {
+			logWarn(logComponentWidgets, "Glances history could not be saved: %v", err)
+		}
 	}
 	hs.incidents.Lock()
 	hs.saveIncidentsLocked()

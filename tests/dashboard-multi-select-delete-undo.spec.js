@@ -114,9 +114,7 @@ test.describe('deleting a selection', () => {
         await page.evaluate(() => window.__capturedUndo());
         await expect.poll(() => urlsOnPage(page), { timeout: 10_000 }).toEqual(before);
 
-        // And it stuck on the server, not only in memory: this is the whole
-        // point of undoing through saveBookmarkOrder rather than through the
-        // trash.
+        // And it stuck on the server, not only in memory.
         const stored = await page.evaluate(async () => {
             const res = await fetch(`/api/bookmarks?page=${window.dashboardInstance.currentPageId}`);
             const body = await res.json();
@@ -174,6 +172,9 @@ test.describe('undoing a selection delete, the awkward cases', () => {
         await expect.poll(() => trashCount(page)).toBeGreaterThanOrEqual(2);
         const inTrash = await trashCount(page);
 
+        // Both ways back refusing: the trash restore, and the save that
+        // stands in for it.
+        await page.route('**/api/trash/restore', (route) => route.fulfill({ status: 500, body: 'no' }));
         await page.evaluate(async () => {
             const d = window.dashboardInstance;
             d.saveBookmarkOrder = async () => false;

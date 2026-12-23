@@ -1597,14 +1597,22 @@ class DashboardData {
     async saveSettings(options) {
         const d = this.dash;
         const onlyKeys = Array.isArray(options?.keys) ? options.keys : null;
-        const copy = this._serverSettingsCopy;
-        const changedOnly = !onlyKeys && options?.full !== true && copy instanceof Map && copy.size > 0;
+        let endTurn = null;
         try {
             // A change from another device waited while the look studio was open.
             // Read it first: this save sends every field, and would put it back.
             if (d._settingsChangedElsewhere && !d._lookStudioCommitted) {
                 await this.refreshIfDataRevisionChanged();
             }
+            // One write at a time, each compared once the one before has
+            // answered: a toggle switched back while the first save was on its
+            // way matched the old copy and was never sent. Taken after the
+            // reload above, which may save by itself.
+            const turn = this._settingsSaveTurn;
+            this._settingsSaveTurn = new Promise((resolve) => { endTurn = resolve; });
+            if (turn) await turn;
+            const copy = this._serverSettingsCopy;
+            const changedOnly = !onlyKeys && options?.full !== true && copy instanceof Map && copy.size > 0;
             let payload = typeof sanitizeSettingsForPersist === 'function'
                 ? sanitizeSettingsForPersist(d.settings)
                 : d.settings;
@@ -1721,6 +1729,7 @@ class DashboardData {
                     });
                 }
             } catch { /* a body we cannot read must not fail an accepted save */ }
+            endTurn();
 
 
             // Also save device-local subset when device-specific is enabled.
@@ -1777,6 +1786,8 @@ class DashboardData {
             // to say something of its own can tell success from failure — the
             // swallowed rejection made every save look like it worked.
             return false;
+        } finally {
+            endTurn?.();
         }
     }
 

@@ -155,7 +155,8 @@ func (h *Handlers) buildStatusSnapshot(ctx context.Context, cfg StatusPageConfig
 			// A name that is only the monitor's address (no bookmark to name it
 			// after) would put an internal host on the page: the page shows a
 			// generic word instead, unless the owner chose to show the link.
-			if s.Name == s.MonitorURL && !s.ShowLink {
+			// The stored name is clipped, so a long address no longer equals itself.
+			if (s.Name == s.MonitorURL || s.Name == clipRunes(s.MonitorURL, statusNameMax)) && !s.ShowLink {
 				sv.Name = ""
 			}
 			var parts []statusPart

@@ -45,6 +45,9 @@ test.describe('the calculator', () => {
         const out = await page.evaluate(() => ['1,5 + 1', '15% van 2,5', '2,5 km in m', '1,000 + 1', '1,234,567 + 1', '1,2,3 + 1']
             .map((q) => window.SearchCalc.evaluate(q)?.copy ?? null));
         expect(out).toEqual(['2.5', '0.375', '2500', '1001', '1234568', null]);
+        // After a lone 0 there is no thousands group.
+        const zero = await page.evaluate(() => ['0,125 * 8', '10,125 + 0'].map((q) => window.SearchCalc.evaluate(q)?.copy ?? null));
+        expect(zero).toEqual(['1', '10125']);
     });
 
     test('leaves words, dates, lone numbers and nonsense alone', async ({ page }) => {

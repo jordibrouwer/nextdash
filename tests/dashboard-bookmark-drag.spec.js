@@ -63,6 +63,45 @@ test.describe('dashboard bookmark drag', () => {
         expect(linkDraggable).toBe(false);
     });
 
+    // A category kept for phones is not drawn here, so the rows on screen are
+    // fewer than the list: the drag snapped back.
+    test('a drag holds while another category is shown on phones only', async ({ page }) => {
+        await prepare(page);
+        const [srcCat, hidden] = await twoPopulatedCategories(page);
+        test.skip(!srcCat || !hidden, 'need two populated categories');
+        const rows = page.locator(`.bookmarks-list[data-category-id="${srcCat}"] ${rowSel}`);
+        test.skip(await rows.count() < 2, 'need two rows in one category');
+        const setVisible = (mode) => page.evaluate(async ({ id, m }) => {
+            await window.DashboardBlockVisibility.set(window.dashboardInstance, id, m);
+            window.dashboardInstance.renderDashboard({ animate: false, forceFull: true });
+        }, { id: hidden, m: mode });
+        const stored = () => page.evaluate(async () => {
+            const res = await fetch(`/api/bookmarks?page=${window.dashboardInstance.currentPageId}`, { cache: 'no-store' });
+            return (await res.json()).map((b) => `${b.category || ''}|${b.url}`);
+        });
+        try {
+            await setVisible('mobile');
+            await expect(page.locator(`#dashboard-layout .category[data-category-id="${hidden}"]`)).toHaveCount(0);
+            const before = await stored();
+            const mine = before.filter((r) => r.startsWith(`${srcCat}|`));
+            const first = await rows.nth(0).boundingBox();
+            const second = await rows.nth(1).boundingBox();
+            if (!first || !second) throw new Error('missing boxes');
+            await page.mouse.move(first.x + first.width * 0.6, first.y + first.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(first.x + first.width * 0.6, first.y + first.height / 2 + 10, { steps: 4 });
+            await page.mouse.move(second.x + second.width * 0.5, second.y + second.height * 0.8, { steps: 12 });
+            await page.mouse.up();
+            await expect.poll(async () => (await stored()).filter((r) => r.startsWith(`${srcCat}|`)).slice(0, 2), { timeout: 10_000 })
+                .toEqual([mine[1], mine[0]]);
+            const after = await stored();
+            expect([...after].sort()).toEqual([...before].sort());
+            expect(after.filter((r) => r.startsWith(`${hidden}|`))).toEqual(before.filter((r) => r.startsWith(`${hidden}|`)));
+        } finally {
+            await setVisible('all');
+        }
+    });
+
     test('dragging a bookmark from the row body moves it to another category', async ({ page }) => {
         await prepare(page);
         const [srcCat, dstCat] = await twoPopulatedCategories(page);

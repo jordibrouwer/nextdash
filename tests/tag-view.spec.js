@@ -570,6 +570,26 @@ test.describe('selection, panel and edit', () => {
         await expect.poll(() => readUrls(page, ids.other), { timeout: 10_000 }).toContain(`https://sel-b-${N}.example.com/`);
     });
 
+    test('undo of Add tag leaves the tag on the bookmarks that had it', async ({ page }) => {
+        const tagsOf = (id, url) => page.evaluate(async ([id, url]) => (await (await fetch(`/api/bookmarks?page=${id}`)).json())
+            .find((b) => b.url === url)?.tags || [], [id, url]);
+        const had = `https://sel-a-${N}.example.com/`;
+        const gets = `https://sel-b-${N}.example.com/`;
+        const own = (await tagsOf(ids.here, had))[0];
+        await row(page, 'Sel A').locator('.tag-view-check').click();
+        await row(page, 'Sel B').locator('.tag-view-check').click();
+        await selbar(page).getByRole('button', { name: 'Add tag…' }).click();
+        await page.locator('#app-modal [data-tag-bulk-add]').fill(`${own}, Two Words, extra`);
+        await page.locator('#app-modal .modal-button', { hasText: 'Add' }).click();
+        await expect.poll(() => tagsOf(ids.other, gets)).toContain('two-words');
+        await page.locator('#app-notification').getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(() => tagsOf(ids.other, gets)).not.toContain('extra');
+        await expect.poll(() => tagsOf(ids.here, had)).not.toContain('extra');
+        expect(await tagsOf(ids.here, had)).toContain(own);
+        // A new tag with a space is stored hyphenated; the undo takes that off.
+        await expect.poll(() => tagsOf(ids.other, gets)).not.toContain('two-words');
+    });
+
     test('Move to a page takes each from its own page', async ({ page }) => {
         await row(page, 'Sel B').locator('.tag-view-check').click();
         await selbar(page).getByRole('button', { name: 'Move to…' }).click();

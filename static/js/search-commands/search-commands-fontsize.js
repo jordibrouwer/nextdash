@@ -115,22 +115,29 @@ class SearchCommandFontSize {
                 }
             }
         } else {
-            // For server settings, we need to fetch current settings, update fontSize, and save back
-            try {
-                const response = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings');
-                if (response.ok) {
-                    const currentSettings = await response.json();
-                    currentSettings.fontSize = fontSize;
+            // Through saveSettings, so this tab knows what the server now holds;
+            // written around it, changing the value back in Config jumped back.
+            const app = window.dashboardInstance;
+            if (app?.settings && typeof app.saveSettings === 'function') {
+                app.settings.fontSize = fontSize;
+                await app.saveSettings({ keys: ['fontSize'] });
+            } else {
+                try {
+                    const response = await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings');
+                    if (response.ok) {
+                        const currentSettings = await response.json();
+                        currentSettings.fontSize = fontSize;
 
-                    // Save updated settings to server
-                    await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(currentSettings)
-                    });
+                        // Save updated settings to server
+                        await (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/settings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(currentSettings)
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error saving font size to server:', error);
                 }
-            } catch (error) {
-                console.error('Error saving font size to server:', error);
             }
         }
     }

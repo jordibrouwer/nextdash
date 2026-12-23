@@ -1188,6 +1188,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				}
 			}
 
+			copyCount, copyNewest := localCopiesOf(localCopies, bm.URL)
 			report.Issues = append(report.Issues, HealthIssue{
 				Name:                   bm.Name,
 				URL:                    bm.URL,
@@ -1207,8 +1208,8 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				BrokenSince:            bm.BrokenSince,
 				ArchiveDiedAt:          bm.ArchiveDiedAt,
 				FailureUncertain:       failureIsUncertain(bm.LastError),
-				LocalCopies:            localCopies[localArchiveSlug(bm.URL)].Count,
-				LocalCopyAt:            localCopies[localArchiveSlug(bm.URL)].Newest,
+				LocalCopies:            copyCount,
+				LocalCopyAt:            copyNewest,
 				PreviewTitle:           bm.PreviewTitle,
 				PreviewDesc:            bm.PreviewDesc,
 				PreviewImage:           bm.PreviewImage,
@@ -2460,11 +2461,25 @@ func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []Im
 		existingURLs[canonicalBookmarkURLKey(b.URL)] = struct{}{}
 	}
 
+	// Duplicates go first, so a row that is skipped creates no category. A row
+	// without a URL is never one, as in urlTakenOnPage.
+	fresh := make([]ImportedRow, 0, len(rows))
+	for _, bm := range rows {
+		if key := canonicalBookmarkURLKey(bm.URL); key != "" {
+			if _, dup := existingURLs[key]; dup {
+				skipped++
+				continue
+			}
+			existingURLs[key] = struct{}{}
+		}
+		fresh = append(fresh, bm)
+	}
+
 	categories := h.store.GetCategoriesByPage(pageID)
 
 	// Every distinct category name an import carries gets a real category on
 	// the page, and the id it is written under.
-	nameToID, newCategories := resolveImportCategories(categories, rows)
+	nameToID, newCategories := resolveImportCategories(categories, fresh)
 	if len(newCategories) > 0 {
 		categories = append(categories, newCategories...)
 		if !respondCategoriesSaveError(w, h.store.SaveCategoriesByPage(pageID, categories)) {
@@ -2472,12 +2487,7 @@ func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []Im
 		}
 	}
 
-	for _, bm := range rows {
-		key := canonicalBookmarkURLKey(bm.URL)
-		if _, dup := existingURLs[key]; dup {
-			skipped++
-			continue
-		}
+	for _, bm := range fresh {
 		catID := nameToID[strings.TrimSpace(bm.Category)]
 		shortcut := normalizeShortcut(bm.Shortcut)
 		if takenShortcuts[shortcut] {
@@ -2503,14 +2513,12 @@ func (h *Handlers) importRowsOnPage(w http.ResponseWriter, pageID int, rows []Im
 		})
 		if errors.Is(addErr, ErrBookmarkDuplicateURL) {
 			// Added since existingURLs was read: already there, as a skip is.
-			existingURLs[key] = struct{}{}
 			skipped++
 			continue
 		}
 		if !respondStorePersistError(w, addErr) {
 			return imported, skipped, false
 		}
-		existingURLs[key] = struct{}{}
 		imported++
 	}
 	return imported, skipped, true
@@ -2894,6 +2902,7 @@ func (h *Handlers) ResetAllData(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error resetting data", http.StatusInternalServerError)
 		return
 	}
+	applyRuntimeSettings(h.store.GetSettings())
 	logDataReset(r)
 	h.resetDiscovery()
 	resetDigestState()
@@ -3437,24 +3446,14 @@ func (h *Handlers) ResetColors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get current colors to preserve custom themes
-	currentColors := h.store.GetColors()
-
-	// Reset only light and dark themes to defaults, keep custom themes
-	defaultColors := ColorTheme{
-		Light:   getDefaultLightTheme(),
-		Dark:    getDefaultDarkTheme(),
-		BuiltIn: getDefaultBuiltInThemes(),
-		Custom:  currentColors.Custom, // Preserve existing custom themes
-		// and the order they were put in.
-		CustomOrder: currentColors.CustomOrder,
-	}
-
-	if !respondStorePersistError(w, h.store.SaveColors(defaultColors)) {
+	// Light, dark and the built-ins go back to defaults; custom themes and
+	// their order stay.
+	colors, err := h.store.ResetColors()
+	if !respondStorePersistError(w, err) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(defaultColors)
+	json.NewEncoder(w).Encode(colors)
 }
 
 func (h *Handlers) GetCustomThemesList(w http.ResponseWriter, r *http.Request) {
@@ -5298,16 +5297,28 @@ func (h *Handlers) RefreshAllBookmarkPreviews(w http.ResponseWriter, r *http.Req
 	// Grouped by page so each page is written once rather than per bookmark.
 	byPage := map[int]map[string]BookmarkPreview{}
 	for _, target := range slice {
-		preview := h.fetchBookmarkPreview(r.Context(), target.url, &cache, false)
+		// The caller is gone: what was fetched is still saved below.
+		if r.Context().Err() != nil {
+			break
+		}
+		h.fetchBookmarkPreview(r.Context(), target.url, &cache, false)
 		key := canonicalBookmarkURLKey(target.url)
-		if key == "" {
+		// Only a page that answered is put in the cache. A timeout, a 503 or
+		// an empty page leaves what the bookmark already shows.
+		fetched, ok := cache.Cache[key]
+		if key == "" || !ok || (fetched.Title == "" && fetched.Description == "") {
+			if ok && fetched.ImageSource == "" && fetched.IconSource == "" {
+				delete(cache.Cache, key)
+			}
 			skipped++
 			continue
 		}
 		if byPage[target.pageID] == nil {
 			byPage[target.pageID] = map[string]BookmarkPreview{}
 		}
-		byPage[target.pageID][key] = preview
+		// From the cache and not the answer: the same URL on a second page can
+		// time out after it was fetched for the first.
+		byPage[target.pageID][key] = fetched
 		refreshed++
 	}
 
@@ -6255,6 +6266,10 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			if canonicalBookmarkURLKey(src.URL) != keeperKey {
 				return nil, mergeRequestError("Source URL does not match target")
 			}
+			// Categories are per page: another page's id means nothing here.
+			if pageID != req.TargetPageID {
+				src.Category = ""
+			}
 			sources = append(sources, src)
 			deletes = append(deletes, ref)
 		}
@@ -6701,8 +6716,8 @@ func (h *Handlers) fetchPageTitleSafeCtx(ctx context.Context, urlStr string) str
 	if err != nil {
 		return ""
 	}
-	html := string(body)
-	lower := asciiLower(html)
+	page := string(body)
+	lower := asciiLower(page)
 	titleOpen := strings.Index(lower, "<title")
 	if titleOpen < 0 {
 		return ""
@@ -6716,7 +6731,7 @@ func (h *Handlers) fetchPageTitleSafeCtx(ctx context.Context, urlStr string) str
 	if titleEndRel < 0 {
 		return ""
 	}
-	title := strings.TrimSpace(html[titleStart : titleStart+titleEndRel])
+	title := strings.TrimSpace(html.UnescapeString(page[titleStart : titleStart+titleEndRel]))
 	if title == "" {
 		return ""
 	}

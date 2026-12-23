@@ -195,6 +195,25 @@ test.describe('extension popup', () => {
         }
     });
 
+    // The server never takes a link twice on one page, so the popup offers no
+    // way to; and a preview fetched for one address is not kept for the next.
+    test('a same-page duplicate is refused even with duplicates allowed', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        try {
+            const url = `https://extension-dup-allowed-${Date.now()}.example.com/`;
+            expect(await serviceWorker.evaluate((u) => quickSaveBookmark('Dup', u), url)).toEqual({ ok: true });
+            await serviceWorker.evaluate(() => chrome.storage.sync.set({ extensionAllowDuplicateUrls: true }));
+            const popup = await context.newPage();
+            await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+            await expect(popup.locator('#page-select option')).not.toHaveCount(0, { timeout: 15_000 });
+            await popup.locator('#bookmark-url').fill(url);
+            await expect(popup.locator('#bookmark-url-duplicate-panel')).toBeVisible({ timeout: 10_000 });
+            await expect(popup.getByRole('button', { name: 'Save anyway' })).toHaveCount(0);
+        } finally {
+            await close();
+        }
+    });
+
     // Quick save (keyboard command, context menu) checks for a duplicate
     // before it fetches the icon: a duplicate is not saved, so its icon file
     // would refer to nothing.

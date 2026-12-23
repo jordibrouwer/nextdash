@@ -130,6 +130,20 @@ func readSourceStateFile() SourceStateFile {
 	return state
 }
 
+// readSourceStateForWrite is the read before a save: a damaged or unreadable
+// file is an error, so a save does not drop every other source and its token.
+func readSourceStateForWrite() (SourceStateFile, error) {
+	state := SourceStateFile{}
+	if err := readJSONForWrite(sourceStateFilePath(), &state); err != nil {
+		logWarn(logComponentSources, "sources.json could not be read and is left as it is: %v", err)
+		return SourceStateFile{}, err
+	}
+	if state.Sources == nil {
+		state.Sources = map[string]SourceState{}
+	}
+	return state, nil
+}
+
 // writeSourceStateFile persists the register with 0600.
 //
 // Not writeIndentJSONFile, which writes 0644: this file can hold a personal
@@ -263,9 +277,9 @@ func SaveSource(id string, next SourceState) (SourceStatus, error) {
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
 
-	state := readSourceStateFile()
-	if state.Sources == nil {
-		state.Sources = map[string]SourceState{}
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return SourceStatus{}, err
 	}
 	existing := state.Sources[id]
 
@@ -308,7 +322,10 @@ func ClearSourceToken(id string) error {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return err
+	}
 	source, ok := state.Sources[id]
 	if !ok {
 		return nil
@@ -330,7 +347,10 @@ func DeleteSource(id string) error {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return err
+	}
 	if _, ok := state.Sources[id]; !ok {
 		return nil
 	}
@@ -370,7 +390,10 @@ func RecordSourceRun(id string, cursor string, result string, runErr error) {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return
+	}
 	source, ok := state.Sources[id]
 	if !ok {
 		return
@@ -422,7 +445,10 @@ func RecordSourceSeen(id string, keys []string) {
 	}
 	sourceStateMu.Lock()
 	defer sourceStateMu.Unlock()
-	state := readSourceStateFile()
+	state, err := readSourceStateForWrite()
+	if err != nil {
+		return
+	}
 	source, ok := state.Sources[id]
 	if !ok {
 		return

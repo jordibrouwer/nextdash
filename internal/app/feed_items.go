@@ -47,7 +47,7 @@ func parseFeedItems(body []byte, baseURL string) (string, []FeedItem, error) {
 		return parseJSONFeedItems(body, baseURL)
 	}
 	var doc feedSourceDoc
-	if err := decodeFeedXML(body, &doc); err != nil {
+	if err := decodeCappedFeedXML(body, &doc, feedMaxBytes, feedDiscoverMaxBytes); err != nil {
 		return "", nil, err
 	}
 	entries := doc.entries()

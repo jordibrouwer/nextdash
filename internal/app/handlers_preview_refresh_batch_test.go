@@ -93,7 +93,8 @@ func TestPreviewRefreshWithoutAnOffsetDoesEverything(t *testing.T) {
 	if !body["done"].(bool) {
 		t.Error("a full run did not report done")
 	}
-	if got := int(body["refreshed"].(float64)); got != total {
-		t.Errorf("refreshed %d of %d", got, total)
+	// A page that did not answer counts as skipped.
+	if got := int(body["refreshed"].(float64) + body["skipped"].(float64)); got != total {
+		t.Errorf("handled %d of %d", got, total)
 	}
 }

@@ -52,6 +52,48 @@ test.describe('Background settings saves', () => {
         if (prior) await post(page, prior);
     });
 
+    // Switched on and straight back off while the first save was still on its
+    // way: the second compared against the old copy and was never sent.
+    test('a setting switched back during a slow save ends up switched back', async ({ page }) => {
+        await openApp(page);
+        const before = (await serverSettings(page)).interleaveMode === true;
+        let sent = 0;
+        let answered = 0;
+        await page.route('**/api/settings', async (route) => {
+            if (route.request().method() !== 'POST') return route.continue();
+            sent += 1;
+            if (sent === 1) await new Promise((resolve) => setTimeout(resolve, 800));
+            const response = await route.fetch();
+            answered += 1;
+            return route.fulfill({ response });
+        });
+        try {
+            await page.evaluate(() => document.body.focus());
+            await page.keyboard.press('Shift+X');
+            await page.keyboard.press('Shift+X');
+            // Both answered, or the server is read before the held save lands.
+            await expect.poll(() => answered, { timeout: 10_000 }).toBe(2);
+            await expect.poll(async () => (await serverSettings(page)).interleaveMode === true).toBe(before);
+        } finally {
+            await page.unroute('**/api/settings');
+        }
+    });
+
+    // :columns wrote around saveSettings, so Config compared a later change
+    // back against the old copy and never sent it.
+    test('a column count set by :columns can be set back', async ({ page }) => {
+        await openApp(page);
+        const before = (await serverSettings(page)).columnsPerRow;
+        const other = before === 2 ? 3 : 2;
+        await page.evaluate(async ({ to, back }) => {
+            const d = window.dashboardInstance;
+            await new window.SearchCommandColumns(d.language).applyColumns(String(to));
+            d.settings.columnsPerRow = back;
+            await d.saveSettings();
+        }, { to: other, back: before });
+        expect((await serverSettings(page)).columnsPerRow).toBe(before);
+    });
+
     test('a tour seen in a stale tab saves the tour and leaves settings changed elsewhere', async ({ page }) => {
         await openApp(page);
         // The keyboard tour not yet seen, so dismissing it is a real write.

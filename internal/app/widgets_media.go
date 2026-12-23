@@ -321,6 +321,14 @@ func mediaProxyURL(service string, pageID int, widgetID string, ref mediaImageRe
 	}.Encode()
 }
 
+// mediaBeatSlack is widgetBeatSlack for TTLs that can be a few seconds.
+func mediaBeatSlack(ttl time.Duration) time.Duration {
+	if slack := ttl / 5; slack < time.Second {
+		return slack
+	}
+	return time.Second
+}
+
 func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string, spec mediaSpec, fetch mediaFetch, forced bool) MediaResult {
 	key := mediaCacheKey(spec.Service, pageID, widgetID)
 	now := time.Now()
@@ -330,7 +338,8 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 	if entry != nil && entry.fingerprint != spec.Fingerprint {
 		entry = nil
 	}
-	if entry != nil && !forced && now.Before(entry.expires) {
+	// A tile beats on its own TTL, so a beat lands about when the entry expires.
+	if entry != nil && !forced && now.Add(mediaBeatSlack(spec.TTL)).Before(entry.expires) {
 		answer := entry.answer
 		mediaWidgetCache.Unlock()
 		return answer

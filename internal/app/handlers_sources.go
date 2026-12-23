@@ -85,6 +85,10 @@ func (h *Handlers) DeleteSourceHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := DeleteSource(mux.Vars(r)["id"]); err != nil {
+		if !errors.Is(err, errInvalidSourceID) {
+			http.Error(w, "Could not delete the source", http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, "Invalid source id", http.StatusBadRequest)
 		return
 	}
@@ -104,6 +108,10 @@ func (h *Handlers) ForgetSourceTokenHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := ClearSourceToken(mux.Vars(r)["id"]); err != nil {
+		if !errors.Is(err, errInvalidSourceID) {
+			http.Error(w, "Could not clear the token", http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, "Invalid source id", http.StatusBadRequest)
 		return
 	}

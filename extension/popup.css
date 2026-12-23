@@ -141,15 +141,10 @@ h2 {
 }
 
 .url-duplicate-hint {
-  margin: 0 0 0.45rem;
+  margin: 0;
   font-size: 12px;
   color: var(--accent-error);
   line-height: 1.35;
-}
-
-.url-duplicate-save-anyway {
-  width: 100%;
-  margin: 0;
 }
 
 .ext-setting-checkbox {

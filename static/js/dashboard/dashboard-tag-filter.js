@@ -407,38 +407,7 @@ class DashboardTagFilter {
             'success',
             {
                 duration: 8000,
-                undoCallback: async () => {
-                    const pageIds = [...new Set(trashed.map((entry) => Number(entry.pageId)))];
-                    // The toast outlives a page switch: spliced into the page
-                    // showing now, the rows were saved onto it and their own page
-                    // stayed without them. The trash puts each one back home.
-                    if (pageIds.some((id) => id !== Number(d.currentPageId))) {
-                        await d.multiSelect?.restoreFromTrash?.(trashed);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                        return;
-                    }
-                    // Lowest index first, mirroring how a single-bookmark delete's
-                    // undo re-inserts: splicing high-to-low would shift the still-
-                    // pending lower indexes out from under themselves.
-                    const restoreOrder = [...trashed].sort((a, b) => a.index - b.index);
-                    restoreOrder.forEach((entry) => {
-                        d.bookmarks.splice(entry.index, 0, entry.bookmark);
-                        d.restoreBookmarkInAllBookmarks(entry.bookmark, entry.pageId);
-                    });
-                    d.pendingReorderSnapshot = null;
-                    try {
-                        if (await d.saveBookmarkOrder() === false) {
-                            await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                            return;
-                        }
-                        // Left in the trash, the entries made a later Restore of
-                        // the same rows answer 409.
-                        await d.multiSelect?.dropRestoredTrashEntries?.(trashed);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds });
-                    } catch (_error) {
-                        // saveBookmarkOrder already surfaces errors and reverts when possible.
-                    }
-                },
+                undoCallback: () => d.multiSelect?.undoDelete?.(trashed),
             }
         );
     }
@@ -474,7 +443,15 @@ class DashboardTagFilter {
                 // See the forward move: add-then-delete puts the URL on both
                 // pages for as long as it takes to run.
                 // A tag-filter move took each match from its own page.
-                body: JSON.stringify({ page: Number(ref.pageId ?? sourcePageId), bookmark: bookmarkPayload, allowDuplicate: true }),
+                body: JSON.stringify({
+                    page: Number(ref.pageId ?? sourcePageId),
+                    bookmark: bookmarkPayload,
+                    allowDuplicate: true,
+                    // Where the row is now, so its network checks and
+                    // reminder come back with it.
+                    movedFrom: bookmarkPayload.url,
+                    movedFromPage: Number(targetPageId),
+                }),
             });
             if (!addRes.ok) {
                 throw new Error('add failed');
@@ -554,7 +531,15 @@ class DashboardTagFilter {
                 headers,
                 // A bulk move is many add-then-delete pairs; each one holds the
                 // URL on two pages until its delete lands.
-                body: JSON.stringify({ page: targetId, bookmark: { ...bookmarkPayload, category }, allowDuplicate: true }),
+                body: JSON.stringify({
+                    page: targetId,
+                    bookmark: { ...bookmarkPayload, category },
+                    allowDuplicate: true,
+                    // The server carries the network checks and the sent
+                    // reminder only when it knows the source row.
+                    movedFrom: bookmarkPayload.url,
+                    movedFromPage: fromPage(ref),
+                }),
             });
             if (!addRes.ok) {
                 throw new Error('add failed');

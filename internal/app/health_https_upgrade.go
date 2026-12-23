@@ -84,7 +84,11 @@ func (h *Handlers) copyHealthHistory(pairs map[string]string) {
 	}
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
-	history := readHealthHistoryFile()
+	history, err := readHealthHistoryForWrite()
+	if err != nil {
+		logWarn(logComponentHealth, "the uptime history could not be carried to the https address (%v)", err)
+		return
+	}
 	changed := false
 	for from, to := range pairs {
 		if from == "" || to == "" || from == to {

@@ -1,10 +1,8 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -60,22 +58,22 @@ func dockerTimelineFilePath() string {
 	return filepath.Join(ResolveDataDir(), "docker-events.json")
 }
 
-func (t *dockerTimeline) loadLocked() {
+// loadLocked leaves loaded false on a read error: the next call tries again,
+// and flush writes nothing over a file that was not read.
+func (t *dockerTimeline) loadLocked() error {
 	if t.loaded {
-		return
-	}
-	t.loaded = true
-	raw, err := os.ReadFile(dockerTimelineFilePath())
-	if err != nil {
-		return
+		return nil
 	}
 	var stored map[string][]dockerTimelineEntry
-	if json.Unmarshal(raw, &stored) == nil {
-		for name, entries := range stored {
-			t.data[name] = append(entries, t.data[name]...)
-		}
+	if err := readStateFile(dockerTimelineFilePath(), logComponentMutate, &stored); err != nil {
+		return err
+	}
+	t.loaded = true
+	for name, entries := range stored {
+		t.data[name] = append(entries, t.data[name]...)
 	}
 	t.pruneLocked(time.Now())
+	return nil
 }
 
 func (t *dockerTimeline) pruneLocked(now time.Time) {
@@ -139,12 +137,18 @@ func (t *dockerTimeline) relabel(name string, at int64, from, to string) {
 func (t *dockerTimeline) flush() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.loadLocked()
+	err := t.loadLocked()
 	if !t.dirty {
 		return nil
 	}
+	if err != nil {
+		return err
+	}
+	if err := writeIndentJSONFile(dockerTimelineFilePath(), t.data); err != nil {
+		return err
+	}
 	t.dirty = false
-	return writeIndentJSONFile(dockerTimelineFilePath(), t.data)
+	return nil
 }
 
 // countSince counts the entries of the given kinds, across every container,

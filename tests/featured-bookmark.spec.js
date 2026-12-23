@@ -252,6 +252,30 @@ test('moving the featured bookmark to another category: it is a plain row there 
     await expect(category.locator('.bookmark-featured')).toHaveCount(0);
 });
 
+test('undo of that move brings the card back', async ({ page }) => {
+    const OTHER = 'feature-zone-2';
+    const cats = await (await page.request.get('/api/categories?page=1')).json();
+    await page.request.post('/api/categories?page=1', {
+        headers: HEADERS,
+        data: [...cats.filter((c) => c.id !== OTHER), { id: OTHER, name: 'Feature Zone Two', icon: '' }],
+    });
+    const category = await load(page);
+    await menuAction(page, category, URLS.one, 'feature');
+    await expect(category.locator('.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+    await menuAction(page, category, URLS.one, 'move');
+    await page.locator(`.move-popover-item[data-type="category"][data-id="${OTHER}"]`).click();
+    const stored = async () => (await (await page.request.get('/api/bookmarks?page=1')).json()).find((b) => b.url === URLS.one);
+    // The move is stored before it is undone, so the server has dropped the flag.
+    await expect.poll(async () => (await stored()).category).toBe(OTHER);
+
+    await page.locator('#app-notification').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => {
+        const b = await stored();
+        return [b.category, Boolean(b.featured)];
+    }).toEqual([CAT_ID, true]);
+    await expect(category.locator('.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
+});
+
 test('right after a move to another category the moved row is not drawn as that category\'s card', async ({ page }) => {
     // The server drops the flag on a move (bookmark_carry.go); the page must too,
     // before any reload, or it draws a card the server no longer has.

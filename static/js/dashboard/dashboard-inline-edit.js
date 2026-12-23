@@ -1479,9 +1479,15 @@ class DashboardInlineEdit {
             // Whichever lands last used to win; only the selected page's counts.
             if (String(pageSelect.value) !== String(pageId)) return;
             const wanted = preferredId !== undefined ? preferredId : catSelect.value;
-            const matched = fillCatSelect(cats, wanted);
+            let matched = fillCatSelect(cats, wanted);
+            // Back on the bookmark's own page it keeps its own category, none
+            // included.
+            const ownPage = !isCreate && Number(pageId) === sourcePageId;
+            if (!matched && ownPage) {
+                matched = fillCatSelect(cats, bookmark.category);
+            }
             // No match from previous page — default to first real category so bookmark doesn't land in Others
-            if (!matched && cats.length > 0) {
+            if (!matched && !ownPage && cats.length > 0) {
                 catSelect.value = cats[0].id || '';
             }
             if (d._inlineEditContext?.fields?.catSelect === catSelect) {
@@ -1690,7 +1696,7 @@ class DashboardInlineEdit {
         };
 
         if (bookmarkRef.scope === 'remote' && sourcePageId !== currentPageId) {
-            void reloadCatSelectForPage(sourcePageId).then(() => placeUi.refresh());
+            void reloadCatSelectForPage(sourcePageId, bookmark.category).then(() => placeUi.refresh());
         }
 
         // The three flags sit together as one compact row of toggle pills directly
@@ -2996,10 +3002,17 @@ class DashboardInlineEdit {
         }
 
         let deleteIndex = d.findBookmarkIndexByReference(d.bookmarks, bookmarkRef);
+        // The index is only a fallback while it still names the same row: a
+        // background reload can have put another one there.
         if (deleteIndex < 0 && Number.isInteger(bookmarkRef.index) && bookmarkRef.index >= 0) {
-            deleteIndex = bookmarkRef.index;
+            const expected = bookmarkRef.original || bookmark;
+            const at = d.bookmarks[bookmarkRef.index];
+            if (at && at.url === expected.url && at.name === expected.name) {
+                deleteIndex = bookmarkRef.index;
+            }
         }
         if (deleteIndex < 0 || !d.bookmarks[deleteIndex]) {
+            d.renderDashboard();
             d.showErrorNotification(
                 d.formatDashboardLabel('bookmarkNotFoundOnSourcePage', {}, 'Could not locate bookmark on source page.')
             );
@@ -3047,32 +3060,9 @@ class DashboardInlineEdit {
             'success',
             {
                 duration: 5000,
-                undoCallback: async () => {
-                    // Moved to another page since: splicing into that page
-                    // saved the bookmark there and left its own page without
-                    // it. The trash puts it back where it was.
-                    if (Number(d.currentPageId) !== Number(deleteRef.pageId)) {
-                        try {
-                            await window.DashboardTrash?.restoreEntries?.([{ pageId: deleteRef.pageId, bookmark: deletedBookmark }]);
-                        } catch (_error) {
-                            // Still in the trash, where it can be restored by hand.
-                        }
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [deleteRef.pageId] });
-                        return;
-                    }
-                    d.bookmarks.splice(deletedIndex, 0, deletedBookmark);
-                    d.restoreBookmarkInAllBookmarks(deletedBookmark, deleteRef.pageId);
-                    d.pendingReorderSnapshot = null;
-                    try {
-                        if (await d.saveBookmarkOrder() === false) return;
-                        // The row is back, so its trash entry is a copy of a
-                        // live bookmark: a later Restore answered 409 for 30 days.
-                        await d.multiSelect?.dropRestoredTrashEntries?.([{ pageId: deleteRef.pageId, bookmark: deletedBookmark }]);
-                        await d.data?.refreshAfterBookmarkMutation?.({ pageIds: [deleteRef.pageId] });
-                    } catch (_error) {
-                        // saveBookmarkOrder already surfaces errors and reverts when possible.
-                    }
-                }
+                undoCallback: () => d.multiSelect?.undoDelete?.(
+                    [{ pageId: deleteRef.pageId, index: deletedIndex, bookmark: deletedBookmark }]
+                )
             }
         );
     }
@@ -3169,6 +3159,12 @@ class DashboardInlineEdit {
                 note: editedBookmark.note || '',
                 tags: Array.isArray(editedBookmark.tags) ? editedBookmark.tags : []
             };
+            // Present only when the address changed: the old one's check and
+            // drift results do not describe the new one.
+            ['lastChecked', 'lastError', 'brokenSince', 'driftUrl', 'driftTitle', 'driftFingerprint',
+                'driftNoticed', 'driftSince', 'driftReason'].forEach((key) => {
+                if (key in editedBookmark) sourceBookmarks[sourceIndex][key] = editedBookmark[key];
+            });
 
             const saveResponse = await dashFetch(`/api/bookmarks?page=${pageId}`, {
                 method: 'POST',
@@ -3226,7 +3222,6 @@ class DashboardInlineEdit {
         const d = this.dash;
         const sourcePageId = Number(bookmarkRef.pageId || d.currentPageId);
         const isCurrentScope = bookmarkRef.scope === 'current';
-        const bookmarksSnapshot = isCurrentScope ? [...d.bookmarks] : null;
         const headers = { 'Content-Type': 'application/json' };
 
         try {
@@ -3332,9 +3327,6 @@ class DashboardInlineEdit {
         } catch (err) {
             if (row) {
                 row.classList.remove('bookmark-move-out');
-            }
-            if (isCurrentScope && bookmarksSnapshot) {
-                d.bookmarks = bookmarksSnapshot;
             }
             d.showErrorNotification(
                 err.message || d.formatDashboardLabel('moveBookmarkFailed', {}, 'Failed to move bookmark.')

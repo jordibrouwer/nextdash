@@ -205,10 +205,22 @@ func fetchIconSetBytes(ctx context.Context, src string) ([]byte, error) {
 	return data, nil
 }
 
+// ensureIconSetFileOrPNG is ensureIconSetFile, falling back to the set's PNG of
+// an SVG the guards turn away -- upstream, a few are only a PNG in an SVG
+// wrapper, which the sanitiser would leave empty. It returns the name served.
+func ensureIconSetFileOrPNG(ctx context.Context, set, file string) (string, string, error) {
+	path, err := ensureIconSetFile(ctx, set, file)
+	if err != nil && strings.HasSuffix(file, ".svg") {
+		file = strings.TrimSuffix(file, ".svg") + ".png"
+		path, err = ensureIconSetFile(ctx, set, file)
+	}
+	return path, file, err
+}
+
 // adoptIconSetFile copies a set icon into data/icons/ and returns the bare
 // name a bookmark stores.
 func adoptIconSetFile(ctx context.Context, set, file string) (string, error) {
-	src, err := ensureIconSetFile(ctx, set, file)
+	src, file, err := ensureIconSetFileOrPNG(ctx, set, file)
 	if err != nil {
 		return "", err
 	}
@@ -250,14 +262,7 @@ func serveIconSetFile(w http.ResponseWriter, req *http.Request, rel string) {
 		http.NotFound(w, req)
 		return
 	}
-	path, err := ensureIconSetFile(req.Context(), set, file)
-	// An SVG the guards turn away -- upstream, a few are only a PNG in an SVG
-	// wrapper, which the sanitiser would leave empty -- is served as the
-	// set's PNG of the same icon. It was a 404 for every icon on the page
-	// and a letter where the app's icon could have been.
-	if err != nil && strings.HasSuffix(file, ".svg") {
-		path, err = ensureIconSetFile(req.Context(), set, strings.TrimSuffix(file, ".svg")+".png")
-	}
+	path, _, err := ensureIconSetFileOrPNG(req.Context(), set, file)
 	if err != nil {
 		http.NotFound(w, req)
 		return

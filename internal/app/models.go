@@ -1793,12 +1793,14 @@ type Store interface {
 	DeletePage(pageID int) error
 	GetPageOrder() []int
 	SavePageOrder(order []int) error
+	AppendToPageOrder(pageID int) error
 	RemoveFromPageOrder(pageID int) error
 	// Settings
 	GetSettings() Settings
 	SaveSettings(settings Settings) error
 	// Colors
 	GetColors() ColorTheme
+	ResetColors() (ColorTheme, error)
 	SaveColors(colors ColorTheme) error
 	// Reset
 	ResetAllData() error
@@ -4515,6 +4517,19 @@ func (fs *FileStore) RemoveFromPageOrder(pageID int) error {
 		return nil
 	}
 	return fs.savePageOrder(next)
+}
+
+// AppendToPageOrder puts a page at the end of the order in a single locked
+// read and write. An unreadable pages.json is returned, not saved over.
+func (fs *FileStore) AppendToPageOrder(pageID int) error {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+
+	order, err := fs.readPageOrder()
+	if err != nil {
+		return err
+	}
+	return fs.savePageOrder(append(order, pageID))
 }
 
 func (fs *FileStore) SavePageOrder(order []int) error {
@@ -7354,6 +7369,32 @@ func fillThemeCharacter(current, defaults ThemeColors) ThemeColors {
 		current.Effects = defaults.Effects
 	}
 	return current
+}
+
+// ResetColors puts the shipped themes back and keeps the reader's own, in a
+// single locked read and write. A colors.json that cannot be read is an error:
+// saving over it would lose the custom themes.
+func (fs *FileStore) ResetColors() (ColorTheme, error) {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+
+	fs.ensureDataDir()
+
+	var current ColorTheme
+	if err := readJSONForWrite(fs.colorsFile, &current); err != nil {
+		return ColorTheme{}, err
+	}
+	colors := ColorTheme{
+		Light:       getDefaultLightTheme(),
+		Dark:        getDefaultDarkTheme(),
+		BuiltIn:     getDefaultBuiltInThemes(),
+		Custom:      current.Custom,
+		CustomOrder: current.CustomOrder,
+	}
+	if colors.Custom == nil {
+		colors.Custom = map[string]ThemeColors{}
+	}
+	return colors, fs.writeStoreJSONFile(fs.colorsFile, colors, 0)
 }
 
 func (fs *FileStore) SaveColors(colors ColorTheme) error {

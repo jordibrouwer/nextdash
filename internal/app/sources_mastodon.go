@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	neturl "net/url"
@@ -258,7 +259,8 @@ func mastodonStatusToRow(status mastodonStatus, category string) *ImportedRow {
 	}
 
 	text := mastodonHTMLTags.ReplaceAllString(status.Content, " ")
-	text = strings.Join(strings.Fields(text), " ")
+	// Decoded after the tags are gone, so an escaped "<b>" stays text.
+	text = strings.Join(strings.Fields(html.UnescapeString(text)), " ")
 
 	author := strings.TrimSpace(status.Account.DisplayName)
 	if author == "" {

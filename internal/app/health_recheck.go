@@ -56,7 +56,10 @@ func lastHealthAutoRecheck() int64 {
 func (h *Handlers) markHealthAutoRecheck(at time.Time) error {
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
-	cache := readHealthCacheFile()
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		return err
+	}
 	cache.LastAutoRecheck = at.UnixMilli()
 	return writeHealthCacheFile(normalizeHealthCacheFile(cache))
 }

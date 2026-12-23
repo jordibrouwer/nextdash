@@ -108,6 +108,7 @@ type fakeContainer struct {
 	Logs                                    []string
 	ErrLogs                                 []string // stderr, after Logs
 	Tty                                     bool     // logs arrive raw, with no frame headers
+	LogsFail                                bool     // as a logging driver "none" answers
 	// FollowLate is one more stdout line a follow request gets FollowDelay
 	// after the rest, the way a live container keeps writing.
 	FollowLate   string
@@ -806,6 +807,10 @@ func (f *fakeDocker) handleLogs(w http.ResponseWriter, r *http.Request, id strin
 	c := f.resolve(id)
 	if c == nil {
 		writeJSONFake(w, http.StatusNotFound, map[string]string{"message": "no such container"})
+		return
+	}
+	if c.LogsFail {
+		writeJSONFake(w, http.StatusInternalServerError, map[string]string{"message": "configured logging driver does not support reading"})
 		return
 	}
 	// Recorded with the query string so a test can confirm the client clamped

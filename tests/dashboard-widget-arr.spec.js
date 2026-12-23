@@ -20,12 +20,14 @@ const day = 86_400_000;
 
 function answer(extra = {}) {
     const now = Date.now();
+    // Noon tomorrow: the tile counts calendar days.
+    const tomorrow = new Date(now + day).setHours(12, 0, 0, 0);
     return {
         fetchedAt: now,
         libraries: [{ id: 'upcoming', name: 'Upcoming' }, { id: 'queue', name: 'Queue' }],
         items: [
             { id: 'e11', title: 'Severance', subtitle: 'S02E08 · Sweet Vitriol', kind: 'episode', library: 'Upcoming',
-              libraryId: 'upcoming', when: now + day + 3_600_000, addedAt: now + day + 3_600_000, poster: PNG,
+              libraryId: 'upcoming', when: tomorrow, addedAt: tomorrow, poster: PNG,
               openUrl: 'https://sonarr.example/series/severance' },
             { id: 'q3', title: 'The Bear', subtitle: 'S04E01 · Groundhog', kind: 'episode', library: 'Queue',
               libraryId: 'queue', progress: 0.75, left: '00:10:00', addedAt: now, poster: PNG,

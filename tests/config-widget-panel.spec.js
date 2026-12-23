@@ -510,3 +510,28 @@ test.describe('bug hunt 4: widget settings say what the tile does', () => {
         expect(filters).toEqual(['monitored', 'all']);
     });
 });
+
+// An emptied private setting went out as an absent key, which the server reads
+// as "not given to this copy", so the stored value came straight back.
+test('a cleared feed list stays cleared', async ({ page }) => {
+    await openWidgets(page);
+    const index = await addWidget(page, 'rss');
+    const panel = page.locator(`[data-widget-detail="${index}"]`);
+    const feeds = panel.locator('[data-widget-setting="feedUrls"]');
+    const save = panel.locator('[data-widget-save]');
+    const storedFeeds = () => page.evaluate(async () => {
+        const f = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
+        const blocks = await (await f('/api/pages/1/blocks')).json();
+        return (blocks.widgets || []).at(-1)?.config?.feedUrls || null;
+    });
+
+    await feeds.fill('https://example.com/feed.xml');
+    await feeds.blur();
+    await save.click();
+    await expect.poll(storedFeeds).toEqual(['https://example.com/feed.xml']);
+
+    await feeds.fill('');
+    await feeds.blur();
+    await save.click();
+    await expect.poll(storedFeeds).toBeNull();
+});

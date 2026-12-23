@@ -315,7 +315,8 @@ func (h *Handlers) fetchHomeAssistant(ctx context.Context, spec haSpec) (MediaRe
 			item.AddedAt = at.UnixMilli()
 		}
 		switch {
-		case s.State == "unavailable" || s.State == "unknown":
+		// "unknown" on a button is only one that never ran; it can still be run.
+		case s.State == "unavailable" || (s.State == "unknown" && haControl(domain) != "run"):
 			item.Unavailable = true
 			item.Value = s.State
 		case haControl(domain) == "run":

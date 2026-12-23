@@ -143,7 +143,8 @@ func (h *Handlers) previewImport(pageID int, rows []ImportedRow) ImportPreview {
 	folders := map[string]struct{}{}
 	for _, row := range rows {
 		key := canonicalBookmarkURLKey(row.URL)
-		if _, dup := known[key]; dup {
+		// A row without a URL is never a duplicate, as the import has it.
+		if _, dup := known[key]; dup && key != "" {
 			preview.Duplicates++
 			continue
 		}

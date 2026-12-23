@@ -5635,6 +5635,18 @@
             dropOwnKey = true;
         }
 
+        /*
+         * The server reads an absent private setting as one this copy was never
+         * given and puts the stored one back, so a cleared one is sent empty.
+         */
+        const clearable = {
+            url: '', server: '', credentialId: '', userId: '', requestedBy: '', system: '',
+            albumId: '', personId: '', feedUrls: [], entities: [], systems: [], libraries: [],
+        };
+        const cleared = Object.keys(clearable)
+            .filter((key) => key in (block.config || {}) && config[key] === undefined);
+        cleared.forEach((key) => { config[key] = clearable[key]; });
+
         const blocks = [...(this._widgetBlocks || [])];
         blocks[index] = { ...block, config };
         this._widgetBlocks = blocks;
@@ -5642,6 +5654,10 @@
             say(this.t('config.widgetsSaveError', 'Could not save the widgets.'));
             return;
         }
+        // Stored as absent, and an empty list left here would draw as nothing ticked.
+        (this._widgetBlocks || []).forEach((b) => {
+            if (b.id === block.id) cleared.forEach((key) => { delete b.config?.[key]; });
+        });
         // Only once the widget no longer names it.
         if (dropOwnKey) await this.forgetWidgetCredential(block);
 

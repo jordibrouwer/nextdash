@@ -149,7 +149,11 @@ func (h *Handlers) netCertNotifications(outcomes []netOutcome, now time.Time) []
 	}
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
-	cache := readHealthCacheFile()
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		logWarn(logComponentHealth, "the TLS expiry marks could not be saved (%v); they may warn again next round", err)
+		return nil
+	}
 	if cache.NetCertificates == nil {
 		cache.NetCertificates = map[string]HostCertificate{}
 	}
@@ -179,7 +183,11 @@ func (h *Handlers) netCertNotifications(outcomes []netOutcome, now time.Time) []
 func (h *Handlers) pruneNetCertificates(known map[string]bool) {
 	h.healthCacheMu.Lock()
 	defer h.healthCacheMu.Unlock()
-	cache := readHealthCacheFile()
+	cache, err := readHealthCacheForWrite()
+	if err != nil {
+		logWarn(logComponentHealth, "the pruned TLS expiry marks could not be saved (%v)", err)
+		return
+	}
 	changed := false
 	for key := range cache.NetCertificates {
 		if !known[key] {

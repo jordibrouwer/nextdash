@@ -244,6 +244,32 @@ test.describe('the bookmark panel', () => {
         await expect(page.locator('#config-bm-panel')).toHaveAttribute('data-bm-panel-key', secondKey);
     });
 
+    test('a refused page move does not open another bookmark in the panel', async ({ page }) => {
+        const target = await ensureSecondPage(page);
+        await openBookmarks(page);
+        const first = await focusFirstRow(page);
+        const url = await page.evaluate((k) => window.dashboardInstance.config.findBookmarkByKey(k).url, first);
+        // The same address already there, and another row after it.
+        for (const bookmark of [{ name: 'Same address', url }, { name: 'Last there', url: 'https://last-there.example.com/' }]) {
+            await page.request.post('/api/bookmarks/add', {
+                data: { page: Number(target), bookmark, allowDuplicate: true },
+                headers: { 'X-NextDash-Token': WRITE_TOKEN },
+            });
+        }
+        await page.reload();
+        await openBookmarks(page);
+        await page.locator(`#config-bm-list .config-bm-row[data-bm-key="${first}"] .config-bm-title`).click();
+        await page.keyboard.press('i');
+        const panel = page.locator('#config-bm-panel');
+        await expect(panel).toHaveAttribute('data-bm-panel-key', first);
+        const answered = page.waitForResponse((r) => r.url().includes('/api/bookmarks/move'));
+        await panel.locator('[data-bm-field="page"]').focus();
+        await panel.locator('[data-bm-field="page"]').selectOption(target);
+        await answered;
+        await expect(panel.locator('[data-bm-field="page"]')).toHaveValue(first.split('::')[0]);
+        await expect(panel).toHaveAttribute('data-bm-panel-key', first);
+    });
+
     test('moving to another page keeps the panel on the bookmark', async ({ page }) => {
         const target = await ensureSecondPage(page);
         await openBookmarks(page);

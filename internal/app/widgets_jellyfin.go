@@ -143,6 +143,7 @@ type jellyfinRawItem struct {
 	RunTimeTicks            int64             `json:"RunTimeTicks"`
 	Overview                string            `json:"Overview"`
 	DateCreated             string            `json:"DateCreated"`
+	DateLastMediaAdded      string            `json:"DateLastMediaAdded"`
 	ChildCount              int               `json:"ChildCount"`
 	ImageTags               map[string]string `json:"ImageTags"`
 	BackdropImageTags       []string          `json:"BackdropImageTags"`
@@ -170,6 +171,10 @@ func mapJellyfinItem(raw jellyfinRawItem, library JellyfinLibrary, server string
 		item.Overview = trimToLength(overview, jellyfinMaxOverview)
 	}
 	if at, err := time.Parse(time.RFC3339Nano, raw.DateCreated); err == nil {
+		item.AddedAt = at.UnixMilli()
+	}
+	// A series is as new as its newest episode, not as the series itself.
+	if at, err := time.Parse(time.RFC3339Nano, raw.DateLastMediaAdded); err == nil && at.UnixMilli() > item.AddedAt {
 		item.AddedAt = at.UnixMilli()
 	}
 	if raw.Type == "Episode" {
@@ -313,8 +318,20 @@ func (h *Handlers) fetchJellyfinLatest(ctx context.Context, spec jellyfinSpec, i
 			logWarn(logComponentWidgets, "%s library %s: %v", spec.Flavor.service(), library.Name, answers[i].err)
 			continue
 		}
-		for _, entry := range raw {
+		// Each list comes newest first, so an entry is at least as new as the
+		// ones after it. That holds for a grouped series too, whose own date is
+		// the day the series first arrived.
+		addedAt := make([]int64, len(raw))
+		for i := len(raw) - 1; i >= 0; i-- {
+			item, _ := mapJellyfinItem(raw[i], library, spec.Server, spec.Flavor, imageURL)
+			addedAt[i] = item.AddedAt
+			if i+1 < len(raw) && addedAt[i+1] > addedAt[i] {
+				addedAt[i] = addedAt[i+1]
+			}
+		}
+		for i, entry := range raw {
 			item, refs := mapJellyfinItem(entry, library, spec.Server, spec.Flavor, imageURL)
+			item.AddedAt = addedAt[i]
 			// Asked of Jellyfin already; checked again because a grouped
 			// series counts as watched only once every episode is.
 			if spec.HideWatched && item.Played {
@@ -348,7 +365,7 @@ func (h *Handlers) jellyfinLatestForUser(ctx context.Context, spec jellyfinSpec,
 	query.Set("parentId", library.ID)
 	query.Set("limit", strconv.Itoa(spec.Rows))
 	query.Set("groupItems", "true")
-	query.Set("fields", "Overview,Genres,ProductionYear,DateCreated")
+	query.Set("fields", "Overview,Genres,ProductionYear,DateCreated,DateLastMediaAdded")
 	query.Set("enableImageTypes", "Primary,Backdrop")
 	query.Set("imageTypeLimit", "1")
 	if spec.HideWatched {

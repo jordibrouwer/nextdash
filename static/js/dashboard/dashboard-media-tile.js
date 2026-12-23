@@ -279,15 +279,23 @@
     }
 
     /** When something is due: "today" or "in 3d". */
-    function whenText(dash, widget, at) {
-        const days = Math.floor((Number(at) - Date.now()) / 86_400_000);
+    function whenText(dash, widget, at, kind) {
+        // Calendar days, not spans of 24 hours: tomorrow morning is not today.
+        const due = new Date(Number(at));
+        const now = new Date();
+        // A film's release is a bare date sent as UTC midnight: read it as that.
+        const dated = kind === 'movie' && Number(at) % 86_400_000 === 0;
+        const dueDay = dated
+            ? Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate())
+            : Date.UTC(due.getFullYear(), due.getMonth(), due.getDate());
+        const days = (dueDay - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000;
         if (days <= 0) return say(dash, widget, 'today');
         return say(dash, widget, 'inDays', { n: days });
     }
 
     /** The time word for an item: how long ago it came, or when it is due. */
     function timeText(dash, widget, item) {
-        if (Number(item.when) > 0) return whenText(dash, widget, item.when);
+        if (Number(item.when) > 0) return whenText(dash, widget, item.when, item.kind);
         return agoText(dash, widget, item.addedAt);
     }
 

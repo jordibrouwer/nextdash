@@ -1298,7 +1298,6 @@
         let run;
         if (name === 'page') {
             if (String(el.value) === String(b.pageId)) return;
-            this._bmPendingFocus = { pageId: String(el.value), index: -1 };
             run = this.bulkMove([b], { pageId: el.value, category: b.category || '', keepSelection: true })
                 .then(() => true, () => false);
         } else if (name === 'checkMode') {

@@ -150,6 +150,64 @@ test.describe('the notes widget', () => {
         }
     });
 
+    // The dashboard can be hours old: its copy of the widget list must not be
+    // written back over what was added on another device since.
+    test('ticking a box keeps a widget added elsewhere since the page loaded', async ({ page }) => {
+        await open(page);
+        const pageId = await addNotes(page, '[ ] close port 8443');
+        const elsewhere = (add) => page.evaluate(async ({ id, on }) => {
+            const body = await (await fetch(`/api/pages/${id}/blocks`, { cache: 'no-store' })).json();
+            const widgets = (body.widgets || []).filter((w) => w.id !== 'w_elsewhere_e2e');
+            if (on) widgets.push({ id: 'w_elsewhere_e2e', type: 'notes', title: 'Added elsewhere', config: {} });
+            const headers = { 'Content-Type': 'application/json' };
+            if (typeof nextDashWriteHeaders === 'function') Object.assign(headers, nextDashWriteHeaders());
+            await fetch(`/api/pages/${id}/blocks`, { method: 'PUT', headers, body: JSON.stringify({ widgets }) });
+        }, { id: pageId, on: add });
+        try {
+            await page.reload();
+            await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+            const tile = page.locator('.dashboard-widget[data-widget-id="w_notes_e2e"]');
+            await expect(tile.locator('input[type="checkbox"]')).toHaveCount(1);
+            await elsewhere(true);
+            await tile.locator('input[type="checkbox"]').check();
+            await expect.poll(() => storedText(page, pageId)).toBe('[x] close port 8443');
+            const ids = await page.evaluate(async (id) => (await (await fetch(`/api/pages/${id}/blocks`, { cache: 'no-store' })).json())
+                .widgets.map((w) => w.id), pageId);
+            expect(ids).toContain('w_elsewhere_e2e');
+        } finally {
+            await elsewhere(false);
+            await removeNotes(page, pageId);
+        }
+    });
+
+    test('a failed save keeps the editor open with the typed text', async ({ page }) => {
+        await open(page);
+        const pageId = await addNotes(page, 'before');
+        try {
+            await page.reload();
+            await page.waitForFunction(() => window.dashboardInstance?.pages?.length > 0, null, { timeout: 15_000 });
+            const tile = page.locator('.dashboard-widget[data-widget-id="w_notes_e2e"]');
+            await page.route('**/api/pages/*/blocks', (route) => (route.request().method() === 'PUT'
+                ? route.fulfill({ status: 500, body: 'no' })
+                : route.continue()));
+            await tile.locator('.dashboard-widget-note-edit').click();
+            const area = tile.locator('textarea');
+            await area.fill('a long text just typed');
+            const refused = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/blocks'));
+            await area.press('Control+Enter');
+            await refused;
+            await expect(page.getByText('Could not save the widget.').first()).toBeVisible();
+            await expect(area).toHaveValue('a long text just typed');
+            await page.unroute('**/api/pages/*/blocks');
+            await area.press('Control+Enter');
+            await expect.poll(() => storedText(page, pageId)).toBe('a long text just typed');
+            await expect(tile.locator('textarea')).toHaveCount(0);
+        } finally {
+            await page.unroute('**/api/pages/*/blocks');
+            await removeNotes(page, pageId);
+        }
+    });
+
     test('Edit opens a textarea; Ctrl+Enter saves and Escape cancels', async ({ page }) => {
         await open(page);
         const pageId = await addNotes(page, '');

@@ -129,7 +129,14 @@ func composeAppliedAll() map[string]map[string]string {
 func composeAppliedStore(project string, shas map[string]string) {
 	composeAppliedMu.Lock()
 	defer composeAppliedMu.Unlock()
-	all := composeAppliedAll()
+	all := map[string]map[string]string{}
+	if err := readStateFile(composeAppliedPath(), logComponentMutate, &all); err != nil {
+		logWarn(logComponentMutate, "compose applied state could not be read: %v", err)
+		return
+	}
+	if all == nil { // a file holding null
+		all = map[string]map[string]string{}
+	}
 	if shas == nil {
 		delete(all, project)
 	} else {
@@ -443,20 +450,25 @@ func (h *Handlers) DockerComposeLogStreamHandler(w http.ResponseWriter, r *http.
 			s.body.Close()
 		}
 	}
+	// A service whose log cannot be read (logging driver "none", just removed)
+	// is left out: it must not take the rest of the stack's log with it.
+	var failed error
 	for _, c := range members {
 		in, err := api.inspectContainer(r.Context(), c.ID)
 		if err != nil {
-			closeAll()
-			writeDockerError(w, err)
-			return
+			failed = err
+			continue
 		}
 		body, err := api.logsFollow(r.Context(), c.ID, tail, since)
 		if err != nil {
-			closeAll()
-			writeDockerError(w, err)
-			return
+			failed = err
+			continue
 		}
 		streams = append(streams, stream{c: c, body: body, tty: in.Config.Tty})
+	}
+	if len(streams) == 0 && failed != nil {
+		writeDockerError(w, failed)
+		return
 	}
 
 	rc := http.NewResponseController(w)

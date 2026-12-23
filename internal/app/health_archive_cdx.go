@@ -128,6 +128,17 @@ func (h *Handlers) lookupArchiveHistory(ctx context.Context, target string) (Arc
 		history.LastStatus = tail[0].StatusRaw
 	}
 
+	// The newest working capture, when the tail already holds it. The query below
+	// is a window from the start of the history and can end long before today.
+	var newestGood cdxRow
+	inTail := false
+	for _, row := range tail {
+		if row.StatusRaw == "200" {
+			newestGood, inTail = row, true
+			break
+		}
+	}
+
 	/*
 	 * The working captures, asked for separately.
 	 *
@@ -145,20 +156,23 @@ func (h *Handlers) lookupArchiveHistory(ctx context.Context, target string) (Arc
 		"filter": {"statuscode:200"},
 		"limit":  {fmt.Sprint(archiveCDXGoodRows)},
 	}))
-	if err != nil {
-		// The tail still answers "what does the archive get today", which is
-		// worth returning even when the successful captures cannot be read.
-		return history, nil
+	if err != nil && !inTail {
+		// Not "never captured working": an error, so it is not stored as that.
+		return history, err
 	}
-	if len(good) == 0 {
-		// Captured, never successfully -- or never captured at all. Nothing to
-		// offer and nothing to date.
-		return history, nil
+	if !inTail {
+		if len(good) == 0 {
+			// Captured, never successfully -- or never captured at all. Nothing
+			// to offer and nothing to date.
+			return history, nil
+		}
+		newestGood = good[len(good)-1]
 	}
 
-	newestGood := good[len(good)-1]
-	if oldest := waybackTimestampToMillis(good[0].Timestamp); oldest > 0 {
-		history.FirstSeen = oldest
+	if len(good) > 0 {
+		if oldest := waybackTimestampToMillis(good[0].Timestamp); oldest > 0 {
+			history.FirstSeen = oldest
+		}
 	}
 	if url := waybackCaptureURL(newestGood); url != "" {
 		history.setSnapshot(archiveSnapshot{
@@ -177,7 +191,10 @@ func (h *Handlers) lookupArchiveHistory(ctx context.Context, target string) (Arc
 	 * answers 200 is not dead and gets no date at all.
 	 */
 	lastGoodAt := waybackTimestampToMillis(newestGood.Timestamp)
-	if lastGoodAt > 0 {
+	// A full window that the tail holds nothing of may stop short of the real
+	// last good capture, so there is no date to give.
+	cutShort := !inTail && len(good) >= archiveCDXGoodRows
+	if lastGoodAt > 0 && !cutShort {
 		for i := len(tail) - 1; i >= 0; i-- {
 			at := waybackTimestampToMillis(tail[i].Timestamp)
 			if at <= lastGoodAt {
