@@ -240,6 +240,27 @@ func (fs *FileStore) readTrashDataForWriteLocked() (TrashData, error) {
 	return trash, nil
 }
 
+// trashedIcons is every icon a restore from the trash would need. An unreadable
+// trash is an error, not an empty list.
+func (fs *FileStore) trashedIcons() ([]string, error) {
+	fs.mutex.RLock()
+	defer fs.mutex.RUnlock()
+	trash, err := fs.readTrashDataForWriteLocked()
+	if err != nil {
+		return nil, err
+	}
+	var icons []string
+	for _, item := range trash.Items {
+		icons = append(icons, item.Bookmark.Icon)
+		if item.TrashedPage != nil {
+			for _, bm := range item.TrashedPage.Bookmarks {
+				icons = append(icons, bm.Icon)
+			}
+		}
+	}
+	return icons, nil
+}
+
 func (fs *FileStore) saveTrashDataLocked(trash TrashData) error {
 	if trash.Version == 0 {
 		trash.Version = trashDataVersion

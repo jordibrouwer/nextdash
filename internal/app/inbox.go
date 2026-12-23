@@ -565,6 +565,14 @@ func (fs *FileStore) removeUnusedIconFiles(fileNames []string) {
 	for _, icon := range fs.GetSettings().DockerContainerIcons {
 		delete(candidates, strings.TrimSpace(icon))
 	}
+	// A deleted bookmark or page comes back from the trash with its icon.
+	trashed, err := fs.trashedIcons()
+	if err != nil {
+		return
+	}
+	for _, icon := range trashed {
+		delete(candidates, strings.TrimSpace(icon))
+	}
 	for name := range candidates {
 		_ = os.Remove(filepath.Join(fs.dataDir, "icons", name))
 	}
