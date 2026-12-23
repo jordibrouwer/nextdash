@@ -133,3 +133,18 @@ test('first snow: the line shows on the first snowy day of the season and not on
     await expect(greeting(later)).toHaveText('Good morning');
     expect(await later.evaluate(() => localStorage.getItem('nextdash:firstSnow:2026'))).toBe('2026-11-02');
 });
+
+test('a 29 February date is kept on the 28th in other years', async ({ page }) => {
+    await markWhatsNewSeen(page);
+    await page.goto('/');
+    await page.waitForSelector('.bookmark-link', { timeout: 20_000 });
+    const pick = (y, m, d, ctx) => page.evaluate(([yy, mm, dd, c]) =>
+        window.NextDashGreeting.pickGreeting(new Date(yy, mm, dd, 14, 0), c), [y, m, d, ctx]);
+    const born = { birthday: '02-29' };
+    expect(await pick(2027, 1, 28, born)).toBe('Happy birthday!');
+    expect(await pick(2028, 1, 28, born)).not.toBe('Happy birthday!');
+    expect(await pick(2028, 1, 29, born)).toBe('Happy birthday!');
+    expect(await pick(2027, 2, 1, born)).not.toBe('Happy birthday!');
+    const firstRunAt = new Date(2028, 1, 29, 12).getTime();
+    expect(await pick(2029, 1, 28, { firstRunAt })).toBe('1 year of nextDash today');
+});
