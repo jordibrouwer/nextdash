@@ -213,6 +213,10 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 				if cat := moveCategory(item, req.Category); cat != nil {
 					row.Category = *cat
 				}
+				// The card of the category it left is not the card of this one.
+				if row.Category != before {
+					row.Featured = false
+				}
 				row.UpdatedAt = now
 				source[at] = row
 				pages[item.PageID] = source
@@ -233,6 +237,7 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 			if cat := moveCategory(item, req.Category); cat != nil {
 				row.Category = *cat
 			}
+			row.Featured = false
 			row.PageID = req.ToPage
 			row.UpdatedAt = now
 			source = append(source[:at:at], source[at+1:]...)

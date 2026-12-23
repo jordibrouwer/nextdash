@@ -201,6 +201,12 @@ func (h *Handlers) RestoreTrashItem(w http.ResponseWriter, r *http.Request) {
 		if elsewhere[strings.ToUpper(strings.TrimSpace(restoredBookmark.Shortcut))] {
 			restoredBookmark.Shortcut = ""
 		}
+		// A category has one featured card, and the one it has now keeps it.
+		for _, b := range bookmarks {
+			if b.Featured && b.Category == restoredBookmark.Category {
+				restoredBookmark.Featured = false
+			}
+		}
 		// The stored index is a hint from delete time; clamp it rather than
 		// trusting it, since the page has been writable in between.
 		at := item.Index
