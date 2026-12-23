@@ -431,7 +431,7 @@ func buildPageTemplate(page PageWithBookmarks, options TemplateExportOptions, ic
 
 	iconKeys := map[string]string{}
 	iconBytes := 0
-	for _, bookmark := range page.Bookmarks {
+	for _, bookmark := range expireBookmarkPins(page.Bookmarks, time.Now().UnixMilli()) {
 		out := templateBookmark{
 			Name:     bookmark.Name,
 			URL:      templatizeURL(bookmark.URL, variables),

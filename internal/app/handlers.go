@@ -755,7 +755,8 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 	fleetSeen := map[string]bool{}
 
 	for _, page := range pages {
-		bookmarks := h.store.GetBookmarksByPage(page.ID)
+		// A pin that has ended counts as none here, as on the dashboard.
+		bookmarks := expireBookmarkPins(h.store.GetBookmarksByPage(page.ID), monitorNow.UnixMilli())
 		categories := h.store.GetCategoriesByPage(page.ID)
 		validCategoryIDs := make(map[string]struct{}, len(categories))
 		for _, category := range categories {
