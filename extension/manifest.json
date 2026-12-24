@@ -25,6 +25,9 @@
       "128": "icons/icon128.png"
     }
   },
+  "omnibox": {
+    "keyword": "nd"
+  },
   "commands": {
     "_execute_action": {
       "suggested_key": {

@@ -18,6 +18,19 @@ test.describe('extension popup', () => {
         }
     });
 
+    // Where the address bar sends you while no server is set.
+    test('popup.html#settings opens on the Settings tab', async () => {
+        const { close, page } = await launchExtension();
+        try {
+            await page.goto(page.url() + '#settings');
+            await page.reload();
+            await expect(page.locator('#settings-tab')).toBeVisible();
+            await expect(page.locator('#save-tab')).toBeHidden();
+        } finally {
+            await close();
+        }
+    });
+
     test('loads popup, saves settings, and saves a bookmark', async ({ baseURL }) => {
         const { close, extensionId, page } = await launchConfigured(baseURL);
         try {

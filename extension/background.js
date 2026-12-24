@@ -12,7 +12,8 @@ if (typeof importScripts === 'function') {
     'search/typo-match.js',
     'search/search-engine.js',
     'search/index-store.js',
-    'search/open-bookmark.js'
+    'search/open-bookmark.js',
+    'omnibox.js'
   );
 }
 

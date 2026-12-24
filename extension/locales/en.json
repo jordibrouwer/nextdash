@@ -99,5 +99,6 @@
   "searchDidYouMean": "Did you mean",
   "searchCannotOpen": "This address cannot be opened from here",
   "searchHint": "↵ open · {key}↵ new tab · Esc clear",
-  "placeUnsorted": "Unsorted"
+  "placeUnsorted": "Unsorted",
+  "omniboxDefault": "Open the best nextDash match"
 }

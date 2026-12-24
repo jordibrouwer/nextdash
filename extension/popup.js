@@ -334,7 +334,12 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // Load initial data
     loadSettings();
-    loadSaveTab();
+    // The address bar opens popup.html#settings while no server is set.
+    if (location.hash === '#settings') {
+        document.querySelector('.tab-button[data-tab="settings"]').click();
+    } else {
+        loadSaveTab();
+    }
 
     // Save form
     document.getElementById('save-form').addEventListener('submit', saveBookmark);
