@@ -28,6 +28,8 @@ export const GECKO_ANDROID_MIN_VERSION = '142.0';
 
 // Files in extension/ that are not part of the extension itself.
 const SKIP = new Set(['README.md', 'manifest.json', '.DS_Store']);
+// Chromium gets no sidebar.
+const FIREFOX_ONLY = new Set(['sidebar.html', 'sidebar.js', 'sidebar.css']);
 
 /**
  * The helpers background.js loads with importScripts, in order. Firefox has
@@ -45,6 +47,13 @@ export function backgroundHelperScripts(backgroundSource) {
 export function firefoxManifest(chromiumManifest, helperScripts) {
   const manifest = structuredClone(chromiumManifest);
   manifest.background = { scripts: [...helperScripts, 'background.js'] };
+  manifest.sidebar_action = {
+    default_panel: 'sidebar.html',
+    default_title: 'nextDash',
+    default_icon: manifest.action.default_icon,
+    // Firefox would otherwise open it right after installing.
+    open_at_install: false,
+  };
   // Firefox's default policy upgrades every request to https, and a nextDash on
   // the home network is often plain http. This is that default without it.
   manifest.content_security_policy = { extension_pages: "script-src 'self'; object-src 'self'" };
@@ -63,13 +72,13 @@ export function firefoxManifest(chromiumManifest, helperScripts) {
   return manifest;
 }
 
-function copyTree(from, to) {
+function copyTree(from, to, skip) {
   fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-    if (SKIP.has(entry.name)) continue;
+    if (skip.has(entry.name)) continue;
     const src = path.join(from, entry.name);
     const dest = path.join(to, entry.name);
-    if (entry.isDirectory()) copyTree(src, dest);
+    if (entry.isDirectory()) copyTree(src, dest, skip);
     else fs.copyFileSync(src, dest);
   }
 }
@@ -82,7 +91,7 @@ export function buildTarget(target, outDir) {
 
   const dir = path.join(outDir, target);
   fs.rmSync(dir, { recursive: true, force: true });
-  copyTree(SRC, dir);
+  copyTree(SRC, dir, target === 'firefox' ? SKIP : new Set([...SKIP, ...FIREFOX_ONLY]));
   fs.writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
   for (const file of manifest.background.scripts || [manifest.background.service_worker]) {

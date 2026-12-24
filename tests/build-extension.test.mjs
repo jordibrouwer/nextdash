@@ -49,6 +49,15 @@ try {
   // http://192.168.x.x server into https and so into "not reachable".
   assert.strictEqual(ff.content_security_policy?.extension_pages, "script-src 'self'; object-src 'self'");
   assert.deepStrictEqual(ff.commands, source.commands, 'both shortcuts carry over');
+  assert.strictEqual(ff.sidebar_action.default_panel, 'sidebar.html');
+  assert.strictEqual(ff.sidebar_action.default_title, 'nextDash');
+  assert.deepStrictEqual(ff.sidebar_action.default_icon, source.action.default_icon);
+  assert.strictEqual(ff.sidebar_action.open_at_install, false);
+  assert.strictEqual(builtChromium.sidebar_action, undefined);
+  for (const file of ['sidebar.html', 'sidebar.js', 'sidebar.css']) {
+    assert.ok(existsSync(join(firefox.dir, file)), `${file} in the Firefox package`);
+    assert.ok(!existsSync(join(chromium.dir, file)), `${file} stays out of the Chromium package`);
+  }
 
   for (const target of [chromium, firefox]) {
     assert.ok(existsSync(target.zip), `${target.zip} written`);

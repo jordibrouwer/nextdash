@@ -1,0 +1,133 @@
+/* On top of popup.css, which fixes the popup at 350px: here the user drags the width. */
+
+body {
+  width: auto;
+  height: 100vh;
+  min-height: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The field and the status stay put; only what is under them scrolls. */
+#ext-search-results,
+#sidebar-browse {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ext-search-field {
+  flex: 0 0 auto;
+}
+
+.ext-search-status {
+  flex-wrap: wrap;
+}
+
+summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 2px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: '▸';
+  color: var(--text-secondary);
+}
+
+details[open] > summary::before {
+  content: '▾';
+}
+
+summary:hover {
+  background: var(--background-secondary);
+}
+
+.side-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-count {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.side-page > summary {
+  border-bottom: var(--border-width) solid var(--border-secondary);
+  font-weight: var(--font-weight-black);
+}
+
+.side-group {
+  margin-left: 8px;
+}
+
+.side-group > summary {
+  font-size: 13px;
+}
+
+/* A row is a button for the keyboard, and looks like a line of the list. */
+.side-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px 4px 14px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  transition: none;
+}
+
+.side-row:hover {
+  background: var(--background-secondary);
+  color: var(--text-primary);
+}
+
+.side-row:focus-visible,
+summary:focus-visible {
+  outline: 1px solid var(--accent-success);
+  outline-offset: -1px;
+}
+
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow: the place goes under the name instead of squeezing it. */
+@media (max-width: 300px) {
+  .ext-result {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .ext-result-place {
+    flex-basis: 100%;
+    max-width: 100%;
+    padding-left: 26px;
+  }
+}

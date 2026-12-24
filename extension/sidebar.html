@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>nextDash</title>
+    <link rel="stylesheet" href="fonts/fonts.css">
+    <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="search/search-panel.css">
+    <link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+    <div class="container">
+        <input type="search" id="ext-search-input" class="ext-search-field" autofocus autocomplete="off" spellcheck="false" aria-label="Search bookmarks" data-i18n-aria="searchPlaceholder" placeholder="Search bookmarks…" data-i18n-placeholder="searchPlaceholder">
+        <div id="ext-search-status" class="ext-search-status" role="status"></div>
+        <div id="ext-search-results" hidden>
+            <div id="ext-search-list" aria-label="Bookmarks" data-i18n-aria="searchResultsLabel"></div>
+            <p id="ext-search-hint" class="ext-search-hint"></p>
+        </div>
+        <nav id="sidebar-browse" aria-label="Bookmarks by page" data-i18n-aria="sidebarBrowseLabel"></nav>
+    </div>
+    <script src="save-common.js"></script>
+    <script src="bookmark-form/bookmark-url-utils.js"></script>
+    <script src="i18n.js"></script>
+    <script src="search/fuzzy-search.js"></script>
+    <script src="search/typo-match.js"></script>
+    <script src="search/search-engine.js"></script>
+    <script src="search/index-store.js"></script>
+    <script src="search/open-bookmark.js"></script>
+    <script src="search/search-panel.js"></script>
+    <script src="sidebar.js"></script>
+</body>
+</html>

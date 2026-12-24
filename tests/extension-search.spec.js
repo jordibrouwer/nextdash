@@ -197,3 +197,300 @@ test.describe('extension search in the popup', () => {
         }
     });
 });
+
+/**
+ * A copy written by hand, with the server cut off so no check replaces it: the
+ * tree the sidebar draws then depends on this test alone.
+ */
+async function fixedIndex(serviceWorker, baseURL, index) {
+    await serviceWorker.evaluate(async (data) => {
+        self.fetch = () => Promise.reject(new TypeError('offline'));
+        await chrome.storage.local.set({
+            searchIndex: data,
+            searchIndexCheckedAt: data.fetchedAt,
+        });
+    }, {
+        serverUrl: baseURL,
+        revision: 'test',
+        fetchedAt: Date.now(),
+        categoryOrder: Object.keys(index.categories),
+        ...index,
+    });
+}
+
+/** Two pages with a category of the same id and name, and every odd case. */
+function treeIndex(word) {
+    const mark = (name, pageId, category) => ({
+        name: `${word} ${name}`, url: `https://${word}.example.com/${encodeURIComponent(name)}`, pageId, category,
+    });
+    return {
+        pages: [{ id: 2, name: `${word} Work` }, { id: 1, name: `${word} Home` }],
+        // Not alphabetical: the server's order has to survive the storage.
+        categories: { '2::infra': 'Infra', '2::apps': 'Apps', '1::infra': 'Infra' },
+        bookmarks: [
+            mark('unsorted', 999999, ''),
+            mark('home infra', 1, 'infra'),
+            mark('work infra', 2, 'infra'),
+            mark('work apps', 2, 'apps'),
+            mark('loose', 2, ''),
+            mark('orphan', 2, 'gone'),
+        ],
+    };
+}
+
+async function openSidebar(context, extensionId, width = 350) {
+    const sidebar = await context.newPage();
+    await sidebar.setViewportSize({ width, height: 700 });
+    await sidebar.goto(`chrome-extension://${extensionId}/sidebar.html`);
+    await expect(sidebar.locator('#ext-search-input')).toBeFocused();
+    return sidebar;
+}
+
+const pageNode = (sidebar, name) => sidebar.locator('details.side-page')
+    .filter({ has: sidebar.locator(':scope > summary', { hasText: name }) });
+const groupNode = (pageLocator, name) => pageLocator.locator('details.side-group')
+    .filter({ has: pageLocator.page().locator(':scope > summary', { hasText: name }) });
+const names = (locator) => locator.locator('.side-name').allTextContents();
+
+test.describe('extension sidebar', () => {
+    test.setTimeout(60_000);
+
+    test('an empty field shows the pages with their categories, each page its own', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, treeIndex(word));
+            const sidebar = await openSidebar(context, extensionId);
+            await expect(sidebar.locator('.side-page > summary .side-title'))
+                .toHaveText([`${word} Work`, `${word} Home`, 'Unsorted']);
+            const work = pageNode(sidebar, `${word} Work`);
+            const home = pageNode(sidebar, `${word} Home`);
+            await expect(work.locator('.side-group > summary .side-title'))
+                .toHaveText(['Infra', 'Apps', 'No Category']);
+
+            // Nothing is drawn for a category that was never opened.
+            await expect(sidebar.locator('.side-row')).toHaveCount(0);
+            await groupNode(work, 'Infra').locator('summary').click();
+            await expect(groupNode(work, 'Infra').locator('.side-name')).toHaveText([`${word} work infra`]);
+            await expect(groupNode(home, 'Infra').locator('.side-row')).toHaveCount(0);
+            await groupNode(home, 'Infra').locator('summary').click();
+            await expect(groupNode(home, 'Infra').locator('.side-name')).toHaveText([`${word} home infra`]);
+
+            await groupNode(work, 'No Category').locator('summary').click();
+            await expect.poll(() => names(groupNode(work, 'No Category')))
+                .toEqual([`${word} loose`, `${word} orphan`]);
+
+            const unsorted = pageNode(sidebar, 'Unsorted');
+            await unsorted.locator('summary').click();
+            await expect(unsorted.locator('.side-name')).toHaveText([`${word} unsorted`]);
+        } finally {
+            await close();
+        }
+    });
+
+    test('what was opened and closed is remembered per page', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, treeIndex(word));
+            const sidebar = await openSidebar(context, extensionId);
+            const work = pageNode(sidebar, `${word} Work`);
+            const home = pageNode(sidebar, `${word} Home`);
+            await groupNode(work, 'Infra').locator('summary').click();
+            await home.locator(':scope > summary').click();
+            await expect.poll(() => serviceWorker.evaluate(async () => (
+                await chrome.storage.local.get('sidebarCollapsed')).sidebarCollapsed))
+                .toEqual({ 'c:2::infra': false, 'p:1': true });
+
+            await sidebar.reload();
+            await expect(home).not.toHaveAttribute('open', /.*/);
+            await expect(work).toHaveAttribute('open', '');
+            await expect(groupNode(work, 'Infra').locator('.side-name')).toHaveText([`${word} work infra`]);
+            await home.locator(':scope > summary').click();
+            // The same category id on the other page is its own.
+            await expect(groupNode(home, 'Infra')).not.toHaveAttribute('open', /.*/);
+        } finally {
+            await close();
+        }
+    });
+
+    test('typing shows results and Escape brings the browsing back', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, treeIndex(word));
+            const sidebar = await openSidebar(context, extensionId);
+            await groupNode(pageNode(sidebar, `${word} Work`), 'Apps').locator('summary').click();
+            await sidebar.locator('#ext-search-input').focus();
+            await sidebar.keyboard.type(`${word} apps`);
+            await expect(options(sidebar).first()).toContainText(`${word} work apps`);
+            await expect(sidebar.locator('#sidebar-browse')).toBeHidden();
+            await sidebar.keyboard.press('Escape');
+            await expect(sidebar.locator('#ext-search-list')).toBeHidden();
+            await expect(sidebar.locator('#sidebar-browse .side-name')).toHaveText([`${word} work apps`]);
+        } finally {
+            await close();
+        }
+    });
+
+    test('a row opens by keyboard here, and with Ctrl or the middle button in a new tab', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, treeIndex(word));
+            const sidebar = await openSidebar(context, extensionId);
+            await sidebar.evaluate(() => {
+                window.opened = [];
+                chrome.tabs.update = async ({ url }) => { window.opened.push(['current', url]); };
+                chrome.tabs.create = async ({ url, active }) => { window.opened.push([active, url]); };
+            });
+            const group = groupNode(pageNode(sidebar, `${word} Work`), 'Apps');
+            await group.locator('summary').focus();
+            await sidebar.keyboard.press('Enter');
+            const row = group.locator('.side-row');
+            await expect(row).toHaveCount(1);
+            await sidebar.keyboard.press('Tab');
+            await expect(row).toBeFocused();
+            await sidebar.keyboard.press('Enter');
+            await row.click();
+            await row.click({ modifiers: ['ControlOrMeta'] });
+            await row.click({ button: 'middle' });
+            const url = `https://${word}.example.com/work%20apps`;
+            await expect.poll(() => sidebar.evaluate(() => window.opened))
+                .toEqual([['current', url], ['current', url], [true, url], [false, url]]);
+            await expect(row).toBeVisible();
+        } finally {
+            await close();
+        }
+    });
+
+    test('a name with HTML in it is shown as text', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        const name = `${word} <img src=x onerror=alert(1)>`;
+        try {
+            await fixedIndex(serviceWorker, baseURL, {
+                pages: [{ id: 1, name: `${word} <b>page</b>` }],
+                categories: { '1::a': '<i>cat</i>' },
+                bookmarks: [{ name, url: 'https://html.example.com/', pageId: 1, category: 'a' }],
+            });
+            const sidebar = await openSidebar(context, extensionId);
+            await groupNode(pageNode(sidebar, word), '<i>cat</i>').locator('summary').click();
+            await expect(sidebar.locator('.side-name')).toHaveText([name]);
+            await expect(sidebar.locator('#sidebar-browse img, #sidebar-browse b, #sidebar-browse i')).toHaveCount(0);
+        } finally {
+            await close();
+        }
+    });
+
+    test('a bookmark added on the server shows up on focus and leaves the place as it was', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await seed(serviceWorker, Array.from({ length: 12 }, (_, i) => `${word} ${i}`));
+            const sidebar = await openSidebar(context, extensionId);
+            await sidebar.setViewportSize({ width: 350, height: 240 });
+            const group = sidebar.locator('details.side-group', { has: sidebar.locator('summary') })
+                .filter({ hasText: 'No Category' }).first();
+            await group.locator('summary').click();
+            const row = group.locator('.side-row', { hasText: `${word} 8` });
+            await row.focus();
+            const scrolled = await sidebar.locator('#sidebar-browse').evaluate((el) => el.scrollTop);
+            expect(scrolled).toBeGreaterThan(0);
+
+            // Nothing changed: the same nodes stay.
+            await sidebar.evaluate(() => { document.activeElement.dataset.probe = 'same'; });
+            const check = () => sidebar.waitForEvent('console', (m) => m.text() === 'sidebar refreshed');
+            await sidebar.evaluate(() => window.addEventListener('nextdash:refreshed', () => console.log('sidebar refreshed')));
+            let done = check();
+            await sidebar.evaluate(() => window.dispatchEvent(new Event('focus')));
+            await done;
+            await expect(sidebar.locator('[data-probe="same"]')).toBeFocused();
+
+            // Behind the extension's back, so only the focus can bring it in.
+            const added = await serviceWorker.evaluate(async ([name, url]) => {
+                const { serverUrl } = await chrome.storage.sync.get('serverUrl');
+                return (await postAddBookmark(serverUrl, 1, name, url, '', '', [], {})).ok;
+            }, [`${word} late`, `https://${word}.example.com/late`]);
+            expect(added).toBe(true);
+            await expect(group.locator('.side-row', { hasText: `${word} late` })).toHaveCount(0);
+            done = check();
+            await sidebar.evaluate(() => window.dispatchEvent(new Event('focus')));
+            await done;
+            await expect(group.locator('.side-row', { hasText: `${word} late` })).toHaveCount(1);
+            await expect(group).toHaveAttribute('open', '');
+            await expect(row).toBeFocused();
+            expect(await sidebar.locator('#sidebar-browse').evaluate((el) => el.scrollTop)).toBe(scrolled);
+        } finally {
+            await close();
+        }
+    });
+
+    test('it refreshes every minute while it is visible', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, treeIndex(word));
+            const sidebar = await context.newPage();
+            await sidebar.clock.install();
+            await sidebar.goto(`chrome-extension://${extensionId}/sidebar.html`);
+            await expect(sidebar.locator('.side-page')).toHaveCount(3);
+            await sidebar.evaluate(() => {
+                window.checks = 0;
+                window.addEventListener('nextdash:refreshed', () => { window.checks += 1; });
+            });
+            await sidebar.clock.runFor(61_000);
+            await expect.poll(() => sidebar.evaluate(() => window.checks)).toBeGreaterThan(0);
+        } finally {
+            await close();
+        }
+    });
+
+    test('offline with an empty field says so, above the tree', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, treeIndex(word));
+            const sidebar = await openSidebar(context, extensionId);
+            await expect(sidebar.locator('#ext-search-status')).toContainText('Offline, last updated');
+            await expect(sidebar.locator('.side-page')).toHaveCount(3);
+        } finally {
+            await close();
+        }
+    });
+
+    test('with no server set the Settings button opens the popup settings in a tab', async () => {
+        const { context, close, extensionId } = await launchExtension();
+        try {
+            const sidebar = await openSidebar(context, extensionId);
+            await expect(sidebar.locator('#ext-search-status')).toContainText('Enter your nextDash URL first');
+            const opened = context.waitForEvent('page');
+            await sidebar.locator('#ext-search-status button').click();
+            await expect.poll(async () => (await opened).url())
+                .toBe(`chrome-extension://${extensionId}/popup.html#settings`);
+        } finally {
+            await close();
+        }
+    });
+
+    test('5,000 bookmarks draw no rows until a category is opened', async ({ baseURL }) => {
+        const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+        const word = newWord();
+        try {
+            await fixedIndex(serviceWorker, baseURL, {
+                pages: [{ id: 1, name: `${word} Big` }],
+                categories: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`1::c${i}`, `Cat ${i}`])),
+                bookmarks: Array.from({ length: 5000 }, (_, i) => ({
+                    name: `${word} ${i}`, url: `https://big.example.com/${i}`, pageId: 1, category: `c${i % 10}`,
+                })),
+            });
+            const sidebar = await openSidebar(context, extensionId);
+            await expect(sidebar.locator('.side-group')).toHaveCount(10);
+            await expect(sidebar.locator('.side-row')).toHaveCount(0);
+            await groupNode(pageNode(sidebar, word), 'Cat 3').locator('summary').click();
+            await expect(sidebar.locator('.side-row')).toHaveCount(500);
+        } finally {
+            await close();
+        }
+    });
+});
