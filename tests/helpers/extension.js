@@ -27,8 +27,8 @@ function grantedExtensionCopy() {
  * Load the unpacked extension and point it at this worker's server, the way a
  * user does: the popup's settings tab, server URL and write token.
  */
-async function launchConfigured(baseURL) {
-    const launched = await launchExtension();
+async function launchConfigured(baseURL, options = {}) {
+    const launched = await launchExtension(options);
     const { page } = launched;
     await page.locator('.tab-button[data-tab="settings"]').click();
     await page.locator('#server-url').fill(baseURL);
@@ -40,9 +40,11 @@ async function launchConfigured(baseURL) {
 
 /**
  * The unpacked extension in a fresh profile, popup open, nothing set yet.
- * granted false loads it as it ships, with no site allowed.
+ * granted false loads it as it ships, with no site allowed. contextOptions go to
+ * the browser as they are (a size, a recording).
+ * @param {{ granted?: boolean, contextOptions?: object }} [options]
  */
-async function launchExtension({ granted = true } = {}) {
+async function launchExtension({ granted = true, contextOptions = {} } = {}) {
     const source = granted ? grantedExtensionCopy() : extensionPath;
     // A fresh profile per launch. The one kept in the repo held the service
     // worker of an earlier run, so the background script under test could be
@@ -52,6 +54,7 @@ async function launchExtension({ granted = true } = {}) {
         // Bundled Chromium (CI installs chromium only). Extensions need a headed
         // persistent context — CI runs the suite under xvfb-run.
         headless: false,
+        ...contextOptions,
         args: [
             `--disable-extensions-except=${source}`,
             `--load-extension=${source}`,

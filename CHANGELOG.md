@@ -422,11 +422,16 @@ The browser extension can now find your bookmarks, not only save them: from the 
 - **improved — The fixes have tests.** Go tests per round (`internal/app/fixes_review9_test.go` to `fixes_review24_test.go`) and browser tests (`tests/review*-screen-fixes.spec.js` and others), plus tests for the new statistics.
 - **new — Tests for the extension's search, address bar, sidebar and upload,** run in CI with `npm run test:extension-search` and `npm run test:extension-build`.
 - **fix — Two tests that lost to a slow runner.** The start bar test answers the analytics card first, and the quick save test waits for the search copy.
+- **fix — Three Go tests follow the code again.** The backup policy test no longer takes a search pattern for a file, the query test allows `=` in a key and checks that it is encoded, and the auto-update tests start with clean container notices.
 - **fix — A release checks more before it goes out.** `release-to-main.sh` only accepts a CI run that ran every browser test and checks the tag before it commits, and the preflight builds the last image stage fresh.
 
 ### Docs
 
 - **improved — README and manual name `NEXTDASH_COMPOSE_HOME`.** The manual also has the orders of `:sort` and which Glances settings are for all hosts.
+- **improved — Help, tips and News & features cover the release.** Config → Help describes the new Statistics panels and searching with the extension, two tips point to `nd` and to Forgotten favourites, and News & features has three new entries.
+- **improved — Every text is translated again.** 111 texts that were still English, singular forms included, are in all six languages.
+- **improved — The manual shows v1.38.0.** MANUAL.md has the new Statistics panels, the extension's search and sidebar and webhook events with a `count`, with new screenshots. README says the extension finds bookmarks as well.
+- **new — What's New for v1.38.0.** `static/data/whats-new/v1.38.0.json` with four highlights, one of them a recording. `tests/whats-new-media.spec.js` can now record a page of the extension.
 - **improved — `extension/README.md` describes how an update reaches Mozilla,** and the extension has its own changelog.
 
 ---

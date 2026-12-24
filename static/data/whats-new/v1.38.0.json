@@ -1,0 +1,149 @@
+{
+  "tag": "v1.38.0",
+  "date": "24 December 2026",
+  "releasedAt": "2026-12-24",
+  "modalLead": "Find your bookmarks from any tab with the browser extension, see in Statistics what you really use, and get some five hundred more bug fixes.",
+  "sections": [
+    {
+      "title": "New",
+      "items": [
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Find bookmarks from any tab",
+          "text": "<strong>Find bookmarks from any tab.</strong> The browser extension now also searches. Click its button or press <kbd>Alt+Shift+F</kbd> and type a few letters: it forgives typing mistakes and works while your server is away.",
+          "link": "#config/help/inbox",
+          "linkLabel": "Read how",
+          "media": {
+            "image": "media/v1.38.0-extension-search.jpg",
+            "video": "media/v1.38.0-extension-search.webm",
+            "alt": "The browser extension's popup: a search with a typing mistake finds the bookmarks, and the arrow keys walk through them"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "See how your use changes",
+          "text": "<strong>See how your use changes.</strong> The <strong>Usage</strong> tab in Statistics lists what you open more, and what you open less, than last month. It needs two months of opens to compare.",
+          "link": "#config/stats/usage",
+          "linkLabel": "Open Usage",
+          "media": {
+            "image": "media/v1.38.0-usage-changes.jpg",
+            "alt": "Two panels in Statistics: the bookmarks opened more than last month, and the ones opened less, each with the number before and now"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "What you save and keep using",
+          "text": "<strong>What you save and keep using.</strong> The <strong>Collection</strong> tab in Statistics shows per month how many bookmarks you saved, and how many of those you still opened a month or more later.",
+          "link": "#config/stats/collection",
+          "linkLabel": "Open Collection",
+          "media": {
+            "image": "media/v1.38.0-keep-using.jpg",
+            "alt": "The panel What you save and keep using: per month the bookmarks saved, beside the ones still opened later"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Container memory, day by day",
+          "text": "<strong>Container memory, day by day.</strong> The <strong>Server</strong> tab in Statistics shows what all your running containers use together, for up to 90 days, with the highest reading. Resource readings have to be on.",
+          "link": "#config/stats/server",
+          "linkLabel": "Open Server",
+          "media": {
+            "image": "media/v1.38.0-container-memory.jpg",
+            "alt": "The panel Container memory per day: a bar for every day, with the highest reading below"
+          }
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Search from the address bar.</strong> With the extension, type <kbd>nd</kbd>, a space and a few letters, and your bookmarks appear as suggestions."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>A sidebar in Firefox.</strong> Your pages and categories next to the site you are reading, with a search field on top."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Forgotten favourites.</strong> Statistics lists the bookmarks you used to open often, but not in the last 30 days."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>How you open bookmarks.</strong> Statistics shows which tags, finders and keys you really use. It starts counting with this release."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Health over time.</strong> The Health tab in Statistics draws your health score and the answer time of your monitors day by day."
+        }
+      ]
+    },
+    {
+      "title": "Your bookmarks",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>A delete or tag change lands on the bookmark you meant,</strong> also when the same link is on a page twice."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>A bookmark you just added or moved stays.</strong> An older save that was still waiting no longer writes over it."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Moving a bookmark takes everything along:</strong> its checks, history, container link and watched feed."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Undo works for a tag rename</strong> and for tags on several bookmarks."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>A space in the Inbox search is a space.</strong> It used to open the link under the pointer."
+        }
+      ]
+    },
+    {
+      "title": "Containers and stacks",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>Up and Update no longer start a stack on empty folders</strong> when its file uses <code>~</code> or <code>${HOME}</code>."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>An interrupted update connects every network again</strong> when you finish it."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Switching host leaves nothing of the old one to click.</strong>"
+        }
+      ]
+    },
+    {
+      "title": "Checks, alerts and backups",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>A check every 1, 6 or 24 hours keeps that pace.</strong> It turned into every five minutes."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>A warning that something expires no longer hides an outage.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>The status page is honest.</strong> Maintenance and paused checks are not red days, and a container that keeps crashing is not up."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>The daily backup is daily.</strong> It came round every 30 hours."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Widgets keep their figures when one refresh fails.</strong>"
+        }
+      ]
+    }
+  ]
+}

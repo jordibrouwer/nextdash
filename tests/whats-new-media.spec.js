@@ -25,6 +25,8 @@
  *     setup: async (page, kit) => {}, // get to the starting point
  *     act: async (page, kit) => {},   // video only: the part that is recorded
  *     target: (page) => locator,      // optional: crop to this element (or an array of them)
+ *     pad: 6,                         // optional: pixels around the target, default 16
+ *     extension: 'popup.html',        // optional: this page of the browser extension, not the dashboard
  *   }
  *
  * The recording runs from the moment setup is done to the end of act, so
@@ -34,6 +36,7 @@ const { execFileSync } = require('child_process');
 const {
     test, fs, os, path, prepare, settle, openDashboard, boxAround, DEMO_THEME,
 } = require('./helpers/manual-shot-kit');
+const { launchConfigured } = require('./helpers/extension');
 
 const TAG = process.env.WHATS_NEW_MEDIA || '';
 const ROOT = path.join(__dirname, '..');
@@ -45,7 +48,7 @@ test.skip(!TAG, 'What\'s new media are taken on purpose only (WHATS_NEW_MEDIA=<t
 test.describe.configure({ mode: 'parallel' });
 test.setTimeout(120_000);
 
-/** @type {{ slug: string, kind: string, alt?: string, viewport?: any, dataPatch?: string, dataTweak?: any, keepPointer?: boolean, setup?: Function, act?: Function, target?: Function }[]} */
+/** @type {{ slug: string, kind: string, alt?: string, viewport?: any, dataPatch?: string, dataTweak?: any, keepPointer?: boolean, extension?: string, pad?: number, setup?: Function, act?: Function, target?: Function }[]} */
 const shots = TAG && fs.existsSync(PLAN) ? require(PLAN).shots || [] : [];
 
 if (TAG && !shots.length) {
@@ -63,7 +66,7 @@ async function clipFor(page, shot, viewport) {
     const target = shot.target(page);
     const box = await boxAround(Array.isArray(target) ? target : [target]);
     if (!box) throw new Error(`${shot.slug}: nothing to crop`);
-    const pad = 16;
+    const pad = shot.pad ?? 16;
     const x = Math.max(0, Math.floor(box.x - pad));
     const y = Math.max(0, Math.floor(box.y - pad));
     // Even sizes: the video encoder needs them.
@@ -98,23 +101,30 @@ for (const shot of shots) {
             fs.mkdirSync(OUT, { recursive: true });
             const raw = fs.mkdtempSync(path.join(os.tmpdir(), 'nextdash-wn-media-'));
             const video = shot.kind === 'video';
-            const context = await browser.newContext({
-                baseURL: server.baseURL,
+            const contextOptions = {
                 viewport,
                 // A recording is of something moving; a still is taken as the
                 // manual's are, with motion off so nothing is caught halfway.
                 reducedMotion: video ? 'no-preference' : 'reduce',
                 ...(video ? { recordVideo: { dir: raw, size: viewport } } : {}),
-            });
+            };
             const cleanups = [];
+            // The extension runs in a Chromium of its own, set up before the
+            // page that is recorded opens: the write token is never in frame.
+            const launched = shot.extension
+                ? await launchConfigured(server.baseURL, { contextOptions: { ...contextOptions, colorScheme: 'dark' } })
+                : null;
+            if (launched) cleanups.push(launched.close);
+            const context = launched?.context || await browser.newContext({ baseURL: server.baseURL, ...contextOptions });
             // The shot's own server, and a way to leave something to close when it is done.
             const tools = { ...kit, server, onDone: (fn) => cleanups.push(fn) };
             const started = Date.now();
             try {
                 const page = await context.newPage();
-                await prepare(page);
+                if (launched) await page.goto(`chrome-extension://${launched.extensionId}/${shot.extension}`);
+                else await prepare(page);
                 if (shot.setup) await shot.setup(page, tools);
-                else await openDashboard(page);
+                else if (!launched) await openDashboard(page);
                 if (!video) {
                     await still(page, path.join(OUT, `${base}.jpg`), await clipFor(page, shot, viewport));
                     return;

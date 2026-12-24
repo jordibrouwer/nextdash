@@ -510,7 +510,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/visual-settings.js":                                  "2d6854a955cd",
 	"js/weather.js":                                          "900f0938c32d",
 	"js/whats-new-modal.js":                                  "506999e8e368",
-	"js/whats-new-stub.js":                                   "484702c8a470",
+	"js/whats-new-stub.js":                                   "a62815e2275b",
 	"js/widgets-tutorial.js":                                 "eac55131a981",
 	"js/write-api.js":                                        "7a205cd472e1",
 	"nextDash-cheatsheet.pdf":                                "2ba9e16f946a",

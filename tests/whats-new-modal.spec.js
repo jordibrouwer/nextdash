@@ -144,7 +144,8 @@ test.describe("what's new modal", () => {
 
         await first.click();
         await expect(first).toHaveAttribute('aria-expanded', 'true');
-        await expect(body.locator('.wn-entry').first()).toBeVisible();
+        // A release with fixes only opens on their folded heading, so either will do.
+        await expect(body.locator('.wn-entry, summary').filter({ visible: true }).first()).toBeVisible();
 
         // And it closes again without losing what it fetched.
         await first.click();
