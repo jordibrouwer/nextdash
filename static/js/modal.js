@@ -516,6 +516,7 @@ class Modal {
     _closeWith(reason, handler) {
         const onHideCallback = this._onHideCallback;
         this._onHideCallback = null;
+        const opener = this.previouslyFocusedElement;
         this.hide();
         try {
             const out = typeof handler === 'function' ? handler() : undefined;
@@ -523,6 +524,12 @@ class Modal {
                 out.catch((error) => console.error('Modal handler failed', error));
             }
         } finally {
+            // The next step of the same tour: nothing had focus in between, so
+            // closing that one goes back to what opened the first.
+            const next = this.previouslyFocusedElement;
+            if (opener && this.modal?.classList.contains('show') && (!next || next === document.body)) {
+                this.previouslyFocusedElement = opener;
+            }
             if (typeof onHideCallback === 'function') onHideCallback({ reason });
         }
     }

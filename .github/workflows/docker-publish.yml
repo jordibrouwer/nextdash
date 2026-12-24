@@ -136,6 +136,10 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
+          # Without these the image calls itself "dev".
+          build-args: |
+            VERSION=${{ github.event_name == 'release' && github.ref_name || 'dev' }}
+            COMMIT=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

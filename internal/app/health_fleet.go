@@ -143,12 +143,12 @@ func fleetDays(inputs []fleetMonitorInput, now time.Time) []FleetDay {
 		}
 	}
 	for _, in := range inputs {
-		rawFrom := int64(0)
-		if len(in.samples) > 0 {
-			rawFrom = dayStartMs(in.samples[0].T)
+		// The summaries hold what the samples no longer do; see uptimeFromDays.
+		if len(in.samples) > 0 && in.samples[0].T <= cutoff {
+			continue
 		}
 		for _, d := range in.days {
-			if d.N <= 0 || d.D < dayStartMs(cutoff) || (rawFrom > 0 && d.D >= rawFrom) {
+			if d.N <= 0 || d.D < dayStartMs(cutoff) {
 				continue
 			}
 			a := byDay[d.D]
@@ -158,9 +158,13 @@ func fleetDays(inputs []fleetMonitorInput, now time.Time) []FleetDay {
 			}
 			a.n += d.N
 			a.up += d.U
-			if d.P > 0 && d.U > 0 {
-				a.ms += d.P * d.U
-				a.pinged += d.U
+			pinged := d.PN
+			if pinged == 0 {
+				pinged = d.U
+			}
+			if d.P > 0 && pinged > 0 {
+				a.ms += d.P * pinged
+				a.pinged += pinged
 			}
 		}
 	}

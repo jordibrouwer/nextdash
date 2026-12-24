@@ -35,6 +35,9 @@ type GlancesIncident struct {
 	// Seen is the last beat that saw it still going: where it ends if nextDash
 	// stops or loses sight of the reading.
 	Seen int64 `json:"seen,omitempty"`
+	// Quiet: its opening was held back (glancesNoticeCooldown) and is still to
+	// be announced.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 type glancesWatch struct {
@@ -109,6 +112,12 @@ func (hs *glancesHost) readIncidentsLocked() {
 	for i := range stored {
 		if stored[i].End == 0 {
 			stored[i].End = max(stored[i].Start, stored[i].Seen)
+			// Still so after the restart, it opens again: known already.
+			// Unless it was held back and nobody was told.
+			if !stored[i].Quiet {
+				hs.notices.carry(stored[i], time.Now())
+			}
+			stored[i].Quiet = false
 		}
 	}
 	for key, i := range hs.incidents.index {
@@ -224,6 +233,13 @@ func (hs *glancesHost) observe(now int64, observations []glancesObservation) []G
 			delete(hs.incidents.index, key)
 			w.open = false
 			changed = true
+			hs.notices.ended(key)
+		} else if !w.open && w.ok >= closeAfter {
+			// It was over by the time nextDash was back: the alert that was sent
+			// before the stop still gets its all-clear.
+			if in, ok := hs.notices.ended(key); ok {
+				events = append(events, GlancesIncidentEvent{Incident: in})
+			}
 		}
 	}
 	// A reading that is no longer made (Glances off, a disk hidden or gone, a
@@ -231,7 +247,13 @@ func (hs *glancesHost) observe(now int64, observations []glancesObservation) []G
 	// last seen.
 	lost := lostAfter.Milliseconds()
 	for key, w := range hs.incidents.watch {
-		if now-w.lastSeen <= lost {
+		limit := lost
+		if w.kind == "disk" || w.kind == "temp" {
+			// Read once a minute whatever the pace (glancesSlowReads): three of
+			// those, or one read that failed ended it and it was announced twice.
+			limit = max(limit, 3*glancesSlowEvery().Milliseconds())
+		}
+		if now-w.lastSeen <= limit {
 			continue
 		}
 		if w.open {

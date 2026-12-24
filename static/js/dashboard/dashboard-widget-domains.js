@@ -48,8 +48,11 @@
         return label(dash, 'dashboard.widgetDomainsHidden', 'registry shows no date');
     }
 
-    function openFiltered(dash) {
-        window.DashboardWidgetUtils?.openHealthFiltered(dash, 'domains');
+    /** The Bookmarks view lists the domains inside the warning lead, not this tile's window. */
+    function openFor(dash, entry, name = '') {
+        const lead = Number(dash?.settings?.domainWarnDays) || 60;
+        const listed = Math.floor((entry.expiry - Date.now()) / DAY) <= lead;
+        window.DashboardWidgetUtils?.openHealthFor(dash, 'domains', name, listed);
     }
 
     function dueRow(dash, entry) {
@@ -77,7 +80,7 @@
         window.DashboardWidgetUtils?.bindRowAction(row, dash, {
             labelKey: 'widgetActionOpenHealth',
             labelFallback: 'Open in Bookmarks',
-            run: () => openFiltered(dash),
+            run: () => openFor(dash, entry, entry.domain),
         });
         return row;
     }
@@ -117,7 +120,7 @@
         const list = utils?.rowList?.() || document.createElement('div');
         if (!list.className) list.className = 'dashboard-widget-rows dashboard-widget-rows--pairs';
         due.slice(0, rows).forEach((entry) => list.appendChild(dueRow(dash, entry)));
-        utils?.appendOverflowRow?.(list, dash, due.length - rows, () => openFiltered(dash));
+        utils?.appendOverflowRow?.(list, dash, due.length - rows, () => openFor(dash, due[rows]));
         wrap.appendChild(list);
     }
 
@@ -141,7 +144,8 @@
                 'Domain expiry is off. Turn it on under Config → Monitoring.'));
             return;
         }
-        if (!data.summary.watched) {
+        const failed = Array.isArray(data.summary.failed) ? data.summary.failed : [];
+        if (!data.summary.watched && !failed.length) {
             note('dashboard-widget-empty', label(dash, 'dashboard.widgetDomainsNone',
                 'No domains looked up yet. They appear once a checked bookmark has one.'));
             return;
@@ -153,10 +157,10 @@
         const due = windowed(data, withinDays);
         const noDate = Array.isArray(data.summary.noDate) ? data.summary.noDate : [];
 
-        if (!due.length) {
+        if (!due.length && data.summary.watched) {
             note('dashboard-widget-empty', label(dash, 'dashboard.widgetDomainsEmpty',
                 'No domain expires within {n} days.').replace('{n}', String(withinDays)));
-        } else {
+        } else if (due.length) {
             const urgent = due.filter((entry) => entry.expiry - Date.now() <= 7 * DAY).length;
             const summary = utils?.statGrid?.([
                 {
@@ -174,7 +178,7 @@
             const list = utils?.rowList?.() || document.createElement('div');
             if (!list.className) list.className = 'dashboard-widget-rows dashboard-widget-rows--pairs';
             due.slice(0, rows).forEach((entry) => list.appendChild(dueRow(dash, entry)));
-            utils?.appendOverflowRow?.(list, dash, due.length - rows, () => openFiltered(dash));
+            utils?.appendOverflowRow?.(list, dash, due.length - rows, () => openFor(dash, due[rows]));
             wrap.appendChild(list);
         }
 
@@ -193,6 +197,12 @@
                 list.appendChild(more);
             }
             wrap.appendChild(list);
+        }
+        // A lookup that failed says nothing about the domain; it is not a clean bill.
+        if (failed.length) {
+            const names = failed.slice(0, 3).join(', ') + (failed.length > 3 ? ` +${failed.length - 3}` : '');
+            note('dashboard-widget-empty', label(dash, 'dashboard.widgetDomainsFailed',
+                'Could not look up: {names}. nextDash tries again later.').replace('{names}', names));
         }
     }
 

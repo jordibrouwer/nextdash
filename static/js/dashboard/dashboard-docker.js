@@ -231,13 +231,31 @@ class DashboardDocker {
         this.multi.clear();
         this._multiAnchor = null;
         this.containers = [];
+        this.downStacks = [];
         if (this.isRemote() && this.tab === 'disk') this.tab = 'containers';
+        // The rows and the menu of the host that was left go now: until the
+        // other one answers, an action on them would go to that one.
+        this.menu?.close();
+        this.syncHostTabs();
+        this.showHostLoading();
         await this.loadAndRender();
         // Left while the host was still answering: the page is another view's.
         if (!this.isActiveView()) return true;
         this.restoreDockerHash();
         this.startPolling();
         return true;
+    }
+
+    /** Stands where the list was while another host is asked for its own. */
+    showHostLoading() {
+        if (!this.shell?.body) return;
+        const p = document.createElement('p');
+        p.className = 'docker-readonly';
+        p.setAttribute('data-docker-host-loading', '');
+        p.setAttribute('role', 'status');
+        p.textContent = this.t('dashboard.dockerHostLoading', 'Loading containers…');
+        this.shell.body.replaceChildren(p);
+        this._hostLoading = true;
     }
 
     /** A host that was down: look again, and load it once it answers. */
@@ -591,7 +609,11 @@ class DashboardDocker {
                 return;
             }
             const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-            if (canTick && plain && !onControl && this.selected && (e.key === 'x' || e.key === ' ' || e.key === 'X')) {
+            // A filter or a search can hide the selected row; a key does
+            // nothing to a row that is out of sight.
+            const selectedShown = () => Boolean(this.selected) && (this.drawerOpen
+                || this.filteredSortedContainers().some((x) => x.name === this.selected));
+            if (canTick && plain && !onControl && (e.key === 'x' || e.key === ' ' || e.key === 'X') && selectedShown()) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (e.key === 'X') this.extendCheckedTo(this.selected);
@@ -608,13 +630,18 @@ class DashboardDocker {
             // j and k are the arrows' twins, as in every other list; never from the
             // search box, where they are letters.
             const jk = !typing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'j' || e.key === 'k');
-            if (!menuOrModalOpen && !inDrawer && !onRowControl && !onHeading && (typing ? isSearch : true)
-                && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || jk)) {
+            // Enter on a button or a link is that button's, wherever it stands.
+            const enterOnControl = e.key === 'Enter' && Boolean(active?.matches?.('a[href], button, select, summary'));
+            // On the Disk tab there are no rows to walk.
+            if (!menuOrModalOpen && !inDrawer && !onRowControl && !onHeading && !enterOnControl && this.tab === 'containers'
+                && (typing ? isSearch : true) && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || jk)) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (isSearch) active.blur();
                 if (e.key === 'Enter') {
-                    if (this.selected) this.selectContainer(this.selected, { openDrawer: true });
+                    // From the search box Enter means what the search found.
+                    const name = selectedShown() ? this.selected : (isSearch && this.filteredSortedContainers()[0]?.name);
+                    if (name) this.selectContainer(name, { openDrawer: true });
                 } else {
                     this.moveRowSelection(e.key === 'ArrowDown' || e.key === 'j' ? 1 : -1);
                 }
@@ -655,7 +682,7 @@ class DashboardDocker {
             }
             if (!typing && !menuOrModalOpen && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
                 && (e.key === 'l' || e.key === 'm' || e.key === 'w' || e.key === 'y')) {
-                const c = this.selected ? this.containers.find((x) => x.name === this.selected) : null;
+                const c = selectedShown() ? this.containers.find((x) => x.name === this.selected) : null;
                 if (!c || this.tab !== 'containers') return;
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -681,12 +708,13 @@ class DashboardDocker {
             // does for a selection in the Bookmarks view.
             // On the Containers tab only: on Disk the ticks are out of sight,
             // and Backspace there asked to remove rows nobody could see.
-            if (plainKey && actionKey === 'remove' && this.tab === 'containers' && this.multi.size && this.status?.control === true) {
+            if (plainKey && actionKey === 'remove' && this.tab === 'containers' && this.checkedContainers().length && this.status?.control === true) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 void this.runBulkAction('remove');
                 return;
             }
+            if (plainKey && this.selected && !selectedShown()) return;
             if (plainKey && this.selected) {
                 const c = this.containers.find((x) => x.name === this.selected);
                 const action = this.resolveActionKey(actionKey, c);
@@ -748,6 +776,7 @@ class DashboardDocker {
             if (stale()) return;
             this.containers = Array.isArray(containersBody?.containers) ? containersBody.containers : [];
             this.usageEnabled = Boolean(containersBody?.usageEnabled);
+            this.downStacks = Array.isArray(containersBody?.downStacks) ? containersBody.downStacks : [];
             // A host that answers the ping but not the list (a socket proxy
             // without CONTAINERS) is down for this view, and says why.
             if (remote && containersBody?.available === false) {
@@ -761,6 +790,7 @@ class DashboardDocker {
             this._checkedAt = updatesBody?.checkedAt || null;
         } else {
             this.containers = [];
+            this.downStacks = [];
             this.usageEnabled = false;
             this._checkedAt = null;
         }
@@ -769,6 +799,7 @@ class DashboardDocker {
             this.sort = 'name';
             this.sortDir = 'asc';
         }
+        this._hostLoading = false;
         this.mountShell();
         this.syncHostTabs();
         this.render();
@@ -780,7 +811,8 @@ class DashboardDocker {
         // Outside the view a request means this machine, whose list is not the remote host's.
         if (this.isRemote() && !this.isActiveView()) return;
         if (!this.status?.socket) {
-            if (this.isRemote()) void this.recheckHost();
+            // This machine too: a restart of Docker is over in seconds.
+            if (this.status && this.isActiveView()) void this.recheckHost();
             return;
         }
         const hostAtStart = this.hostId;
@@ -790,8 +822,10 @@ class DashboardDocker {
         this._listSeq = seq;
         this._listInflight = true;
         const body = await dockerFetchJSON(dockerHostURL('/api/docker/containers'));
-        if (seq !== this._listSeq || hostAtStart !== this.hostId) return;
+        if (seq !== this._listSeq) return;
+        // Over, whichever host is on show now: left on, the poll stood still.
         this._listInflight = false;
+        if (hostAtStart !== this.hostId) return;
         // A read that failed -- a timeout, a restart, the daemon answering
         // "not available" -- keeps the list on screen rather than emptying it
         // (and closing the drawer of a container that is still there).
@@ -803,6 +837,7 @@ class DashboardDocker {
         if (!body || body.available === false || !Array.isArray(body.containers)) return;
         this.containers = body.containers;
         this.usageEnabled = Boolean(body.usageEnabled);
+        this.downStacks = Array.isArray(body.downStacks) ? body.downStacks : [];
         // Not while a "+N" ports list is open: the redraw threw away the row it
         // sits in, a few seconds after it was opened. The list is drawn from
         // this data once it closes.
@@ -939,7 +974,7 @@ class DashboardDocker {
                 value: String(updates), tone: updates ? 'warn' : '' },
             { key: 'unhealthy', label: this.t('dashboard.dockerSummaryUnhealthy', 'Unhealthy'),
                 value: String(unhealthy), tone: unhealthy ? 'bad' : '' },
-            ...(this.diskTotals && window.DockerDisk ? [
+            ...(this.diskTotals && !this.isRemote() && window.DockerDisk ? [
                 { key: 'disk', label: this.t('dashboard.dockerSummaryDisk', 'Disk used'),
                     value: window.DockerDisk.formatBytes(this.diskTotals.images + this.diskTotals.volumes + this.diskTotals.buildCache) },
                 { key: 'reclaimable', label: this.t('dashboard.dockerSummaryReclaimable', 'Reclaimable'),
@@ -1414,6 +1449,8 @@ class DashboardDocker {
     }
 
     _draw() {
+        // Nothing of the host being left is drawn while the next one loads.
+        if (this._hostLoading) return;
         this.shell.setActive(this.filter);
         this.shell.setSummary?.(this.shellSummary());
         this.shell.setCounts({
@@ -1466,6 +1503,8 @@ class DashboardDocker {
         else if (readOnly) parts.push(this.buildReadOnlyLine());
         if (legend && legendAt !== 'below') parts.push(legend);
         parts.push(this.buildTable());
+        const down = this.buildDownStacks();
+        if (down) parts.push(down);
         if (legend && legendAt === 'below') {
             legend.classList.add('is-below');
             parts.push(legend);
@@ -1498,7 +1537,7 @@ class DashboardDocker {
     syncModeStrip() {
         const strip = window.ModeStrip;
         if (!strip || this.dash?.activeView !== DashboardDocker.VIEW) return;
-        const count = this.multi?.size || 0;
+        const count = this.multi?.size ? this.checkedContainers().length : 0;
         if (count > 0 && this.tab === 'containers') { strip.set('multi', { count }); return; }
         const c = this.selected && this.tab === 'containers' ? this.containers.find((x) => x.name === this.selected) : null;
         if (!c || !window.ModeStripSuggest) { strip.set(null); return; }
@@ -1740,7 +1779,11 @@ class DashboardDocker {
     setBusy(name, phase, host) {
         const key = this.busyKey(name, host);
         if (phase) this.busy.set(key, phase);
-        else this.busy.delete(key);
+        else {
+            this.busy.delete(key);
+            // What an action did to the images is not in the last measurement.
+            this.disk?.markStale?.();
+        }
         this.render();
     }
 
@@ -2076,6 +2119,61 @@ class DashboardDocker {
         wrap.appendChild(chip);
         this.queueComposePending(project);
         return wrap;
+    }
+
+    /**
+     * Stacks taken down here. They have no container left and so no row, but
+     * their files are still known: Files opens the panel with Up in it.
+     */
+    buildDownStacks() {
+        const stacks = this.isRemote() ? [] : (this.downStacks || []);
+        if (!stacks.length || !['all', 'stopped'].includes(this.filter)) return null;
+        const wrap = document.createElement('div');
+        wrap.className = 'docker-down-stacks';
+        wrap.setAttribute('data-docker-down-stacks', '');
+        const title = document.createElement('h3');
+        title.className = 'docker-down-stacks-title';
+        title.textContent = this.t('dashboard.dockerDownStacks', 'Stacks taken down');
+        wrap.appendChild(title);
+        stacks.forEach((project) => {
+            const row = document.createElement('div');
+            row.className = 'docker-down-stack';
+            row.setAttribute('data-docker-down-stack', project);
+            const name = document.createElement('span');
+            name.textContent = project;
+            const actions = this.buildStackFiles(project, []);
+            if (this.status?.control) {
+                const forget = document.createElement('button');
+                forget.type = 'button';
+                forget.className = 'docker-action-btn';
+                forget.setAttribute('data-docker-down-forget', project);
+                forget.textContent = this.t('dashboard.dockerDownForget', 'Remove from list');
+                forget.title = this.t('dashboard.dockerDownForgetHint', 'Only this line goes; the compose file stays where it is');
+                forget.addEventListener('click', () => void this.forgetDownStack(project, forget));
+                actions.appendChild(forget);
+            }
+            row.append(name, actions);
+            wrap.appendChild(row);
+        });
+        return wrap;
+    }
+
+    async forgetDownStack(project, btn) {
+        btn.disabled = true;
+        let ok = false;
+        try {
+            const res = await window.nextDashFetch(`/api/docker/compose/${encodeURIComponent(project)}/forget`, { method: 'POST' });
+            ok = res.ok;
+        } catch {
+            ok = false;
+        }
+        if (!ok) {
+            btn.disabled = false;
+            this.dash.showNotification?.(this.t('dashboard.dockerActionFailed', 'Docker did not do that.'), 'error');
+            return;
+        }
+        this.downStacks = (this.downStacks || []).filter((name) => name !== project);
+        this.render();
     }
 
     /** The stack panel (or the scan below) reports whether a stack's file changed since its last Up. */

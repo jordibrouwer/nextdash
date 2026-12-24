@@ -454,15 +454,26 @@
                 this.syncWidgetWizardConnect();
                 return;
             }
+            // It closes once the widget is stored: refused, what was typed (the
+            // key too) is still here to try again with.
+            const onSaved = () => {
+                if (this._widgetWizard !== w) return;
+                this._widgetWizard = null;
+                window.AppModal?.hide();
+            };
+            const notAdded = () => {
+                if (this._widgetWizard !== w) return;
+                w.busy = false;
+                this.syncWidgetWizardConnect();
+            };
             if (!service) {
                 const server = w.server.trim();
                 const secret = this.widgetWizardCustomSecret();
                 const headerName = this.widgetWizardHeaderName();
                 const { type, pageId } = w;
-                this._widgetWizard = null;
-                window.AppModal?.hide();
-                const added = await this.addWidget(type, pageId != null ? { pageId } : undefined);
-                if (!added || (!server && !secret)) return;
+                const added = await this.addWidget(type, { ...(pageId != null ? { pageId } : {}), onSaved });
+                if (!added) return notAdded();
+                if (!server && !secret) return;
                 const index = this.lastWidgetIndex();
                 const draft = this.widgetDraft(index);
                 if (!draft || this._widgetBlocks[index]?.type !== type) return;
@@ -476,11 +487,9 @@
             const user = w.user.trim();
             const secret = this.widgetWizardSecret(service, shape);
             const { type, pageId } = w;
-            this._widgetWizard = null;
-            window.AppModal?.hide();
-
-            const added = await this.addWidget(type, pageId != null ? { pageId } : undefined);
-            if (!added || (!server && !secret)) return;
+            const added = await this.addWidget(type, { ...(pageId != null ? { pageId } : {}), onSaved });
+            if (!added) return notAdded();
+            if (!server && !secret) return;
             const index = this.lastWidgetIndex();
             const draft = this.widgetDraft(index);
             if (!draft || this._widgetBlocks[index]?.type !== type) return;

@@ -635,13 +635,30 @@ func mcpToolResult(payload map[string]any) map[string]any {
 	return result
 }
 
+// mcpArgs reads a read tool's arguments, or says why not. Go skips a field of
+// the wrong type and keeps the rest, so a filter sent as a list disappeared and
+// the answer was about every bookmark.
+func mcpArgs(args json.RawMessage, into any) map[string]any {
+	if trimmed := bytes.TrimSpace(args); len(trimmed) == 0 || string(trimmed) == "null" {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(args))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(into); err != nil {
+		return map[string]any{"error": "Could not read the arguments: " + err.Error()}
+	}
+	return nil
+}
+
 func (h *Handlers) mcpSearchBookmarks(args json.RawMessage) map[string]any {
 	var body struct {
 		Query string `json:"query"`
 		Tag   string `json:"tag"`
 		Limit int    `json:"limit"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 
 	limit := clampLimit(body.Limit, mcpSearchDefaultLimit, mcpSearchMaxLimit)
 
@@ -649,6 +666,11 @@ func (h *Handlers) mcpSearchBookmarks(args json.RawMessage) map[string]any {
 	// instead would make a two-word search broader than a one-word search,
 	// which is the opposite of what typing a second word means.
 	words, filters := splitSearchFilters(body.Query)
+	for _, f := range filters {
+		if word, bad := f.unknownAge(); bad {
+			return map[string]any{"error": fmt.Sprintf("%s:%s is not a period. Use today, week, month, never, or one such as <7d or >3m.", f.key, word)}
+		}
+	}
 	tag := strings.ToLower(strings.TrimSpace(body.Tag))
 	now := time.Now()
 
@@ -728,7 +750,9 @@ func (h *Handlers) mcpGetBookmark(r *http.Request, args json.RawMessage) map[str
 	var body struct {
 		URL string `json:"url"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 
 	key := canonicalBookmarkURLKey(body.URL)
 	if key == "" {

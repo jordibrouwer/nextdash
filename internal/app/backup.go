@@ -180,7 +180,10 @@ var dataFiles = map[string]dataFilePolicy{
 	"feed-watches.json": dataKeep,
 	"feed-stats.json":   dataKeep,
 	"inbox-stats.json":  dataKeep,
-	"site-news.json":    dataKeep,
+	"usage-stats.json":  dataKeep,
+	// Of the containers on this host, like the Glances history.
+	"docker-usage-days.json": dataKeep,
+	"site-news.json":         dataKeep,
 	// Days that are over: the ledger is never filled in afterwards.
 	"streaks.json": dataKeep,
 	// The addresses there were at the first-start choice, which settings.json
@@ -200,6 +203,7 @@ var dataFiles = map[string]dataFilePolicy{
 	"glances.json":           dataReplace,
 	"glances-history.json":   dataKeep,
 	"glances-incidents.json": dataKeep,
+	"glances-forecast.json":  dataNever, // which filling disks were announced from here
 	"unraid-events.json":     dataKeep,
 	"docker-updates.json":    dataKeep,
 	"docker-hosts.json":      dataKeep, // the remote hosts; an older archive has none and must not wipe them. Certificates are in docker-secrets.json
@@ -244,6 +248,9 @@ var dataFiles = map[string]dataFilePolicy{
 // (glances_host.go): of this install, like the first one's.
 var glancesHostFileRe = regexp.MustCompile(`^glances-(history|incidents)-[a-z0-9-]+\.json$`)
 
+// glancesHostForecastFileRe is such a host's glances-forecast.json.
+var glancesHostForecastFileRe = regexp.MustCompile(`^glances-forecast-[a-z0-9-]+\.json$`)
+
 // dockerHostUpdatesFileRe is a remote Docker host's check results: what that
 // host's images were at the last look, of this install and no use after a restore.
 var dockerHostUpdatesFileRe = regexp.MustCompile(`^docker-updates-d_[0-9a-f]{12}\.json$`)
@@ -252,6 +259,9 @@ func dataFilePolicyOf(relPath string) (dataFilePolicy, bool) {
 	policy, ok := dataFiles[relPath]
 	if !ok && glancesHostFileRe.MatchString(relPath) {
 		return dataKeep, true
+	}
+	if !ok && glancesHostForecastFileRe.MatchString(relPath) {
+		return dataNever, true
 	}
 	if !ok && dockerHostUpdatesFileRe.MatchString(relPath) {
 		return dataNever, true
@@ -913,6 +923,13 @@ func (h *Handlers) applyStagedImport(dataDir string, staged []stagedImportFile) 
 		if err := h.store.SaveSettings(after); err != nil {
 			logWarn(logComponentImport, "the alert and archive secrets could not be kept (%v); set them again in Config", err)
 		}
+	}
+	// The one-time migrations, now and not at the next start: by then they would
+	// run over what the user changed after the restore. Most write settings.json
+	// past the cache.
+	if fs, ok := h.store.(*FileStore); ok {
+		fs.initializeDefaultFiles()
+		fs.InvalidateReadCache()
 	}
 	h.settingsMu.Unlock()
 

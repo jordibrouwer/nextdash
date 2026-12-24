@@ -94,6 +94,9 @@ func (c *configReader) add(row NetscapeBookmark) {
 	if c.failed {
 		return
 	}
+	if row.Name == "" {
+		row.Name = row.URL
+	}
 	c.rows = append(c.rows, row)
 	if len(c.rows) > dashboardConfigMaxRows {
 		c.failed = true

@@ -152,7 +152,22 @@ func streakDateKey(t time.Time, loc *time.Location) string {
 
 func streakDayStart(date string, loc *time.Location) (time.Time, bool) {
 	d, err := time.ParseInLocation(streaksDateLayout, date, loc)
+	if err == nil && d.Format(streaksDateLayout) < date {
+		// The clock skips midnight on this date (Santiago), and Go answers
+		// with the last hour of the day before.
+		d = d.Add(time.Hour)
+	}
 	return d, err == nil
+}
+
+// streakNextDate is the date after this one, counted on the calendar and not
+// on a clock that can skip an hour at midnight.
+func streakNextDate(date string) string {
+	d, err := time.Parse(streaksDateLayout, date)
+	if err != nil {
+		return ""
+	}
+	return d.AddDate(0, 0, 1).Format(streaksDateLayout)
 }
 
 type dayState int
@@ -201,18 +216,16 @@ func streakStates(l streaksLedger, today string, loc *time.Location, pick func(s
 	for _, d := range l.Days {
 		byDate[d.Date] = d
 	}
-	cur, ok := streakDayStart(l.Days[0].Date, loc)
-	if !ok {
+	if _, ok := streakDayStart(l.Days[0].Date, loc); !ok {
 		return nil
 	}
 	var out []dayState
-	for key := cur.Format(streaksDateLayout); key < today; key = cur.Format(streaksDateLayout) {
+	for key := l.Days[0].Date; key < today; key = streakNextDate(key) {
 		if d, found := byDate[key]; found {
 			out = append(out, pick(d))
 		} else {
 			out = append(out, dayUnknown)
 		}
-		cur = cur.AddDate(0, 0, 1)
 	}
 	return out
 }
@@ -375,7 +388,8 @@ func (h *Handlers) streaksTick(now time.Time) {
 		if !ok {
 			return from, from, false
 		}
-		return from, from.AddDate(0, 0, 1), true
+		to, ok := streakDayStart(streakNextDate(date), loc)
+		return from, to, ok
 	}
 	outageFor := func(date string) *int {
 		from, to, ok := dayBounds(date)
@@ -393,10 +407,9 @@ func (h *Handlers) streaksTick(now time.Time) {
 	// the Inbox of those days is unknown.
 	if n := len(ledger.Days); n > 0 && ledger.dayIndex(today) < 0 {
 		last := ledger.Days[n-1]
-		if from, ok := streakDayStart(last.Date, loc); ok {
+		if _, ok := streakDayStart(last.Date, loc); ok {
 			carry := last.Bookmarks
-			for d := from.AddDate(0, 0, 1); d.Format(streaksDateLayout) < today; d = d.AddDate(0, 0, 1) {
-				date := d.Format(streaksDateLayout)
+			for date := streakNextDate(last.Date); date < today; date = streakNextDate(date) {
 				ledger.Days = append(ledger.Days, streakDay{Date: date, OutageMinutes: outageFor(date), Bookmarks: carry})
 			}
 		}
@@ -410,8 +423,10 @@ func (h *Handlers) streaksTick(now time.Time) {
 			continue
 		}
 		// Never replace a known figure with "unknown": the history reaches
-		// back 30 days at most, the ledger further.
-		if m := outageFor(d.Date); m != nil {
+		// back 30 days at most, the ledger further. Nor a figure with a lower
+		// one: the samples of an older day are trimmed, and an outage they no
+		// longer show still happened.
+		if m := outageFor(d.Date); m != nil && (d.OutageMinutes == nil || *m > *d.OutageMinutes) {
 			d.OutageMinutes = m
 		}
 		if _, to, ok := dayBounds(d.Date); ok && d.InboxEmptyAtEnd != nil {

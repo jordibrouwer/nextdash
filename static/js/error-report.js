@@ -149,11 +149,9 @@
             const timer = setTimeout(() => controller.abort(), 2000);
             const res = await fetch('/api/about-info', { cache: 'no-store', signal: controller.signal });
             clearTimeout(timer);
-            aboutInfo = res.ok ? await res.json() : null;
-        } catch (error) {
-            aboutInfo = null;
-        }
-        return aboutInfo;
+            if (res.ok) aboutInfo = await res.json();
+        } catch (error) { /* no answer now; the next report asks again */ }
+        return aboutInfo || null;
     }
 
     function formatTime(ms) {

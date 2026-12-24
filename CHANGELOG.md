@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.38.0 — 24 December 2026](#v1380--24-december-2026)
 - [v1.37.0 — 24 December 2026](#v1370--24-december-2026)
 - [v1.36.0 — 18 December 2026](#v1360--18-december-2026)
 - [v1.35.1 — 30 November 2026](#v1351--30-november-2026)
@@ -155,6 +156,287 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [v1.0.0 — 13 August 2026](#v100--13-august-2026)
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
+
+## v1.38.0 — 24 December 2026
+
+The browser extension can now find your bookmarks, not only save them: from the toolbar button, from the address bar with `nd`, and from a sidebar in Firefox, typos included and also while your server is away. Statistics shows what you really use: what you open more or less than last month, favourites you forgot, which tags and keys you use, and what you save and never open again. Sixteen more rounds of code review fix some five hundred bugs. The ones that matter most: work that could be lost or land on the wrong bookmark, a stack that could start on empty folders, and alerts that were wrong or never came.
+
+### Browser extension
+
+- **new — Search your bookmarks from the toolbar button.** The popup has a search field at the top, with the cursor already in it; `Alt + Shift + F` opens it from any page. It looks through names, addresses, tags, notes and descriptions with the same scoring as the dashboard, and shows the page and category of each result. The results take the place of the save form while you type, and `Escape` brings the form back with what you had filled in. Arrow keys choose, `Enter` opens in this tab, `Ctrl`/`Cmd` + `Enter` in a new one. What you open here counts as an open on your dashboard.
+- **new — Typos are forgiven.** With fewer than five real results, the extension also looks for names, sites and tags that are one or two letters off and lists them under *Did you mean*.
+- **new — Search from the address bar.** Type `nd`, a space and a few letters, and up to six bookmarks appear as suggestions with their page and category. Choose one, or press `Enter` to open the best match right away; with no match your dashboard opens. Before a server is set, the line says to set up nextDash first and `Enter` opens the settings.
+- **new — A sidebar in Firefox.** Your bookmarks next to the page you are reading. With an empty field it shows your pages with their categories and how many bookmarks each has, and Unsorted at the bottom; typing searches. It remembers per page what you opened and closed, and looks for changes every minute while it is visible. A click opens in this tab, `Ctrl`/`Cmd` + click or the middle button in a new one. Open it from the card or strip in the popup; it does not open by itself after installing.
+- **new — Search works while the server is away.** The extension keeps a copy of your bookmarks in the browser, so results never wait for the network. Offline it says when the copy was last updated, with a Retry button when there is no copy yet. It fetches the list again after a change on the server or after an hour, and drops the copy when you choose another server (`extension/search/index-store.js`).
+- **new — Light and dark mode.** The popup and the sidebar follow the browser, or stay light or dark: Settings → Appearance. The popup used to be dark only.
+- **new — Tips for the address bar and the sidebar.** Once a server is set, a card in the popup shows the other ways to search. Closed, it becomes a small strip at the bottom, in Firefox with a button for the sidebar.
+- **improved — The popup fits without scrollbars, in every language,** and the fields under More options are lined up.
+- **improved — The new texts are in all six languages,** and no English is left on screen once the language is known.
+- **improved — Firefox names the write token at install.** The permission screen says that the extension sends it to your server, if you entered one.
+- **improved — New versions go to Mozilla with a release.** `.github/workflows/extension-firefox.yml` builds the package from the release's dev commit and sends it when `version` in `extension/manifest.json` is new and `extension/CHANGELOG.md` has a section for it. The extension is now at 0.3.
+- **changed — The Firefox add-on is for desktop only.** The Android entry is out of the manifest.
+- **fix — Firefox reaches a plain `http` server on the home network.** Firefox turned every request into https, so saving failed as well.
+- **fix — A second click while saving does not save twice,** a page title of more than 500 characters is shortened instead of refused, and a refusal shows the server's own reason.
+- **fix — Previews and tags work right after the first setup,** and a slow list of categories no longer lands under another page.
+
+### Statistics
+
+- **new — Opened more or less than last month.** On the Usage tab, two lists compare the last 30 days with the 30 days before and show which bookmarks rose or fell most, with the count before and now. A difference of one is left out, and the lists wait until there are two months to compare.
+- **new — Forgotten favourites.** Bookmarks you opened five times or more, but not in the last 30 days, with how often and how long ago. The panel stays away when there are none.
+- **new — Opens per tag.** Which subjects you really use, next to the existing list of tags you save most. A bookmark with two tags counts under both.
+- **new — How you open bookmarks.** Where an open was made (the dashboard, search, Config and so on) and with what: click, middle click, click with a key held, shortcut key. It follows the period of the opens chart and starts counting with this release. Only numbers per day are kept, no addresses or names (`usage-stats.json`).
+- **new — Finder use.** A chart of how often you used your finders over the chosen period, with the five you use most.
+- **new — What you save and keep using.** On the Collection tab, per month for the last twelve: how many bookmarks you saved, and how many of those you still opened 30 days or more after saving them.
+- **new — Health over time.** The Health tab shows the health score, the bookmarks without tags and the monitored ones as small charts over up to 90 days, each with the change since the first recorded day.
+- **new — Response time per day.** The average answer time of all your monitors together, day by day.
+- **new — Container memory per day.** On the Server tab, what all running containers use together, averaged per day for 90 days, with the highest reading and its day. It needs resource readings to be on.
+- **improved — Opens are kept for 400 days** instead of 180, so the one-year chart can fill.
+- **improved — Every day the server runs gets its health point,** also when nobody opens nextDash.
+- **fix — Days are your own calendar days.** The last-used chart, the activity and the daily points could be a day off, or an hour around a clock change, and a year counts all 365 days.
+- **fix — A comparison needs a full earlier period.** A few leftover opens no longer pose as one.
+- **fix — An Inbox, finders or feeds that could not be read say so** instead of showing zero, and the newest choice of period is the one drawn.
+- **fix — Feed figures add up.** Reading last month's items no longer raises this week's share, a removed watch is left out, and a changed address takes its figures along.
+- **fix — A capture you called off is not counted as discarded.**
+- **fix — A name in the CSV export cannot run as a formula** in a spreadsheet.
+- **fix — The second bars in a chart are no longer black.** In some themes the bars for updates, or for what you still open, did not have the colour the legend shows.
+- **fix — The small things.** One of something is singular, the Inbox period is remembered, choosing a page repaints once, and a panel says when it covers the whole library.
+
+### Bookmarks and pages
+
+- **fix — A delete or tag change lands on the bookmark you meant.** With the same link twice on a page, `:remove`, the row editor and the tag filter could take the other copy.
+- **fix — A bookmark just added or moved is not saved away.** A drag or save that was still waiting wrote the older list over it. The same goes for undoing a move.
+- **fix — The last drag survives closing the tab** while an earlier save is under way, and `Escape` during a save stores the old order.
+- **fix — A reload keeps the page on screen,** and a waiting drag is not written to the page in its place.
+- **fix — What another tab or device changed shows up.** A renamed or deleted page, other finders, a widget, an address after the `#` and a change that could not be read the first time now reach an open tab.
+- **fix — A failed page-order read adds no category,** and a page without categories stays that way.
+- **fix — Moving a category keeps the rest.** Its bookmarks move once, changes made elsewhere stand, and undo brings the featured card back.
+- **fix — A move or a new address takes everything along.** The container link, feed watch, status page row, quick launch place and monitoring history follow, and undo puts them back. Two addresses that were both monitored keep their histories apart.
+- **fix — A shortcut is not its own clash,** a second copy may not take a shortcut that is in use, and a featured card arrives on another page as an ordinary one.
+- **fix — A restored layout does not push an old widget to every page.** A widget shown everywhere keeps its newer copies.
+- **fix — Large pages can be saved.** A page of more than 4 MB was refused as invalid.
+- **fix — A smart collection for page 1 is on page 1 only,** wherever its tab stands.
+- **fix — Bookmarks opened five at a time, by "open all" or by `:open` count as opened,** and "open all" opens web addresses only.
+- **fix — The edit panel and sort menu show the sorting a category really has.**
+- **fix — Surprise me works with one address that is there twice.**
+- **fix — A bookmark form does better.** Trying again keeps the icon you chose, a typed port 80 stays, and the status in the preview is right for a monitored link.
+- **fix — A preview in a Latin-1 page keeps its accents,** and icons and preview pictures are fetched each on their own schedule.
+
+### Search, keys and touch
+
+- **fix — `Delete` on a category title leaves the bookmark alone** the cursor came from. Letters for a row do nothing there either.
+- **fix — `g p` no longer pins the row in hand,** and digits typed in the paste window stay out of the page behind it.
+- **fix — `:collapse` and `:empty` do what their row says,** and a tag added with `:tag +` is found by `:tag` at once.
+- **fix — `:remove` reads `#` as a word** and tells two bookmarks of one name apart.
+- **fix — `:sort` knows every order.** `opened`, `added`, `opens` and `issues` join `order` and `az`; the old names still work.
+- **fix — The page filter and `:find` read past accents,** and a Turkish `İ` no longer breaks the page.
+- **fix — A monitored link counts as checked** in `status:unchecked`.
+- **fix — Cron times read right.** 7 is Sunday, and `*/2` for the day no longer counts as a fixed day next to a weekday.
+- **fix — Containers in search survive a failed read,** and an old answer does not come back.
+- **fix — `Enter` in an input method (Japanese, Chinese) is not an answer** while you rename a category, type a name or fill in a note.
+- **fix — Dragging a block sideways is no longer a page swipe,** `W` widens a block held in place, and a drag cut off by a redraw does not leave the page dragging.
+- **fix — `Shift + Tab` leaves a dropdown backwards,** a tour gives the keyboard back to what opened it, and a tap opens the bubble of an info button.
+- **fix — The keys named in tours, Help and the cheat sheet are the real ones:** `?` for the cheat sheet, `!` for finders, `l` for large charts, `u` for Work through and `]` for Disk.
+
+### Tags
+
+- **fix — Renaming a tag to a name that is not allowed no longer deletes it.**
+- **fix — Undo works for a tag rename and for tags on several bookmarks,** and tag colours follow the rename.
+- **fix — A refused suggestion stays refused.** Tags with accents are kept as written, the newest five hundred refusals are kept, and undo takes back only its own.
+- **fix — A tag lookup asks again for sites nobody answered for.** One silent name server no longer uses up the time for the rest, and such a site is not called private.
+- **fix — Words read from your pages outlive the preview they came from,** and reading goes on when the counts are asked for meanwhile.
+- **fix — Two apps under one `.co.uk` name do not make every `.co.uk` a home address.**
+- **fix — The tag view opens without the last search,** and the tag cloud handles tags with other letters.
+
+### Inbox
+
+- **fix — A space in the search field is a space.** With the pointer on a row, it opened that link.
+- **fix — A row the search hides cannot be deleted by a key.** It stayed selected.
+- **fix — A note typed right before Keep goes with the bookmark,** also when you click beside the panel in Safari and Firefox.
+- **fix — Duplicates taken out by a bulk promote can be put back,** note included.
+- **fix — A link saved elsewhere shows up in the open Inbox,** and one already gone deletes without an error.
+- **fix — Triage keeps what came in since it began,** and leaves `Escape` to a window over it.
+- **fix — The cursor and ticks follow a delete,** and an Inbox read again is no longer called unreadable.
+- **fix — Pictures come back after a preview clean-up, a restore or an undo.**
+- **fix — An app proposed in the Inbox has an address your browser can open.**
+
+### Containers
+
+- **fix — Finishing an interrupted update connects every network again.** The new container started without its extra networks, and the old one was removed.
+- **fix — A failed automatic rollback is no longer announced as done,** and a rollback goes to the version you had, not the one on offer.
+- **fix — Switching host leaves nothing of the old one to act on.** Its rows and menu stayed clickable, and the action went to the new host.
+- **fix — A new address for a host drops the old update results,** a local socket that was away is tried again, and a refused host form gives its button back.
+- **fix — A key does nothing to a row a search or filter hides,** and hidden ticks are not counted. `Enter` on a button presses it.
+- **fix — Disk figures from before an action are not shown as current,** they are those of the chosen host, and removing stopped containers leaves an interrupted update alone.
+- **fix — A crash after an update is news again,** a container that is unhealthy and then stopped is closed, and a start missed during a gap no longer counts as down.
+- **fix — A container above one core is drawn as what it is,** and the side panel follows the container it shows.
+- **fix — Release notes are read right.** A build number is not taken for a pre-release, and each host has its own check time.
+- **fix — Container choices, links and icons past a hundred are kept,** and a linked icon no longer changes by itself.
+- **fix — Logs.** Closing a stack's panel ends its stream, a very long line stays one line, and an open log no longer holds up stopping nextDash.
+- **fix — A container with `--rm` that is gone after a stop is not a failure.**
+- **fix — The Containers view stays on screen** when a bookmark changes elsewhere.
+- **fix — An upgraded Docker is asked for its version again.**
+
+### Compose
+
+- **fix — Up and Update no longer start a stack on empty folders.** `~` and `${HOME}` in a compose file became `/root` in the helper. nextDash now reads the home folder from the running containers and refuses when it cannot tell; `NEXTDASH_COMPOSE_HOME` sets it by hand.
+- **fix — A stack you took down stays in the list,** with Up and a way to take it off.
+- **fix — A failed Down keeps its warning,** and a restart of one service remembers that you stopped another.
+- **fix — A failed write leaves the compose file as it was,** and an `.env` that is not UTF-8 is left alone.
+- **fix — More secrets are masked in compose files:** tokens in an address, in a query and in the `content` of a config.
+- **fix — `env_file` and profiles are found through anchors and aliases,** `COMPOSE_PROFILES` is respected, and an Up does not start a debug profile by itself.
+- **fix — A one-off or an old exited container is not a problem of the stack.**
+- **fix — Pull and Up clears the update badge.**
+- **fix — The set-up check says no when it could not look,** instead of saying that it can write.
+
+### Health and monitoring
+
+- **fix — A check interval in hours keeps its hours.** Every 1, 6 or 24 hours turned into every five minutes.
+- **fix — Uptime and streaks add up.** An outage stays in the books when old readings are trimmed, a recreated container keeps its earlier days, a day the limit cuts through is counted whole, and 99.98% is not shown as 100.0%.
+- **fix — The status page is honest.** A paused check or maintenance is not a red day, a crash loop is not up, "Down since" is the outage of now, and it is not all green during maintenance.
+- **fix — An expected text is found as the page shows it,** with accents and entities, and a page that was cut off is not a wrong page.
+- **fix — Leaving the page during a check is no outage.**
+- **fix — Pages are not called missing because the front page was busy,** and a page in Japanese or Chinese is not called changed over a few words.
+- **fix — A clock that was ahead no longer stops checks,** and checks on the internet do not crowd out those at home.
+- **fix — Work through keeps a preview with its own bookmark** after a delete, and a corrected address leaves the pile.
+- **fix — A suggested redirect goes to the row shown,** and a merge of duplicates takes their links and monitoring along.
+- **fix — Certificates and domains.** An expired intermediate certificate is named, https on another port is no longer offered as an upgrade, and one unreadable page does not wipe the domain dates.
+- **fix — Keys and passwords are kept as typed,** also with `=` at the end or a space, and a sign-in under a base path (`http://nas/qbittorrent`) works.
+- **fix — A trend line breaks where nothing was measured,** and one reading between two gaps is drawn.
+
+### Network tests
+
+- **fix — A test that ends after moving on leaves the other bookmark its checks.** They could be swapped, and a mute deleted them.
+- **fix — Two checks added at the same moment are both kept.**
+- **fix — A DNS baseline goes when the address does,** 0% loss is a real limit, and a switch that could not be saved goes back.
+- **fix — Names with other letters (`münchen.de`) are looked up,** and an FTP server with a long welcome passes.
+
+### Notifications
+
+- **fix — An expiry warning no longer hides an outage.** The two shared a key, for a certificate or a domain, so one replaced the other. A reminder names the check it is about.
+- **fix — Slack and Telegram say what happened** when a notice has its own title.
+- **fix — A restart does not repeat Glances notices, and forgets none.** One held back is sent later, and the all-clear still comes.
+- **fix — Alerts have their own limit.** A large import used up the shared one. A receiver that moved (301) is reported instead of counted as delivered.
+- **fix — Every change reaches a webhook.** Edits over the API, moves, tag renames, merges, restores and deletes send their event, and a change of many bookmarks sends one with a `count`.
+- **fix — News found before the tab closed is still announced,** and two feeds of one site give one notice.
+- **fix — The weekly digest reads this week's figures,** counts one outage once and includes feeds without dates.
+- **fix — The bell keeps its place when it is drawn again,** does not ring twice for a tip, and an answer given on another device is not undone.
+- **fix — A reminder that could not be cleared comes back,** and `1d` keeps the time of day over a clock change.
+- **fix — Push says it is off when the server has a new key.**
+- **fix — A message is above the bookmark form and inside an open dialog,** and one message no longer takes another away.
+- **fix — Unraid notices are told once.** Archiving a newer one does not announce old ones, and a notice from the future silences nothing.
+
+### Glances
+
+- **fix — Recording goes on at its own pace** while a page is open, and one failed disk read does not end an incident.
+- **fix — A peak names the containers of that moment.**
+- **fix — A machine without Glances behind its address is not called up.**
+- **fix — Of two sensors with one name the hottest is recorded.**
+- **fix — The Overview works without the `quicklook` plugin,** from CPU and memory.
+- **fix — Opened disks, the focus and typed text survive a new reading,** and containers sort by how long they run.
+- **fix — A refused read is not called "never recorded",** and a late status of the other host is dropped.
+- **fix — A host can be named New.**
+- **fix — Settings for all hosts are marked as such** in Config → Glances.
+
+### Widgets
+
+- **fix — A tile keeps its figures when one refresh fails.** Media, calendar, feeds and weather went blank; they now keep what they had, with its real age.
+- **fix — A new key, address or interval is used at once** instead of after the old answer runs out, and an answer read before an action is not kept.
+- **fix — The certificates widget reads every certificate,** and one that runs out today says 0 days. Domains that could not be looked up are named.
+- **fix — Seerr finds what waits further back,** shows one status properly and does not call removed media approved.
+- **fix — Jellyfin and Plex.** One new season does not hide the rest of the latest items, and an episode numbered by year reads properly.
+- **fix — SABnzbd counts the whole queue** and says when an action was refused; Prowlarr, Jellystat, Bazarr and the others keep the open tab and the focus.
+- **fix — Beszel says "fine" only of what is up.**
+- **fix — A calendar says how long an event takes and until which day,** and shows all-day events that end on the day they start.
+- **fix — A feed that stopped answering says so after a day,** and a feed news item marked read in vain comes back.
+- **fix — Editing a widget keeps what you change during a save,** the wizard stays open when it could not be added, and a removed widget leaves the attention list.
+- **fix — System figures.** One disk is counted once, disk sizes are right on file systems with other block sizes, long mount paths are kept, and memory works on old kernels.
+- **fix — The clock moves on the minute.**
+
+### Watch feeds
+
+- **fix — Titles and addresses in a feed read as text,** not as `&amp;`, and dates in European time zones are understood.
+- **fix — A feed without items can be watched,** and JSON feeds with numbered items work.
+- **fix — A title rule you are typing survives a repaint and a refused save.**
+- **fix — A new address follows the switch in the form.** With Watch feeds off for the new address, the feed of the old one stops as well; it stayed on without the form saying so.
+- **fix — A watch that could not be stopped says so,** and marking a site as read works before its news was counted.
+
+### Backups, import and sharing
+
+- **fix — The daily backup is daily.** It came round every 30 hours. A copy keeps its date, and a backup made while the clock was ahead does not hold up the next one.
+- **fix — A backup folder that cannot be used is reported** in the log and in Config.
+- **fix — Restoring an old backup does not run its one-time changes at the next start** over what you set in between.
+- **fix — A trash item is safe.** A refused restore keeps it, a damaged trash file is set aside, a page comes back before what stood on it, and damaged settings no longer shorten how long items are kept.
+- **fix — A long import reads on to the end,** and after a reset it starts from the beginning.
+- **fix — Pocket files import,** as do dates in milliseconds and microseconds, and an unnamed service gets a name.
+- **fix — Addresses in the home network are not sent to the Internet Archive.**
+- **fix — Webhook receivers that did not load are not "none",** and nothing is saved over them.
+
+### Themes and looks
+
+- **fix — Apply in the look studio stores the look** when settings changed elsewhere.
+- **fix — "Every theme" gives the calm back after a reload.**
+- **fix — A theme import that could not be saved says so,** colour saves wait for each other, and the dice and favourites pick from what you see.
+- **fix — The holiday theme asks quietly after December.**
+
+### Config
+
+- **fix — Config no longer draws itself over the view you went to,** and a save that ends late leaves that view alone.
+- **fix — A decimal in a number field does not block every later save.**
+- **fix — Link previews with every part off stay that way.**
+- **fix — Settings read without the token keep the calendar address.**
+- **fix — Buttons that did nothing work again:** the bookmarklet in Help, those of Notifications & tips after a save, the chips in About, Review in the Bookmarks view and the keys in its menu.
+- **fix — News & features opens the right place** for fifteen entries, checked by `scripts/validate-overview-features.cjs`.
+- **fix — Filters hide what they should** in Appearance and the page switcher, and "Only changed" does not follow into other sections.
+- **fix — A new finder works in this tab at once,** a list that was never read cannot be saved, and two quick clicks on Add page make two pages.
+- **fix — A collection field you are filling in survives a save.**
+- **fix — Show in Bookmarks is a step Back can undo,** a second copy of a link gets its own tag and icon, and Unsorted offers what it should.
+- **fix — The language you asked for last wins.**
+- **fix — A search in Help ends when you choose a tab or follow a link.**
+- **fix — Turning analytics on loads the page again,** so it starts at once.
+- **fix — The number of widgets in the analytics is no longer rounded twice** (`umami-analytics.js`).
+- **fix — What's New does not close a dialog you have open.**
+
+### Assistant, API and apps
+
+- **fix — A refusal by the assistant's model is shown** instead of an empty answer.
+- **fix — Apply all says why something was not applied.**
+- **fix — A tool that gets an argument it cannot read says so** instead of answering a wider question.
+- **fix — New apps are found properly.** A first look cut short does not make known apps new, a container that starts late is still offered, and a Caddy wildcard is not an address.
+- **fix — A closed app card stays closed.**
+- **fix — The activity log is complete after a rotation,** logs a quick recovery, and the timeline shows an outage that is still going on and keeps its last events when nextDash stops.
+
+### Demo
+
+- **fix — The public demo shows its app icons.** A visitor was not allowed to fetch them, so they never came.
+- **fix — Looking at the demo is no longer a change,** so it does not start the reset clock.
+- **fix — A reset clears everything:** the server log, compose watches and found apps, and no false container alerts follow it.
+- **fix — A slow request no longer holds up the other visitors,** and the limits on containers and pages hold.
+- **fix — The countdown follows the server's clock,** the bar speaks the visitor's language, and container logs and times behave like real ones.
+
+### Image and platforms
+
+- **fix — The published image knows its version.** It called itself `dev` (build arguments in `docker-publish.yml`).
+- **fix — A backup folder inside a mount is made at the start.** The app user was not always allowed to make it. Outside a mount it is left out, since those backups would go with the next update.
+
+### Tests and CI
+
+- **improved — The fixes have tests.** Go tests per round (`internal/app/fixes_review9_test.go` to `fixes_review24_test.go`) and browser tests (`tests/review*-screen-fixes.spec.js` and others), plus tests for the new statistics.
+- **new — Tests for the extension's search, address bar, sidebar and upload,** run in CI with `npm run test:extension-search` and `npm run test:extension-build`.
+- **fix — Two tests that lost to a slow runner.** The start bar test answers the analytics card first, and the quick save test waits for the search copy.
+- **fix — Five browser tests follow the app again:** the key for Pages in the tour, failing widgets in the Overview, the certificates and trend tiles, and the name in the greeting on a holiday.
+- **fix — Three Go tests follow the code again.** The backup policy test no longer takes a search pattern for a file, the query test allows `=` in a key and checks that it is encoded, and the auto-update tests start with clean container notices.
+- **fix — A release checks more before it goes out.** `release-to-main.sh` only accepts a CI run that ran every browser test and checks the tag before it commits, and the preflight builds the last image stage fresh.
+
+### Docs
+
+- **improved — README and manual name `NEXTDASH_COMPOSE_HOME`.** The manual also has the orders of `:sort` and which Glances settings are for all hosts.
+- **improved — Help, tips and News & features cover the release.** Config → Help describes the new Statistics panels and searching with the extension, two tips point to `nd` and to Forgotten favourites, and News & features has three new entries.
+- **improved — Every text is translated again.** 111 texts that were still English, singular forms included, are in all six languages.
+- **improved — The manual shows v1.38.0.** MANUAL.md has the new Statistics panels, the extension's search and sidebar and webhook events with a `count`, with new screenshots. README says the extension finds bookmarks as well.
+- **new — What's New for v1.38.0.** `static/data/whats-new/v1.38.0.json` with four highlights, one of them a recording. `tests/whats-new-media.spec.js` can now record a page of the extension.
+- **improved — `extension/README.md` describes how an update reaches Mozilla,** and the extension has its own changelog.
+
+---
 
 ## v1.37.0 — 24 December 2026
 

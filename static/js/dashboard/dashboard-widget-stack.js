@@ -48,7 +48,8 @@
         return ids
             .map((id) => (dash.widgets || []).find((w) => w?.id === id))
             .filter((w) => w && w.type !== 'stack' && w.config?.enabled !== false
-            && dash.renderCore?.widgetIsScheduledNow?.(w) !== false);
+            && dash.renderCore?.widgetIsScheduledNow?.(w) !== false
+            && window.DashboardBlockVisibility?.drawn?.(dash, w.id) !== false);
     }
 
     function memberName(member, dash) {
@@ -93,7 +94,6 @@
         function show(memberId, { focus = false } = {}) {
             const member = members.find((m) => m.id === memberId) || members[0];
             current = member.id;
-            remember(widget.id, current);
             tabs.forEach((tab, id) => {
                 const on = id === current;
                 tab.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -126,6 +126,13 @@
             }
         }
 
+        // Kept only when the reader picks a tab: a tab that is away for the day (a
+        // schedule, a phone) handed its place to the first one for good.
+        function choose(memberId, options) {
+            remember(widget.id, memberId);
+            show(memberId, options);
+        }
+
         members.forEach((member, i) => {
             const tab = document.createElement('button');
             tab.type = 'button';
@@ -134,7 +141,7 @@
             tab.setAttribute('role', 'tab');
             tab.textContent = memberName(member, dash);
             tab.title = tab.textContent;
-            tab.addEventListener('click', () => show(member.id));
+            tab.addEventListener('click', () => choose(member.id));
             tab.addEventListener('keydown', (event) => {
                 const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
                 const edge = { Home: 0, End: members.length - 1 }[event.key];
@@ -142,7 +149,7 @@
                 event.preventDefault();
                 event.stopPropagation();
                 const to = edge !== undefined ? edge : (i + step + members.length) % members.length;
-                show(members[to].id, { focus: true });
+                choose(members[to].id, { focus: true });
             });
             tabs.set(member.id, tab);
             strip.appendChild(tab);

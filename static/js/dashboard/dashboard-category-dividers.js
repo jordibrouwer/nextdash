@@ -221,6 +221,8 @@
         };
         input.addEventListener('keydown', (e) => {
             e.stopPropagation();
+            // Enter and Escape belong to the input method while it is composing.
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter') { e.preventDefault(); finish(true); }
             else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
         });
@@ -262,7 +264,11 @@
             undoCallback: async () => {
                 // Category ids repeat across pages: only put them back where they were.
                 if (String(dash.currentPageId) !== pageId) return;
-                setDividers(dash, categoryId, before);
+                // This one back among the labels of now.
+                const now = dividersOf(dash, categoryId).map((d) => ({ ...d }));
+                if (now.some((d) => d.id === id)) return;
+                now.splice(Math.min(before.indexOf(gone), now.length), 0, gone);
+                setDividers(dash, categoryId, now);
                 redraw(dash, categoryId);
             },
         });

@@ -122,6 +122,14 @@ func glancesTier(age int64) string {
 	return "long"
 }
 
+// glancesFineFallsShort says a full fine ring starts later than was asked and
+// the coarse one does not: at a reading every 2 seconds it holds six minutes,
+// not the fifteen glancesTier counts on.
+func glancesFineFallsShort(fine, coarse []glancesPoint, since int64) bool {
+	return len(fine) >= glancesFineKeep && int64(fine[0][0]) > since &&
+		len(coarse) > 0 && coarse[0][0] < fine[0][0]
+}
+
 // glancesHistoryVersion is the layout of glances-history.json. 1: series of
 // fine, coarse and long points on the shared clock grid. A change that older
 // files cannot be read as raises it, with a conversion here.
@@ -271,7 +279,10 @@ func (hs *glancesHost) wipe() {
 	hs.rings.series = map[string]*glancesRing{}
 	hs.rings.Unlock()
 	hs.incidentsReset()
-	for _, path := range []string{hs.historyPath(), hs.incidentsPath()} {
+	hs.forecast.Lock()
+	defer hs.forecast.Unlock()
+	hs.forecast.sent = nil
+	for _, path := range []string{hs.historyPath(), hs.incidentsPath(), hs.forecastPath()} {
 		_ = os.Remove(path)
 	}
 }
@@ -336,6 +347,9 @@ func (hs *glancesHost) queryWindow(names []string, since, until int64, step time
 		switch tier {
 		case "fine":
 			source = ring.Fine
+			if glancesFineFallsShort(ring.Fine, ring.Coarse, since) {
+				source = ring.Coarse
+			}
 		case "coarse":
 			source = ring.Coarse
 		}
@@ -884,10 +898,17 @@ func (h *Handlers) glancesSampleHost(ctx context.Context, hs *glancesHost) {
 		}
 	}
 	sort.SliceStable(temps, func(i, j int) bool { return *temps[i].Value > *temps[j].Value })
-	for i, s := range temps {
-		if i >= glancesHottest {
+	// Two sensors can share a label (two drives of one make): the hottest one
+	// is kept, and the name takes one place, not two.
+	hottest := 0
+	for _, s := range temps {
+		if _, taken := readings["temp:"+s.Label]; taken {
+			continue
+		}
+		if hottest >= glancesHottest {
 			break
 		}
+		hottest++
 		put("temp:"+s.Label, s.Value)
 	}
 	// How full the fullest disks are, to see them fill: the trend is what a
@@ -990,8 +1011,10 @@ func (h *Handlers) glancesQuickFallback(ctx context.Context, cfg GlancesConfig, 
 	_ = h.glancesAsk(ctx, cfg, "memswap", &swap)
 	if errCPU != nil && errMem != nil {
 		if errors.Is(errCPU, errGlancesNotFound) && errors.Is(errMem, errGlancesNotFound) {
-			// Plugins are off but the server answered: it is up, just silent.
-			return nil
+			// Plugins are off, or this is not Glances at all: a server that
+			// answers 404 to everything is not a host that is up.
+			var status json.RawMessage
+			return h.glancesAsk(ctx, cfg, "status", &status)
 		}
 		return errCPU
 	}

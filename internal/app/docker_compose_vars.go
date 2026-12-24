@@ -14,8 +14,9 @@ The variable check: which ${VARIABLES} a stack's compose files use that nothing
 sets, found by reading the files, before compose is asked to run anything.
 
 Compose fills a variable from the env files it was given (--env-file, or .env in
-the project folder) and from the environment of the process. The helper has no
-environment of its own, so the env files are the whole story:
+the project folder) and from the environment of the process. The helper has
+none of its own but HOME (docker_compose_home.go), so the env files are the
+whole story:
 
   - unset and no default            warning: the stack would start with a blank
   - set, even to an empty string    fine: somebody wrote the line on purpose
@@ -289,7 +290,7 @@ func composeVarCheck(p composeProject, staged *composeStage) composeVarReport {
 					walk(v.Content[j+1], svc)
 					// A service's env_file that is not there stops compose.
 					for _, ef := range composeEnvFileEntries(v.Content[j+1]) {
-						hp := ef.path
+						hp := composeEnvPath(ef.path)
 						if !filepath.IsAbs(hp) {
 							hp = strings.TrimRight(p.WorkingDir, "/") + "/" + hp
 						}

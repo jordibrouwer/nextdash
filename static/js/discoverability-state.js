@@ -29,10 +29,25 @@
     // Tips marked seen on this page. A settings read that left before the mark
     // was saved still lands afterwards, and init() took it whole: a tour just
     // closed showed again on the next visit to its view.
-    const markedHere = new Set();
+    // Id -> when its save was done, 0 while it is not. Kept a little longer than
+    // the save, for a read that left before it; after that the server's answer,
+    // which another device may have changed since, counts.
+    const markedHere = new Map();
     // The same guard for bell rows, by id: a row marked or reset on this page
     // keeps the local record when a stale read lands.
-    const bellMarkedHere = new Set();
+    const bellMarkedHere = new Map();
+    // And for config promos by id, and for the single values by their name.
+    const promosMarkedHere = new Map();
+    const fieldsMarkedHere = new Map();
+    const LATE_READ_MS = 30 * 1000;
+
+    function stillHeld(marks) {
+        const now = Date.now();
+        marks.forEach((savedAt, key) => {
+            if (savedAt > 0 && now - savedAt > LATE_READ_MS) marks.delete(key);
+        });
+        return [...marks.keys()];
+    }
 
     function cleanBellMark(raw) {
         if (!raw || typeof raw !== 'object') return undefined;
@@ -128,6 +143,7 @@
 
     function setLastWhatsNewRelease(releaseToken, options = {}) {
         state.lastWhatsNewRelease = String(releaseToken || '').trim();
+        fieldsMarkedHere.set('lastWhatsNewRelease', 0);
         try {
             if (state.lastWhatsNewRelease) {
                 localStorage.setItem(WHATS_NEW_LEGACY_KEY, state.lastWhatsNewRelease);
@@ -156,6 +172,7 @@
 
     function setTipsPromoUntil(ts, options = {}) {
         state.tipsPromoUntil = Number(ts) > 0 ? Number(ts) : 0;
+        fieldsMarkedHere.set('tipsPromoUntil', 0);
         try {
             if (state.tipsPromoUntil > 0) {
                 localStorage.setItem(TIPS_UNTIL_LEGACY_KEY, String(state.tipsPromoUntil));
@@ -184,6 +201,7 @@
 
     function setTipsNotBefore(ts, options = {}) {
         state.tipsNotBefore = Number(ts) > 0 ? Number(ts) : 0;
+        fieldsMarkedHere.set('tipsNotBefore', 0);
         try {
             if (state.tipsNotBefore > 0) {
                 localStorage.setItem(TIPS_NOT_BEFORE_LEGACY_KEY, String(state.tipsNotBefore));
@@ -223,6 +241,7 @@
         // shown yesterday instead of forgetting it.
         state.tipsShownAt = (state.tipsShownAt || []).filter((ts) => now - ts < TIPS_WEEK_MS);
         state.tipsShownAt.push(now);
+        fieldsMarkedHere.set('tipsShownAt', 0);
         applyToDashboardSettings();
         if (options.persist !== false) {
             schedulePersist();
@@ -243,8 +262,8 @@
         const key = String(id || '').trim();
         if (!key) return;
         if (!Array.isArray(state.seenTips)) state.seenTips = [];
-        markedHere.add(key);
         if (state.seenTips.includes(key)) return;
+        markedHere.set(key, 0);
         state.seenTips.push(key);
         if (state.seenTips.length > 200) {
             state.seenTips = state.seenTips.slice(-200);
@@ -297,6 +316,7 @@
         state.seenTips = [];
         setTipsNotBefore(0, { persist: false });
         state.tipsShownAt = [];
+        fieldsMarkedHere.set('tipsShownAt', 0);
         applyToDashboardSettings();
         global.ViewTours?.reset?.();
         if (options.persist !== false) {
@@ -319,6 +339,7 @@
         if (!key) return;
         if (!Array.isArray(state.seenSettingPromos)) state.seenSettingPromos = [];
         if (state.seenSettingPromos.includes(key)) return;
+        promosMarkedHere.set(key, 0);
         state.seenSettingPromos.push(key);
         if (state.seenSettingPromos.length > 100) {
             state.seenSettingPromos = state.seenSettingPromos.slice(-100);
@@ -332,6 +353,7 @@
     function resetSettingPromoSeen(id, options = {}) {
         const key = String(id || '').trim();
         if (!key || !Array.isArray(state.seenSettingPromos)) return;
+        promosMarkedHere.delete(key);
         state.seenSettingPromos = state.seenSettingPromos.filter((entry) => entry !== key);
         applyToDashboardSettings();
         if (options.persist !== false) {
@@ -355,7 +377,7 @@
         const record = state.bell[key] || {};
         record[kind] = clean;
         state.bell[key] = record;
-        bellMarkedHere.add(key);
+        bellMarkedHere.set(key, 0);
         applyToDashboardSettings();
         if (options?.persist !== false) {
             schedulePersist();
@@ -384,7 +406,7 @@
         Object.keys(state.bell || {}).forEach((id) => {
             if (state.bell[id].no && state.bell[id].no.forever) {
                 delete state.bell[id].no;
-                bellMarkedHere.add(id);
+                bellMarkedHere.set(id, 0);
                 cleared.push(id);
             }
         });
@@ -402,6 +424,7 @@
 
     function noteTipCardShown(ms, options = {}) {
         state.tipCardShownAt = Number(ms) > 0 ? Number(ms) : 0;
+        fieldsMarkedHere.set('tipCardShownAt', 0);
         applyToDashboardSettings();
         if (options.persist !== false) {
             schedulePersist();
@@ -414,6 +437,7 @@
 
     function noteThemeTipsFrom(ms, options = {}) {
         state.themeTipsFrom = Number(ms) > 0 ? Number(ms) : 0;
+        fieldsMarkedHere.set('themeTipsFrom', 0);
         applyToDashboardSettings();
         if (options.persist !== false) {
             schedulePersist();
@@ -493,12 +517,17 @@
     }
 
     function init(serverState) {
+        const local = state;
         const localBell = state.bell || {};
         state = normalizeIncoming(serverState);
-        bellMarkedHere.forEach((key) => {
+        stillHeld(fieldsMarkedHere).forEach((key) => { state[key] = local[key]; });
+        stillHeld(promosMarkedHere).forEach((key) => {
+            if (!state.seenSettingPromos.includes(key)) state.seenSettingPromos.push(key);
+        });
+        stillHeld(bellMarkedHere).forEach((key) => {
             if (localBell[key]) state.bell[key] = localBell[key];
         });
-        markedHere.forEach((key) => {
+        stillHeld(markedHere).forEach((key) => {
             if (!state.seenTips.includes(key)) state.seenTips.push(key);
         });
         applyToDashboardSettings();
@@ -512,12 +541,22 @@
     async function persistNow() {
         const payload = { discoverabilityState: exportState() };
         applyToDashboardSettings();
+        const saving = [markedHere, bellMarkedHere, promosMarkedHere, fieldsMarkedHere].map((marks) => [marks, [...marks].filter(([, at]) => !at).map(([key]) => key)]);
+        // Marked again while the save was out: that mark is not saved yet.
+        saving.forEach(([marks, keys]) => keys.forEach((key) => marks.set(key, -1)));
+        const settle = (ok) => saving.forEach(([marks, keys]) => keys.forEach((key) => {
+            if (marks.get(key) === -1) marks.set(key, ok ? Date.now() : 0);
+        }));
 
         const dash = global.dashboardInstance;
         if (dash && typeof dash.saveSettings === 'function') {
             // This key only: the whole copy put back whatever another tab or
             // the API had changed since this one loaded.
-            await dash.saveSettings({ keys: ['discoverabilityState'] });
+            const stored = await dash.saveSettings({ keys: ['discoverabilityState'] }).catch((err) => {
+                settle(false);
+                throw err;
+            });
+            settle(stored !== false);
             return true;
         }
 
@@ -526,7 +565,11 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
+        }).catch((err) => {
+            settle(false);
+            throw err;
         });
+        settle(response.ok);
         return response.ok;
     }
 

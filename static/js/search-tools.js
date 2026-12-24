@@ -408,10 +408,9 @@
                 from = number(a); to = number(b);
             } else {
                 from = number(range);
-                to = stepText === undefined ? from : max;
+                to = stepText === undefined ? from : Math.max(from, max);
             }
-            // Day of week 7 is Sunday as well.
-            if (names === DAYS) { if (from === 7) from = 0; if (to === 7 && range !== '*') to = 7; }
+            // Day of week 7 is Sunday as well; it becomes 0 when it is added.
             if (!Number.isInteger(from) || !Number.isInteger(to) || from < min || to > (names === DAYS ? 7 : max) || from > to) return null;
             for (let v = from; v <= to; v += step) values.add(names === DAYS && v === 7 ? 0 : v);
         }
@@ -458,7 +457,8 @@
         ];
         if (sets.some((s) => !s || !s.size)) return null;
         // Both day fields restricted means either one may match, as cron does it.
-        const bothDays = !isAll(fields[2]) && !isAll(fields[4]);
+        // To cron a field that starts with a star, */2 too, is not restricted.
+        const bothDays = !fields[2].startsWith('*') && !fields[4].startsWith('*');
         const dayOk = (d) => {
             const inMonth = sets[2].has(d.getDate());
             const inWeek = sets[4].has(d.getDay());

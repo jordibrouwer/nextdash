@@ -280,5 +280,6 @@ func (h *Handlers) sampleDockerStatsOnce() {
 		// A daemon that did not answer is not a host with no containers.
 		return
 	}
+	recordDockerUsageDay(dockerStatsStore, list, now)
 	h.dispatchContainerNotices(ctx, h.checkDockerUsage(list, now))
 }

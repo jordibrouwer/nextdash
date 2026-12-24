@@ -620,10 +620,16 @@ func glancesComputeSpikes(snaps map[string]glancesSnap, since int64, now time.Ti
 	if len(all) > 6 {
 		all = all[:6]
 	}
+	// Over days a spike's moment is the start of a quarter of an hour, and what
+	// caused it may have run at the end of it.
+	var width int64
+	if glancesTier(now.UnixMilli()-since) == "long" {
+		width = (glancesSampleEvery * glancesCoarseEvery * glancesLongEvery).Milliseconds()
+	}
 	for _, f := range all {
 		s := f.spike
 		if s.Key == "cpu" {
-			s.Culprit, s.CulpritCPU = glancesCulpritAt(snaps, s.At, now)
+			s.Culprit, s.CulpritCPU = glancesCulpritAt(snaps, s.At, width, now)
 		}
 		if s.Key == "net" {
 			s.Value, s.Typical = math.Round(s.Value), math.Round(s.Typical)
@@ -637,15 +643,15 @@ func glancesComputeSpikes(snaps map[string]glancesSnap, since int64, now time.Ti
 }
 
 // glancesCulpritAt is the recorded process or container that used the most
-// processor around a moment, with how much it used.
-func glancesCulpritAt(snaps map[string]glancesSnap, at int64, now time.Time) (string, float64) {
+// processor around a moment that lasted width (the end is the next one's), with how much it used.
+func glancesCulpritAt(snaps map[string]glancesSnap, at, width int64, now time.Time) (string, float64) {
 	best, name := 0.0, ""
 	around := (glancesSampleEvery * glancesCoarseEvery).Milliseconds()
 	for key, snap := range snaps {
 		if !(strings.HasPrefix(key, "proc:") || strings.HasPrefix(key, "ct:")) || !strings.HasSuffix(key, ":cpu") {
 			continue
 		}
-		points, _ := snap.window(at-around, at+around, now)
+		points, _ := snap.window(at-around, at+max(around, width-1), now)
 		for _, p := range points {
 			if p[1] > best {
 				best = p[1]

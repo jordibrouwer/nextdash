@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "nextDash Bookmark Saver",
-  "version": "0.2",
+  "version": "0.3",
   "description": "Save bookmarks directly to nextDash pages",
   "permissions": [
     "activeTab",
@@ -25,7 +25,15 @@
       "128": "icons/icon128.png"
     }
   },
+  "omnibox": {
+    "keyword": "nd"
+  },
   "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      }
+    },
     "quick-save": {
       "suggested_key": {
         "default": "Ctrl+Shift+Y",

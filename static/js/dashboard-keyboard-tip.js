@@ -25,7 +25,7 @@
     const OFFERED_KEY = 'nextdash-keyboard-tips-offered';
     const SLOTS = 2;
     const ID_PREFIX = 'keyboard-tip:';
-    const FIRST_TICK_MS = 4000;
+    const FIRST_TICK_MS = 2000;
     const TICK_EVERY_MS = 5 * 60 * 1000;
 
     // The tips waiting in the bell: tip id -> its bell handle.

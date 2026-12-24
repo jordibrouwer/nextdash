@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -227,14 +228,16 @@ func (h *Handlers) dockerRollbackUpdate(ctx context.Context, api *dockerAPI, c d
 	}
 	h.recordDockerUpdate(ctx, api, "rollback", c.name(), c.Image, in.Image, oldImg.ID, by)
 	if parsed, ok := parseImageRef(ref); ok {
-		h.markDockerImageRolledBack(c.Image, localDigestFor(parsed, oldImg.RepoDigests), localDigestFor(parsed, newImg.RepoDigests))
+		h.markDockerImageRolledBack(c.Image, localDigestFor(parsed, oldImg.RepoDigests), localDigestsFor(parsed, newImg.RepoDigests)...)
 	}
 	return res, nil
 }
 
 // markDockerImageRolledBack records what the container runs now and skips the
-// digest it left, so the view shows "skipped" rather than an update.
-func (h *Handlers) markDockerImageRolledBack(image, local, skip string) {
+// digest it left, so the view shows "skipped" rather than an update. An image
+// can carry several digests for one repository; the one the registry offers is
+// the one to skip.
+func (h *Handlers) markDockerImageRolledBack(image, local string, left ...string) {
 	h.dockerUpdatesMu.Lock()
 	defer h.dockerUpdatesMu.Unlock()
 	store, err := readDockerUpdateStoreForWrite(dockerUpdatesFilePath())
@@ -243,6 +246,13 @@ func (h *Handlers) markDockerImageRolledBack(image, local, skip string) {
 		return
 	}
 	store.ensureChoices()
+	skip := ""
+	if len(left) > 0 {
+		skip = left[0]
+	}
+	if held := store.Images[image]; held != nil && slices.Contains(left, held.RemoteDigest) {
+		skip = held.RemoteDigest
+	}
 	if skip != "" {
 		store.Skipped[image] = skip
 	}

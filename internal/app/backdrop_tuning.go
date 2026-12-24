@@ -29,6 +29,9 @@ type BackdropTuning struct {
 	// Calm is how far the recipe fades toward the page colour behind the bookmarks;
 	// see themeBackdropCalmLayer. 0 draws the recipe edge to edge, as it was.
 	Calm float64 `json:"calm"`
+	// CalmBefore is Calm from before "Every theme" put one theme's own in its
+	// place, for switching that off again. Absent otherwise.
+	CalmBefore *float64 `json:"calmBefore,omitempty"`
 }
 
 // The ranges the sliders offer. A hand-edited settings file is held to them so
@@ -75,6 +78,10 @@ func normalizeBackdropTuning(t BackdropTuning) BackdropTuning {
 	t.Saturate = clamp(t.Saturate, 0, backdropSaturateMax, def.Saturate)
 	t.Tint = clamp(t.Tint, 0, backdropTintMax, def.Tint)
 	t.Calm = clamp(t.Calm, 0, backdropCalmMax, def.Calm)
+	if t.CalmBefore != nil {
+		before := clamp(*t.CalmBefore, 0, backdropCalmMax, def.Calm)
+		t.CalmBefore = &before
+	}
 	if t.Seed < 0 {
 		t.Seed = 0
 	}

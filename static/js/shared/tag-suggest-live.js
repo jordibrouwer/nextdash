@@ -206,9 +206,15 @@
         if (!keywordsPromise) {
             keywordsPromise = fetch('/api/tags/keywords', { cache: 'no-cache' })
                 .then((res) => (res.ok ? res.json() : null))
-                .then((data) => data?.keywords || {})
-                .catch(() => ({}))
+                .then((data) => (data ? data.keywords || {} : null))
+                .catch(() => null)
                 .then((words) => {
+                    if (!words) {
+                        // No answer: what was read before stays, and the next
+                        // one who asks tries again.
+                        keywordsPromise = null;
+                        return {};
+                    }
                     keywordsByURL = words;
                     keywordsRevision += 1;
                     return words;

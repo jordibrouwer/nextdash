@@ -32,14 +32,73 @@ var composeSecretKey = regexp.MustCompile(`(?i)pass|secret|token|key|cred|privat
 // the key is called: DATABASE_URL, SENTRY_DSN and friends hold passwords too.
 var composeURLCreds = regexp.MustCompile(`://[^/@\s]*:[^/@\s]+@`)
 
+// composeURLUser finds one word before the @ (discord://TOKEN@id): in most
+// schemes that is the token.
+var composeURLUser = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*)://[^/@\s:?#]+@`)
+
+// composeURLUserOnly: schemes where that one word is a user name.
+var composeURLUserOnly = map[string]bool{
+	"ssh": true, "git": true, "git+ssh": true, "svn+ssh": true, "sftp": true, "ftp": true, "rsync": true, "smb": true,
+	"postgres": true, "postgresql": true, "mysql": true, "mariadb": true, "mongodb": true, "mongodb+srv": true, "ldap": true,
+}
+
+func composeHasURLCreds(v string) bool {
+	if composeURLCreds.MatchString(v) {
+		return true
+	}
+	for _, m := range composeURLUser.FindAllStringSubmatch(v, -1) {
+		if !composeURLUserOnly[strings.ToLower(m[1])] {
+			return true
+		}
+	}
+	return false
+}
+
+// composeMaskURLCreds hides the credentials of every URL in a line.
+func composeMaskURLCreds(v string) string {
+	v = composeURLCreds.ReplaceAllString(v, "://"+composeMask+"@")
+	return composeURLUser.ReplaceAllStringFunc(v, func(m string) string {
+		scheme, _, _ := strings.Cut(m, "://")
+		if composeURLUserOnly[strings.ToLower(scheme)] {
+			return m
+		}
+		return scheme + "://" + composeMask + "@"
+	})
+}
+
+// composeInlineSetting finds a name and its value in the text of an inline
+// config: password: x, password = x, "password": "x".
+var composeInlineSetting = regexp.MustCompile(`([A-Za-z_][\w.-]*)["']?[ \t]*[:=][ \t]*("[^"\n]+"|'[^'\n]+'|[^\s"',{}\[\]]+)`)
+
+// composeInlineSecret is whether a config written in the compose file itself
+// (configs: app: content: |) holds a secret under a name of its own.
+func composeInlineSecret(path, text string) bool {
+	if !strings.HasPrefix(path, "configs.") || !strings.HasSuffix(path, ".content") {
+		return false
+	}
+	for _, m := range composeInlineSetting.FindAllStringSubmatch(text, -1) {
+		if !composeSecretKey.MatchString(m[1]) || composeNotSecretFlag.MatchString(m[1]) {
+			continue
+		}
+		switch val := strings.Trim(m[2], `"'`); strings.ToLower(val) {
+		case "", "true", "false", "yes", "no", "on", "off", "null", "none":
+		default:
+			if !composeIsRef(val) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // composeFlagValue finds a command-line flag and the word after it, inside one
 // string such as `redis-server --requirepass x`. A bare word that starts with a
 // dash is the next flag, not a value: --tls --password x.
 var composeFlagValue = regexp.MustCompile(`(?:^|[\s"';|&(\[,])(--?[A-Za-z][\w.-]*)(?:=|[ \t\r\n\\]+)("[^"]*"|'[^']*'|[^\s"';|&,\]-][^\s"';|&,\]]*)`)
 
 // composeEnvPrefix finds a variable set in front of a command, inside one
-// string such as `PGPASSWORD=x pg_dump`.
-var composeEnvPrefix = regexp.MustCompile(`(?:^|[\s"';|&(])([A-Za-z_]\w*)=("[^"]*"|'[^']*'|[^\s"';|&,\]]+)`)
+// string such as `PGPASSWORD=x pg_dump`, or a parameter of a URL (?token=x).
+var composeEnvPrefix = regexp.MustCompile(`(?:^|[\s"';|&?(])([A-Za-z_]\w*)=("[^"]*"|'[^']*'|[^\s"';|&,\]]+)`)
 
 // composeNotSecretFlag: a flag with a secret-looking name whose value is where
 // or how, not the secret itself (--key-file, --authentication-database).
@@ -377,7 +436,7 @@ func (w *composeWalker) walk(n *yaml.Node, path string, parentIndent int, flow, 
 			}
 			indent := k.Column - 1
 			if v.Kind == yaml.ScalarNode {
-				if v.Value != "" && (composeURLCreds.MatchString(v.Value) || composeHasSecretFlag(v.Value) ||
+				if v.Value != "" && (composeHasURLCreds(v.Value) || composeHasSecretFlag(v.Value) || composeInlineSecret(p, v.Value) ||
 					!composeIsRef(v.Value) && (composeSecretKey.MatchString(k.Value) || v.Anchor != "" && w.sensitive[v.Anchor])) {
 					w.mask(v, p, k.Value, indent, flow, 0, v.Value)
 				}
@@ -399,7 +458,7 @@ func (w *composeWalker) walk(n *yaml.Node, path string, parentIndent int, flow, 
 				v := item.Value
 				switch {
 				case v == "":
-				case composeURLCreds.MatchString(v),
+				case composeHasURLCreds(v),
 					// A whole command in one item; a lone --password=x is
 					// masked after the = below.
 					strings.ContainsAny(v, " \t\n") && composeHasSecretFlag(v),
@@ -409,7 +468,7 @@ func (w *composeWalker) walk(n *yaml.Node, path string, parentIndent int, flow, 
 				default:
 					name, val, ok := strings.Cut(v, "=")
 					if ok {
-						if val != "" && composeSecretKey.MatchString(name) && !composeIsRef(val) {
+						if val != "" && !composeIsRef(val) && (composeSecretKey.MatchString(name) || composeHasSecretFlag(val)) {
 							// The mask starts after "NAME=": a plain item is that many bytes in.
 							w.mask(item, path+"."+name, name, w.itemIndent(item), flow, len(name)+1, val)
 						}
@@ -516,7 +575,7 @@ func composeFallbackRedact(src []byte) ([]byte, []composeMasked) {
 		m := composeFallbackLine.FindStringSubmatch(body)
 		switch {
 		case m != nil && (composeSecretKey.MatchString(m[2]) && !composeIsRef(m[4]) ||
-			composeURLCreds.MatchString(m[4]) || composeHasSecretFlag(m[4]) ||
+			composeHasURLCreds(m[4]) || composeHasSecretFlag(m[4]) ||
 			(strings.HasPrefix(m[4], "[") || strings.HasPrefix(m[4], "{")) && composeSecretKey.MatchString(m[4]) && !composeIsRef(m[4])):
 			masked = append(masked, composeMasked{Key: m[2], Name: m[2], Line: i + 1, value: strings.TrimSpace(m[4])})
 			ind, _ := composeIndentOf([]byte(body), 0)
@@ -526,9 +585,9 @@ func composeFallbackRedact(src []byte) ([]byte, []composeMasked) {
 			masked = append(masked, composeMasked{Key: "line " + strconv.Itoa(i+1), Name: "line " + strconv.Itoa(i+1), Line: i + 1, value: strings.TrimSpace(body)})
 			ind, _ := composeIndentOf([]byte(body), 0)
 			body = body[:ind] + composeMask
-		case composeURLCreds.MatchString(body):
+		case composeHasURLCreds(body):
 			masked = append(masked, composeMasked{Key: "line " + strconv.Itoa(i+1), Name: "line " + strconv.Itoa(i+1), Line: i + 1, value: strings.TrimSpace(body)})
-			body = composeURLCreds.ReplaceAllString(body, "://"+composeMask+"@")
+			body = composeMaskURLCreds(body)
 		}
 		out.WriteString(body)
 		out.WriteString(eol)
@@ -575,6 +634,36 @@ func composeFindMasked(masked []composeMasked, key string, line, index int) (str
 
 var composeEnvLine = regexp.MustCompile(`^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_.-]*)(\s*=\s*)(.*)$`)
 
+// composeEnvMatch splits a NAME=value line: what comes before the name, the
+// name, the = and the rest. A byte order mark at the start of the file is no
+// part of the name; it stays with what comes before.
+func composeEnvMatch(body string) []string {
+	const bom = "\ufeff"
+	plain := strings.TrimPrefix(body, bom)
+	m := composeEnvLine.FindStringSubmatch(plain)
+	if m != nil && plain != body {
+		m[1] = bom + m[1]
+	}
+	return m
+}
+
+// composeEnvQuoteEnd is where the quoted value in s ends: the first quote q, or
+// with double quotes the first that has no backslash before it.
+func composeEnvQuoteEnd(s string, q byte) int {
+	for i := 0; i < len(s); i++ {
+		if q == '"' && s[i] == '\\' {
+			i++
+			continue
+		}
+		if s[i] == q {
+			return i
+		}
+	}
+	return -1
+}
+
+var composeEnvUnescape = strings.NewReplacer(`\\`, `\`, `\"`, `"`)
+
 type composeEnvEntry struct {
 	name       string
 	line       int
@@ -593,7 +682,7 @@ func parseComposeEnv(src []byte) []composeEnvEntry {
 		if t := strings.TrimSpace(body); t == "" || strings.HasPrefix(t, "#") {
 			continue
 		}
-		m := composeEnvLine.FindStringSubmatch(body)
+		m := composeEnvMatch(body)
 		if m == nil {
 			// Not NAME=value (1PASS=x, KEY: value, a bare line): fail closed. Mask
 			// everything after the first = or :, or the whole line without either.
@@ -607,7 +696,7 @@ func parseComposeEnv(src []byte) []composeEnvEntry {
 			rest := raw[1:]
 			val := ""
 			for {
-				if j := strings.IndexByte(rest, q); j >= 0 {
+				if j := composeEnvQuoteEnd(rest, q); j >= 0 {
 					val += rest[:j]
 					break
 				}
@@ -619,6 +708,9 @@ func parseComposeEnv(src []byte) []composeEnvEntry {
 				e.extraLines++
 				val += "\n"
 				rest = strings.TrimSuffix(lines[i], "\r")
+			}
+			if q == '"' {
+				val = composeEnvUnescape.Replace(val)
 			}
 			e.value = val
 		} else {

@@ -295,6 +295,9 @@ func (h *Handlers) writeDemoPages(now time.Time) error {
 		if err := h.store.SavePage(meta); err != nil {
 			return err
 		}
+		for i := range page.categories {
+			page.categories[i].SortMode = "order"
+		}
 		if err := h.store.SaveCategoriesByPage(pageID, page.categories); err != nil {
 			return err
 		}
@@ -310,6 +313,48 @@ func (h *Handlers) writeDemoPages(now time.Time) error {
 }
 
 /*
+fetchDemoSetIcons fetches the app icons the demo shows: its links' and its
+containers', in every variant a theme can ask for. The route fetches a file
+when a page asks for it, and a visitor's request may not reach outside, so
+without this round those rows had only their letter.
+*/
+func (h *Handlers) fetchDemoSetIcons() {
+	x := currentIconSets()
+	if x == nil {
+		return
+	}
+	entries := map[*iconSetEntry]bool{}
+	matcher := h.newBookmarkIconMatcher(context.Background(), x)
+	for _, page := range demoPages() {
+		for _, link := range page.links {
+			entries[matcher.match(link.url)] = true
+		}
+	}
+	for _, c := range demoDockerEngine.seeded() {
+		entries[x.matchContainer(c.Image, c.Name)] = true
+	}
+	kept := 0
+	for e := range entries {
+		if e == nil {
+			continue
+		}
+		for _, variant := range []string{"base", "light", "dark"} {
+			file := e.variantFile(variant)
+			if file == "" || !demoOutboundOpen.Load() {
+				continue
+			}
+			waitForOutboundRoom()
+			if _, _, err := ensureIconSetFileOrPNG(context.Background(), e.Set, file); err != nil {
+				logDebug("icon-sets", "demo icon %s: %v", file, err)
+				continue
+			}
+			kept++
+		}
+	}
+	logInfo(logComponentServer, "demo: kept %s for every reset", plural(kept, "app icon", "app icons"))
+}
+
+/*
 fetchDemoIconsOnce fetches the favicons at the first start, through the same
 prefetch a fresh install uses, then the link previews, and keeps both for
 every reset after.
@@ -322,19 +367,26 @@ func (h *Handlers) fetchDemoIconsOnce() {
 		// The one window in which the demo reaches outside: the app-icon sets
 		// first, so the favicon round skips what they already draw, then the
 		// favicons, then the link previews. Closed again once all are done.
+		// Closed too when it takes too long: what is in by then is kept.
 		demoOutboundOpen.Store(true)
 		defer demoOutboundOpen.Store(false)
+		defer time.AfterFunc(demoStartWindow, func() {
+			logWarn(logComponentServer, "demo: the start-up round took longer than %s and was cut short", demoStartWindow)
+			demoOutboundOpen.Store(false)
+		}).Stop()
 		if !iconSetsDisabled() && iconSetsFixtureDir() == "" {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			if err := refreshIconSets(ctx); err != nil {
 				logDebug("icon-sets", "demo refresh: %v", err)
+			} else {
+				h.fetchDemoSetIcons()
 			}
 			cancel()
 		}
 		h.prefetchMu.Lock()
 		defer h.prefetchMu.Unlock()
 		for pageID := 1; pageID <= len(demoPages()); pageID++ {
-			for offset := 0; offset < 100; offset += 8 {
+			for offset := 0; offset < 100 && demoOutboundOpen.Load(); offset += 8 {
 				if result := h.prefetchBookmarkIconsBatch(pageID, 8, false, true, offset); result.Done {
 					break
 				}

@@ -115,6 +115,7 @@
                 'tipFindTagColour',
                 'tipFindRecent',
                 'tipFindAddressBar',
+                'tipFindExtension',
                 'tipFindWeb',
             ],
         },
@@ -246,7 +247,7 @@
             // what the server says about it.
             titleKey: 'tipsGroupData',
             titleFallback: 'Data in and out',
-            tips: ['tipDataSources', 'tipDataPortable', 'tipDataImportDashboard', 'tipDataWebhooks', 'tipDataBeyondBookmarks', 'tipDataLogs'],
+            tips: ['tipDataSources', 'tipDataPortable', 'tipDataImportDashboard', 'tipDataWebhooks', 'tipDataBeyondBookmarks', 'tipDataForgotten', 'tipDataLogs'],
         },
     ];
 

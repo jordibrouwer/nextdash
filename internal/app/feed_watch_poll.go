@@ -92,7 +92,7 @@ func (h *Handlers) baselineWatchOpts(ctx context.Context, w FeedWatch, seedNews 
 	if res.Err != nil || res.Status < 200 || res.Status >= 300 {
 		return w, errFeedWatchNotAFeed
 	}
-	title, items, err := parseFeedItems(res.Body, res.Final)
+	title, items, err := parseWatchedFeed(res.Body, res.Final)
 	if err != nil {
 		return w, errFeedWatchNotAFeed
 	}
@@ -174,7 +174,7 @@ func (h *Handlers) pollWatch(ctx context.Context, w FeedWatch, now time.Time) (F
 		logFeedFailure(w.FeedURL, w.Failures, "it did not answer usefully")
 		return w, nil
 	}
-	_, items, err := parseFeedItems(res.Body, res.Final)
+	_, items, err := parseWatchedFeed(res.Body, res.Final)
 	if err != nil {
 		w.Failures++
 		w.LastError, w.LastStatus = "not-a-feed", res.Status
@@ -182,6 +182,14 @@ func (h *Handlers) pollWatch(ctx context.Context, w FeedWatch, now time.Time) (F
 		return w, nil
 	}
 	h.followMove(&w, res, ms)
+	if len(items) == 0 {
+		// A feed that is empty for a moment (a site being rebuilt) answered
+		// fine, and says nothing about what was read before.
+		w.Failures = 0
+		w.LastError, w.LastStatus = "", 0
+		w.ETag, w.LastModified = res.ETag, res.LastModified
+		return w, nil
+	}
 	// An entry dated ahead of now never sets the mark: everything the site
 	// posted before that moment would count as old. Its id keeps it from being
 	// news twice.
@@ -463,7 +471,8 @@ func (h *Handlers) runWatchPolls(ctx context.Context, targets []FeedWatch) (int,
 	}
 	// The statistics: reads that happened by any path since the last look,
 	// and what is left unread per feed.
-	var reads, unread map[string]int
+	var reads map[string][]string
+	var unread map[string]int
 	if statsOn {
 		readAt := watchReadAt(file, bookmarks)
 		reads = flagWatchReads(&file, readAt, statsSince)
@@ -483,7 +492,12 @@ func (h *Handlers) runWatchPolls(ctx context.Context, targets []FeedWatch) (int,
 
 	sort.SliceStable(news, func(i, j int) bool { return news[i].Items[0].PublishedAt > news[j].Items[0].PublishedAt })
 	if len(news) > 0 {
-		h.onWatchNews(ctx, news)
+		// The items are stored as found, so this is the only time they are
+		// announced: not on the round's context, which ends when the reader
+		// closes the tab after Check now or a slow feed used up the time.
+		nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		h.onWatchNews(nctx, news)
+		cancel()
 	}
 	return len(polled), news
 }

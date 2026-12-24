@@ -678,6 +678,12 @@
                     && Object.values(family.variants).some((v) => v.id === current)) {
                     return currentVariant;
                 }
+                // Under Favourites the half that has the star.
+                if (this.segment === 'favorites') {
+                    const starred = ['dark', 'light'].find((v) => family.variants[v]
+                        && this.favorites.includes(family.variants[v].id));
+                    if (starred) return starred;
+                }
                 return family.variants.dark ? 'dark' : 'light';
             },
         };
@@ -1153,8 +1159,12 @@
                 const visible = families.filter((f) => matches(f, state, t));
                 const family = visible[Math.floor(Math.random() * visible.length)];
                 if (!family) return;
-                const halves = Object.values(family.variants);
-                const pick = halves[Math.floor(Math.random() * halves.length)];
+                const all = Object.values(family.variants);
+                const halves = state.segment === 'favorites' ? all.filter((v) => state.favorites.includes(v.id)) : all;
+                // Under Light or Dark that half, as the cards show.
+                const wanted = (state.segment === 'light' || state.segment === 'dark') && family.variants[state.segment];
+                const pick = wanted || halves[Math.floor(Math.random() * halves.length)];
+                delete state.variants[family.key];
                 select(pick.id);
                 pane.querySelector(`[data-theme-card="${CSS.escape(family.key)}"]`)?.scrollIntoView({ block: 'nearest' });
                 return;

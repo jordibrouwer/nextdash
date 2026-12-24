@@ -1,10 +1,14 @@
 package app
 
 import (
+	"html"
 	"io"
+	"mime"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 /*
@@ -120,17 +124,70 @@ func normalizeExpectStatus(spec string) string {
 //
 // One read serves every body-based check, so a bookmark that both looks for a
 // keyword and watches for drift fetches the page once. A partial read is
-// returned rather than discarded: the prefix is where titles and error banners
-// live, which is exactly what these checks are looking at.
-func readBoundedBody(resp *http.Response) string {
+// returned with the error that cut it: what is in it was on the page, what is
+// not in it says nothing.
+func readBoundedBody(resp *http.Response) (string, error) {
 	if resp == nil || resp.Body == nil {
-		return ""
+		return "", nil
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, expectBodyLimit))
-	if err != nil && len(body) == 0 {
-		return ""
+	return string(body), err
+}
+
+// pageHasText is whether the page shows text, in any case. The page is read as
+// it came, with its entities resolved (Tom &amp; Jerry), and, when it is not
+// UTF-8, as the Western European text most such pages are.
+func pageHasText(body, text string) bool {
+	text = strings.ToLower(text)
+	has := func(s string) bool {
+		if strings.Contains(strings.ToLower(s), text) {
+			return true
+		}
+		plain := html.UnescapeString(s)
+		return plain != s && strings.Contains(strings.ToLower(plain), text)
 	}
-	return string(body)
+	return has(body) || !utf8.ValidString(body) && has(windows1252ToUTF8(body))
+}
+
+var pageCharsetPattern = regexp.MustCompile(`(?i)<meta\b[^>]*\bcharset\s*=\s*["']?\s*([a-z0-9_:.-]+)`)
+
+// pageIsWindows1252 is whether a page's head has to be read as Latin-1 or
+// windows-1252: it is not UTF-8, and says so or names no encoding at all.
+func pageIsWindows1252(head []byte, contentType string) bool {
+	// A head that was cut off can end in half a character.
+	whole := head
+	for i := 0; i < utf8.UTFMax-1 && len(whole) > 0 && !utf8.Valid(whole); i++ {
+		whole = whole[:len(whole)-1]
+	}
+	if utf8.Valid(whole) {
+		return false
+	}
+	label := ""
+	if _, params, err := mime.ParseMediaType(contentType); err == nil {
+		label = params["charset"]
+	}
+	if label == "" {
+		if m := pageCharsetPattern.FindSubmatch(head); m != nil {
+			label = string(m[1])
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(label)) {
+	case "", "iso-8859-1", "iso8859-1", "iso_8859-1", "latin1", "latin-1", "l1", "windows-1252", "cp1252", "x-cp1252":
+		return true
+	}
+	return false
+}
+
+func windows1252ToUTF8(s string) string {
+	r, err := feedCharsetReader("windows-1252", strings.NewReader(s))
+	if err != nil {
+		return s
+	}
+	text, err := io.ReadAll(r)
+	if err != nil {
+		return s
+	}
+	return string(text)
 }
 
 // asciiLower lowercases A-Z only, so the result has the same byte length as s.

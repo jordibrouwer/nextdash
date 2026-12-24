@@ -1797,7 +1797,7 @@ A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker`
 | `:unsorted` | The Bookmarks view on Unsorted, like `Shift + U` |
 | `:cloud` | The tag cloud, the window `/` opens |
 | `:save` · `:saved` · `:history` | Saved searches and search history (saved searches are kept in settings) |
-| `:sort order\|az\|recent` | Sort the focused category |
+| `:sort order\|az\|opened\|added\|opens\|issues` | Sort the focused category |
 | `:stale [days]` · `:duplicates` | Cleanup lists |
 | `:goto <url>` · `:goto config\|stats\|docker` | Go somewhere |
 | `:goto cat:<name>` · `:goto #<tag>` | Surprise me (**v1.36.0**): open a random bookmark from a category on this page, or with a tag on any page. Bookmarks that are down are skipped ([§9.2](#92-categories)) |
@@ -3488,6 +3488,7 @@ The paths come from the labels Docker put on the containers, so you name only th
 | `NEXTDASH_COMPOSE_IMAGE` | The helper image that runs `docker compose` (default `docker:29.7-cli`) |
 | `NEXTDASH_COMPOSE_SOCKET` | The Docker socket's path on the host, when nextDash cannot tell from its own mounts |
 | `NEXTDASH_COMPOSE_DOCKER_CONFIG` | A folder with `config.json`, mounted read-only into the helper, so a pull can use your registry logins |
+| `NEXTDASH_COMPOSE_HOME` | The home folder on the host that `~` and `${HOME}` in a compose file stand for, when nextDash cannot tell from the running containers. Without it, **Up** and **Update** of such a stack are refused |
 
 **The tabs.**
 
@@ -4441,9 +4442,9 @@ The top of the section is a bar with a button per host, **Add a host** and **Rem
 
 | Tab | What lives there | Scope |
 |---|---|---|
-| **Connection** | **Show Glances in the navigation** · the **Connection to Glances** switch (the same one as on the page) · **Name** · **Address** · login · **Test connection**, **Open the Glances page**, **Remove the login** | This host |
+| **Connection** | **Show Glances in the navigation** (all hosts) · the **Connection to Glances** switch (the same one as on the page) · **Name** · **Address** · login · **Test connection**, **Open the Glances page**, **Remove the login** | This host |
 | **Page** | **Refresh while the page is open** (1 s to 15 min) · **Overview shows** · **Yellow and red** per reading | All hosts |
-| | **Which disks count**: a prefix to remove from every mount point (`/rootfs`, when Glances runs in a container) and mounts to hide, one per line. Docker storage, squashfs, tmpfs and the like are always hidden | This host |
+| | **Which disks count**: a prefix to remove from every mount point (`/rootfs`, when Glances runs in a container) and mounts to hide, one per line. Docker storage, squashfs, tmpfs and the like are always hidden | All hosts |
 | **Recording** | **Record the busiest by itself** (off, 3 or 5) · **Collected data**: how many series, points and incidents are held and since when, **Download as CSV**, **Delete collected data** | This host |
 | **Notices** | One tick per kind of notice ([§16A.8](#16a8-notices)) | This host |
 | **Advanced** | **Same machine as the Containers view**, **Use Glances for the CPU, memory and network in the Containers view** ([§16A.6](#16a6-the-docker-host)) | This host |
@@ -5289,12 +5290,20 @@ Every tab opens with a line on what it is about and a row of six figures. Below 
 | Tab | Six figures | Panels |
 |---|---|---|
 | **Summary** | Bookmarks, healthy share, used in the last 30 days, inbox unread, uptime over 30 days, cleanup score | **Needs attention**: only what is above zero, each line with its button: links not answering (the longest-broken named), a certificate close to expiry or expired, unread inbox items older than 30 days, bookmarks never opened or opened once, and (with Docker or Unraid connected) unhealthy containers, waiting updates, an Unraid disk with errors, disabled, missing, hot or full, and a late automatic backup. **Cleanup score** and what lowers it. **Bookmarks last used, 30 days** and **Healthy share**, each with a link to its own tab |
-| **Usage** | Opens all time, used in 30 days, last 48 hours, top 10 share, never opened, opened once | **Bookmarks used over time** (7 days, 30 days, 90 days or 1 year; opens or last used), **When you open bookmarks** (shows from 20 opens), **How concentrated your use is**, **Last opened**, **Times opened**, **Most opened**, **Most used tags**, **Shortcuts**, **Opens by page**, **Finders** |
-| **Collection** | Bookmarks, pages, categories, distinct tags, unique hosts (and how many are self-hosted), without a preview | **Coverage** (with a shortcut, an icon, checking, tags, a note), **Categories: size and use**, **How the collection grew**, **Age of the collection**, **Top domains**, **Tags per bookmark**, **Bookmarks per page**, **Widgets by kind** and **Widgets per page**, **Beyond bookmarks** (widgets, feeds switched off, import sources, trash, backups), **Cleanup candidates** (untagged, opened once, without an icon, never opened, still on http; *Show* opens them in the Bookmarks view) |
+| **Usage** | Opens all time, used in 30 days, last 48 hours, top 10 share, never opened, opened once | **Bookmarks used over time** (7 days, 30 days, 90 days or 1 year; opens or last used), **When you open bookmarks** (shows from 20 opens), **How concentrated your use is**, **Last opened**, **Times opened**, **Most opened**, **Opened more than last month** and **Opened less than last month**, **Forgotten favourites**, **Most used tags** and **Opens per tag**, **Shortcuts**, **Opens by page**, **How you open bookmarks**, **Finder use** and **Finders** |
+| **Collection** | Bookmarks, pages, categories, distinct tags, unique hosts (and how many are self-hosted), without a preview | **Coverage** (with a shortcut, an icon, checking, tags, a note), **Categories: size and use**, **How the collection grew**, **What you save and keep using**, **Age of the collection**, **Top domains**, **Tags per bookmark**, **Bookmarks per page**, **Widgets by kind** and **Widgets per page**, **Beyond bookmarks** (widgets, feeds switched off, import sources, trash, backups), **Cleanup candidates** (untagged, opened once, without an icon, never opened, still on http; *Show* opens them in the Bookmarks view) |
 | **Inbox** | Inbox items, unread older than 30 days, oldest unread, backlog over 30 days, converted, time to triage | **Inbox flow per day** (7, 30 or 90 days: added, dealt with, the running backlog), **Where everything went**, **How long unread items have waited**, **Inbox by source**, **How complete the items are**. Lifetime counts live in `data/inbox-stats.json` |
-| **Health** | Healthy share, broken, uptime over 30 days, average response, certificates expiring within 30 days, health score | **Status now and over time** (with **Open Health**), **Certificates**, **Issues by type**, **Archive coverage**, **Notifications**: open alerts and how long they have been down, what is held in quiet hours, push devices, webhooks, the alert service and the last weekly digest |
-| **Server** | Containers running, unhealthy, updates waiting, crashes in 30 days, Unraid array used, last backup | **Container trouble and updates** per day, **Most restless**, **Resources now**, **Docker disk**, **Unraid disks**, **Unraid** (parity, VMs, UPS, notices), **Automatic backups** and **Container updates**. A panel without a connection says what is missing and links to where to set it up |
+| **Health** | Healthy share, broken, uptime over 30 days, average response, certificates expiring within 30 days, health score | **Status now and over time** (with **Open Health**), **Over the last 90 days**, **Response time per day**, **Certificates**, **Issues by type**, **Archive coverage**, **Notifications**: open alerts and how long they have been down, what is held in quiet hours, push devices, webhooks, the alert service and the last weekly digest |
+| **Server** | Containers running, unhealthy, updates waiting, crashes in 30 days, Unraid array used, last backup | **Container trouble and updates** per day, **Most restless**, **Resources now**, **Container memory per day**, **Docker disk**, **Unraid disks**, **Unraid** (parity, VMs, UPS, notices), **Automatic backups** and **Container updates**. A panel without a connection says what is missing and links to where to set it up |
 
+- **Opened more or less than last month** compares the last 30 days with the 30 days before and gives both counts. A difference of one is left out. Until there are two months to compare, the panel says so.
+- **Forgotten favourites** are bookmarks you opened five times or more, but not in the last 30 days, with how often and how long ago. Without any, the panel is not there.
+- **Opens per tag** counts each open of a bookmark with that tag. A bookmark with two tags counts under both.
+- **How you open bookmarks** shows where an open was made (the dashboard, search, Config and so on) and with what (a click, a middle click, a click with a key held, a shortcut key), and **Finder use** how often you used your finders. Both follow the period chosen above the opens chart and cover the whole library. Counting starts with v1.38.0, and only numbers per day are kept, no names or addresses.
+- **What you save and keep using** shows, for each of the last twelve months, how many bookmarks you saved and how many of those you opened again 30 days or more later.
+- **Over the last 90 days** has the health score, the bookmarks without tags and the monitored ones as small charts, each with the change since the first recorded day. The title gives the number of days there are.
+- **Container memory per day** adds up all running containers, averaged per day for 90 days, with the highest reading. It needs the CPU and memory history of the Containers view ([§15](#15-containers)).
+- Opens are kept for 400 days per bookmark.
 - **Watch feeds** has a tab of its own: the numbers behind [§14.4](#144-managing-it).
 - **Showing** narrows every figure to one page. It appears only when there is more than one page. The inbox and the health report cannot be narrowed, and say so. The choice is not remembered.
 - Tiles show the direction since last week. A tag or a table row leads to the bookmarks behind it.
@@ -5306,21 +5315,28 @@ Every tab opens with a line on what it is about and a row of six figures. Below 
 <details>
 <summary>📷 Screenshot: Statistics, Usage tab, full page</summary>
 
-<p align="center"><img src="screenshots/manual.md/18-usage.jpg" alt="Statistics on its Usage tab: six figures, bookmarks used over time with period and measure switches, when you open bookmarks, and how concentrated your use is" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/18-usage.jpg" alt="Statistics on its Usage tab: six figures, opens over time with period and measure switches, when you open bookmarks, what you open more or less than last month, opens per tag, how you open bookmarks and finder use" width="860"></p>
+
+</details>
+
+<details>
+<summary>📷 Screenshot: Statistics, Collection tab, what you save and keep using</summary>
+
+<p align="center"><img src="screenshots/manual.md/18-keep-using.jpg" alt="The panel What you save and keep using on the Collection tab: per month how many bookmarks were saved and how many of those were still opened later" width="860"></p>
 
 </details>
 
 <details>
 <summary>📷 Screenshot: Statistics, Health tab, full page</summary>
 
-<p align="center"><img src="screenshots/manual.md/18-health.jpg" alt="Statistics on its Health tab: six figures, status now and over time, uptime per period, and the monitors with the most downtime" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/18-health.jpg" alt="Statistics on its Health tab: six figures, status now and over time, the health score and other figures over the last 90 days, response time per day, uptime per period, and the monitors with the most downtime" width="860"></p>
 
 </details>
 
 <details>
 <summary>📷 Screenshot: Statistics, Server tab, full page</summary>
 
-<p align="center"><img src="screenshots/manual.md/18-server.jpg" alt="Statistics on its Server tab: six figures for containers, updates, the Unraid array and backups, then resources now, Unraid disks and the Unraid server" width="860"></p>
+<p align="center"><img src="screenshots/manual.md/18-server.jpg" alt="Statistics on its Server tab: six figures for containers, updates, the Unraid array and backups, then resources now, container memory per day, Unraid disks and the Unraid server" width="860"></p>
 
 </details>
 
@@ -5455,6 +5471,8 @@ Webhooks tell another program the moment something happens here. Add a receiver 
 | `health.cert-expiring` | A TLS certificate is about to run out ([§12.4](#124-alerts)) |
 | `health.domain-expiring` | A domain registration is about to run out ([§12.4](#124-alerts)) |
 | `feed.news` | A watched feed has news ([§14](#14-watch-feeds)) |
+
+An edit of more than 20 bookmarks at once, such as a renamed tag, sends one `bookmark.updated` with `count`, `changed` and `pageIds`. Deleting a page with its bookmarks, or everything, sends one `bookmark.deleted` with `count`, and restoring a page from the trash one `bookmark.added` with `count`. Up to 20 changed bookmarks send an event each.
 
 Every delivery is signed with the [Standard Webhooks](https://www.standardwebhooks.com/) scheme:
 
@@ -5617,13 +5635,13 @@ Channel names: `mutate`, `status`, `security`, `health`, `sources`, `feeds`, `ar
 ## 22. 🔌 Browser extension and capture
 
 > [!NOTE]
-> **In short:** the extension saves the current tab to a page or the inbox. Without it, the share sheet, a bookmarklet and a `/add` address do the same.
+> **In short:** the extension saves the current tab to a page or the inbox, and finds your bookmarks from any tab. Without it, the share sheet, a bookmarklet and a `/add` address do the same.
 
 <a id="221-the-extension"></a>
 
 ### 22.1 The extension
 
-The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page or to the inbox. It runs in Chrome and other Chromium browsers, and in Firefox 140 or later.
+The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page or to the inbox, and searches the bookmarks you have. It runs in Chrome and other Chromium browsers, and in Firefox 140 or later.
 
 **Install in Chrome or Chromium:** open `chrome://extensions/`, switch on **Developer mode**, click **Load unpacked** and choose the `extension/` folder.
 
@@ -5639,6 +5657,23 @@ The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page 
 - **Right-click** a page or link → *Save to nextDash* or *Save to nextDash Inbox*.
 - **Keyboard**: `Ctrl/Cmd + Shift + Y` saves as a bookmark, `Ctrl/Cmd + Shift + U` to the inbox; on Linux `Alt + Shift + Y` and `Alt + Shift + U`.
 - **What happened**: after a shortcut or right-click save, a short message on the page says it: *Saved to Work → Tools*, *Already there*, *Server not reachable*, *Not allowed*. The icon badge reports **+** saved, **D** already there, **?** not set up or not allowed yet, **!** failed. On pages that take no script, open the popup within a minute to read the message.
+
+**Find:**
+
+- **In the popup**: the search field at the top has the cursor when the popup opens. `Alt + Shift + F` opens the popup from any page. Names, addresses, tags, notes and descriptions are searched, and each result shows its page and category. `↑` / `↓` choose, `Enter` opens in this tab, `Ctrl/Cmd + Enter` in a new one, and `Escape` brings the save form back as you left it.
+- **In the address bar**: type `nd`, a space and a few letters for up to six suggestions. Choose one, or press `Enter` for the best match. Without a match your dashboard opens.
+- **In a sidebar** (Firefox): your pages with their categories, and Unsorted at the bottom; typing searches. A click opens in this tab, `Ctrl/Cmd` + click or the middle button in a new one. Open it with **Open sidebar** in the popup.
+- **Typos**: with fewer than five results, names, sites and tags that are one or two letters off are listed under *Did you mean*.
+- **Server away**: the extension keeps a copy of your bookmarks in the browser, so searching goes on and a line says when the copy was last updated. Choosing another server drops the copy.
+- What you open here counts as an open in nextDash.
+
+**Light or dark:** Settings → **Appearance** follows the browser, or keeps the popup and the sidebar light or dark.
+
+<p align="center"><img src="screenshots/manual.md/21-extension-search.jpg" alt="The extension's popup with a word in the search field and the matching bookmarks below it, each with its page and category" width="400"></p>
+<p align="center"><sub>Searching from the toolbar button.</sub></p>
+
+<p align="center"><img src="screenshots/manual.md/21-extension-sidebar.jpg" alt="The extension's sidebar in Firefox: a search field, and the pages with their categories and the number of bookmarks in each" width="400"></p>
+<p align="center"><sub>The sidebar: your pages next to the site you are reading.</sub></p>
 
 The extension needs no CORS setting: its origin is always allowed. Errors: **401** wrong or missing write token, **403** origin not allowed, **409** shortcut already used on that page.
 
@@ -6466,7 +6501,7 @@ Docker: the mounted volume (for example `./data`, mounted at `/app/data`). Binar
 |---|---|---|
 | Environment variables | Settings the server reads from `NEXTDASH_…` variables before it starts, such as the data directory, the write token and Docker access; the full list is in the README. | [§24.1](#241-production-docker) |
 | Expected response | What a monitored page must say or return to count as healthy: a phrase, or status codes. | [§12.2](#122-expected-response) |
-| Extension | The nextDash Bookmark Saver for Chrome, Chromium and Firefox, which saves the current tab to a page or the inbox. | [§22.1](#221-the-extension) |
+| Extension | The nextDash Bookmark Saver for Chrome, Chromium and Firefox, which saves the current tab to a page or the inbox and finds your bookmarks from any tab. | [§22.1](#221-the-extension) |
 
 <a id="glossary-f"></a>
 

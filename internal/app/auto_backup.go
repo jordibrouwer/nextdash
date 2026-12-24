@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -192,7 +193,20 @@ func autoBackupStatePath() string {
 	return filepath.Join(autoBackupDir(), ".last-run.json")
 }
 
+// autoBackupUnwritten is the last outcome that could not be written: a backup
+// folder that cannot be used cannot hold the note saying so either.
+var autoBackupUnwritten struct {
+	sync.Mutex
+	state autoBackupRunState
+}
+
 func readAutoBackupRunState() autoBackupRunState {
+	autoBackupUnwritten.Lock()
+	unwritten := autoBackupUnwritten.state
+	autoBackupUnwritten.Unlock()
+	if unwritten.At != "" {
+		return unwritten
+	}
 	var state autoBackupRunState
 	data, err := os.ReadFile(autoBackupStatePath())
 	if err != nil {
@@ -214,10 +228,15 @@ func recordAutoBackupRun(runErr error) {
 	if err != nil {
 		return
 	}
-	if err := os.MkdirAll(autoBackupDir(), 0755); err != nil {
-		return
+	err = os.MkdirAll(autoBackupDir(), 0755)
+	if err == nil {
+		err = writeFileAtomic(autoBackupStatePath(), data, 0644)
 	}
-	if err := writeFileAtomic(autoBackupStatePath(), data, 0644); err != nil {
+	autoBackupUnwritten.Lock()
+	defer autoBackupUnwritten.Unlock()
+	autoBackupUnwritten.state = autoBackupRunState{}
+	if err != nil {
+		autoBackupUnwritten.state = state
 		logWarn(logComponentBackup, "the backup ran but its run time could not be recorded (%v); the next one may come early", err)
 	}
 }
@@ -366,6 +385,11 @@ func newestAutoBackupModTime() (time.Time, bool) {
 		if err != nil {
 			continue
 		}
+		// Made while the clock was ahead: counted, it held off every backup
+		// until that date.
+		if info.ModTime().After(time.Now().Add(time.Hour)) {
+			continue
+		}
 		if !found || info.ModTime().After(newest) {
 			newest = info.ModTime()
 			found = true
@@ -374,6 +398,11 @@ func newestAutoBackupModTime() (time.Time, bool) {
 	return newest, found
 }
 
+// autoBackupSlack: a backup is finished a moment after the check that made it,
+// so at the check exactly one interval later it is just too young, and "Every
+// day" came round every 30 hours.
+const autoBackupSlack = 30 * time.Minute
+
 // autoBackupDue reports whether a new automatic backup should be created now:
 // when none exists yet or the newest is older than autoBackupInterval.
 func (h *Handlers) autoBackupDue() bool {
@@ -381,7 +410,7 @@ func (h *Handlers) autoBackupDue() bool {
 	if !ok {
 		return true
 	}
-	return time.Since(newest) >= h.autoBackupInterval()
+	return time.Since(newest) >= h.autoBackupInterval()-autoBackupSlack
 }
 
 // StartAutoBackupScheduler runs a weekly backup loop until stop is closed.

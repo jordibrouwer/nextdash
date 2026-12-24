@@ -322,6 +322,11 @@ func (h *Handlers) rollBackAutoUpdate(ctx context.Context, api *dockerAPI, name,
 	}
 	dockerNotifications.expect(name, time.Now().Add(dockerActionTimeout))
 	res, err := h.dockerRollbackUpdate(ctx, api, *c, "auto-rollback")
+	// A recreate that failed and put the container back answers without an
+	// error; the new version still runs.
+	if err == nil && res.Phase != "done" {
+		err = fmt.Errorf("the rollback failed at %s", res.FailedStep)
+	}
 	// The container was running when the update began, and the rollback
 	// recreates it from the failed one's state -- exited, most of the time -- so
 	// the old version came back created but never started, and a restart policy

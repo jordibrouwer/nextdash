@@ -134,7 +134,9 @@ func (h *Handlers) mcpListContainers(r *http.Request, args json.RawMessage) map[
 	var body struct {
 		Limit int `json:"limit"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	limit := clampLimit(body.Limit, mcpContainerListDefault, mcpContainerListMax)
 
 	rec, err := h.mcpInner(r, "GET", "/api/docker/containers", nil, nil, h.DockerContainersHandler)
@@ -224,7 +226,9 @@ func (h *Handlers) mcpGetContainer(r *http.Request, args json.RawMessage) map[st
 	var body struct {
 		Container string `json:"container"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	id, failure := h.mcpResolveContainer(body.Container)
 	if failure != nil {
 		return failure
@@ -266,7 +270,9 @@ func (h *Handlers) mcpContainerLogs(r *http.Request, args json.RawMessage) map[s
 		Container string `json:"container"`
 		Lines     int    `json:"lines"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	n := clampLimit(body.Lines, mcpLogLinesDefault, mcpLogLinesMax)
 	id, failure := h.mcpResolveContainer(body.Container)
 	if failure != nil {

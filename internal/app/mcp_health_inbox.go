@@ -179,7 +179,9 @@ func (h *Handlers) mcpHealthIssues(r *http.Request, args json.RawMessage) map[st
 		Flag     string `json:"flag"`
 		Sort     string `json:"sort"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	limit := clampLimit(body.Limit, mcpListDefaultLimit, mcpListMaxLimit)
 	body.Status = strings.ToLower(strings.TrimSpace(body.Status))
 	body.Flag = strings.ToLower(strings.TrimSpace(body.Flag))
@@ -271,7 +273,9 @@ func (h *Handlers) mcpListInbox(r *http.Request, args json.RawMessage) map[strin
 	var body struct {
 		Limit int `json:"limit"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	limit := clampLimit(body.Limit, mcpListDefaultLimit, mcpListMaxLimit)
 
 	unread, failure := h.mcpUnreadInbox(r)

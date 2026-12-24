@@ -142,7 +142,7 @@
 
             let statusClass = '';
             let statusHtml = '';
-            if (showStatus && bookmark?.checkStatus) {
+            if (showStatus && (bookmark?.checkStatus || bookmark?.monitor)) {
                 statusClass = ' status-checking';
                 const statusLabel = this.t('config.bookmarkPreviewStatusCheck', '···');
                 statusHtml = `<span class="status-text">${escHtml(statusLabel)}</span>`;

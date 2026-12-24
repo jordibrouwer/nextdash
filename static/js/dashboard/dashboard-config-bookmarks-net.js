@@ -230,9 +230,11 @@
             if (d.type === 'json') {
                 const opLabels = { eq: t('nettools.opEqOption', 'is equal to'), ne: t('nettools.opNeOption', 'is not equal to'), gt: t('nettools.opGtOption', 'is more than'), lt: t('nettools.opLtOption', 'is less than'), contains: t('nettools.opContainsOption', 'contains'), exists: t('nettools.opExistsOption', 'exists') };
                 const opOptions = M.JSON_OPS.map((op) => `<option value="${op}"${d.op === op ? ' selected' : ''}>${esc(opLabels[op])}</option>`).join('');
-                const creds = this._bmNetCreds || null;
+                // The app's own list first: one made since this form was last open is in it.
+                const shared = this.dash.healthCredentials;
+                const creds = shared && Object.keys(shared).length ? shared : (this._bmNetCreds || null);
                 const credOptions = [['', b.credentialId ? t('nettools.credBookmark', "The bookmark's own credential") : t('nettools.credNone', 'None')]]
-                    .concat(Object.entries(creds || {}).sort((x, y) => String(x[1]).localeCompare(String(y[1]))))
+                    .concat(this.bmNetCredentialNames(creds, d.credentialId).sort((x, y) => String(x[1]).localeCompare(String(y[1]))))
                     .map(([id, label]) => `<option value="${esc(id)}"${d.credentialId === id ? ' selected' : ''}>${esc(label)}</option>`).join('');
                 params = `${field('endpoint', t('nettools.fieldPath', 'Path'), input('endpoint', d.endpoint, 'text', `spellcheck="false" maxlength="200" placeholder="${esc(t('nettools.fieldPathPlaceholder', "The bookmark's own address"))}"`),
                     t('nettools.fieldJsonUrlHint', 'A path on the same host that answers with JSON, such as /api/health. Empty requests the bookmark address.'))}
@@ -421,12 +423,22 @@
 
         /** Read the bookmark's checks again; the section is redrawn unless a form is open. */
         async refreshBmNetChecks(b) {
+            // The reader went on to another bookmark while the test ran: its panel
+            // holds that one's checks, and asking for this one's state threw them
+            // away. A Mute after that saved an empty list.
+            if (this._bmNet?.key !== this.bmNetIndexKey(b)) {
+                void this.loadBmNetIndex({ force: true });
+                return;
+            }
             const st = this.bmNetState(b);
+            const began = Date.now();
+            st.readAt = began;
             try {
                 const res = await global.fetch(`/api/net/checks?pageId=${encodeURIComponent(b.pageId)}&url=${encodeURIComponent(b.url)}`, { cache: 'no-store' });
                 if (!res.ok) return;
                 const body = await res.json();
-                if (this._bmNet !== st) return;
+                // Not over a list saved since this read began.
+                if (this._bmNet !== st || st.saving || st.readAt !== began) return;
                 st.checks = Array.isArray(body.checks) ? body.checks : [];
                 st.status = 'ready';
                 if (!st.editing) this.paintBmNet(b);
@@ -487,6 +499,7 @@
             const st = this.bmNetState(b);
             if (st.status === 'loading') return;
             st.status = 'loading';
+            st.readAt = Date.now();
             const url = `/api/net/checks?pageId=${encodeURIComponent(b.pageId)}&url=${encodeURIComponent(b.url)}`;
             try {
                 const [capsRes, listRes] = await Promise.all([
@@ -532,6 +545,7 @@
                     const body = await res.json();
                     st.checks = Array.isArray(body.checks) ? body.checks : [];
                     st.saving = false;
+                    st.readAt = Date.now() + 1;
                     // The caps carry the ICMP state and the scheduled count.
                     void this.refreshBmNetCaps();
                     // The rows' badges and the rail's counts follow the change.
@@ -547,6 +561,21 @@
             if (st.editing) st.editing.serverError = message;
             else st.error = message;
             return false;
+        },
+
+        /**
+         * What the picker offers, as Health's does (renderCredentialOptions):
+         * the one chosen always, also when it is gone, and no sign-in that is
+         * only a widget's session, which a check never sends.
+         */
+        bmNetCredentialNames(creds, selected) {
+            const list = { ...(creds || {}) };
+            if (creds && selected && !(selected in list)) list[selected] = selected;
+            const details = this.dash.healthCredentialDetails || this._bmNetCredDetails || {};
+            return Object.entries(list).filter(([id]) => {
+                const d = details[id];
+                return id === selected || !d?.session || d.basic || (d.headers || []).length || (d.query || []).length;
+            });
         },
 
         /**
@@ -566,11 +595,12 @@
                 const res = await global.fetch('/api/health/credentials', { cache: 'no-store' });
                 const body = res.ok ? await res.json() : null;
                 this._bmNetCreds = body?.credentials && typeof body.credentials === 'object' ? body.credentials : {};
+                this._bmNetCredDetails = body?.details || {};
             } catch {
                 this._bmNetCreds = {};
             }
             this._bmNetCredsLoading = false;
-            if (this.bmNetState(b).editing?.draft?.type === 'json') this.paintBmNet(b);
+            if (this._bmNet?.key === this.bmNetIndexKey(b) && this._bmNet.editing?.draft?.type === 'json') this.paintBmNet(b);
         },
 
         async refreshBmNetCaps() {
@@ -978,6 +1008,9 @@
             if (!root || !b) return;
             const st = this.bmNetState(b);
             if (st.status === 'idle' || st.status === 'error') void this.loadBmNetChecks(b);
+            // The monitor and other devices go on while a bookmark stays selected.
+            else if (st.status === 'ready' && !st.editing && !st.saving && !st.testingId
+                && Date.now() - (st.readAt || 0) > 30000) void this.refreshBmNetChecks(b);
             root.addEventListener('click', (event) => {
                 const btn = event.target.closest('[data-net-action]');
                 if (!btn || !root.contains(btn)) return;
@@ -1051,6 +1084,8 @@
 
         async runBmNetAction(b, action, btn) {
             const st = this.bmNetState(b);
+            // What saves a list needs the list to have been read.
+            if (st.status !== 'ready' && ['add', 'edit', 'save', 'delete-confirm', 'mute', 'accept-drift'].includes(action)) return;
             const M = model();
             const id = btn?.getAttribute('data-net-id') || '';
             if (action === 'add') {

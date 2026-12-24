@@ -7,8 +7,41 @@ if (typeof importScripts === 'function') {
     'save-common.js',
     'i18n.js',
     'bookmark-form/bookmark-url-utils.js',
-    'bookmark-form/bookmark-preview-service.js'
+    'bookmark-form/bookmark-preview-service.js',
+    'search/fuzzy-search.js',
+    'search/typo-match.js',
+    'search/search-engine.js',
+    'search/index-store.js',
+    'search/open-bookmark.js',
+    'omnibox.js'
   );
+}
+
+// Tells open-bookmark.js to count an open itself instead of sending a message.
+globalThis.nextDashIsBackground = true;
+
+// Only the background writes the copy of the bookmarks and sends the counts, so
+// the other pages ask. true keeps the channel open for the answer.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'nextdash:search-refresh') {
+    void refreshSearchIndex({ again: message.again === true }).then(sendResponse);
+    return true;
+  }
+  if (message?.type === 'nextdash:track-open') {
+    void trackOpen(message.bookmark).then(() => sendResponse({}));
+    return true;
+  }
+  return undefined;
+});
+
+/** Another server, or none: its copy goes before the new one is fetched. */
+async function replaceSearchIndex() {
+  try {
+    await clearSearchIndex();
+  } catch (e) {
+    console.error('nextDash search clear:', e);
+  }
+  await refreshSearchIndex();
 }
 
 const BADGE_MS = 3500;
@@ -32,6 +65,10 @@ function flashBadge(text, color) {
 async function ensureBackgroundI18n() {
   if (!Object.keys(extStrings).length) await initExtensionI18nBackground();
 }
+
+// Here and not in omnibox.js: Firefox runs that file before this one exists,
+// and an error there leaves the address bar without its listeners.
+if (chrome.omnibox) loadOmniboxStrings();
 
 /**
  * The resting state of the toolbar button: a ? and an explanation while a
@@ -192,7 +229,11 @@ chrome.runtime.onStartup.addListener(() => {
   void showAccessState();
 });
 
-chrome.permissions?.onAdded?.addListener(() => void showAccessState());
+chrome.permissions?.onAdded?.addListener(() => {
+  void showAccessState();
+  // A check that is running may just have found no access.
+  void refreshSearchIndex({ again: true });
+});
 chrome.permissions?.onRemoved?.addListener(() => void showAccessState());
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -203,6 +244,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (area === 'sync' && changes.serverUrl) {
     void showAccessState();
+    const { oldValue, newValue } = changes.serverUrl;
+    if (normalizeServerUrl(oldValue) !== normalizeServerUrl(newValue)) void replaceSearchIndex();
   }
 });
 
@@ -228,7 +271,8 @@ async function quickSaveBookmark(givenName, url, tab) {
 
   const saveUrl = (typeof BookmarkUrlUtils !== 'undefined' ? BookmarkUrlUtils.ensureHttpUrl(url) : ensureHttpUrl(url)) || url;
 
-  let name = givenName || saveUrl;
+  // What the server takes; a page title can be longer.
+  let name = [...(givenName || saveUrl)].slice(0, 500).join('');
 
   const { lastSaveContext } = await chrome.storage.local.get('lastSaveContext');
 
@@ -289,6 +333,8 @@ async function quickSaveBookmark(givenName, url, tab) {
   }
 
   // The bookmark is in: nothing from here on may report it as failed.
+  // Not awaited, and it never rejects.
+  void refreshSearchIndex({ again: true });
   try {
     await persistLastSaveContext(serverUrl, pageId, category);
     await notifyDashboardBookmarkSaved(serverUrl, pageId, name);

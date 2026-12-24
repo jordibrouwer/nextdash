@@ -111,7 +111,7 @@
                         <h3 class="config-panel-title">${t('glancesTabConnection', 'Connection')}<span class="glances-scope glances-scope--host">${t('glancesBadgeHost', 'This host')}</span></h3>
                         <label class="config-toggle">
                             <input type="checkbox" data-glances-field="enabled">
-                            <span>${t('glancesEnabled', 'Show Glances in the navigation')}</span>
+                            <span>${t('glancesEnabled', 'Show Glances in the navigation')}<span class="glances-scope glances-scope--all">${t('glancesBadgeAll', 'All hosts')}</span></span>
                         </label>
                         <p class="config-panel-note">${t('glancesEnabledNote',
                             'Adds a Glances icon to the main navigation, before Config; Shift+G opens it. Off, nothing about Glances runs or shows.')}</p>
@@ -178,7 +178,7 @@
                     </div>
 
                     <div class="config-panel" data-glances-section data-glances-panel="page"${this.glancesPanelHidden('page')}>
-                        <h3 class="config-panel-title">${t('glancesDisksTitle', 'Which disks count')}<span class="glances-scope glances-scope--host">${t('glancesBadgeHost', 'This host')}</span></h3>
+                        <h3 class="config-panel-title">${t('glancesDisksTitle', 'Which disks count')}<span class="glances-scope glances-scope--all">${t('glancesBadgeAll', 'All hosts')}</span></h3>
                         <div class="config-field">
                             <label class="config-field-label" for="config-glances-strip">${t('glancesStrip', 'Remove this from every mount point')}</label>
                             <input type="text" id="config-glances-strip" class="config-text" data-glances-field="diskStrip"
@@ -831,7 +831,7 @@
         };
         root.querySelector('[data-glances-host-new-ok]').addEventListener('click', () => { void createHost(); });
         newName.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') { event.preventDefault(); void createHost(); }
+            if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void createHost(); }
             if (event.key === 'Escape') { event.stopPropagation(); newRow.hidden = true; }
         });
         removeBtn.addEventListener('click', async () => {

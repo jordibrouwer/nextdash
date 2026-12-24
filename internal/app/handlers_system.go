@@ -62,7 +62,7 @@ func (h *Handlers) configuredDiskMounts(asked []string) []string {
 			if widget.Type != WidgetTypeDisks {
 				continue
 			}
-			for _, path := range widgetConfigList(widget.Config["mounts"], nil) {
+			for _, path := range widgetConfigListOf(widget.Config["mounts"], nil, widgetMaxMountLen) {
 				configured[path] = true
 			}
 		}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -143,6 +144,7 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 	}
 	if canonicalBookmarkURLKey(next.URL) != canonicalBookmarkURLKey(bookmark.URL) {
 		resetURLBoundFields(&next)
+		next.Checks = checksForNewHost(next.Checks, bookmark.URL, next.URL)
 	}
 	return next, nil
 }
@@ -154,6 +156,22 @@ func mergeBookmarkFields(bookmark Bookmark, fields map[string]json.RawMessage) (
 func resetURLBoundFields(b *Bookmark) {
 	b.LastChecked, b.LastError, b.BrokenSince = 0, "", 0
 	resetDriftFields(b)
+}
+
+// checksForNewHost is the checks of a row whose address changed. What a DNS check
+// remembers is the records of the old host, so on another host it starts over,
+// unless it names a host of its own.
+func checksForNewHost(checks []NetCheck, from, to string) []NetCheck {
+	if len(checks) == 0 || strings.EqualFold(hostOfURL(from), hostOfURL(to)) {
+		return checks
+	}
+	out := append([]NetCheck(nil), checks...)
+	for i := range out {
+		if out[i].Type == netTypeDNS && strings.TrimSpace(out[i].Host) == "" {
+			out[i].Baseline, out[i].DriftSet, out[i].DriftDiff, out[i].DriftAt = "", "", "", 0
+		}
+	}
+	return out
 }
 
 // resetDriftFields clears the drift baseline and any finding: the next check
@@ -264,11 +282,12 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	// The page before and after, for the tags this patch took off.
 	var tagsBefore, tagsAfter []Bookmark
 	var carried []httpsUpgradeDone
+	var edited []addressEdit
 	moves, err := h.store.MutateBookmarksOnPageRevs(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		for k := range applied {
 			delete(applied, k)
 		}
-		carried = carried[:0]
+		carried, edited = carried[:0], edited[:0]
 		justFeatured := -1
 		next := make([]Bookmark, len(bookmarks))
 		copy(next, bookmarks)
@@ -286,6 +305,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			for _, update := range updates {
+				from := next[i].URL
 				if len(update.Fields) > 0 {
 					merged, err := mergeBookmarkFields(next[i], update.Fields)
 					if err != nil {
@@ -302,10 +322,20 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 						justFeatured = i
 					}
 				}
-				from := next[i].URL
+				was := bookmarkContentFingerprint(next[i])
 				applyBookmarkPatch(&next[i], update)
-				if update.Carry && next[i].URL != from {
-					carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
+				// An edit like one sent as fields. A page's preview or icon that
+				// was looked up is not one, nor a tag the row already had.
+				if (len(update.AddTags) > 0 || len(update.RemoveTags) > 0 || update.Name != nil || update.Note != nil || update.SetURL != nil) &&
+					bookmarkContentFingerprint(next[i]) != was {
+					next[i].UpdatedAt = now
+				}
+				if next[i].URL != from {
+					if update.Carry {
+						carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
+					} else {
+						edited = append(edited, addressEdit{fromPage: request.Page, toPage: request.Page, from: from, to: next[i].URL})
+					}
 				}
 			}
 			applied[key] = true
@@ -362,9 +392,19 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	if len(carried) > 0 {
 		h.carryMovedAddresses(carried)
 	}
+	h.carryEditedAddresses(w, edited)
 	if len(applied) > 0 {
 		h.invalidateHealthReportCache()
 		h.refuseRemovedTags(w, r, tagsBefore, tagsAfter)
+		changes := make([]bookmarkChange, 0, len(applied))
+		for i, row := range tagsAfter {
+			// An icon on its own is one that was looked up, not an edit.
+			if diff := bookmarkChangedFields(tagsBefore[i], row); len(diff) > 0 && !slices.Equal(diff, []string{"icon"}) {
+				row.PageID = request.Page
+				changes = append(changes, bookmarkChange{row, diff})
+			}
+		}
+		logBookmarkChanges(changes, r)
 	}
 
 	missing := make([]string, 0)
@@ -431,6 +471,7 @@ func applyBookmarkPatch(bookmark *Bookmark, update bookmarkPatch) {
 	if update.SetURL != nil {
 		next := strings.TrimSpace(*update.SetURL)
 		if next != "" && next != bookmark.URL {
+			bookmark.Checks = checksForNewHost(bookmark.Checks, bookmark.URL, next)
 			bookmark.URL = next
 			resetURLBoundFields(bookmark)
 		}

@@ -151,22 +151,35 @@ func netTrendPoints(samples []HealthSample, days []HealthDay, rng string, now ti
 		}
 		b.addSample(s)
 	}
-	out := netTrendSorted(bins, bucketMs)
 	if name != "7d" {
-		return out
+		return netTrendSorted(bins, bucketMs)
 	}
-	// Whole days older than the raw samples, from the summaries.
+	// What is older than the raw samples, from the summaries: whole days, and of
+	// the day the samples begin in the part before them, which only its summary
+	// still has.
 	older := []netTrendPoint{}
-	rawDay := dayStartMs(firstRaw)
+	rawDay, rawStart := dayStartMs(firstRaw), (firstRaw/bucketMs)*bucketMs
 	for _, d := range days {
-		if d.D+dayMs <= from || d.D >= rawDay || d.N == 0 {
+		if d.D+dayMs <= from || d.D > rawDay || d.N == 0 {
+			continue
+		}
+		width := rawStart - d.D
+		if width > dayMs {
+			width = dayMs
+		}
+		if width <= 0 {
+			// The samples begin in the first stretch of the day: one point.
+			if bins[rawStart] == nil {
+				bins[rawStart] = &netTrendBin{}
+			}
+			bins[rawStart].addDay(d)
 			continue
 		}
 		var b netTrendBin
 		b.addDay(d)
-		older = append(older, b.point(d.D, dayMs))
+		older = append(older, b.point(d.D, width))
 	}
-	return append(older, out...)
+	return append(older, netTrendSorted(bins, bucketMs)...)
 }
 
 func netTrendSorted(bins map[int64]*netTrendBin, width int64) []netTrendPoint {

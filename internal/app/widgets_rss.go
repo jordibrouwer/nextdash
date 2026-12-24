@@ -92,7 +92,13 @@ type rssFeedEntry struct {
 	items   []RSSItem
 	err     string
 	expires time.Time
+	// fetched is when the items came in; a failed refresh keeps it.
+	fetched time.Time
 }
+
+// rssKeepAfterFailure is how long the last good list stands in for a feed that
+// stopped answering, before the tile says so.
+const rssKeepAfterFailure = 24 * time.Hour
 
 func rssFeedCached(url string, now time.Time) (rssFeedEntry, bool) {
 	rssFeedCache.Lock()
@@ -128,27 +134,28 @@ func (h *Handlers) rssFeed(ctx context.Context, url string, forceRefresh bool) (
 	}
 
 	items, errText := h.fetchRSSFeed(ctx, url)
-	entry := rssFeedEntry{items: items, err: errText, expires: now.Add(rssCacheTTL)}
+	entry := rssFeedEntry{items: items, err: errText, expires: now.Add(rssCacheTTL), fetched: now}
 	if errText != "" {
 		// A feed that is down is not a reason to ask it again on every
 		// repaint, but it should recover sooner than a working one expires.
 		entry.expires = now.Add(2 * time.Minute)
 		// One failed refresh keeps the last good list, as the log line
-		// promises, instead of blanking the tile to an error.
-		if previous := rssFeedLastItems(url); len(previous) > 0 {
-			entry.items, entry.err = previous, ""
-			items, errText = previous, ""
+		// promises, instead of blanking the tile to an error. Not for ever: a
+		// feed gone for a day is news too.
+		if previous := rssFeedLast(url); len(previous.items) > 0 && now.Sub(previous.fetched) < rssKeepAfterFailure {
+			entry.items, entry.err, entry.fetched = previous.items, "", previous.fetched
+			items, errText = previous.items, ""
 		}
 	}
 	rssFeedStore(url, entry, now)
 	return items, errText
 }
 
-// rssFeedLastItems is whatever a feed last answered with, expired or not.
-func rssFeedLastItems(url string) []RSSItem {
+// rssFeedLast is whatever a feed last answered with, expired or not.
+func rssFeedLast(url string) rssFeedEntry {
 	rssFeedCache.Lock()
 	defer rssFeedCache.Unlock()
-	return rssFeedCache.at[url].items
+	return rssFeedCache.at[url]
 }
 
 func (h *Handlers) fetchRSSFeed(ctx context.Context, url string) ([]RSSItem, string) {

@@ -99,6 +99,9 @@ func discoveryCaddy(labels map[string]string) []string {
 	for _, k := range names {
 		for _, addr := range strings.Fields(labels[k]) {
 			addr = strings.TrimRight(addr, ",")
+			if strings.ContainsAny(addr, "*()") {
+				continue // a wildcard or a snippet is not a page's address
+			}
 			if !strings.Contains(addr, "://") {
 				addr = "https://" + addr
 			}

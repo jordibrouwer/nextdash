@@ -355,8 +355,39 @@ func dockerInterruptedRestore(ctx context.Context, api *dockerAPI, it dockerInte
 	return api.post(ctx, "/containers/"+it.OldID+"/start", nil)
 }
 
-// dockerInterruptedFinish starts the new container when it does not run, and
-// removes the old one. With no new container there is nothing to finish.
+// dockerInterruptedConnect gives the new container the networks of the old one
+// it does not have yet. Create attaches one and the update connects the rest
+// after it, so one cut off in between has the first only.
+func dockerInterruptedConnect(ctx context.Context, api *dockerAPI, it dockerInterrupted) error {
+	old, err := api.inspectContainer(ctx, it.OldID)
+	if err != nil {
+		return err
+	}
+	var host struct{ NetworkMode string }
+	_ = json.Unmarshal(old.raw.HostConfig, &host)
+	if !dockerNetworkModeIsNetwork(host.NetworkMode) {
+		return nil
+	}
+	now, err := api.inspectContainer(ctx, it.NewID)
+	if err != nil {
+		return err
+	}
+	for name, n := range old.NetworkSettings.Networks {
+		if _, has := now.NetworkSettings.Networks[name]; has {
+			continue
+		}
+		if err := api.post(ctx, "/networks/"+url.PathEscape(name)+"/connect", map[string]any{
+			"Container":      it.NewID,
+			"EndpointConfig": dockerEndpointConfig(n, it.OldID),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dockerInterruptedFinish completes and starts the new container when it does
+// not run, and removes the old one. With no new container there is nothing to finish.
 func dockerInterruptedFinish(ctx context.Context, api *dockerAPI, it dockerInterrupted) error {
 	if it.Case == dockerInterruptedMissing {
 		return &dockerRefusalError{Code: http.StatusConflict, Reason: "no-new-container"}
@@ -365,6 +396,9 @@ func dockerInterruptedFinish(ctx context.Context, api *dockerAPI, it dockerInter
 		return &dockerRefusalError{Code: http.StatusConflict, Reason: "old-running"}
 	}
 	if it.Case == dockerInterruptedStopped {
+		if err := dockerInterruptedConnect(ctx, api, it); err != nil {
+			return err // the old one stays: it is the only record of them
+		}
 		if err := api.post(ctx, "/containers/"+it.NewID+"/start", nil); err != nil {
 			return err
 		}

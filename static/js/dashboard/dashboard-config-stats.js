@@ -503,14 +503,24 @@
         },
 
         /** The line that says a panel ignores the page filter. */
-        statsScopeNote() {
+        statsScopeNote(text = '') {
             const page = this.statsScopePage();
             if (!page) return '';
             if ((this.dash.pages || []).length < 2) return '';
             const esc = (v) => this.dash.escapeHtml(v);
             return `<p class="config-panel-note config-stats-scope-note">${esc(
-                this.t('config.statsScopeWholeLibrary', 'These figures cover the whole library, not just {page}.')
+                (text || this.t('config.statsScopeWholeLibrary', 'These figures cover the whole library, not just {page}.'))
                     .replace('{page}', page.name || `#${page.id}`))}</p>`;
+        },
+
+        /**
+         * A counted phrase: "1 outage", "2 outages". The singular lives under
+         * `${key}One`, as in renderStructureSummary.
+         */
+        statsCount(n, key, many, one) {
+            const count = Number(n) || 0;
+            return (count === 1 ? this.t(`config.${key}One`, one) : this.t(`config.${key}`, many))
+                .replace('{n}', this.statsNumber(count));
         },
 
         /** Share of `total`, rounded. */
@@ -551,7 +561,9 @@
             const delta = ago && Number.isFinite(Number(ago.n)) ? Number(s.total) - Number(ago.n) : 0;
             const healthySeries = this.statsHealthySeries(this._statsTrend || []).map((p) => p.pct);
             const all = this.statsScopedBookmarks();
-            const used30 = all.filter((b) => Number(b.lastOpened || 0) >= Date.now() - 30 * DAY).length;
+            // The chart below draws the same thirty days, so the two agree.
+            const activity30 = this.computeActivity(all, 30);
+            const used30 = activity30.activeCount;
             const inbox = this.statsInboxFigures();
             const fleet = h?.fleet;
             const uptime = this.statsUptimePct(fleet?.uptime30d);
@@ -572,7 +584,7 @@
                 },
                 {
                     label: this.t('config.statsInboxUnreadKpi', 'Inbox unread'),
-                    value: inbox ? this.statsNumber(inbox.unread) : '…',
+                    value: inbox ? this.statsNumber(inbox.unread) : (this._statsInboxItems === null ? '—' : '…'),
                     detail: inbox && inbox.backlog
                         ? this.t('config.statsInboxOlder30', '{n} older than 30 days').replace('{n}', this.statsNumber(inbox.backlog))
                         : '',
@@ -582,7 +594,7 @@
                     label: this.t('config.statsUptime30', 'Uptime 30 days'),
                     value: uptime === null ? '—' : `${this.statsNumber(uptime)}%`,
                     detail: fleet && Number(fleet.monitors)
-                        ? this.t('config.statsMonitorsCount', '{n} monitors').replace('{n}', this.statsNumber(fleet.monitors))
+                        ? this.statsCount(fleet.monitors, 'statsMonitorsCount', '{n} monitors', '{n} monitor')
                         : this.t('config.statsNoMonitors', 'no monitors'),
                     tone: uptime === null ? undefined : (uptime >= 99 ? 'good' : (uptime >= 95 ? 'warn' : 'bad')),
                 },
@@ -594,9 +606,10 @@
                 },
             ], 'config-tiles--overview');
 
-            const activity30 = this.computeActivity(all, 30);
             const goto = (tab) => `<button type="button" class="config-btn config-btn--small" data-stats-tab-goto="${tab}">${esc(this.statsTabLabel(tab))} →</button>`;
-            return kpis + this.statsGrid([
+            const scopeNote = this.statsScopeNote(this.t('config.statsScopeOverview',
+                'Healthy, uptime, the inbox and the server cover the whole library, not just {page}.'));
+            return scopeNote + kpis + this.statsGrid([
                 this.renderStatsAttention(s),
                 this.renderStatsScore(s),
                 this.statsPanel({
@@ -648,6 +661,18 @@
         },
 
         /**
+         * The link that has been failing longest. From the report, like the
+         * count it stands beside; from the bookmarks only when no page filter
+         * narrows those to a different set.
+         */
+        statsOldestBroken(s) {
+            const h = this._statsHealth;
+            if (Number(h?.oldestBrokenAt)) return { at: Number(h.oldestBrokenAt), name: h.oldestBrokenName };
+            if (this.statsScopePage()) return { at: 0, name: '' };
+            return { at: Number(s.oldestBrokenAt) || 0, name: s.oldestBrokenName };
+        },
+
+        /**
          * What needs doing, each with the button that does it.
          *
          * Replaces three panels that said the same things three ways. A line
@@ -661,15 +686,16 @@
 
             const broken = Number(h?.broken || 0) + Number(h?.monitorDown || 0) + Number(h?.content || 0);
             if (broken > 0) {
+                const oldest = this.statsOldestBroken(s);
                 lines.push({
                     key: 'broken',
                     tone: 'bad',
-                    text: (s.oldestBrokenAt
-                        ? this.t('config.statsAttnBrokenOldest', '{n} links are not answering. Longest: {name}, {when}.')
-                            .replace('{name}', s.oldestBrokenName || '—')
-                            .replace('{when}', this.statsRelativeTime(s.oldestBrokenAt))
-                        : this.t('config.statsSummaryBroken', '{n} links are not answering.'))
-                        .replace('{n}', this.statsNumber(broken)),
+                    text: oldest.at
+                        ? this.statsCount(broken, 'statsAttnBrokenOldest', '{n} links are not answering. Longest: {name}, {when}.',
+                            '{n} link is not answering: {name}, {when}.')
+                            .replace('{name}', oldest.name || '—')
+                            .replace('{when}', this.statsRelativeTime(oldest.at))
+                        : this.statsCount(broken, 'statsSummaryBroken', '{n} links are not answering.', '{n} link is not answering.'),
                     button: `<button type="button" class="config-btn config-btn--small" data-stats-action="open-health-view">${esc(this.t('config.statsOpenHealthView', 'Open in Bookmarks'))}</button>`,
                 });
             }
@@ -680,9 +706,13 @@
                 lines.push({
                     key: 'certs',
                     tone: first.days < 0 ? 'bad' : 'warn',
-                    text: (first.days < 0
-                        ? this.t('config.statsAttnCertExpired', 'The certificate for {host} expired {days} days ago.')
-                        : this.t('config.statsAttnCertSoon', 'The certificate for {host} expires in {days} days.'))
+                    text: (Math.abs(first.days) === 1
+                        ? (first.days < 0
+                            ? this.t('config.statsAttnCertExpiredOne', 'The certificate for {host} expired yesterday.')
+                            : this.t('config.statsAttnCertSoonOne', 'The certificate for {host} expires tomorrow.'))
+                        : (first.days < 0
+                            ? this.t('config.statsAttnCertExpired', 'The certificate for {host} expired {days} days ago.')
+                            : this.t('config.statsAttnCertSoon', 'The certificate for {host} expires in {days} days.')))
                         .replace('{host}', first.host)
                         .replace('{days}', String(Math.abs(first.days)))
                         + (certs.length > 1
@@ -697,8 +727,8 @@
                 lines.push({
                     key: 'inbox',
                     tone: 'warn',
-                    text: this.t('config.statsAttnInbox', '{n} unread inbox items are older than 30 days.')
-                        .replace('{n}', this.statsNumber(inbox.backlog)),
+                    text: this.statsCount(inbox.backlog, 'statsAttnInbox', '{n} unread inbox items are older than 30 days.',
+                        '{n} unread inbox item is older than 30 days.'),
                     button: `<button type="button" class="config-btn config-btn--small" data-stats-tab-goto="inbox">${esc(this.statsTabLabel('inbox'))}</button>`,
                 });
             }
@@ -711,9 +741,14 @@
                 lines.push({
                     key: 'unused',
                     tone: 'muted',
-                    text: this.t('config.statsAttnUnused', '{never} bookmarks never opened, {once} opened only once.')
-                        .replace('{never}', this.statsNumber(never))
-                        .replace('{once}', this.statsNumber(once)),
+                    // Whichever of the two is zero is left out of the line.
+                    text: never && once
+                        ? this.t('config.statsAttnUnused', '{never} bookmarks never opened, {once} opened only once.')
+                            .replace('{never}', this.statsNumber(never))
+                            .replace('{once}', this.statsNumber(once))
+                        : (never
+                            ? this.statsCount(never, 'statsAttnNever', '{n} bookmarks never opened.', '{n} bookmark never opened.')
+                            : this.statsCount(once, 'statsAttnOnce', '{n} bookmarks opened only once.', '{n} bookmark opened only once.')),
                     button: `<button type="button" class="config-btn config-btn--small" data-cleanup-goto="${never ? 'never' : 'once'}">${esc(this.t('config.statsSummaryTidy', 'Work through them'))}</button>`,
                 });
             }
@@ -805,7 +840,7 @@
                 {
                     label: this.t('config.statsOpensAllTime', 'Opens, all time'),
                     value: this.statsNumber(c.totalOpens || 0),
-                    detail: this.t('config.statsBookmarksUsedN', '{n} bookmarks used').replace('{n}', this.statsNumber(c.usedCount || 0)),
+                    detail: this.statsCount(c.usedCount, 'statsBookmarksUsedN', '{n} bookmarks used', '{n} bookmark used'),
                 },
                 {
                     label: this.t('config.statsUsedInRange', 'Used in {range}').replace('{range}', this.statsRangeLabel(this.statsRange || 30)),
@@ -843,8 +878,12 @@
                 this.renderStatsRecency(all),
                 this.renderStatsOpenBands(all),
                 ...this.renderStatsTopLists(s),
+                ...this.renderStatsMovers(all),
+                this.renderStatsForgotten(all),
+                this.renderStatsTagOpens(all),
                 this.renderStatsShortcuts(s),
                 this.renderStatsOpensByPage(all),
+                ...this.renderStatsOpenWays(),
             ]);
         },
 
@@ -878,13 +917,13 @@
             let info;
             if (mode === 'opens') {
                 title = this.t('config.statsOpensTitle', 'Opens over time');
-                info = this.t('config.statsOpensInfo', 'Every time a bookmark was opened. nextDash keeps the last 180 days of opens per bookmark.');
+                info = this.t('config.statsOpensInfo', 'Every time a bookmark was opened. nextDash keeps the last 400 days of opens per bookmark.');
                 if (!log.total) {
                     body = `<p class="config-panel-empty">${esc(this.t('config.statsOpensEmpty', 'No opens recorded in this period. Opens are kept from the moment this chart arrived, so it fills in as you use your bookmarks.'))}</p>`;
                 } else {
-                    const labels = log.dates.map((t) => {
+                    const labels = log.dates.map((t, i) => {
                         if (log.bucketDays === 1) return dateFmt.format(new Date(t));
-                        const end = new Date(t + (log.bucketDays - 1) * DAY);
+                        const end = this.statsBucketEnd(log, i);
                         return `${dateFmt.format(new Date(t))} – ${dateFmt.format(end)}`;
                     });
                     const figures = [`<span><strong>${esc(this.statsNumber(log.total))}</strong> ${esc(this.t('config.statsOpensInPeriod', 'opens in this period'))}</span>`];
@@ -895,8 +934,8 @@
                             ? this.statsNumber(Math.abs(diff))
                             : `${Math.abs(pct)}%`)} ${esc(this.t('config.statsVsPrevious', 'against the {range} before').replace('{range}', this.statsRangeLabel(range)))}</span>`);
                     }
-                    if (range > log.span + 1 && log.span < 180) {
-                        figures.push(`<span class="config-stat-sub">${esc(this.t('config.statsOpensSince', 'Recorded for {n} days so far.').replace('{n}', String(Math.max(1, log.span))))}</span>`);
+                    if (range > log.span + 1) {
+                        figures.push(`<span class="config-stat-sub">${esc(this.statsCount(Math.max(1, log.span), 'statsOpensSince', 'Recorded for {n} days so far.', 'Recorded for {n} day so far.'))}</span>`);
                     }
                     body = `<div class="config-stat-figures">${figures.join('')}</div>` + this.statsColumns({
                         series: [{ values: log.buckets, label: this.t('config.statsOpensLabel', 'opens') }],
@@ -1091,6 +1130,156 @@
             return this.statsPanel({ title: this.t('config.statsShortcutsTitle', 'Shortcuts'), body, id: 'config-stats-shortcuts' });
         },
 
+        /**
+         * What is used more than a month ago, and what less, from openLog. Two
+         * panels once the log covers both months, one that says so until then.
+         */
+        renderStatsMovers(all) {
+            const esc = (v) => this.dash.escapeHtml(v);
+            const m = this.statsMovers(all);
+            const info = this.t('config.statsMoversInfo', 'Opens in the last 30 days against the 30 days before. A difference of one is left out.');
+            const upTitle = this.t('config.statsRisersTitle', 'Opened more than last month');
+            const downTitle = this.t('config.statsFallersTitle', 'Opened less than last month');
+            if (!m.ready) {
+                return [this.statsPanel({
+                    title: this.t('config.statsMoversTitle', 'Opened more or less than last month'),
+                    info,
+                    body: `<p class="config-panel-empty">${esc(this.t('config.statsMoversWaiting', 'Two months of opens are needed to compare. This fills in as you use your bookmarks.'))}</p>`,
+                })];
+            }
+            const axis = [this.t('config.statsAxisBookmark', 'Bookmark'), this.t('config.statsAxisBeforeNow', 'Before → now')];
+            const panel = (title, rows, empty, tone) => this.statsPanel({
+                title,
+                info,
+                body: rows.length
+                    ? this.statsBars(rows.slice(0, 6).map((r) => [r.name, Math.abs(r.diff), {
+                        goto: `bookmark:${r.name}`, tone, display: `${this.statsNumber(r.prev)} → ${this.statsNumber(r.cur)}`,
+                    }]), { axis }) + this.statsListTruncationNote(Math.min(6, rows.length), rows.length)
+                    : `<p class="config-panel-empty">${esc(empty)}</p>`,
+            });
+            return [
+                panel(upTitle, m.risers, this.t('config.statsRisersNone', 'Nothing was opened clearly more than the month before.'), 'good'),
+                panel(downTitle, m.fallers, this.t('config.statsFallersNone', 'Nothing was opened clearly less than the month before.'), 'warn'),
+            ];
+        },
+
+        /** Used often once, and not for a month. */
+        renderStatsForgotten(all) {
+            const rows = this.statsForgottenFavourites(all);
+            // Nothing forgotten needs no panel: it left a hole beside its neighbour.
+            if (!rows.length) return '';
+            return this.statsPanel({
+                title: this.t('config.statsForgottenTitle', 'Forgotten favourites'),
+                info: this.t('config.statsForgottenInfo', 'Bookmarks opened five times or more, but not in the last 30 days.'),
+                id: 'config-stats-forgotten',
+                body: this.statsBars(rows.slice(0, 6).map((r) => [r.name, r.opens, {
+                    goto: `bookmark:${r.name}`,
+                    display: this.t('config.statsForgottenRow', '{n}× · {days} d').replace('{n}', this.statsNumber(r.opens)).replace('{days}', this.statsNumber(r.idleDays)),
+                }]), { axis: [this.t('config.statsAxisBookmark', 'Bookmark'), this.t('config.statsAxisOpensIdle', 'Opens · days ago')] })
+                    + this.statsListTruncationNote(Math.min(6, rows.length), rows.length),
+            });
+        },
+
+        /** Which subjects are used, beside "Most used tags", which counts what is saved. */
+        renderStatsTagOpens(all) {
+            const rows = this.statsOpensPerTag(all);
+            if (!rows.length) return '';
+            const shown = rows.slice(0, DashboardConfig.STATS_LIST_LIMIT);
+            return this.statsPanel({
+                title: this.t('config.statsTagOpensTitle', 'Opens per tag'),
+                info: this.t('config.statsTagOpensInfo', 'Every open of a bookmark with this tag. A bookmark with two tags counts under both.'),
+                id: 'config-stats-tag-opens',
+                body: this.statsBars(shown.map((r) => [r.label, r.opens, { goto: `tag:${r.label}` }]),
+                    { axis: [this.t('config.statsAxisTag', 'Tag'), this.t('config.statsAxisOpens', 'Opens')] })
+                    + this.statsListTruncationNote(shown.length, rows.length),
+            });
+        },
+
+        /** Where an open was made, as words. */
+        statsOpenSourceLabel(key) {
+            const map = {
+                dashboard: ['config.statsSourceDashboard', 'Dashboard'],
+                search: ['config.statsSourceSearch', 'Search'],
+                recent: ['config.statsSourceRecent', 'Recent'],
+                config: ['config.statsSourceConfig', 'Config and Bookmarks'],
+                'context-menu': ['config.statsSourceMenu', 'Right-click menu'],
+                health: ['config.statsSourceHealth', 'Health'],
+                shortcut: ['config.statsSourceShortcut', 'Shortcut'],
+            };
+            const [k, fallback] = map[key] || ['config.statsSourceOther', 'Elsewhere'];
+            return this.t(k, fallback);
+        },
+
+        statsOpenMethodLabel(key) {
+            const map = {
+                mouse: ['config.statsMethodMouse', 'Mouse'],
+                'mouse-middle': ['config.statsMethodMiddle', 'Middle click'],
+                'mouse-modifier': ['config.statsMethodModifier', 'Click with a key held'],
+                'keyboard-enter': ['config.statsMethodEnter', 'Enter'],
+                'keyboard-shortcut': ['config.statsMethodShortcut', 'Shortcut key'],
+                touch: ['config.statsMethodTouch', 'Touch'],
+            };
+            const [k, fallback] = map[key] || ['config.statsMethodOther', 'Not recorded'];
+            return this.t(k, fallback);
+        },
+
+        /**
+         * How bookmarks are opened, and finder use over time, for the period
+         * of the opens chart. Counted for the whole library: an open here
+         * carries no page.
+         */
+        renderStatsOpenWays() {
+            const esc = (v) => this.dash.escapeHtml(v);
+            const range = this.statsRange || 30;
+            const title = this.t('config.statsWaysTitle', 'How you open bookmarks');
+            const u = this._statsUsage;
+            if (u === undefined || u === null) {
+                return [this.statsPanel({ title, id: 'config-stats-ways', body: u === null
+                    ? `<p class="config-panel-empty">${esc(this.t('config.statsLibraryUnavailable', 'These figures could not be read.'))}</p>`
+                    : `<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>` })];
+            }
+            const w = this.statsUsageWindow(u, range);
+            const byCount = (counts, label) => Object.entries(counts).sort((a, b) => b[1] - a[1])
+                .map(([k, n]) => [label.call(this, k), n, { display: `${this.statsNumber(n)} · ${this.statsPct(n, w.opens)}%` }]);
+            const period = this.statsRangeLabel(range);
+            const since = range > w.span + 1 && w.span >= 0 && Number(u.since)
+                ? `<p class="config-panel-note">${esc(this.statsCount(Math.max(1, w.span), 'statsOpensSince', 'Recorded for {n} days so far.', 'Recorded for {n} day so far.'))}</p>`
+                : '';
+            const opensAxis = this.t('config.statsAxisOpens', 'Opens');
+            const panels = [this.statsPanel({
+                title,
+                id: 'config-stats-ways',
+                info: this.t('config.statsWaysInfo', 'Where an open was made and with what, over the period chosen above. Counted from the moment this panel arrived, for the whole library.'),
+                body: w.opens
+                    ? `${this.statsScopeNote()}
+                        ${this.statsBars(byCount(w.sources, this.statsOpenSourceLabel), { axis: [this.t('config.statsAxisFrom', 'From'), opensAxis] })}
+                        ${this.statsBars(byCount(w.methods, this.statsOpenMethodLabel), { axis: [this.t('config.statsAxisWith', 'With'), opensAxis], tone: 'b' })}${since}`
+                    : `<p class="config-panel-empty">${esc(this.t('config.statsWaysEmpty', 'No opens counted in this period yet. Counting starts with the next one.'))}</p>`,
+            })];
+            if (w.finderUses) {
+                const names = new Map((this._statsFinders || []).map((f) => [String(f.shortcut || '').trim().toLowerCase(), f.name]));
+                const dateFmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined, { day: 'numeric', month: 'short' });
+                const finderTitle = this.t('config.statsFinderUseTitle', 'Finder use, {range}').replace('{range}', period);
+                panels.push(this.statsPanel({
+                    title: finderTitle,
+                    id: 'config-stats-finder-use',
+                    body: this.statsColumns({
+                        series: [{ values: w.finderBuckets, label: this.t('config.statsFinderUses', 'finder uses') }],
+                        dates: w.dates.map((t, i) => (w.bucketDays === 1
+                            ? dateFmt.format(new Date(t))
+                            : `${dateFmt.format(new Date(t))} – ${dateFmt.format(this.statsBucketEnd(w, i))}`)),
+                        axisY: this.t('config.statsAxisUses', 'Uses'),
+                        axisX: this.statsActivityAxisXLabel(range),
+                        aria: finderTitle,
+                        height: 80,
+                    }) + this.statsBars(Object.entries(w.finders).sort((a, b) => b[1] - a[1]).slice(0, 5)
+                        .map(([key, n]) => [names.get(key) || key, n]),
+                    { axis: [this.t('config.statsAxisFinder', 'Finder'), this.t('config.statsAxisUses', 'Uses')] }),
+                }));
+            }
+            return panels;
+        },
+
         /** Opens by page, with the finders underneath. */
         renderStatsOpensByPage(all) {
             const pages = this.statsScopedPages();
@@ -1116,7 +1305,10 @@
             if (this._statsFinders === undefined) {
                 return `${heading}<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>`;
             }
-            const finders = this._statsFinders || [];
+            if (this._statsFinders === null) {
+                return `${heading}<p class="config-panel-empty">${esc(this.t('config.statsLibraryUnavailable', 'These figures could not be read.'))}</p>`;
+            }
+            const finders = this._statsFinders;
             if (!finders.length) {
                 return `${heading}<p class="config-panel-empty">${esc(this.t('config.findersEmpty', 'No finders yet.'))}</p>`;
             }
@@ -1125,8 +1317,10 @@
                 .sort((a, b) => (Number(b.useCount) || 0) - (Number(a.useCount) || 0))
                 .slice(0, 5)
                 .map((f) => [f.name || '—', this.statsNumber(Number(f.useCount) || 0), '', f.shortcut ? String(f.shortcut) : '']);
-            return `${heading}<p class="config-panel-note">${esc(this.t('config.statsFindersLine', '{n} finders, used {uses} times.')
-                .replace('{n}', this.statsNumber(finders.length)).replace('{uses}', this.statsNumber(totalUses)))}</p>${this.statsFacts(rows)}`;
+            return `${heading}<p class="config-panel-note">${esc((totalUses === 1
+                ? this.statsCount(finders.length, 'statsFindersOnce', '{n} finders, used once.', '{n} finder, used once.')
+                : this.statsCount(finders.length, 'statsFindersLine', '{n} finders, used {uses} times.', '{n} finder, used {uses} times.'))
+                .replace('{uses}', this.statsNumber(totalUses)))}</p>${this.statsFacts(rows)}`;
         },
 
         /* ------------------------------------------------------------------
@@ -1157,7 +1351,7 @@
                 {
                     label: this.t('config.statsTagCount', 'Distinct tags'),
                     value: this.statsNumber(s.tagCount),
-                    detail: this.t('config.statsTaggedN', '{n} bookmarks tagged').replace('{n}', this.statsNumber(s.tagged)),
+                    detail: this.statsCount(s.tagged, 'statsTaggedN', '{n} bookmarks tagged', '{n} bookmark tagged'),
                 },
                 {
                     label: this.t('config.statsUniqueHosts', 'Unique hosts'),
@@ -1175,6 +1369,7 @@
                 this.renderStatsRatios(s),
                 this.renderStatsCategories(s),
                 this.renderStatsGrowth(),
+                this.renderStatsStuck(all),
                 this.renderStatsAge(all),
                 this.renderStatsDomains(domains),
                 this.renderStatsTagBands(all, domains),
@@ -1297,6 +1492,39 @@
             });
         },
 
+        /** Saved per month, and how much of it was still opened a month later. */
+        renderStatsStuck(all) {
+            const esc = (v) => this.dash.escapeHtml(v);
+            const d = this.statsStuck(all);
+            const title = this.t('config.statsStuckTitle', 'What you save and keep using');
+            const info = this.t('config.statsStuckInfo', 'Of what was saved in each month, the bookmarks opened 30 days or more after they were saved. Bookmarks younger than that are left out.');
+            if (!d.added) {
+                return this.statsPanel({
+                    title, info,
+                    body: `<p class="config-panel-empty">${esc(this.t('config.statsStuckNone', 'Nothing saved in the last twelve months is older than 30 days yet.'))}</p>`,
+                });
+            }
+            const fmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined, { month: 'short' });
+            return this.statsPanel({
+                title,
+                info,
+                id: 'config-stats-stuck',
+                body: `<p class="config-panel-note">${esc(this.t('config.statsStuckLine', '{pct}% still in use: {stuck} of the {added} saved were opened again after their first month.')
+                    .replace('{pct}', String(d.pct)).replace('{stuck}', this.statsNumber(d.stuck)).replace('{added}', this.statsNumber(d.added)))}</p>
+                    ${this.statsColumns({
+                        series: [
+                            { values: d.months.map((m) => m.added), label: this.t('config.statsStuckSaved', 'Saved') },
+                            { values: d.months.map((m) => m.stuck), label: this.t('config.statsStuckKept', 'Still opened later') },
+                        ],
+                        dates: d.months.map((m) => { const [y, mo] = m.key.split('-').map(Number); return fmt.format(new Date(y, mo - 1, 1)); }),
+                        axisY: this.t('config.statsAxisBookmarks', 'Bookmarks'),
+                        axisX: this.t('config.statsAxisMonth', 'Month'),
+                        aria: title,
+                        height: 90,
+                    })}`,
+            });
+        },
+
         renderStatsAge(all) {
             const labels = {
                 lt30: this.t('config.statsAgeLt30', 'Under 30 days'),
@@ -1351,8 +1579,7 @@
             return this.statsPanel({
                 title: this.t('config.statsPerPage', 'Bookmarks per page'),
                 body: this.statsBars(s.perPage, { axis: [this.t('config.statsAxisPage', 'Page'), this.t('config.statsAxisBookmarks', 'Bookmarks')] })
-                    + (s.emptyPages ? `<p class="config-panel-note config-stats-empty-pages">${esc(this.t('config.statsEmptyPages', '{n} pages without bookmarks')
-                        .replace('{n}', String(s.emptyPages)))}</p>` : ''),
+                    + (s.emptyPages ? `<p class="config-panel-note config-stats-empty-pages">${esc(this.statsCount(s.emptyPages, 'statsEmptyPages', '{n} pages without bookmarks', '{n} page without bookmarks'))}</p>` : ''),
             });
         },
 
@@ -1435,11 +1662,11 @@
 
         /**
          * The inbox figures the tiles and the attention list share, or null
-         * while the inbox has not been fetched.
+         * while the inbox has not been fetched or could not be.
          */
         statsInboxFigures() {
-            if (this._statsInboxItems === undefined) return null;
-            const items = this._statsInboxItems || [];
+            if (!Array.isArray(this._statsInboxItems)) return null;
+            const items = this._statsInboxItems;
             const now = Date.now();
             const unread = items.filter((it) => !Number(it?.readAt));
             const cutoff = now - 30 * DAY;
@@ -1481,6 +1708,9 @@
         renderStatsInboxBody() {
             const esc = (v) => this.dash.escapeHtml(v);
             const f = this.statsInboxFigures();
+            if (this._statsInboxItems === null) {
+                return `<p class="config-panel-empty">${esc(this.t('config.statsLibraryUnavailable', 'These figures could not be read.'))}</p>`;
+            }
             if (!f) {
                 return `<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>`;
             }
@@ -1528,8 +1758,9 @@
                 {
                     label: this.t('config.statsInboxConvertedKpi', 'Converted'),
                     value: conversion === null ? '—' : `${conversion}%`,
-                    detail: this.t('config.statsInboxOfTriaged', '{promoted} of {triaged} triaged')
-                        .replace('{promoted}', this.statsNumber(promoted)).replace('{triaged}', this.statsNumber(triaged)),
+                    // Without the counters "0 of 0" would be a claim.
+                    detail: this._statsInboxAgg ? this.t('config.statsInboxOfTriaged', '{promoted} of {triaged} triaged')
+                        .replace('{promoted}', this.statsNumber(promoted)).replace('{triaged}', this.statsNumber(triaged)) : '',
                 },
                 {
                     label: this.t('config.statsInboxTriageKpi', 'Time to triage'),
@@ -1540,7 +1771,7 @@
 
             return kpis + this.statsGrid([
                 this.renderStatsInboxTrend(flow),
-                this.renderStatsInboxOutcome(agg, items),
+                this._statsInboxAgg ? this.renderStatsInboxOutcome(agg, items) : '',
                 this.renderStatsInboxAge(f),
                 this.renderStatsInboxSources(agg, items),
                 this.renderStatsInboxComplete(items),
@@ -1728,8 +1959,8 @@
                 {
                     label: this.t('config.statsBroken', 'Broken'),
                     value: this.statsNumber(broken),
-                    detail: broken && s.oldestBrokenAt
-                        ? this.t('config.statsOldestSince', 'oldest {when}').replace('{when}', this.statsRelativeTime(s.oldestBrokenAt))
+                    detail: broken && this.statsOldestBroken(s).at
+                        ? this.t('config.statsOldestSince', 'oldest {when}').replace('{when}', this.statsRelativeTime(this.statsOldestBroken(s).at))
                         : '',
                     tone: broken ? 'bad' : 'good',
                 },
@@ -1737,7 +1968,7 @@
                     label: this.t('config.statsUptime30', 'Uptime 30 days'),
                     value: uptime === null ? '—' : `${this.statsNumber(uptime)}%`,
                     detail: fleet?.uptime30d?.samples
-                        ? this.t('config.statsUptimeSamples', '{n} checks').replace('{n}', this.statsNumber(fleet.uptime30d.samples))
+                        ? this.statsCount(fleet.uptime30d.samples, 'statsUptimeSamples', '{n} checks', '{n} check')
                         : this.t('config.statsNoMonitors', 'no monitors'),
                     tone: uptime === null ? undefined : (uptime >= 99 ? 'good' : (uptime >= 95 ? 'warn' : 'bad')),
                 },
@@ -1745,7 +1976,7 @@
                     label: this.t('config.statsAvgResponse', 'Average response'),
                     value: Number(fleet?.avgResponseMs) ? `${this.statsNumber(fleet.avgResponseMs)} ms` : '—',
                     detail: Number(fleet?.monitors)
-                        ? this.t('config.statsMonitorsCount', '{n} monitors').replace('{n}', this.statsNumber(fleet.monitors))
+                        ? this.statsCount(fleet.monitors, 'statsMonitorsCount', '{n} monitors', '{n} monitor')
                         : '',
                 },
                 {
@@ -1762,7 +1993,9 @@
             ]);
             return this.statsScopeNote() + kpis + this.statsGrid([
                 this.renderStatsStatus(h, points),
+                this.renderStatsTrends(points),
                 this.renderStatsUptime(),
+                this.renderStatsResponse(),
                 this.renderStatsWorst(),
                 this.renderStatsOutages(),
                 this.renderStatsCertificates(certs),
@@ -1827,7 +2060,7 @@
             const tone = delta > 0 ? 'good' : (delta < 0 ? 'bad' : '');
             const extras = [
                 lowest < last ? this.t('config.statsHealthLowest', 'lowest {pct}%').replace('{pct}', String(lowest)) : '',
-                gaps ? this.t('config.statsHealthGaps', '{n} days without a report').replace('{n}', String(gaps)) : '',
+                gaps ? this.statsCount(gaps, 'statsHealthGaps', '{n} days without a report', '{n} day without a report') : '',
             ].filter(Boolean);
             const dateLabels = series.map((p) => fmt.format(new Date(p.t)));
             // Kept for mountStatsHealthLines, which draws the line with uPlot
@@ -1934,6 +2167,64 @@
             });
         },
 
+        /**
+         * Three more counts the daily points have carried all along: the score,
+         * the untagged and the monitored, each with where it started.
+         */
+        renderStatsTrends(points) {
+            const defs = [
+                ['c', this.t('config.statsHealthScore', 'Health score'), 1, [0, 100]],
+                ['g', this.t('config.statsTrendUntagged', 'Without tags'), -1, null],
+                ['m', this.t('config.statsTrendMonitored', 'Monitored'), 0, null],
+            ];
+            let days = 0;
+            const tiles = defs.map(([key, label, better, range]) => {
+                const series = this.statsTrendSeries(points, key);
+                const known = series.filter((p) => p.v !== null);
+                if (known.length < 2) return null;
+                days = Math.max(days, Math.round((known[known.length - 1].t - known[0].t) / DAY) + 1);
+                const last = known[known.length - 1].v;
+                const diff = last - known[0].v;
+                return {
+                    label,
+                    value: this.statsNumber(last),
+                    delta: diff ? `${diff > 0 ? '+' : '−'}${this.statsNumber(Math.abs(diff))}` : null,
+                    deltaTone: better && diff ? (diff * better > 0 ? 'good' : 'bad') : 'neutral',
+                    detail: this.t('config.statsTrendFrom', 'was {n}').replace('{n}', this.statsNumber(known[0].v)),
+                    spark: known.map((p) => p.v),
+                    sparkRange: range,
+                };
+            }).filter(Boolean);
+            if (!tiles.length) return '';
+            return this.statsPanel({
+                title: this.t('config.statsTrendsTitle', 'Over the last {n} days').replace('{n}', this.statsNumber(days)),
+                info: this.t('config.statsTrendsInfo', 'One point a day, kept for 90 days. The change is from the first recorded day to the last.'),
+                id: 'config-stats-trends',
+                body: this.statsKpis(tiles),
+            });
+        },
+
+        /** How fast the monitors answered, day by day. */
+        renderStatsResponse() {
+            const rows = this.statsResponseDays(this._statsHealth?.fleet);
+            if (rows.length < 2) return '';
+            const title = this.t('config.statsResponseTitle', 'Response time per day');
+            const fmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined, { day: 'numeric', month: 'short' });
+            return this.statsPanel({
+                title,
+                info: this.t('config.statsResponseInfo', 'The average answer time of every monitor together, over the days that are kept.'),
+                id: 'config-stats-response',
+                body: this.statsColumns({
+                    series: [{ values: rows.map((r) => r.ms), label: 'ms' }],
+                    dates: rows.map((r) => fmt.format(new Date(r.t))),
+                    axisY: 'ms',
+                    axisX: this.t('config.statsAxisPerDay', 'Day (oldest → newest)'),
+                    aria: title,
+                    height: 80,
+                }),
+            });
+        },
+
         /** Pooled uptime over three windows. Absent with no monitors. */
         renderStatsUptime() {
             const fleet = this._statsHealth?.fleet;
@@ -1969,7 +2260,7 @@
                 const pct = Math.round((Number(w.ratio) || 0) * 1000) / 10;
                 const outages = incidents.filter((i) => i.url === w.url).length;
                 const sub = [
-                    outages ? this.t('config.statsOutagesN', '{n} outages').replace('{n}', this.statsNumber(outages)) : '',
+                    outages ? this.statsCount(outages, 'statsOutagesN', '{n} outages', '{n} outage') : '',
                     Number(w.avgMs) ? this.t('config.statsAvgMs', 'avg {n} ms').replace('{n}', this.statsNumber(w.avgMs)) : '',
                 ].filter(Boolean).join(' · ');
                 return [w.name || w.url, `${this.statsNumber(pct)}%`, pct >= 99 ? 'good' : (pct >= 95 ? 'warn' : 'bad'), sub];
@@ -2052,8 +2343,8 @@
                     + this.statsFacts(rows.slice(0, 8).map((c) => [
                         c.host,
                         c.days < 0
-                            ? this.t('config.statsCertAgo', '{n} days ago').replace('{n}', String(Math.abs(c.days)))
-                            : this.t('config.statsCertIn', 'in {n} days').replace('{n}', String(c.days)),
+                            ? this.statsCount(Math.abs(c.days), 'statsCertAgo', '{n} days ago', '{n} day ago')
+                            : this.statsCount(c.days, 'statsCertIn', 'in {n} days', 'in {n} day'),
                         c.days < 0 || c.days <= 7 ? 'bad' : 'warn',
                     ])),
             });
@@ -2099,8 +2390,9 @@
                 body: this.statsBars([
                     [this.t('config.statsArchived', 'With a copy kept'), h.archived, { display: `${this.statsNumber(h.archived)} / ${this.statsNumber(h.tracked)} · ${pct}%`, tone: pct >= 50 ? 'good' : 'warn' }],
                 ], { max: h.tracked })
-                    + (h.brokenWithoutCopy ? `<p class="config-panel-note">${esc(this.t('config.statsArchiveBrokenNoCopy',
-                        '{n} broken links have no copy. If their sites do not come back, they are gone.').replace('{n}', this.statsNumber(h.brokenWithoutCopy)))}</p>` : '')
+                    + (h.brokenWithoutCopy ? `<p class="config-panel-note">${esc(this.statsCount(h.brokenWithoutCopy, 'statsArchiveBrokenNoCopy',
+                        '{n} broken links have no copy. If their sites do not come back, they are gone.',
+                        '{n} broken link has no copy. If its site does not come back, it is gone.'))}</p>` : '')
                     + (h.newestCopyAt ? `<p class="config-panel-note">${esc(this.t('config.statsArchiveNewest', 'Newest copy: {name}, {when}.')
                         .replace('{name}', h.newestCopyName || '—').replace('{when}', this.statsRelativeTime(h.newestCopyAt)))}</p>` : ''),
             });
@@ -2146,17 +2438,18 @@
                 const updates = (hist.updates || []).filter((u) => u.kind === 'update');
                 const rollbacks = (hist.updates || []).filter((u) => u.kind === 'rollback');
                 // One bucket a day, oldest first, ending today.
-                const start = new Date(); start.setHours(0, 0, 0, 0);
-                const first = start.getTime() - (days - 1) * DAY;
+                // By the calendar: a day is not 24 hours when the clock changes.
+                const dayAt = (i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1) + i); return d; };
+                const first = dayAt(0).getTime();
                 const problemDays = new Array(days).fill(0);
                 const updateDays = new Array(days).fill(0);
-                const bucket = (at) => Math.floor((Number(at) - first) / DAY);
+                const bucket = (at) => Math.round((new Date(Number(at)).setHours(0, 0, 0, 0) - first) / DAY);
                 problems.forEach((e) => { const i = bucket(e.at); if (i >= 0 && i < days) problemDays[i] += weight(e); });
                 updates.forEach((u) => { const i = bucket(u.at); if (i >= 0 && i < days) updateDays[i] += 1; });
                 const lang = this.dash.settings?.language || undefined;
                 const dates = problemDays.map((_, i) => {
                     try {
-                        return new Date(first + i * DAY).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+                        return dayAt(i).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
                     } catch {
                         return String(i);
                     }
@@ -2166,6 +2459,7 @@
                     crashedContainers: new Set(hist.events.filter((e) => e.kind === 'crash' || e.kind === 'restart-loop').map((e) => e.container)).size,
                     restless: [...per.entries()].sort((a, b) => b[1] - a[1]),
                     perContainer: per,
+                    usageDays: Array.isArray(hist.usageDays) ? hist.usageDays : [],
                     disk: hist.disk || null,
                     diskAt: Number(hist.diskAt) || 0,
                 };
@@ -2277,7 +2571,7 @@
                     label: this.t('config.statsCrashes30', 'Crashes, 30 days'),
                     value: ev ? this.statsNumber(ev.crashes) : '—',
                     detail: ev && ev.crashes
-                        ? this.t('config.statsAcrossContainers', 'across {n} containers').replace('{n}', this.statsNumber(ev.crashedContainers))
+                        ? this.statsCount(ev.crashedContainers, 'statsAcrossContainers', 'across {n} containers', 'in {n} container')
                         : '',
                     tone: ev ? (ev.crashes ? 'bad' : 'good') : undefined,
                 },
@@ -2307,6 +2601,7 @@
                 this.renderStatsContainerEvents(c, ev),
                 this.renderStatsRestless(ev),
                 this.renderStatsResources(c),
+                this.renderStatsMemoryDays(ev),
                 this.renderStatsDockerDisk(c, ev),
                 this.renderStatsUnraidDisks(ur),
                 this.renderStatsUnraid(ur),
@@ -2375,6 +2670,32 @@
             });
         },
 
+        /** Memory of all running containers together, averaged per day. */
+        renderStatsMemoryDays(ev) {
+            const esc = (v) => this.dash.escapeHtml(v);
+            const days = ev?.usageDays || [];
+            if (days.length < 2) return '';
+            const title = this.t('config.statsMemoryDaysTitle', 'Container memory per day');
+            const mb = (n) => Math.round((Number(n) || 0) / 1048576);
+            const fmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined, { day: 'numeric', month: 'short' });
+            const top = days.reduce((a, b) => (Number(b.memMax) > Number(a.memMax) ? b : a));
+            const label = (d) => fmt.format(new Date(`${d.date}T12:00:00`));
+            return this.statsPanel({
+                title,
+                info: this.t('config.statsMemoryDaysInfo', 'What all running containers use together, on average over the day. Read every half minute while resource readings are on.'),
+                id: 'config-stats-memory-days',
+                body: this.statsColumns({
+                    series: [{ values: days.map((d) => mb(d.mem)), label: 'MB' }],
+                    dates: days.map(label),
+                    axisY: 'MB',
+                    axisX: this.t('config.statsAxisPerDay', 'Day (oldest → newest)'),
+                    aria: title,
+                    height: 80,
+                }) + `<p class="config-panel-note">${esc(this.t('config.statsMemoryPeak', 'Highest reading: {size}, on {day}.')
+                    .replace('{size}', this.statsBytes(top.memMax)).replace('{day}', label(top)))}</p>`,
+            });
+        },
+
         renderStatsDockerDisk(c, ev) {
             const esc = (v) => this.dash.escapeHtml(v);
             if (!c || !ev) return '';
@@ -2422,7 +2743,7 @@
                 const bits = [`${this.statsNumber(Math.round(Number(k.usedPct) || 0))}%`];
                 if (k.asleep) bits.push(this.t('config.statsDiskAsleep', 'asleep'));
                 else if (Number.isFinite(Number(k.tempC)) && k.tempC !== null && k.tempC !== undefined) bits.push(`${k.tempC}°`);
-                if (Number(k.errors)) bits.push(this.t('config.statsDiskErrors', '{n} errors').replace('{n}', this.statsNumber(k.errors)));
+                if (Number(k.errors)) bits.push(this.statsCount(k.errors, 'statsDiskErrors', '{n} errors', '{n} error'));
                 return [k.name, Number(k.usedPct) || 0, { display: bits.join(' · '), tone: tone(k) }];
             });
             return this.statsPanel({
@@ -2447,7 +2768,7 @@
                         this.t('config.statsParityLast', 'Last parity check'),
                         at ? this.statsRelativeTime(at) : (p.last.date || '—'),
                         Number(p.last.errors) ? 'bad' : '',
-                        this.t('config.statsParityErrors', '{n} errors').replace('{n}', this.statsNumber(p.last.errors || 0))
+                        this.statsCount(p.last.errors, 'statsParityErrors', '{n} errors', '{n} error')
                             + (p.last.durationSec ? ` · ${this.statsShortAge(p.last.durationSec * 1000)}` : '')
                             + (p.last.speed ? ` · ${p.last.speed}` : ''),
                     ]);
@@ -2468,8 +2789,8 @@
             const n = ur.notifications;
             if (n) {
                 rows.push([this.t('config.statsUnraidNotices', 'Unraid notices'),
-                    this.t('config.statsAlertsWarnings', '{a} alerts · {w} warnings')
-                        .replace('{a}', this.statsNumber(n.alerts || 0)).replace('{w}', this.statsNumber(n.warnings || 0)),
+                    `${this.statsCount(n.alerts, 'statsAlertsN', '{n} alerts', '{n} alert')} · ${
+                        this.statsCount(n.warnings, 'statsWarningsN', '{n} warnings', '{n} warning')}`,
                     n.alerts ? 'bad' : (n.warnings ? 'warn' : '')]);
             }
             if (!rows.length) return '';
@@ -2492,12 +2813,11 @@
                     'data-backups:backups', this.t('config.statsOpenBackups', 'Backups'));
             }
             const what = (b) => (b.bookmarks
-                ? this.t('config.statsBackupBookmarks', '{n} bookmarks').replace('{n}', this.statsNumber(b.bookmarks))
+                ? this.statsCount(b.bookmarks, 'statsBackupBookmarks', '{n} bookmarks', '{n} bookmark')
                 : '');
             const rows = [
-                [this.t('config.statsBackupsKept', 'Kept'), bk.keep
-                    ? this.t('config.statsNofM', '{n} of {m}').replace('{n}', this.statsNumber(bk.list.length)).replace('{m}', this.statsNumber(bk.keep))
-                    : this.statsNumber(bk.list.length)],
+                // The number to keep is per kind, so "9 of 7" said nothing.
+                [this.t('config.statsBackupsKept', 'Kept'), this.statsNumber(bk.list.length)],
                 [this.t('config.statsBackupsNewest', 'Newest'), this.statsRelativeTime(bk.newest.at), bk.late ? 'bad' : '', what(bk.newest)],
                 [this.t('config.statsBackupsOldest', 'Oldest'), this.statsRelativeTime(bk.oldest.at), '', what(bk.oldest)],
                 [this.t('config.statsBackupsOnDisk', 'On disk'), this.statsBytes(bk.bytes)],
@@ -2520,8 +2840,8 @@
             if (!ev) return '';
             const rows = [
                 [this.t('config.statsUpdatesInDays', 'In {days} days').replace('{days}', String(ev.days)),
-                    this.t('config.statsUpdatesRollbacks', '{n} updates · {r} rollbacks')
-                        .replace('{n}', this.statsNumber(ev.updates.length)).replace('{r}', this.statsNumber(ev.rollbacks.length)),
+                    `${this.statsCount(ev.updates.length, 'statsUpdatesN', '{n} updates', '{n} update')} · ${
+                        this.statsCount(ev.rollbacks.length, 'statsRollbacksN', '{n} rollbacks', '{n} rollback')}`,
                     ev.rollbacks.length ? 'warn' : ''],
             ];
             const last = [...ev.updates, ...ev.rollbacks].sort((a, b) => b.at - a.at)[0];
@@ -2562,7 +2882,8 @@
                     tone: 'bad',
                     text: (c.unhealthy.length === 1
                         ? (crashes
-                            ? this.t('config.statsAttnUnhealthyCrashes', '{name} is unhealthy; it ran into trouble {n} times this month.').replace('{n}', this.statsNumber(crashes))
+                            ? this.statsCount(crashes, 'statsAttnUnhealthyCrashes', '{name} is unhealthy; it ran into trouble {n} times this month.',
+                                '{name} is unhealthy; it ran into trouble once this month.')
                             : this.t('config.statsAttnUnhealthyOne', '{name} is unhealthy.'))
                         : this.t('config.statsAttnUnhealthyMany', '{n} containers are unhealthy, among them {name}.').replace('{n}', this.statsNumber(c.unhealthy.length)))
                         .replace('{name}', first.name),
@@ -2594,7 +2915,7 @@
                     tone: k.tone === 'bad' ? 'bad' : 'warn',
                     text: this.t('config.statsAttnDisk', 'Unraid disk {name} {what}.').replace('{name}', k.name).replace('{what}', what)
                         + (ur.problemDisks.length > 1
-                            ? ` ${this.t('config.statsAttnDiskMore', '{n} more disks need a look.').replace('{n}', this.statsNumber(ur.problemDisks.length - 1))}`
+                            ? ` ${this.statsCount(ur.problemDisks.length - 1, 'statsAttnDiskMore', '{n} more disks need a look.', '{n} more disk needs a look.')}`
                             : ''),
                     button: show('server', serverLabel),
                 });
@@ -2658,8 +2979,8 @@
             if (d && Number(d.generatedAt)) {
                 const bits = [];
                 if (d.health?.newlyBroken?.length) bits.push(this.t('config.statsDigestBroken', '{n} newly broken').replace('{n}', this.statsNumber(d.health.newlyBroken.length)));
-                if (d.health?.certsExpiring?.length) bits.push(this.t('config.statsDigestCerts', '{n} certificates').replace('{n}', this.statsNumber(d.health.certsExpiring.length)));
-                if (d.updates?.available?.length) bits.push(this.t('config.statsDigestUpdates', '{n} updates').replace('{n}', this.statsNumber(d.updates.available.length)));
+                if (d.health?.certsExpiring?.length) bits.push(this.statsCount(d.health.certsExpiring.length, 'statsDigestCerts', '{n} certificates', '{n} certificate'));
+                if (d.updates?.available?.length) bits.push(this.statsCount(d.updates.available.length, 'statsDigestUpdates', '{n} updates', '{n} update'));
                 if (d.usage?.stale) bits.push(this.t('config.statsDigestStale', '{n} unused lately').replace('{n}', this.statsNumber(d.usage.stale)));
                 rows.push([this.t('config.statsNotifyDigest', 'Last weekly digest'), this.statsRelativeTime(d.generatedAt), '', bits.join(' · ')]);
             }
@@ -2692,8 +3013,7 @@
                 body: this.statsBars(types.slice(0, DashboardConfig.STATS_LIST_LIMIT).map(([type, n]) => [this.widgetTypeName(type), n]),
                     { axis: [this.t('config.statsAxisKind', 'Kind'), this.t('config.statsAxisWidgets', 'Widgets')] })
                     + this.statsListTruncationNote(Math.min(types.length, DashboardConfig.STATS_LIST_LIMIT), types.length)
-                    + `<p class="config-panel-note">${esc(this.t('config.statsWidgetsSummary', '{n} widgets on {p} of {m} pages.')
-                        .replace('{n}', this.statsNumber(lib.widgets))
+                    + `<p class="config-panel-note">${esc(this.statsCount(lib.widgets, 'statsWidgetsSummary', '{n} widgets on {p} of {m} pages.', '{n} widget on {p} of {m} pages.')
                         .replace('{p}', this.statsNumber(withWidgets))
                         .replace('{m}', this.statsNumber(pages.length)))}</p>`,
             });
@@ -2800,7 +3120,7 @@
                     label: this.t('config.statsFeedsBusiest', 'Busiest feed'),
                     value: busiest.name || '—',
                     detail: busiest.name
-                        ? this.t('config.statsFeedsBusiestItems', '{n} items this week').replace('{n}', this.statsNumber(busiest.published || 0))
+                        ? this.statsCount(busiest.published, 'statsFeedsBusiestItems', '{n} items this week', '{n} item this week')
                         : '',
                 },
             ], 'config-stats-feeds-kpis');
@@ -3023,6 +3343,7 @@
                     const next = btn.getAttribute('data-stats-feeds-series') === 'read' ? 'read' : 'published';
                     if (next === (this.statsFeedsSeries || 'published')) return;
                     this.statsFeedsSeries = next;
+                    try { localStorage.setItem(DashboardConfig.STATS_FEEDS_SERIES_KEY, next); } catch { /* per session then */ }
                     this.repaintStatsBody();
                 });
             });
@@ -3182,10 +3503,8 @@
         void this.mountStatsColumns?.(container);
         container.querySelectorAll('[data-stats-action]').forEach((btn) => {
             // Guarded like the panel links below, and for a sharper reason:
-            // repaintStatsBody binds the replaced foot and then binds the whole
-            // dashboard container, which contains it. Export is not
-            // idempotent, so a second listener meant a second file in the
-            // user's downloads for one click.
+            // export is not idempotent, so a second listener meant a second
+            // file in the user's downloads for one click.
             if (btn.dataset.statsActionBound === '1') return;
             btn.dataset.statsActionBound = '1';
             btn.addEventListener('click', () => {
@@ -3201,6 +3520,7 @@
                     this._statsInboxItems = undefined;
                     this._statsInboxAgg = undefined;
                     this._statsFinders = undefined;
+                    this._statsUsage = undefined;
                     this._statsLibrary = undefined;
                     this._statsServer = undefined;
                     this._statsNotify = undefined;
@@ -3295,7 +3615,11 @@
         });
 
         const scopeSelect = container.querySelector('[data-stats-scope]');
-        if (scopeSelect) {
+        // Outside the body, so it outlives every repaint: without the guard each
+        // repaint added a listener, each of which repainted, and the fourth
+        // change of page drew the tab 189 times.
+        if (scopeSelect && scopeSelect.dataset.statsScopeBound !== '1') {
+            scopeSelect.dataset.statsScopeBound = '1';
             scopeSelect.addEventListener('change', () => {
                 this.statsPageFilter = scopeSelect.value || '';
                 this.repaintStatsBody();
@@ -3339,6 +3663,7 @@
                 const next = Number(btn.getAttribute('data-stats-inbox-range'));
                 if (![7, 30, 90].includes(next) || next === this.statsInboxRange) return;
                 this.statsInboxRange = next;
+                try { localStorage.setItem(DashboardConfig.STATS_INBOX_RANGE_KEY, String(next)); } catch { /* per session then */ }
                 this.repaintStatsBody();
             });
         });
@@ -3446,17 +3771,19 @@
             });
         }
         if (inbox) {
-            rows.push(['inbox_waiting', Number(this._statsInboxItems?.length || 0)]);
+            if (Array.isArray(this._statsInboxItems)) rows.push(['inbox_waiting', this._statsInboxItems.length]);
             rows.push(['inbox_added_lifetime', Number(inbox.totalAdded || 0)]);
             rows.push(['inbox_promoted_lifetime', Number(inbox.totalPromoted || 0)]);
             rows.push(['inbox_kept_lifetime', Number(inbox.totalKept || 0)]);
             rows.push(['inbox_deleted_lifetime', Number(inbox.totalDeleted || 0)]);
+            Object.entries(inbox.bySource || {}).forEach(([k, n]) => rows.push([`inbox_added_from:${k}`, n]));
         }
         const health = this._statsHealth;
         if (health) {
             rows.push(['health_healthy', Number(health.healthy || 0)]);
             rows.push(['health_broken', Number(health.broken || 0)]);
             rows.push(['health_monitors_down', Number(health.monitorDown || 0)]);
+            rows.push(['health_content_mismatch', Number(health.content || 0)]);
             rows.push(['health_unchecked', Number(health.unchecked || 0)]);
             if (health.avgScore !== null && health.avgScore !== undefined) rows.push(['health_score_avg', health.avgScore]);
             Object.entries(health.flags || {}).forEach(([flag, n]) => rows.push([`flag:${flag}`, n]));
@@ -3465,23 +3792,95 @@
             rows.push(['downtime_minutes', Math.round(incidents.reduce((n, i) => n + (Number(i.durationMs) || 0), 0) / 60000)]);
         }
 
+        rows.push(...this.statsCsvExtraRows(scoped));
+
         const esc = (v) => {
-            const str = String(v ?? '');
-            return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+            let str = String(v ?? '');
+            // A spreadsheet runs a cell that starts like a formula, and these
+            // carry names other people chose: page titles, feeds, hosts. A
+            // leading quote mark makes it text. Numbers are left alone, so a
+            // negative one stays a number.
+            if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+            return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
         };
         const csv = rows.map((r) => r.map(esc).join(',')).join('\n');
         this.triggerDownload(new Blob([csv], { type: 'text/csv' }),
             `nextdash-stats-${new Date().toISOString().slice(0, 10)}.csv`);
     },
 
+    /**
+     * The rows of the parts that load on their own: how bookmarks are opened,
+     * finders, widgets and the rest of the library, and the server. Each opens
+     * with whether it is in the file.
+     */
+    statsCsvExtraRows(scoped) {
+        const rows = [];
+        if (typeof this.statsForgottenFavourites === 'function') {
+            this.statsForgottenFavourites(scoped).forEach((r) => rows.push([`forgotten_favourite_days:${r.name}`, r.idleDays]));
+            this.statsOpensPerTag(scoped).forEach((r) => rows.push([`tag_opens:${r.label}`, r.opens]));
+            const stuck = this.statsStuck(scoped);
+            stuck.months.forEach((m) => {
+                rows.push([`saved_older_than_30_days:${m.key}`, m.added]);
+                rows.push([`still_opened_after_30_days:${m.key}`, m.stuck]);
+            });
+            const usage = this._statsUsage;
+            rows.push(['usage_included', usage ? 1 : 0]);
+            if (usage) {
+                const w = this.statsUsageWindow(usage, this.statsRange || 30);
+                rows.push(['usage_period_days', this.statsRange || 30]);
+                Object.entries(w.sources).forEach(([k, n]) => rows.push([`opened_from:${k}`, n]));
+                Object.entries(w.methods).forEach(([k, n]) => rows.push([`opened_with:${k}`, n]));
+                Object.entries(w.finders).forEach(([k, n]) => rows.push([`finder_uses_in_period:${k}`, n]));
+            }
+        }
+
+        const finders = this._statsFinders;
+        rows.push(['finders_included', Array.isArray(finders) ? 1 : 0]);
+        (finders || []).forEach((f) => rows.push([`finder_uses:${f.name || f.shortcut}`, Number(f.useCount) || 0]));
+
+        const lib = this._statsLibrary;
+        rows.push(['library_included', lib ? 1 : 0]);
+        if (lib) {
+            // A part that could not be read is left out, as in the panel.
+            const add = (key, v) => { if (v !== null && v !== undefined) rows.push([key, v]); };
+            add('widgets', lib.widgets);
+            (lib.widgetTypes || []).forEach(([type, n]) => add(`widgets:${type}`, n));
+            add('watched_feeds', lib.feeds);
+            add('import_sources', lib.sources);
+            add('trash', lib.trash);
+            add('automatic_backups', lib.backups);
+        }
+
+        const f = this.statsServerFigures();
+        rows.push(['server_included', f ? 1 : 0]);
+        if (f?.containers) {
+            const c = f.containers;
+            rows.push(['containers', c.list.length], ['containers_running', c.running.length],
+                ['containers_unhealthy', c.unhealthy.length], ['container_updates_waiting', c.updates.length]);
+            (c.usage || []).forEach((x) => rows.push([`container_memory_bytes:${x.name}`, x.mem]));
+        }
+        if (f?.events) {
+            rows.push(['container_crashes_30_days', f.events.crashes], ['container_updates_applied_30_days', f.events.updates.length]);
+            f.events.usageDays.forEach((d) => rows.push([`containers_memory_avg_bytes:${d.date}`, d.mem]));
+        }
+        if (f?.unraid?.status === 'ok' && f.unraid.array) {
+            rows.push(['unraid_array_used_pct', Math.round(Number(f.unraid.array.usedPct) || 0)]);
+            rows.push(['unraid_disks_with_a_problem', f.unraid.problemDisks.length]);
+        }
+        if (f?.backups) {
+            rows.push(['backups_kept', f.backups.list.length], ['backups_bytes', f.backups.bytes]);
+            if (f.backups.newest) rows.push(['backup_newest', new Date(f.backups.newest.at).toISOString()]);
+        }
+        return rows;
+    },
+
     /** The report as a flat CSV, so it can be worked through in a spreadsheet. */
     /**
-     * Every tab's figures, including the two that are not on screen.
+     * Every tab's figures, including the ones that are not on screen.
      *
-     * Health and Inbox come from the server and load when their tab is opened —
+     * Most tabs load their figures from the server when they are opened —
      * deliberately, so opening Statistics does not fetch what nobody asked to
-     * see. That left the export carrying three tabs out of five, dressed as a
-     * complete file. It waits for them here instead: the cost lands on the
+     * see. The export waits for them here instead: the cost lands on the
      * button that wants them rather than on every visit, and the file says
      * `inbox_included,0` if a fetch failed rather than quietly dropping rows.
      */
@@ -3490,6 +3889,10 @@
             this._statsInboxAgg === undefined ? this.loadStatsInbox() : null,
             this._statsHealth === undefined ? this.loadStatsHealth() : null,
             this._statsFeeds === undefined ? this.loadStatsFeeds() : null,
+            this._statsUsage === undefined ? this.loadStatsUsage() : null,
+            this._statsFinders === undefined ? this.loadStatsFinders() : null,
+            this._statsLibrary === undefined ? this.loadStatsLibrary() : null,
+            this._statsServer === undefined ? this.loadStatsServer() : null,
         ].filter(Boolean)).catch(() => {});
         // The memo lives for one paint, and an export is not one: a bookmark
         // renamed or opened since the last paint would go out under its old

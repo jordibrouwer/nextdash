@@ -536,6 +536,7 @@ class DashboardRenderCore {
         if (window.NDShine) window.NDShine.seed(block, widget.id);
         block.dataset.widgetId = widget.id;
         block.dataset.widgetType = widget.type || '';
+        this.markWidgetDrawn(widget, block);
 
         /*
          * How wide this widget is drawn.
@@ -1387,6 +1388,14 @@ class DashboardRenderCore {
                 return;
             }
             d.config.render();
+            return;
+        }
+        // Containers and Glances draw themselves; a change to the bookmarks
+        // underneath is there when the reader goes back to them.
+        if ((d.activeView === 'docker' && d.docker?.isEnabled?.())
+            || (d.activeView === 'glances' && (d.glances?.isEnabled?.()
+                // Its "not set up yet" page is a page too.
+                || document.getElementById('dashboard-layout')?.classList.contains('glances-layout')))) {
             return;
         }
         // A view whose feature is switched off falls back to bookmarks rather
@@ -2585,6 +2594,7 @@ class DashboardRenderCore {
         const before = widgets[index];
         widgets[index] = this.patchedWidget(before, patch);
         d.widgets = widgets;
+        this.markWidgetDrawn(widgets[index]);
 
         const job = { pageId, id: String(widgetId), patch, before };
         if (!this._widgetSaves) this._widgetSaves = [];
@@ -2654,6 +2664,11 @@ class DashboardRenderCore {
 
         this._widgetSaves = this._widgetSaves.filter((j) => j !== job);
         this.takeStoredWidgets(pageId, stored);
+        // Not when another device had changed this widget too: that part is
+        // stored and not on screen, and the next refresh has to draw it.
+        if (this.onSamePage(pageId) && this.widgetSignature(before) === this.widgetSignature(job.before)) {
+            this.markWidgetDrawn((d.widgets || []).find((w) => String(w?.id) === id));
+        }
         // blockOrder belongs to whichever page is loaded now, and writing it
         // under this page's id would cache an order from elsewhere.
         if (this.onSamePage(pageId)) {
@@ -2669,6 +2684,53 @@ class DashboardRenderCore {
         }
         this.forgetWidgetConfigCache();
         return true;
+    }
+
+    /*
+     * What a widget's block was drawn from. The incremental render patches
+     * bookmark rows only, so it compares this to see that a widget was changed
+     * on another device and leaves that to a full render.
+     */
+    markWidgetDrawn(widget, block = null) {
+        if (!widget) return;
+        const own = (id) => document.querySelector(
+            `#dashboard-layout .dashboard-widget[data-widget-id="${CSS.escape(String(id))}"]`);
+        const el = block || own(widget.id);
+        if (el) {
+            el._widgetDrawn = this.widgetSignature(widget);
+            return;
+        }
+        // In a stack's tab: the stack's block is what is compared.
+        const stack = (this.dash.widgets || []).find((w) => w?.type === 'stack'
+            && (w.config?.members || []).some((id) => String(id) === String(widget.id)));
+        const holder = stack && own(stack.id);
+        if (holder) holder._widgetDrawn = this.widgetSignature(stack);
+    }
+
+    /**
+     * A widget as one string to compare. Without the fields the page keeps on
+     * it while it runs (_stackTimers), and without those the server leaves out
+     * of a read without the write token (withheldWidgetKeys in Go): a save
+     * brings them in and the next page load does not. A stack counts the
+     * widgets in its tabs, which have no block of their own.
+     */
+    widgetSignature(widget) {
+        const all = this.dash.widgets || [];
+        const members = widget?.type === 'stack' && Array.isArray(widget.config?.members)
+            ? widget.config.members.map((id) => all.find((w) => String(w?.id) === String(id)) || null) : [];
+        return JSON.stringify([widget, ...members].map((w) => {
+            if (!w?.config) return w;
+            const config = { ...w.config };
+            ['server', 'credentialId', 'feedUrls', 'userId', 'requestedBy', 'entities', 'systems', 'system',
+                'libraries', 'albumId', 'personId'].forEach((key) => delete config[key]);
+            if (w.type === 'custom') delete config.url;
+            return { ...w, config };
+        }), (key, value) => {
+            if (key.startsWith('_')) return undefined;
+            // Sorted: a patch puts a new key last, the server gives it its place.
+            return value && typeof value === 'object' && !Array.isArray(value)
+                ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value;
+        });
     }
 
     /*
@@ -2808,9 +2870,19 @@ class DashboardRenderCore {
             // Only the order: the widgets themselves did not change, and sending
             // a stale copy of them would undo an edit made while this was
             // waiting out its debounce.
-            await fetcher(`/api/pages/${pageId}/blocks`, {
+            const res = await fetcher(`/api/pages/${pageId}/blocks`, {
                 method: 'PUT', headers, body: JSON.stringify({ order }),
             });
+            // The copy kept for coming back to this page would draw the old
+            // order, and the next move would save it. A refused save leaves it.
+            if (res?.ok) {
+                const d = this.dash;
+                if (this.onSamePage(pageId) && !this.blocksBelongElsewhere()) {
+                    d.data?.updatePageDataCache?.(pageId, { blocks: { widgets: d.widgets || [], order } });
+                } else {
+                    d.data?.invalidatePageDataCache?.(pageId);
+                }
+            }
         } catch {
             // The order on screen is what the reader arranged; a failed save
             // means the next load reverts it, which is visible and recoverable.
@@ -3093,6 +3165,8 @@ class DashboardRenderCore {
         };
 
         input.addEventListener('keydown', (e) => {
+            // Enter and Escape belong to the input method while it is composing.
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter') { e.preventDefault(); commit(); }
             else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
         });
@@ -3135,7 +3209,8 @@ class DashboardRenderCore {
             return;
         }
         if (d._bookmarkOrderSaveInFlight) {
-            await d._bookmarkOrderSaveInFlight;
+            // A failed save has said so itself; the page being opened still opens.
+            await Promise.resolve(d._bookmarkOrderSaveInFlight).catch(() => {});
         }
     }
 
@@ -3151,7 +3226,7 @@ class DashboardRenderCore {
             return;
         }
         if (d._categoryOrderSaveInFlight) {
-            await d._categoryOrderSaveInFlight;
+            await Promise.resolve(d._categoryOrderSaveInFlight).catch(() => {});
         }
     }
 
@@ -3170,6 +3245,10 @@ class DashboardRenderCore {
         d.bookmarks = [...d.pendingReorderSnapshot];
         d.pendingReorderSnapshot = null;
         this.renderDashboard();
+        // The save of the order taken back is out already: the old one follows it.
+        if (d._bookmarkOrderSaveInFlight) {
+            void d.saveBookmarkOrder({ pageId: d.currentPageId, payload: d.bookmarks });
+        }
     }
 
 

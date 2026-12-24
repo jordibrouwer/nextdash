@@ -25,6 +25,8 @@ class ConfigFaviconPrefetch {
      * @param {number[]|null} pageIds — pages to process; null means every page.
      * @param {{refreshAll?: boolean}} [options] — refreshAll re-fetches icons for
      *   every bookmark, not only the ones missing one.
+     * @returns {Promise<boolean|undefined>} false when it stopped on an error;
+     *   undefined when a run was already going.
      */
     async run(pageIds = null, options = {}) {
         if (this._running) {
@@ -52,7 +54,7 @@ class ConfigFaviconPrefetch {
             const ids = await this._resolvePageIds(pageIds);
             const totalMissing = await this._countMissingAcrossPages(ids, refreshAll);
             if (totalMissing === 0) {
-                return;
+                return true;
             }
 
             let done = 0;
@@ -116,8 +118,10 @@ class ConfigFaviconPrefetch {
                     await configManager.loadPageBookmarks(pageId);
                 }
             }
+            return true;
         } catch (err) {
             console.warn('Favicon prefetch after import failed:', err);
+            return false;
         } finally {
             this._hideOverlay(overlay);
             this._running = false;

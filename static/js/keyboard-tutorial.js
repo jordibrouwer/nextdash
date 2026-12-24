@@ -144,7 +144,7 @@
             card(24, '/', t('keyboardTourSceneCloud', 'Tag cloud'), 0.2)
             + card(173, '*', t('keyboardTourSceneRecent', 'Recent bookmarks'), 0.7)
             + card(322, '?', t('keyboardTourSceneSheet', 'All the keys'), 1.2),
-            t('keyboardTour4Alt', 'Three keys: slash for the tag cloud, star for recent bookmarks, exclamation mark for the cheat sheet'),
+            t('keyboardTour4Alt', 'Three keys: slash for the tag cloud, star for recent bookmarks, question mark for the cheat sheet'),
         );
     }
 

@@ -152,6 +152,7 @@ func pruneHealthHistory(history HealthHistoryFile, known map[string]bool, now ti
 			delete(days, url)
 			continue
 		}
+		samples = dropFutureSamples(samples, now)
 		maxKept := maxHealthSamplesPerURL
 		if isNetHistoryKey(url) {
 			maxKept = maxNetSamplesPerCheck
@@ -353,4 +354,38 @@ func (h *Handlers) readAllHealthHistory() map[string][]HealthSample {
 	defer h.healthHistoryMu.Unlock()
 
 	return readHealthHistoryFile().Samples
+}
+
+// monitorClockSkew is how far ahead of now a check may be dated.
+const monitorClockSkew = 5 * time.Minute
+
+// lastSampleBy is the time of the newest check that is not dated in the future.
+// A machine whose clock ran ahead for a while filed checks for a moment still to
+// come, and everything was "checked recently" until then.
+func lastSampleBy(samples []HealthSample, now time.Time) int64 {
+	limit := now.Add(monitorClockSkew).UnixMilli()
+	for i := len(samples) - 1; i >= 0; i-- {
+		if samples[i].T <= limit {
+			return samples[i].T
+		}
+	}
+	return 0
+}
+
+// dropFutureSamples takes out checks dated more than a day ahead, once a check
+// of the last hour shows the clock is running normally. A machine that has just
+// started with its clock in the past has no such check, and loses nothing.
+func dropFutureSamples(samples []HealthSample, now time.Time) []HealthSample {
+	limit := now.Add(24 * time.Hour).UnixMilli()
+	last := lastSampleBy(samples, now)
+	if last < now.Add(-time.Hour).UnixMilli() || samples[len(samples)-1].T <= limit {
+		return samples
+	}
+	kept := make([]HealthSample, 0, len(samples))
+	for _, s := range samples {
+		if s.T <= limit {
+			kept = append(kept, s)
+		}
+	}
+	return kept
 }

@@ -200,7 +200,7 @@ func (h *Handlers) buildStatusSnapshot(ctx context.Context, cfg StatusPageConfig
 				parts = append(parts, containerPart(c, dockerOK, timeline, now))
 				containerDays = containerDayStates(timeline, windowCovers[g.ID])
 				if c != nil {
-					fillQuietContainerDays(containerDays, timeline, c.Created, now)
+					fillQuietContainerDays(containerDays, timeline, c.Created, now, windowCovers[g.ID])
 				}
 			}
 
@@ -325,13 +325,20 @@ func (h *Handlers) statusMaintenance(snap *statusSnapshot, cfg StatusPageConfig,
 // lists now: the event log only records changes. A quiet day takes the state
 // the last event before it left behind, so a container that stopped on Monday
 // and stayed stopped reads down all week, not green after Monday. Before the
-// first event it is taken to have been running.
-func fillQuietContainerDays(days map[int64]statusState, timeline []dockerTimelineEntry, createdSec int64, now time.Time) {
+// first event it is taken to have been running. A day that began in trouble
+// keeps that, however green the start that ended it; unless both fall inside a
+// maintenance window (inWindow, may be nil).
+func fillQuietContainerDays(days map[int64]statusState, timeline []dockerTimelineEntry, createdSec int64, now time.Time, inWindow func(atMs int64) bool) {
 	const dayMs = int64(24 * time.Hour / time.Millisecond)
 	today := dayStartMs(now.UnixMilli())
 	from := today - int64(statusDays-1)*dayMs
 	if createdSec > 0 {
-		if c := dayStartMs(createdSec * 1000); c > from {
+		created := createdSec * 1000
+		// An update makes the container anew; its history goes on.
+		if len(timeline) > 0 && timeline[0].At < created {
+			created = timeline[0].At
+		}
+		if c := dayStartMs(created); c > from {
 			from = c
 		}
 	}
@@ -344,6 +351,26 @@ func fillQuietContainerDays(days map[int64]statusState, timeline []dockerTimelin
 	for d := from; d <= today; d += dayMs {
 		if _, ok := days[d]; !ok {
 			days[d] = carried
+		} else if carried != statusOperational {
+			until := d + dayMs
+			if ms := now.UnixMilli(); ms < until {
+				until = ms
+			}
+			for _, e := range timeline[i:] {
+				if containerStateAfter(e.Kind, carried) == statusOperational {
+					if e.At < until {
+						until = e.At
+					}
+					break
+				}
+			}
+			if until-d > statusBriefStop.Milliseconds() {
+				s := carried
+				if inWindow != nil && inWindow(d) && inWindow(until) {
+					s = statusMaintenance
+				}
+				days[d] = worseStatus(days[d], s)
+			}
 		}
 		for ; i < len(timeline) && timeline[i].At < d+dayMs; i++ {
 			carried = containerStateAfter(timeline[i].Kind, carried)
@@ -355,7 +382,7 @@ func fillQuietContainerDays(days map[int64]statusState, timeline []dockerTimelin
 // say nothing about running (an update notice, say) keep the state it had.
 func containerStateAfter(kind string, before statusState) statusState {
 	switch kind {
-	case "stop", "exit", "crash":
+	case "stop", "exit", "crash", "pause":
 		return statusDown
 	case "unhealthy", "restart-loop":
 		return statusDegraded

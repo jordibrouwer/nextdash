@@ -2,6 +2,55 @@
   "_comment": "The New features carousel on Config → Overview, newest first. Moved out of dashboard-config.js, where the same English text also lived as fallbacks beside the locale files — 48 KB of the module, loaded to draw a panel most visits never reach. Keys are unchanged, so every translation still applies.",
   "features": [
     {
+      "titleKey": "config.overviewNewFeatureExtensionSearchTitle",
+      "titleFallback": "Find bookmarks from any tab",
+      "whatKey": "config.overviewNewFeatureExtensionSearchWhat",
+      "whatFallback": "The browser extension could save a link, but not find one.",
+      "howKey": "config.overviewNewFeatureExtensionSearchHow",
+      "howFallback": "Its popup has a search field, nd in the address bar suggests bookmarks, and Firefox gets a sidebar with your pages. Typos are forgiven, and it works while your server is away.",
+      "enableKey": "config.overviewNewFeatureExtensionSearchEnable",
+      "enableFallback": "Install or update the browser extension, then press Alt+Shift+F or type nd and a space in the address bar.",
+      "ctaKey": "config.overviewNewFeatureExtensionSearchCta",
+      "ctaFallback": "Read how it works →",
+      "go": {
+        "section": "help",
+        "helpTab": "inbox"
+      },
+      "since": "v1.38.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureStatsHowYouUseTitle",
+      "titleFallback": "See how your use changes",
+      "whatKey": "config.overviewNewFeatureStatsHowYouUseWhat",
+      "whatFallback": "Statistics showed what you open most, not what is changing.",
+      "howKey": "config.overviewNewFeatureStatsHowYouUseHow",
+      "howFallback": "The Usage tab shows what you open more or less than last month, favourites you have not opened for 30 days, opens per tag, and whether you use the mouse, a shortcut or search.",
+      "enableKey": "config.overviewNewFeatureStatsHowYouUseEnable",
+      "enableFallback": "Nothing to switch on. How you open bookmarks is counted from this release.",
+      "ctaKey": "config.overviewNewFeatureStatsHowYouUseCta",
+      "ctaFallback": "Open statistics →",
+      "go": {
+        "section": "stats"
+      },
+      "since": "v1.38.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureStatsKeepUsingTitle",
+      "titleFallback": "What you save and keep using",
+      "whatKey": "config.overviewNewFeatureStatsKeepUsingWhat",
+      "whatFallback": "You save a lot of links, and it was hard to tell which ones earned their place.",
+      "howKey": "config.overviewNewFeatureStatsKeepUsingHow",
+      "howFallback": "The Collection tab shows, for each of the last twelve months, how many bookmarks you saved and how many of those you still opened a month or more later.",
+      "enableKey": "config.overviewNewFeatureStatsKeepUsingEnable",
+      "enableFallback": "Nothing to switch on. Look under Statistics → Collection.",
+      "ctaKey": "config.overviewNewFeatureStatsKeepUsingCta",
+      "ctaFallback": "Open statistics →",
+      "go": {
+        "section": "stats"
+      },
+      "since": "v1.38.0"
+    },
+    {
       "titleKey": "config.overviewNewFeatureFeaturedTitle",
       "titleFallback": "Feature a bookmark",
       "whatKey": "config.overviewNewFeatureFeaturedWhat",
@@ -426,7 +475,7 @@
       "ctaFallback": "Open Theme →",
       "go": {
         "section": "appearance",
-        "appearanceTab": "theme"
+        "appearanceTab": "general"
       },
       "since": "v1.27.0"
     },
@@ -653,8 +702,7 @@
       "ctaKey": "config.overviewNewFeatureMcpGroupsCta",
       "ctaFallback": "Open MCP access →",
       "go": {
-        "section": "data-backups",
-        "tab": "webhooks"
+        "section": "assistant"
       },
       "since": "v1.23.0"
     },
@@ -1472,8 +1520,7 @@
       "ctaKey": "config.overviewNewFeatureKeptFileCta",
       "ctaFallback": "Open Inbox & Fresh →",
       "go": {
-        "section": "behavior",
-        "behaviorTab": "inbox"
+        "section": "inbox"
       },
       "since": "v1.12.0"
     },
@@ -1642,7 +1689,7 @@
       "ctaFallback": "Open Appearance →",
       "go": {
         "section": "appearance",
-        "appearanceTab": "theme"
+        "appearanceTab": "general"
       },
       "since": "v1.9.0"
     },
@@ -1969,7 +2016,7 @@
       "ctaKey": "config.overviewNewFeatureReviewSnoozeCta",
       "ctaFallback": "Open Health →",
       "go": {
-        "section": "health"
+        "view": "health"
       },
       "since": "v1.4.8"
     },
@@ -2101,8 +2148,7 @@
       "ctaKey": "config.overviewNewFeatureWidgetFigureSizeCta",
       "ctaFallback": "Open widgets →",
       "go": {
-        "section": "appearance",
-        "appearanceTab": "widgets"
+        "section": "widgets"
       },
       "since": "v1.4.3"
     },
@@ -2216,8 +2262,7 @@
       "ctaKey": "config.overviewNewFeatureLogRebuildCta",
       "ctaFallback": "Open Server log →",
       "go": {
-        "section": "data-backups",
-        "dbTab": "logs"
+        "section": "logs"
       },
       "since": "v1.4.2"
     },
@@ -2314,7 +2359,7 @@
       "ctaFallback": "Open Appearance →",
       "go": {
         "section": "appearance",
-        "appearanceTab": "theme"
+        "appearanceTab": "general"
       },
       "since": "v1.4.0"
     },
@@ -2589,9 +2634,8 @@
       "ctaKey": "config.overviewNewFeatureCaptureCta",
       "ctaFallback": "Open Help → Inbox →",
       "go": {
-        "view": "config",
         "section": "help",
-        "subTab": "inbox"
+        "helpTab": "inbox"
       },
       "since": "v1.3.0"
     },
@@ -2778,7 +2822,7 @@
       "ctaKey": "config.overviewNewFeatureUsageDataCta",
       "ctaFallback": "Open Collections →",
       "go": {
-        "section": "pages-tags",
+        "section": "structure",
         "ptTab": "collections"
       }
     },
@@ -2903,8 +2947,7 @@
       "ctaKey": "config.overviewNewFeatureServerLogCta",
       "ctaFallback": "Open Server log →",
       "go": {
-        "section": "data-backups",
-        "dbTab": "logs"
+        "section": "logs"
       }
     },
     {
@@ -3228,7 +3271,7 @@
       "ctaKey": "config.overviewNewFeaturePagesTagsTabsCta",
       "ctaFallback": "Open Pages & tags →",
       "go": {
-        "section": "pages-tags"
+        "section": "structure"
       }
     },
     {
@@ -3322,7 +3365,7 @@
       "ctaFallback": "Open Themes →",
       "go": {
         "section": "appearance",
-        "appearanceTab": "theme"
+        "appearanceTab": "general"
       },
       "since": "v1.28.2"
     },
@@ -3469,7 +3512,7 @@
       "ctaFallback": "Open Theme →",
       "go": {
         "section": "appearance",
-        "appearanceTab": "theme"
+        "appearanceTab": "general"
       },
       "since": "v1.30.0"
     },
@@ -3502,7 +3545,7 @@
       "ctaFallback": "Open Notifications →",
       "go": {
         "section": "monitoring",
-        "tab": "notifications"
+        "monitoringTab": "notifications"
       },
       "since": "v1.31.0"
     },

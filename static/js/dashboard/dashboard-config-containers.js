@@ -308,12 +308,19 @@
         let max = 4;
 
         const call = async (method, path, body) => {
-            const res = await window.nextDashFetch(path, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: body === undefined ? undefined : JSON.stringify(body),
-            });
-            const text = await res.text();
+            let res;
+            let text;
+            try {
+                res = await window.nextDashFetch(path, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: body === undefined ? undefined : JSON.stringify(body),
+                });
+                text = await res.text();
+            } catch {
+                // Not reached: the callers say so and give their button back.
+                return { ok: false, status: 0, json: null, text: '' };
+            }
             let json = null;
             try { json = JSON.parse(text); } catch { /* a plain-text error */ }
             return { ok: res.ok, status: res.status, json, text: res.ok ? text.trim() : window.nextDashErrorMessage(text) };
@@ -769,6 +776,7 @@
     async openContainersSetupHelp() {
         this.helpQuery = '';
         this.helpTab = 'containers';
+        this.helpQuery = '';
         await this.openConfigView('help');
         window.location.hash = 'config/help/containers/containers-setup';
         // After the body is in the DOM, or there is nothing to scroll to.
@@ -799,7 +807,7 @@
         };
         panel.querySelector('[data-docker-hide-add]')?.addEventListener('click', add);
         input?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 add();
             }

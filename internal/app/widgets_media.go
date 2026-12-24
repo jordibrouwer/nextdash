@@ -268,13 +268,17 @@ type mediaCacheEntry struct {
 	// photos) would be refused the moment the next read replaced it.
 	older   map[mediaImageRef]bool
 	answer  MediaResult
+	asked   time.Time
 	expires time.Time
 }
 
 var mediaWidgetCache = struct {
 	sync.Mutex
 	at map[string]*mediaCacheEntry
-}{at: map[string]*mediaCacheEntry{}}
+	// forgotten counts per key how often its answer was dropped, so a read
+	// that began before one knows its answer is the old state.
+	forgotten map[string]int
+}{at: map[string]*mediaCacheEntry{}, forgotten: map[string]int{}}
 
 // mediaCacheKey keeps two services apart even for the same widget id.
 func mediaCacheKey(service string, pageID int, widgetID string) string {
@@ -284,7 +288,9 @@ func mediaCacheKey(service string, pageID int, widgetID string) string {
 // mediaForget drops one tile's answer, so its next read asks the service.
 func mediaForget(service string, pageID int, widgetID string) {
 	mediaWidgetCache.Lock()
-	delete(mediaWidgetCache.at, mediaCacheKey(service, pageID, widgetID))
+	key := mediaCacheKey(service, pageID, widgetID)
+	delete(mediaWidgetCache.at, key)
+	mediaWidgetCache.forgotten[key]++
 	mediaWidgetCache.Unlock()
 }
 
@@ -302,6 +308,19 @@ func mediaExpireAll() {
 		entry.expires = time.Time{}
 	}
 	mediaWidgetCache.Unlock()
+}
+
+// mediaExpireCredential makes the answers read with one stored sign-in due, and
+// those still on their way.
+func mediaExpireCredential(id string) {
+	mediaWidgetCache.Lock()
+	defer mediaWidgetCache.Unlock()
+	for key, entry := range mediaWidgetCache.at {
+		if normalizeCredentialID(entry.credentialID) == id {
+			entry.expires = time.Time{}
+			mediaWidgetCache.forgotten[key]++
+		}
+	}
 }
 
 func mediaAllowedImage(key string, ref mediaImageRef) (string, string, bool) {
@@ -338,8 +357,10 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 	if entry != nil && entry.fingerprint != spec.Fingerprint {
 		entry = nil
 	}
+	forgotten := mediaWidgetCache.forgotten[key]
 	// A tile beats on its own TTL, so a beat lands about when the entry expires.
-	if entry != nil && !forced && now.Add(mediaBeatSlack(spec.TTL)).Before(entry.expires) {
+	// Measured by the TTL it has now: one that was shortened counts at once.
+	if beat := now.Add(mediaBeatSlack(spec.TTL)); entry != nil && !forced && beat.Before(entry.expires) && beat.Before(entry.asked.Add(spec.TTL)) {
 		answer := entry.answer
 		mediaWidgetCache.Unlock()
 		return answer
@@ -366,7 +387,7 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 
 	next := &mediaCacheEntry{
 		fingerprint: spec.Fingerprint, server: spec.Server, credentialID: spec.CredentialID,
-		images: images, expires: now.Add(spec.TTL),
+		images: images, asked: now, expires: now.Add(spec.TTL),
 	}
 	// A half answer is shown, but asked for again soon rather than kept for
 	// the whole TTL: a part that failed once is usually back a minute later.
@@ -387,6 +408,13 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 			Items: []MediaItem{}, Libraries: result.Libraries,
 			FetchedAt: result.FetchedAt, Error: mediaErrorCode(err),
 		}
+		// A read that finished meanwhile may have left a better answer than the
+		// one this read began with.
+		mediaWidgetCache.Lock()
+		if current := mediaWidgetCache.at[key]; current != nil && current.fingerprint == spec.Fingerprint && current.good != nil {
+			entry = current
+		}
+		mediaWidgetCache.Unlock()
 		if entry != nil && entry.good != nil {
 			stale := *entry.good
 			stale.Error = mediaErrorCode(err)
@@ -408,6 +436,21 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 		}
 		for ref := range held.images {
 			next.older[ref] = true
+		}
+	}
+	if mediaWidgetCache.forgotten[key] != forgotten {
+		// A pause or a delete landed while this read was out. Its pictures may
+		// be shown, but it must not stand in for a read made afterwards.
+		next.expires = time.Time{}
+		if newer := mediaWidgetCache.at[key]; newer != nil && newer.fingerprint == spec.Fingerprint {
+			if newer.older == nil {
+				newer.older = map[mediaImageRef]bool{}
+			}
+			for ref := range images {
+				newer.older[ref] = true
+			}
+			mediaWidgetCache.Unlock()
+			return next.answer
 		}
 	}
 	mediaWidgetCache.at[key] = next
@@ -507,18 +550,19 @@ func (h *Handlers) mediaSend(ctx context.Context, method, server string, credent
 	// A service that signs in for a cookie (qBittorrent): the cached session,
 	// or a fresh one; a lapsed session is signed in again once below.
 	sessionKey, sent := "", ""
-	if credential.Session != nil {
-		sessionKey = credentialSessionKey(req.URL.Host, credential.Session)
+	session := credentialSessionUnder(server, credential.Session)
+	if session != nil {
+		sessionKey = credentialSessionKey(req.URL.Host, session)
 		cookie, ok := cachedCredentialSession(sessionKey)
 		if !ok {
-			if cookie, err = h.freshCredentialSession(ctx, req.URL, credential.Session, sessionKey, ""); err != nil {
+			if cookie, err = h.freshCredentialSession(ctx, req.URL, session, sessionKey, ""); err != nil {
 				return nil, mediaSignInError(err)
 			}
 		}
 		sent = cookie
-		req.Header.Set(sessionHeaderName(credential.Session), cookie)
+		req.Header.Set(sessionHeaderName(session), cookie)
 	}
-	client := newOutboundHTTPClientLimited(h.allowLocalBookmarks(), mediaRequestTimeout, 3, outboundLimiterFrom(ctx))
+	client := newOutboundHTTPClientLimited(h.allowLocalBookmarks(), mediaTimeoutFrom(ctx), 3, outboundLimiterFrom(ctx))
 	// A key stored for this host does not follow a redirect to another.
 	client.CheckRedirect = credentialRedirectCheck(credential, client.CheckRedirect)
 	resp, err := client.Do(req)
@@ -527,7 +571,7 @@ func (h *Handlers) mediaSend(ctx context.Context, method, server string, credent
 	}
 	if sessionKey != "" && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
 		drainAndCloseResponse(resp)
-		fresh, err := h.freshCredentialSession(ctx, req.URL, credential.Session, sessionKey, sent)
+		fresh, err := h.freshCredentialSession(ctx, req.URL, session, sessionKey, sent)
 		if err != nil {
 			return nil, mediaSignInError(err)
 		}
@@ -535,7 +579,7 @@ func (h *Handlers) mediaSend(ctx context.Context, method, server string, credent
 		if body != nil {
 			retry.Body = io.NopCloser(bytes.NewReader(body))
 		}
-		retry.Header.Set(sessionHeaderName(credential.Session), fresh)
+		retry.Header.Set(sessionHeaderName(session), fresh)
 		if resp, err = client.Do(retry); err != nil {
 			return nil, fmt.Errorf("%w: %v", errMediaUnreachable, err)
 		}
@@ -550,6 +594,21 @@ func (h *Handlers) mediaSend(ctx context.Context, method, server string, credent
 		return nil, fmt.Errorf("%w: %w", errMediaUnreachable, &mediaHTTPError{Status: resp.StatusCode})
 	}
 	return resp, nil
+}
+
+type mediaTimeoutKey struct{}
+
+// withMediaTimeout gives the requests made under ctx longer than
+// mediaRequestTimeout, for an answer that is known to be large.
+func withMediaTimeout(ctx context.Context, timeout time.Duration) context.Context {
+	return context.WithValue(ctx, mediaTimeoutKey{}, timeout)
+}
+
+func mediaTimeoutFrom(ctx context.Context) time.Duration {
+	if timeout, ok := ctx.Value(mediaTimeoutKey{}).(time.Duration); ok && timeout > 0 {
+		return timeout
+	}
+	return mediaRequestTimeout
 }
 
 type outboundLimiterKey struct{}

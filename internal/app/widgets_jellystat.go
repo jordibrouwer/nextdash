@@ -256,14 +256,14 @@ func jellystatMs(raw string) int64 {
 }
 
 func (h *Handlers) jellystatActivity(ctx context.Context, spec jellystatSpec, credential HealthCredential,
-	imageURL func(mediaImageRef) string, images map[mediaImageRef]bool) ([]MediaStatsPlay, error) {
+	imageURL func(mediaImageRef) string, images map[mediaImageRef]bool) (out []MediaStatsPlay, half bool, err error) {
 	size := clampInt(spec.Rows, 1, jellystatMaxActivity)
 	var plays []jellystatPlay
 	if len(spec.Libraries) == 0 {
 		var page jellystatHistory
 		path := "/stats/getPlaybackActivity?size=" + strconv.Itoa(size) + "&page=1"
 		if err := h.jellystatSend(ctx, spec.Server, credential, http.MethodGet, path, nil, &page); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		plays = page.Results
 	} else {
@@ -289,11 +289,12 @@ func (h *Handlers) jellystatActivity(ctx context.Context, spec jellystatSpec, cr
 		}
 		wg.Wait()
 		if failed != nil && len(plays) == 0 {
-			return nil, failed
+			return nil, false, failed
 		}
+		half = failed != nil
 		sort.SliceStable(plays, func(i, j int) bool { return jellystatMs(plays[i].At) > jellystatMs(plays[j].At) })
 	}
-	out := make([]MediaStatsPlay, 0, len(plays))
+	out = make([]MediaStatsPlay, 0, len(plays))
 	for _, play := range plays {
 		title, subtitle := play.Name, ""
 		if play.Series != "" {
@@ -315,7 +316,7 @@ func (h *Handlers) jellystatActivity(ctx context.Context, spec jellystatSpec, cr
 	if len(out) > size {
 		out = out[:size]
 	}
-	return out, nil
+	return out, half, nil
 }
 
 type jellystatViewed struct {
@@ -330,7 +331,7 @@ type jellystatViewed struct {
 var jellystatKinds = []struct{ Type, Kind string }{{"Movie", "movie"}, {"Series", "series"}, {"Audio", "music"}}
 
 func (h *Handlers) jellystatItems(ctx context.Context, spec jellystatSpec, credential HealthCredential,
-	imageURL func(mediaImageRef) string, images map[mediaImageRef]bool) ([]MediaStatsItem, error) {
+	imageURL func(mediaImageRef) string, images map[mediaImageRef]bool) (items []MediaStatsItem, half bool, err error) {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	var out []MediaStatsItem
@@ -367,7 +368,7 @@ func (h *Handlers) jellystatItems(ctx context.Context, spec jellystatSpec, crede
 	}
 	wg.Wait()
 	if failures == len(jellystatKinds) {
-		return nil, firstErr
+		return nil, false, firstErr
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Plays != out[j].Plays {
@@ -378,7 +379,7 @@ func (h *Handlers) jellystatItems(ctx context.Context, spec jellystatSpec, crede
 	if len(out) > jellystatTopLimit {
 		out = out[:jellystatTopLimit]
 	}
-	return out, nil
+	return out, failures > 0, nil
 }
 
 func (h *Handlers) jellystatUsers(ctx context.Context, spec jellystatSpec, credential HealthCredential) ([]MediaStatsPerson, error) {
@@ -494,8 +495,9 @@ func (h *Handlers) fetchJellystat(ctx context.Context, spec jellystatSpec, image
 	run("activity", func() error {
 		// imageURL and images are touched by two readers, so each gets its own.
 		own := map[mediaImageRef]bool{}
-		plays, err := h.jellystatActivity(ctx, spec, credential, imageURL, own)
+		plays, half, err := h.jellystatActivity(ctx, spec, credential, imageURL, own)
 		mu.Lock()
+		stats.Partial = stats.Partial || half
 		stats.Activity = plays
 		for ref := range own {
 			images[ref] = true
@@ -505,8 +507,9 @@ func (h *Handlers) fetchJellystat(ctx context.Context, spec jellystatSpec, image
 	})
 	run("items", func() error {
 		own := map[mediaImageRef]bool{}
-		items, err := h.jellystatItems(ctx, spec, credential, imageURL, own)
+		items, half, err := h.jellystatItems(ctx, spec, credential, imageURL, own)
 		mu.Lock()
+		stats.Partial = stats.Partial || half
 		stats.Items = items
 		for ref := range own {
 			images[ref] = true

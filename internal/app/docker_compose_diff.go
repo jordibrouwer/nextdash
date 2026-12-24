@@ -40,7 +40,7 @@ func composeEnvSecret(e composeEnvEntry) bool {
 	if strings.HasPrefix(e.name, "line ") {
 		return true // not NAME=value: fail closed
 	}
-	return composeSecretKey.MatchString(e.name) || composeURLCreds.MatchString(e.value)
+	return composeSecretKey.MatchString(e.name) || composeHasURLCreds(e.value)
 }
 
 // composeEnvDisplayLines is an env file line by line, with the secret values

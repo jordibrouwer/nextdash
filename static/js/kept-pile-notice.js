@@ -63,13 +63,26 @@
         void dash()?.openUnsortedBookmarks?.();
     }
 
+    /*
+     * A pile that is gone takes the "No" given to it along: measured from the
+     * old one, a new pile had to grow past it before the row came back.
+     */
+    function forgetOldNo() {
+        if (!dash()?._unsortedLoaded) return;
+        const no = global.DiscoverabilityState?.getBellRecord?.('kept-pile')?.no;
+        if (no && !no.forever && no.count > 0) global.DiscoverabilityState.markBellNo('kept-pile', { count: 0, ids: [] });
+    }
+
     /** The bell row: how many kept links are old, or null when there is no pile. */
     async function bellState() {
         if (hasAnswered()) return null;
         // Nothing to say where keeping is switched off.
         if (dash()?.settings?.unsortedEnabled === false) return null;
         const count = staleCount();
-        if (count < MIN_STALE) return null;
+        if (count < MIN_STALE) {
+            forgetOldNo();
+            return null;
+        }
         return {
             count,
             text: t('keptPileBellText', '{count} kept links waiting over a month', { count }),

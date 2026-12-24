@@ -249,8 +249,9 @@
             if (!el || !live?.contains(el)) return null;
             const holder = el.closest('[data-fw-row], [data-fwm-detail]');
             const id = holder?.getAttribute('data-fw-row') || holder?.getAttribute('data-fwm-detail') || '';
-            const attr = [...el.attributes].map((a) => a.name).find((n) => n.startsWith('data-fw')) || '';
-            return { id, attr, value: attr ? el.getAttribute(attr) : '', text: el.tagName === 'INPUT' && el.type === 'text' ? el.value : null };
+            const attr = [...el.attributes].map((a) => a.name).find((n) => n.startsWith('data-fw') || n === 'data-trf-find' || n === 'data-trf-replace') || '';
+            const text = el.tagName === 'INPUT' && el.type === 'text' ? el.value : null;
+            return { id, attr, value: attr ? el.getAttribute(attr) : '', text, caret: text != null ? [el.selectionStart, el.selectionEnd] : null };
         };
         const restoreFocus = (saved) => {
             const live = document.querySelector('[data-feed-watch-overview]');
@@ -269,7 +270,21 @@
             if (!el && saved.id) el = live.querySelector(`[data-fw-row="${CSS.escape(saved.id)}"]`);
             if (!el) return;
             el.focus({ preventScroll: true });
-            if (saved.text != null && el.tagName === 'INPUT') el.value = saved.text;
+            if (saved.text != null && el.tagName === 'INPUT') {
+                el.value = saved.text;
+                if (saved.caret) el.setSelectionRange(...saved.caret);
+            }
+        };
+        /*
+         * A title rule that is typed but not saved: a repaint is not the
+         * reader's, and a refused save leaves the text there to correct.
+         */
+        const restoreTitles = (live) => {
+            const draft = state.titleDraft;
+            const detail = draft && live.querySelector(`[data-fwm-detail="${CSS.escape(draft.id)}"]`);
+            if (!detail) return;
+            detail.querySelector('[data-trf-find]').value = draft.find;
+            detail.querySelector('[data-trf-replace]').value = draft.replace;
         };
 
         /* Nothing watched yet: what this is, in three steps, and where to start. */
@@ -315,6 +330,7 @@
                 ? summary + toolbar + (ticked ? bulkHtml(ticked) : '')
                     + `<ul class="fwm-list" role="list">${colHead()}${rows.map(rowHtml).join('')}</ul>` + legendHtml()
                 : emptyHtml();
+            restoreTitles(live);
             restoreFocus(saved);
         };
 
@@ -356,8 +372,15 @@
             });
             for (const { bookmark, entry, gone } of byBookmark.values()) {
                 const rest = (entry.feeds || []).filter((f) => !gone.has(f.feedUrl));
-                if (rest.length) await watch.save(bookmark.url, rest.map((f) => ({ feedUrl: f.feedUrl, intervalMinutes: f.intervalMinutes })));
-                else await watch.unwatch(bookmark.url);
+                const result = rest.length
+                    ? await watch.save(bookmark.url, rest.map((f) => ({ feedUrl: f.feedUrl, intervalMinutes: f.intervalMinutes })))
+                    : { ok: await watch.unwatch(bookmark.url) };
+                if (!result?.ok) {
+                    // Those that did stop are gone from the list; the rest stay ticked.
+                    failed(result);
+                    paint();
+                    return false;
+                }
             }
             targets.forEach((r) => state.ticked.delete(r.id));
             notify(t('dashboard.feedWatchStopped', 'Stopped watching {name}').replace('{name}', label));
@@ -410,7 +433,10 @@
             if (list.some((w) => w.toLowerCase() === word.toLowerCase())) { input.value = ''; return; }
             if (list.length >= MAX_WORDS || word.length > MAX_WORD_LENGTH) { failed({ error: 'bad-filter' }); return; }
             input.value = '';
-            await update(r, { [kind]: [...list, word] });
+            if (await update(r, { [kind]: [...list, word] })) return;
+            // Refused: the word goes back to where it was typed.
+            const again = document.querySelector(`[data-fwm-detail="${CSS.escape(r.id)}"] [data-fwd-word-input="${kind}"]`);
+            if (again && !again.value) again.value = word;
         };
 
         /**
@@ -483,7 +509,7 @@
             search?.addEventListener('input', (e) => { query = e.target.value; render(); });
             root.querySelector('[data-fwm-only]')?.addEventListener('change', (e) => { onlyFeeds = e.target.checked; render(); });
             search?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') { e.preventDefault(); listEl.querySelector('[data-fwm-choose]')?.click(); }
+                if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); listEl.querySelector('[data-fwm-choose]')?.click(); }
             });
             listEl.addEventListener('click', (e) => {
                 const btn = e.target.closest('[data-fwm-choose]');
@@ -543,6 +569,7 @@
 
         const toggleOpen = (id) => {
             state.open = state.open === id ? '' : id;
+            state.titleDraft = null;
             state.cursor = id;
             paint();
         };
@@ -570,7 +597,7 @@
             const retry = target.closest('[data-fwl-retry]');
             if (retry) {
                 retry.disabled = true;
-                await watch.retry(retry.dataset.fwlRetry, retry.dataset.fwlFeed);
+                if (!(await watch.retry(retry.dataset.fwlRetry, retry.dataset.fwlFeed))) failed();
                 paint();
                 return;
             }
@@ -588,14 +615,30 @@
             const saveTitle = target.closest('[data-trf-save]');
             if (saveTitle) {
                 const block = saveTitle.closest('[data-trf]');
-                await update(r, {
-                    titleFind: block.querySelector('[data-trf-find]').value.trim(),
-                    titleReplace: block.querySelector('[data-trf-replace]').value.trim(),
+                const [find, replace] = ['[data-trf-find]', '[data-trf-replace]'].map((sel) => {
+                    const input = block.querySelector(sel);
+                    input.value = input.value.trim();
+                    return input.value;
                 });
+                const draft = { id: r.id, find, replace };
+                state.titleDraft = draft;
+                // What was typed on while it was saving is a newer draft.
+                const saved = await update(r, { titleFind: find, titleReplace: replace });
+                if (saved && state.titleDraft === draft) state.titleDraft = null;
                 return;
             }
             if (target.closest('[data-fwl-edit]')) { await picker()?.open({ bookmark: r.bookmark }); paint(); return; }
             if (target.closest('[data-fwl-stop]')) { await stop([r]); }
+        });
+
+        host.addEventListener('input', (event) => {
+            const detail = event.target.matches('[data-trf-find], [data-trf-replace]') && event.target.closest('[data-fwm-detail]');
+            if (!detail) return;
+            state.titleDraft = {
+                id: detail.getAttribute('data-fwm-detail'),
+                find: detail.querySelector('[data-trf-find]').value,
+                replace: detail.querySelector('[data-trf-replace]').value,
+            };
         });
 
         host.addEventListener('change', async (event) => {
@@ -623,6 +666,7 @@
             const input = event.target.closest?.('[data-fwd-word-input]');
             if (!input) return;
             if (event.key !== 'Enter' && event.key !== ',') return;
+            if (event.isComposing || event.keyCode === 229) return;
             event.preventDefault();
             const id = input.closest('[data-fwm-detail]')?.getAttribute('data-fwm-detail');
             const r = id ? rowById(id) : null;

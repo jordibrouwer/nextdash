@@ -15,18 +15,22 @@
 
     const U = () => window.DashboardWidgetUtils;
     const RETRY_MS = 15_000;
+    // A dashboard stays open for days: a kept answer is asked for again after this.
+    const KEEP_MS = 5 * 60 * 1000;
 
     function label(dash, key, fallback) {
         return U().label(dash, key, fallback);
     }
 
     async function load(dash) {
-        if (dash._widgetBackups) return dash._widgetBackups;
-        // A failed read is tried again on a later repaint, not on every one of them.
-        if (Date.now() - (dash._widgetBackupsFailedAt || 0) < RETRY_MS) return null;
+        if (dash._widgetBackups && Date.now() - (dash._widgetBackupsAt || 0) < KEEP_MS) return dash._widgetBackups;
+        // A failed read is tried again on a later repaint, not on every one of
+        // them; what was read before stays until then.
+        if (Date.now() - (dash._widgetBackupsFailedAt || 0) < RETRY_MS) return dash._widgetBackups || null;
         try {
             const res = await U().authFetch('/api/auto-backups');
             if (!res.ok && res.status !== 401 && res.status !== 403) throw new Error(String(res.status));
+            dash._widgetBackupsAt = Date.now();
             if (!res.ok) {
                 dash._widgetBackups = { denied: true };
                 return dash._widgetBackups;
@@ -35,7 +39,7 @@
             return dash._widgetBackups;
         } catch (_error) {
             dash._widgetBackupsFailedAt = Date.now();
-            return null;
+            return dash._widgetBackups || null;
         }
     }
 

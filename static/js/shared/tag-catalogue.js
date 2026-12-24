@@ -37,6 +37,8 @@
     const asked = new Set();
     // Hosts already sent to the online lookup, or waiting to be.
     const lookedUp = new Set();
+    // Asked, and the catalogue had nothing: only an online lookup can say more.
+    const unknownAsked = new Set();
     const listeners = new Set();
     let lookupRunning = false;
     let lookupOff = false;
@@ -206,9 +208,14 @@
                 if (!data) break;
                 const results = data.results || {};
                 const home = new Set(data.skipped || []);
+                const silent = new Set(data.unresolved || []);
                 batch.forEach((host) => {
                     if (home.has(host)) {
                         say(t('config.tagLookupLocalLine', '· {host}: on your own network, not looked up').replace('{host}', host), false);
+                        return;
+                    }
+                    if (silent.has(host)) {
+                        say(t('config.tagLookupUnresolvedLine', '· {host}: no answer from DNS, not looked up').replace('{host}', host), false);
                         return;
                     }
                     const tags = results[host]?.tags || [];
@@ -259,8 +266,13 @@
         if (!data) return null;
         if (data.enabled === false) {
             lookupOff = true;
+            // Not looked up after all: asked again once it is on.
+            hosts.forEach((host) => { lookedUp.delete(host); asked.delete(host); });
             return data;
         }
+        lookupOff = false;
+        // DNS did not answer for these: not looked up, so asked again later.
+        (data.unresolved || []).forEach((host) => { lookedUp.delete(host); asked.delete(host); });
         if (mergeLookups(data.results)) changed();
         return data;
     }
@@ -323,7 +335,11 @@
             data = null;
         }
         if (!Array.isArray(data?.tags)) return null;
-        hosts.forEach((host) => asked.add(host));
+        const nothing = new Set(data.unknown || []);
+        hosts.forEach((host) => {
+            asked.add(host);
+            if (nothing.has(host)) unknownAsked.add(host); else unknownAsked.delete(host);
+        });
         const known = bySubject();
         let added = false;
         data.tags.forEach((entry) => {
@@ -349,7 +365,10 @@
 
     async function ensureHosts(urls, options = {}) {
         await load();
-        const hosts = [...new Set((urls || []).map(hostOf).filter((host) => host && !asked.has(host)))];
+        // A view that only asked the catalogue leaves the online half to do.
+        const online = !lookupOff && options.lookup !== false;
+        const open = (host) => !asked.has(host) || (online && unknownAsked.has(host) && !lookedUp.has(host));
+        const hosts = [...new Set((urls || []).map(hostOf).filter((host) => host && open(host)))];
         if (!hosts.length) return false;
         const data = await askSubset(hosts);
         if (!data) return false;
@@ -366,7 +385,12 @@
                 ? global.ProgressOverlay.begin(overlayTitle(), fresh.join(', '))
                 : () => {};
             try {
-                await askLookup(fresh);
+                const answer = await askLookup(fresh);
+                if (!answer || answer.pending) {
+                    // No answer, or not yet: these may be asked about again.
+                    fresh.filter((host) => !answer?.results?.[host])
+                        .forEach((host) => { lookedUp.delete(host); asked.delete(host); });
+                }
             } finally {
                 end();
             }
@@ -436,6 +460,7 @@
                 .slice(0, AUTO_MAX_HOSTS);
             autoQueue.clear();
             if (!hosts.length) return;
+            let unresolved = [];
             const subset = await askSubset(hosts);
             if (!subset) return;
             if (subset.added) changed();
@@ -443,8 +468,12 @@
             fresh.forEach((host) => lookedUp.add(host));
             if (fresh.length) {
                 const data = await askLookup(fresh);
-                if (!data) return;
+                if (!data) {
+                    fresh.forEach((host) => lookedUp.delete(host));
+                    return;
+                }
                 if (data.enabled === false) return;
+                unresolved = data.unresolved || [];
                 if (data.pending) {
                     autoPausedUntil = Date.now() + AUTO_PAUSE_MS;
                     // Not tried: Wikidata did not answer, so ask again later.
@@ -453,7 +482,7 @@
                     return;
                 }
             }
-            autoRemember(hosts);
+            autoRemember(hosts.filter((host) => !unresolved.includes(host)));
         } finally {
             autoRunning = false;
         }
@@ -500,6 +529,13 @@
         };
     }
 
+    /** The setting for looking up online changed: ask the server afresh. */
+    function resetLookup() {
+        lookupOff = false;
+        asked.clear();
+        unknownAsked.clear();
+    }
+
     /** The collection's sites the catalogue has nothing for. */
     function unknown() {
         return unknownHosts.slice();
@@ -510,5 +546,5 @@
         return stats;
     }
 
-    global.TagCatalogue = { load, now, ensureHosts, version, onChange, lookupRound, autoLookup, unknown, stats: catalogueStats };
+    global.TagCatalogue = { load, now, ensureHosts, version, onChange, lookupRound, autoLookup, unknown, stats: catalogueStats, resetLookup };
 })(window);

@@ -19,8 +19,12 @@
     // markup, the dashboard's inline form has its own.
     const CHECK_MODE_INPUTS = '.bookmark-detail-checkmode-input, .bookmark-inline-checkmode-input';
 
+    // The language as its event hands it over: that comes before the dashboard
+    // has it.
+    let heard = null;
+
     function t(key, fallback) {
-        const lang = global.dashboardInstance?.language;
+        const lang = global.dashboardInstance?.language || heard;
         const full = `demo.${key}`;
         const value = lang?.t?.(full);
         return value && value !== full ? value : fallback;
@@ -82,8 +86,14 @@
         el.id = popoverId(kind);
         el.className = 'demo-lock-popover';
         el.setAttribute('popover', '');
-        el.innerHTML = `<p class="demo-lock-popover-title">${esc(t('lockedTitle', 'Locked in the demo'))}</p>
+        // Written again each time it opens: made before the language was
+        // there, or before another was picked, it stayed in the old one.
+        const write = () => {
+            el.innerHTML = `<p class="demo-lock-popover-title">${esc(t('lockedTitle', 'Locked in the demo'))}</p>
             <p class="demo-lock-popover-text">${esc(text(kind))}</p>`;
+        };
+        write();
+        el.addEventListener('beforetoggle', (event) => { if (event.newState === 'open') write(); });
         document.body.appendChild(el);
         return el;
     }
@@ -180,6 +190,9 @@
     let resetAt = 0;
     let lastReset = 0;
     let soonTimer = null;
+    // The server's clock minus this one: a visitor's clock may be off.
+    let clockOffset = 0;
+    const serverNow = () => Date.now() + clockOffset;
 
     /** What the demo records, in the words a visitor can read, for Config → Privacy. */
     function analyticsNotice() {
@@ -195,7 +208,7 @@
     }
 
     function resetText() {
-        const left = resetAt - Date.now();
+        const left = resetAt - serverNow();
         if (!resetAt) return '';
         if (left <= 0) return t('barResetting', 'Resetting…');
         const minutes = Math.ceil(left / 60000);
@@ -211,13 +224,20 @@
             bar.id = 'demo-bar';
             bar.className = 'demo-bar';
             bar.setAttribute('role', 'note');
-            bar.innerHTML = `<span class="demo-bar-label">${esc(t('barLabel', 'Demo'))}</span>
-                <span class="demo-bar-text"><span data-demo-reset></span><span class="demo-bar-shared"> · ${esc(t('barShared', 'what you change is shared with other visitors until then'))}</span></span>
-                <a class="demo-bar-install" href="${INSTALL_URL}" target="_blank" rel="noopener">${esc(t('barInstall', 'Install'))}<span class="demo-bar-install-name"> nextDash</span> →</a>`;
+            bar.innerHTML = `<span class="demo-bar-label" data-demo-label></span>
+                <span class="demo-bar-text"><span data-demo-reset></span><span class="demo-bar-shared" data-demo-shared></span></span>
+                <a class="demo-bar-install" href="${INSTALL_URL}" target="_blank" rel="noopener"><span data-demo-install></span><span class="demo-bar-install-name"> nextDash</span> →</a>`;
             document.body.prepend(bar);
         }
-        const reset = bar.querySelector('[data-demo-reset]');
-        if (reset) reset.textContent = resetText();
+        // Every text on every round: the bar is up before the language is.
+        const write = (part, value) => {
+            const el = bar.querySelector(`[data-demo-${part}]`);
+            if (el && el.textContent !== value) el.textContent = value;
+        };
+        write('label', t('barLabel', 'Demo'));
+        write('reset', resetText());
+        write('shared', ` · ${t('barShared', 'what you change is shared with other visitors until then')}`);
+        write('install', t('barInstall', 'Install'));
     }
 
     async function refreshResetAt() {
@@ -228,6 +248,7 @@
             const data = await res.json();
             if (data?.demo) {
                 resetAt = Number(data.resetAt) || 0;
+                if (Number(data.now) > 0) clockOffset = Number(data.now) - Date.now();
                 const reset = Number(data.lastReset) || 0;
                 /*
                  * The server reset since this page loaded: start again from the
@@ -249,7 +270,7 @@
         // Closely only around the reset itself. A reset that failed leaves
         // resetAt in the past until the server's next try; asking every three
         // seconds from every open tab until then was a flood for nothing.
-        const left = resetAt - Date.now();
+        const left = resetAt - serverNow();
         if (resetAt && left < 20000 && left > -60000) {
             soonTimer = setTimeout(() => void refreshResetAt(), 3000);
         }
@@ -292,6 +313,10 @@
             renderBar();
             void refreshResetAt();
             setInterval(renderBar, 15000);
+            document.addEventListener('nextdash:translations-applied', (event) => {
+                heard = event.detail?.language || heard;
+                renderBar();
+            });
             setInterval(() => void refreshResetAt(), 30000);
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') void refreshResetAt();

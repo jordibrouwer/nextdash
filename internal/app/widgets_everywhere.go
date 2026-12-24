@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 )
@@ -409,12 +410,18 @@ func (fs *FileStore) mirrorEverywhereIntoNewPage(page *PageWithBookmarks) {
 // back as this page's own. Without it the old state was saved over the newer
 // copies at the page's next change.
 func (fs *FileStore) rejoinEverywhereLocked(page *PageWithBookmarks) {
-	if !slices.ContainsFunc(page.Widgets, Widget.mirrorable) {
-		return
+	page.Widgets, page.BlockOrder = fs.rejoinWidgetsLocked(page.Page.ID, page.Widgets, page.BlockOrder, nil)
+}
+
+// rejoinWidgetsLocked is rejoinEverywhereLocked for a list of widgets and its
+// order. here holds the ids that never left the page: those stay as they are.
+func (fs *FileStore) rejoinWidgetsLocked(pageID int, widgets []Widget, order []string, here map[string]bool) ([]Widget, []string) {
+	if !slices.ContainsFunc(widgets, func(w Widget) bool { return w.mirrorable() && !here[w.ID] }) {
+		return widgets, order
 	}
-	others := fs.everywherePageIDs(page.Page.ID)
+	others := fs.everywherePageIDs(pageID)
 	if len(others) == 0 {
-		return
+		return widgets, order
 	}
 	live := map[string]Widget{}
 	taken := map[string]bool{}
@@ -430,30 +437,61 @@ func (fs *FileStore) rejoinEverywhereLocked(page *PageWithBookmarks) {
 			}
 		}
 	}
-	page.Widgets = slices.Clone(page.Widgets)
-	page.BlockOrder = slices.Clone(page.BlockOrder)
-	for i := range page.Widgets {
-		widget := page.Widgets[i]
-		if !widget.mirrorable() {
+	widgets = slices.Clone(widgets)
+	order = slices.Clone(order)
+	for i := range widgets {
+		widget := widgets[i]
+		if !widget.mirrorable() || here[widget.ID] {
 			continue
 		}
 		if source, ok := live[widget.ID]; ok && source.Type == widget.Type {
-			page.Widgets[i] = mirroredInto(source, &widget)
-			page.Widgets[i].EverywhereRev = max(widget.EverywhereRev, source.EverywhereRev) + 1
+			widgets[i] = mirroredInto(source, &widget)
+			widgets[i].EverywhereRev = max(widget.EverywhereRev, source.EverywhereRev) + 1
+			// Back on this page, so this page no longer opts out of it.
+			widgets[i].EverywhereSkip = slices.DeleteFunc(widgets[i].EverywhereSkip, func(id int) bool { return id == pageID })
 			continue
 		}
-		page.Widgets[i].Everywhere = nil
-		page.Widgets[i].EverywhereSkip = nil
+		widgets[i].Everywhere = nil
+		widgets[i].EverywhereSkip = nil
 		if !taken[widget.ID] {
 			continue
 		}
 		if fresh := newWidgetID(); fresh != "" {
-			page.Widgets[i].ID = fresh
-			for at, id := range page.BlockOrder {
+			widgets[i].ID = fresh
+			for at, id := range order {
 				if id == widget.ID {
-					page.BlockOrder[at] = fresh
+					order[at] = fresh
 				}
 			}
+			renameStackMember(widgets, widget.ID, fresh)
 		}
+	}
+	return widgets, order
+}
+
+// renameStackMember lets the stack a widget sits in follow its new id. The
+// config is copied: the maps are shared with whoever handed the widgets over.
+func renameStackMember(widgets []Widget, from, to string) {
+	for i := range widgets {
+		if widgets[i].Type != WidgetTypeStack {
+			continue
+		}
+		var members []any
+		switch list := widgets[i].Config["members"].(type) {
+		case []string:
+			for _, id := range list {
+				members = append(members, id)
+			}
+		case []any:
+			members = slices.Clone(list)
+		}
+		at := slices.Index(members, any(from))
+		if at < 0 {
+			continue
+		}
+		members[at] = to
+		config := maps.Clone(widgets[i].Config)
+		config["members"] = members
+		widgets[i].Config = config
 	}
 }

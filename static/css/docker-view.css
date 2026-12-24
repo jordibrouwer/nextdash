@@ -311,6 +311,23 @@
     font-size: var(--text-sm, 0.85rem);
 }
 
+.docker-down-stacks {
+    margin-top: 1rem;
+}
+
+.docker-down-stacks-title {
+    margin: 0 0 0.25rem;
+    font-size: 0.85rem;
+}
+
+.docker-down-stack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0;
+}
+
 .docker-readonly {
     margin: 0 0 var(--space-3, 0.75rem);
     padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
@@ -2078,6 +2095,8 @@
     border-radius: 0 var(--radius-4, 6px) var(--radius-4, 6px) 0;
     background: color-mix(in srgb, var(--note-tone) 11%, transparent);
 }
+
+.docker-compose-note[hidden] { display: none; }
 
 .docker-compose-note[data-tone="warn"] { --note-tone: var(--accent-warning); }
 .docker-compose-note[data-tone="bad"] { --note-tone: var(--accent-error); }

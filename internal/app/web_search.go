@@ -127,7 +127,9 @@ func resultDomain(raw string) string {
 	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 }
 
-var webSearchTagRe = regexp.MustCompile(`<[^>]*>`)
+// Only markup an engine adds. Anything else between angle brackets is what the
+// page says: vector<int>, git clone <url>.
+var webSearchTagRe = regexp.MustCompile(`(?i)</?(?:strong|b|em|i|u|mark|span|br|wbr|p|small|sub|sup)(?:\s[^<>]*)?/?>`)
 
 // plainSnippet turns an engine's snippet into text: Brave marks the matched
 // words up with <strong>, and the panel escapes whatever it is given.

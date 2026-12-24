@@ -298,6 +298,10 @@ func (n *containerNotifier) reconcile(list []dockerContainerSummary, now time.Ti
 		}
 		n.mu.Lock()
 		w := n.watch[name]
+		if w != nil {
+			// It runs, so the start that answers a waiting die was in the gap.
+			w.dieAt = time.Time{}
+		}
 		told, toldHealth := w != nil && w.toldStop, w != nil && w.toldHealth
 		n.mu.Unlock()
 		feed := func(action string) {
@@ -334,6 +338,12 @@ func (n *containerNotifier) tick(now time.Time, allowed func(name, id string) bo
 				out = append(out, containerNotice("down", name, name+" stopped unexpectedly", exitDetail(w.dieCode, w.dieOOM), now))
 			}
 			w.dieAt = time.Time{}
+		}
+		if w.toldHealth && w.down && w.dieAt.IsZero() && !w.toldStop && !w.toldLoop && now.Sub(w.lastKill) > dockerNotifyRestartGrace {
+			// Stopped by hand while unhealthy: close without a word, or its
+			// reminders go on about a container that is meant to be down.
+			w.toldHealth = false
+			n.ended = append(n.ended, noticeKey(noticeSourceContainer, monitorNotification{Name: name}))
 		}
 		if w.toldLoop && w.dieAt.IsZero() && !w.toldStop && now.Sub(w.lastCycle) >= dockerNotifyLoopWindow {
 			w.toldLoop = false
@@ -544,6 +554,12 @@ func (h *Handlers) publishDockerChange(ev dockerEvent) {
 // reconnecting with a growing pause when the daemon goes away.
 func (h *Handlers) StartDockerNotifier(stop <-chan struct{}) {
 	goBackground("container events", func() {
+		// What came in since the last tick is not lost with the process.
+		defer func() {
+			if err := dockerTimelines.flush(); err != nil {
+				logWarn(logComponentMutate, "the container timeline could not be saved: %v", err)
+			}
+		}()
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() {

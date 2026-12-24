@@ -363,6 +363,16 @@ class DashboardHealthFocus {
     // ─── Preview ────────────────────────────────────────────────────────────
 
     /**
+     * What this session remembers about a bookmark hangs on the bookmark: its
+     * page and address. The row key is a number that moves up after a delete,
+     * and gave the next bookmark the deleted one's preview.
+     */
+    settledKey(issue) {
+        const url = String(issue?.url || '').trim();
+        return url ? `${Number(issue.pageId)}\u0000${this.health.canonicalUrl(url)}` : '';
+    }
+
+    /**
      * The preview for one issue: what the report already knew, else what was
      * fetched for it.
      *
@@ -377,7 +387,7 @@ class DashboardHealthFocus {
             image: String(issue?.previewImage || '').trim(),
         };
         if (stored.title || stored.description || stored.image) return stored;
-        const key = this.health.issueKey(issue);
+        const key = this.settledKey(issue);
         return this._previews.get(key) || null;
     }
 
@@ -391,7 +401,7 @@ class DashboardHealthFocus {
      */
     canSavePreview(issue) {
         if (!issue) return false;
-        const key = this.health.issueKey(issue);
+        const key = this.settledKey(issue);
         const stored = String(issue.previewTitle || '').trim() || String(issue.previewDesc || '').trim()
             || String(issue.previewImage || '').trim();
         if (stored || !this._previews.get(key) || this._previewSaving.has(key)) return false;
@@ -409,7 +419,7 @@ class DashboardHealthFocus {
     async savePreview() {
         const issue = this.currentIssue();
         if (!this.canSavePreview(issue)) return;
-        const key = this.health.issueKey(issue);
+        const key = this.settledKey(issue);
         const preview = this._previews.get(key);
         const d = this.health.dash;
         const fetcher = typeof nextDashFetch === 'function' ? nextDashFetch : fetch;
@@ -467,7 +477,7 @@ class DashboardHealthFocus {
      * and re-entering the session.
      */
     previewResolved(issue) {
-        const key = this.health.issueKey(issue);
+        const key = this.settledKey(issue);
         return Boolean(this.previewFor(issue))
             || this._previews.has(key)
             || this._previewFailed.has(key);
@@ -484,7 +494,7 @@ class DashboardHealthFocus {
      * it is asking you about.
      */
     async fetchPreview(issue, { render = true } = {}) {
-        const key = this.health.issueKey(issue);
+        const key = this.settledKey(issue);
         const url = String(issue?.url || '').trim();
         if (!key || !url) return;
         if (this._previewPending.has(key) || this.previewResolved(issue)) return;
@@ -520,7 +530,9 @@ class DashboardHealthFocus {
 
         // Only repaint if this is still the card on screen: a fetch that lands
         // after two more j presses must not redraw someone else's decision.
-        if (render && this.active && this.health.issueKey(this.currentIssue() || {}) === key) {
+        // One that was fetched ahead counts too: the reader may be on it by now,
+        // looking at "Fetching the preview…".
+        if (this.active && this.settledKey(this.currentIssue() || {}) === key) {
             this.render();
         }
     }
@@ -540,13 +552,13 @@ class DashboardHealthFocus {
         const issue = (this.health.report?.issues || [])
             .find((row) => this.health.issueKey(row) === nextKey);
         if (!issue) return;
-        if (this.previewResolved(issue) || this._previewPending.has(nextKey)) return;
+        if (this.previewResolved(issue) || this._previewPending.has(this.settledKey(issue))) return;
         void this.fetchPreview(issue, { render: false });
     }
 
     /** The skeleton state, toggled without rebuilding the card underneath it. */
     syncPreviewLoading(key, loading) {
-        if (this.health.issueKey(this.currentIssue() || {}) !== key) return;
+        if (this.settledKey(this.currentIssue() || {}) !== key) return;
         this.host?.querySelector('.health-focus-preview')
             ?.classList.toggle('is-loading', Boolean(loading));
     }
@@ -853,6 +865,13 @@ class DashboardHealthFocus {
                 await d.loadAllBookmarks?.();
                 await this.health.loadAndRender({ refresh: true });
                 if (!this.active) return;
+                // At its new address the report did not know the card again,
+                // and dropped it from the walk. It still sits in the same place
+                // unless the form moved it off the page.
+                const at = this.queue.indexOf(`gone:${key}`);
+                const rows = [...(d.allBookmarks || []), ...(d.unsortedBookmarks || [])]
+                    .filter((b) => Number(b.pageId) === pageId).length;
+                if (at >= 0 && rows === onPage.length) this.queue[at] = key;
                 const now = (this.health.report?.issues || []).find((row) => this.health.issueKey(row) === key);
                 const nowFlags = now ? (Array.isArray(now.flags) ? now.flags : [now.status]) : [];
                 if (!now || (flag && !nowFlags.includes(flag))) {
@@ -879,7 +898,7 @@ class DashboardHealthFocus {
     open_() {
         const issue = this.currentIssue();
         if (!issue) return;
-        this._openedKeys.add(this.health.issueKey(issue));
+        this._openedKeys.add(this.settledKey(issue));
         this.health.openIssue(issue);
         // Re-read rather than trusting the object: openIssue mutates the issue
         // in the report, and re-rendering from the queue key is what every other
@@ -1118,7 +1137,7 @@ class DashboardHealthFocus {
      */
     resolvedReasonCodes(issue) {
         const codes = new Set();
-        if (Number(issue?.lastOpened) && this._openedKeys?.has(this.health.issueKey(issue))) {
+        if (Number(issue?.lastOpened) && this._openedKeys?.has(this.settledKey(issue))) {
             codes.add('never_opened');
             codes.add('not_opened_30_days');
         }
@@ -1181,7 +1200,7 @@ class DashboardHealthFocus {
     /** The page's own line and picture, compact; a fetch or a save when there is none. */
     renderPreviewCompact(issue) {
         const preview = this.previewFor(issue);
-        const pending = this._previewPending.has(this.health.issueKey(issue));
+        const pending = this._previewPending.has(this.settledKey(issue));
         const asked = this.previewResolved(issue);
         if (preview) {
             const image = window.BookmarkUrlUtils?.safeHttpResourceUrl?.(preview.image) || '';

@@ -97,15 +97,24 @@ func (c *starttlsConv) line() (string, error) {
 	}
 }
 
-// reply reads one reply in the SMTP/FTP style: "code-text" lines until a
-// "code text" line. It returns the last line.
+// reply reads one reply in the SMTP/FTP style: a "code-text" line opens one of
+// more lines, which ends at the first "code text" line with the same code. In
+// between FTP allows any text (RFC 959, 4.2). It returns the last line.
 func (c *starttlsConv) reply() (string, error) {
+	code := ""
 	for i := 0; i < starttlsMaxLines; i++ {
 		l, err := c.line()
 		if err != nil {
 			return "", err
 		}
-		if len(l) < 4 || l[3] != '-' {
+		if code == "" {
+			if len(l) < 4 || l[3] != '-' {
+				return l, nil
+			}
+			code = l[:3]
+			continue
+		}
+		if l == code || strings.HasPrefix(l, code+" ") {
 			return l, nil
 		}
 	}

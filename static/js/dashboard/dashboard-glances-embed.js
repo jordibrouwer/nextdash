@@ -78,16 +78,20 @@
         host.replaceChildren(head, body);
 
         const DEFS = [
-            { id: 'embed-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], percent: true, suffixes: ['cpu'], bytes: false },
+            { id: 'embed-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], unit: '%', suffixes: ['cpu'], bytes: false },
             { id: 'embed-mem', label: ['dashboard.glancesChartMem', 'Memory'], bytes: true, suffixes: ['mem'] },
             { id: 'embed-net', label: ['dashboard.glancesChartNetwork', 'Network'], rate: true, suffixes: ['rx', 'tx'] },
         ];
 
         let timer = null;
         let busy = false;
+        let again = false;
         const refresh = async () => {
-            if (busy || !host.isConnected) return;
+            if (!host.isConnected) return;
+            // A range picked during a read is for the next one.
+            if (busy) { again = true; return; }
             busy = true;
+            again = false;
             try {
                 const results = await Promise.all(DEFS.map(async (def) => {
                     const names = def.suffixes.map((s) => `${key}:${s}`);
@@ -96,6 +100,8 @@
                     return { def, answer: res.ok ? await res.json() : null };
                 }));
                 if (!host.isConnected) return;
+                // Every read refused: no answer, which is not "nothing recorded".
+                if (results.every(({ answer }) => !answer)) return;
                 const any = results.some(({ answer }) => answer && answer.series && Object.keys(answer.series).length);
                 if (!any) {
                     body.replaceChildren(notRecorded());
@@ -108,6 +114,7 @@
                         name: (n) => n.slice(key.length + 1).replace('rx', '↓').replace('tx', '↑'),
                     };
                     if (def.bytes) view.bytes = true;
+                    if (def.unit) view.unit = def.unit; // 100% is one core: no fixed top
                     return Chart.panel(shim, view, answer, { height: 50, onRange: () => { void refresh(); } });
                 });
                 Chart.keepFocus(body, () => body.replaceChildren(...figures));
@@ -115,6 +122,7 @@
                 /* the next beat tries again */
             } finally {
                 busy = false;
+                if (again) void refresh();
             }
         };
 

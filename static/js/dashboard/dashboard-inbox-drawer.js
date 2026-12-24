@@ -81,6 +81,12 @@ class InboxDrawer {
      */
     refresh() {
         if (!this.isOpen()) return;
+        // Not under a button being pressed: rebuilt between press and release,
+        // the click landed on nothing.
+        if (this._pressing) {
+            this._refreshAfterPress = true;
+            return;
+        }
         const active = document.activeElement;
         if (active && this.base.panel?.contains(active) && active.matches?.('input, textarea')) return;
         const item = this.view.itemById(this.currentKey());
@@ -196,8 +202,29 @@ class InboxDrawer {
         return `${head}${summary}${L.accList(sections)}`;
     }
 
+    /** Holds refresh() back while the pointer is down in the panel. */
+    _holdWhilePressed(panel) {
+        panel.addEventListener('pointerdown', () => {
+            this._pressing = true;
+            const release = () => {
+                window.removeEventListener('pointerup', release, true);
+                window.removeEventListener('pointercancel', release, true);
+                // After the click that follows the release.
+                setTimeout(() => {
+                    this._pressing = false;
+                    if (!this._refreshAfterPress) return;
+                    this._refreshAfterPress = false;
+                    this.refresh();
+                }, 0);
+            };
+            window.addEventListener('pointerup', release, true);
+            window.addEventListener('pointercancel', release, true);
+        }, true);
+    }
+
     _wire(panel, item) {
         const view = this.view;
+        this._holdWhilePressed(panel);
         window.SidePanelLayout.bind(panel, {
             group: 'inbox',
             onAction: (action, button) => this._act(action, item, button),
@@ -214,14 +241,27 @@ class InboxDrawer {
         note?.addEventListener('change', async () => {
             const next = note.value;
             if (next.trim() === String(item.note || '').trim()) return;
-            const ok = await view.saveNote(item, next, { skipRender: true, quiet: true });
+            const saving = view.saveNote(item, next, { skipRender: true, quiet: true });
+            this._noteSaving = saving;
+            const ok = await saving;
             if (status) status.textContent = ok ? this.t('inboxNoteSaved', 'Note saved') : this.t('inboxNoteFailed', 'Could not save the note');
             if (ok) item.note = next.trim();
+            if (this._noteSaving === saving) this._noteSaving = null;
         });
     }
 
-    _act(action, item, button) {
+    /**
+     * An action that takes the link away takes its note along, so one that is
+     * still being saved is waited for; one that could not be saved keeps the
+     * link here.
+     */
+    async _act(action, item, button) {
         const view = this.view;
+        if (this._noteSaving && ['promote', 'keep', 'delete'].includes(action)) {
+            const typed = this.base.panel?.querySelector('[data-inbox-note]')?.value;
+            if (!(await this._noteSaving)) return;
+            if (typeof typed === 'string') item.note = typed.trim();
+        }
         switch (action) {
             case 'open': view.openItem(item); break;
             case 'promote': view.promoteItem(item); break;

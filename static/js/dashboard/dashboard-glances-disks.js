@@ -53,7 +53,17 @@
             if (!parts.length) {
                 parts.push(el('p', 'glances-note', v.t('dashboard.glancesNotAvailable', 'Not available on this host.')));
             }
+            // A drive opened to read stays open over the next reading.
+            const drives = (root) => [...root.querySelectorAll('details[data-glances-smart]')];
+            const shown = new Set(drives(container).filter((d) => d.open).map((d) => d.dataset.glancesSmart));
+            const active = document.activeElement;
+            const on = container.contains(active) && active.matches('summary')
+                ? active.closest('details[data-glances-smart]')?.dataset.glancesSmart : undefined;
             container.replaceChildren(...parts);
+            drives(container).forEach((d) => {
+                if (shown.has(d.dataset.glancesSmart)) d.open = true;
+                if (on !== undefined && d.dataset.glancesSmart === on) d.querySelector('summary')?.focus({ preventScroll: true });
+            });
         }
 
         block(kind, title) {

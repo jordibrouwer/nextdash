@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -211,7 +212,7 @@ func sanitizeHealthCredential(in HealthCredential) HealthCredential {
 	out := HealthCredential{
 		Label:         trimToLength(strings.TrimSpace(in.Label), healthCredentialMaxNameLen),
 		BasicUser:     trimToLength(strings.TrimSpace(in.BasicUser), healthCredentialMaxValueLen),
-		BasicPassword: trimToLength(in.BasicPassword, healthCredentialMaxValueLen),
+		BasicPassword: truncateRunes(in.BasicPassword, healthCredentialMaxValueLen),
 	}
 	out.Query = sanitizeCredentialQuery(in.Query)
 	out.Session = sanitizeCredentialSession(in.Session)
@@ -270,7 +271,7 @@ func sanitizeCredentialSession(in *CredentialSession) *CredentialSession {
 		UserField: trimToLength(strings.TrimSpace(in.UserField), healthCredentialMaxNameLen),
 		PassField: trimToLength(strings.TrimSpace(in.PassField), healthCredentialMaxNameLen),
 		User:      trimToLength(in.User, healthCredentialMaxValueLen),
-		Password:  trimToLength(in.Password, healthCredentialMaxValueLen),
+		Password:  truncateRunes(in.Password, healthCredentialMaxValueLen),
 		Referer:   in.Referer,
 	}
 	if strings.TrimSpace(in.Format) != "json" {
@@ -345,7 +346,8 @@ func sanitizeCredentialQuery(in map[string]string) map[string]string {
 		}
 		// A name with a & or an = in it would end this parameter and start
 		// another, which is the query-string form of a split request.
-		if strings.ContainsAny(name, "&=?#") || strings.ContainsAny(value, "&=?#") {
+		// A value is encoded when it is sent, so a key may end in ==.
+		if strings.ContainsAny(name, "&=?#") {
 			continue
 		}
 		out[trimToLength(name, healthCredentialMaxNameLen)] = trimToLength(value, healthCredentialMaxValueLen)
@@ -413,7 +415,11 @@ func saveHealthCredential(id string, credential HealthCredential) error {
 		return err
 	}
 	file.Credentials[id] = sanitizeHealthCredential(credential)
-	return writeHealthCredentialFile(file)
+	if err := writeHealthCredentialFile(file); err != nil {
+		return err
+	}
+	healthCredentialChanged(id)
+	return nil
 }
 
 // deleteHealthCredential forgets one entry.
@@ -429,7 +435,21 @@ func deleteHealthCredential(id string) error {
 		return err
 	}
 	delete(file.Credentials, id)
-	return writeHealthCredentialFile(file)
+	if err := writeHealthCredentialFile(file); err != nil {
+		return err
+	}
+	healthCredentialChanged(id)
+	return nil
+}
+
+// healthCredentialEpoch counts the changes to the stored credentials, for a
+// cached answer that was read with one of them.
+var healthCredentialEpoch atomic.Int64
+
+// healthCredentialChanged: a tile read with the old key does not wait out its time.
+func healthCredentialChanged(id string) {
+	healthCredentialEpoch.Add(1)
+	mediaExpireCredential(id)
 }
 
 /*
@@ -887,6 +907,25 @@ func credentialSessionKey(host string, session *CredentialSession) string {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(session.Password))
 	return fmt.Sprintf("%s|%s|%s|%x", host, session.LoginPath, session.User, h.Sum64())
+}
+
+// credentialSessionUnder is the session of a service behind a base path
+// (http://nas/qbittorrent): it signs in under that path as well.
+func credentialSessionUnder(server string, session *CredentialSession) *CredentialSession {
+	if session == nil {
+		return nil
+	}
+	base, err := url.Parse(server)
+	if err != nil {
+		return session
+	}
+	path := strings.TrimRight(base.Path, "/")
+	if path == "" || session.LoginPath == "" || strings.HasPrefix(session.LoginPath, path+"/") {
+		return session
+	}
+	under := *session
+	under.LoginPath = path + "/" + strings.TrimLeft(session.LoginPath, "/")
+	return &under
 }
 
 func cachedCredentialSession(key string) (string, bool) {

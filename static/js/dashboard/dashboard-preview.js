@@ -1906,7 +1906,8 @@ class DashboardPreview {
         if (health?.uptime30d !== null && health?.uptime30d !== undefined && health?.uptimeSamples) {
             rows.push({
                 label: d.formatDashboardLabel('previewFactUptime', {}, 'Uptime'),
-                value: `${(Number(health.uptime30d) * 100).toFixed(2)}%`,
+                // 100% is for no failure at all.
+                value: `${(Number(health.uptime30d) < 1 ? Math.min(99.99, Number(health.uptime30d) * 100) : 100).toFixed(2)}%`,
                 muted: d.formatDashboardLabel('previewFactUptimeWindow', {}, 'over 30 days'),
             });
         }

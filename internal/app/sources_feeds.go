@@ -66,11 +66,18 @@ func (d feedSourceDoc) entries() []feedSourceEntry {
 	}
 }
 
+// feedTitle is one <title>: its text, and how an Atom feed says to read it.
+type feedTitle struct {
+	Type string `xml:"type,attr"`
+	Text string `xml:",chardata"`
+}
+
 type feedSourceEntry struct {
+	XMLName xml.Name
 	// Every <title> child, itunes:title and media:title included: one field
 	// took the last of them, so a podcast's headline became its short iTunes
 	// title. The first is the item's own; see title().
-	Titles []string `xml:"title"`
+	Titles []feedTitle `xml:"title"`
 	/*
 	 * One field for both shapes.
 	 *
@@ -452,12 +459,26 @@ func (h *Handlers) resolveYouTubeChannelID(ctx context.Context, handle string) (
 	return string(match[1]), nil
 }
 
-// title is the entry's own title: the first non-empty <title> child.
+// title is the entry's own title: the first non-empty <title> child, as text.
+// RSS writes HTML entities in it as well, and an Atom title says so with
+// type="html"; any other Atom title is text as it stands.
 func (e feedSourceEntry) title() string {
+	t := e.ownTitle()
+	text := strings.TrimSpace(t.Text)
+	switch {
+	case strings.EqualFold(t.Type, "html"):
+		text = html.UnescapeString(feedTagPattern.ReplaceAllString(text, ""))
+	case e.XMLName.Local != "entry":
+		text = html.UnescapeString(text)
+	}
+	return strings.TrimSpace(text)
+}
+
+func (e feedSourceEntry) ownTitle() feedTitle {
 	for _, t := range e.Titles {
-		if t = strings.TrimSpace(t); t != "" {
+		if strings.TrimSpace(t.Text) != "" {
 			return t
 		}
 	}
-	return ""
+	return feedTitle{}
 }

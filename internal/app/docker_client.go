@@ -80,9 +80,19 @@ func (d *dockerAPI) do(ctx context.Context, method, path string, body any) (*htt
 			Message string `json:"message"`
 		}
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&payload)
+		forgetOldDockerAPIVersion(d.endpoint, resp.StatusCode, payload.Message)
 		return nil, &dockerAPIError{Status: resp.StatusCode, Message: payload.Message}
 	}
 	return resp, nil
+}
+
+// forgetOldDockerAPIVersion drops the version kept for a host whose Docker was
+// upgraded past it, so the next call asks again instead of being refused until
+// a restart.
+func forgetOldDockerAPIVersion(e dockerHostEndpoint, status int, message string) {
+	if status == http.StatusBadRequest && strings.Contains(message, "is too old") {
+		dockerAPIVersions.Delete(e.key())
+	}
 }
 
 func (d *dockerAPI) getJSON(ctx context.Context, path string, out any) error {
@@ -232,8 +242,10 @@ type dockerInspect struct {
 		Running   bool   `json:"Running"`
 		Paused    bool   `json:"Paused"`
 		StartedAt string `json:"StartedAt"`
-		ExitCode  int    `json:"ExitCode"`
-		Health    *struct {
+		// FinishedAt is when it last stopped.
+		FinishedAt string `json:"FinishedAt"`
+		ExitCode   int    `json:"ExitCode"`
+		Health     *struct {
 			Status        string `json:"Status"`
 			FailingStreak int    `json:"FailingStreak"`
 			Log           []struct {

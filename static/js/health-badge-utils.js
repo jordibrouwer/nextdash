@@ -96,6 +96,7 @@
      * go without. This keeps the four facts worth carrying and drops the rest.
      */
     let healthCertificates = {};
+    let allCertificates = null;
     /** Registrations by domain, and what the lookups found beside them. */
     let healthDomains = {};
     let healthDomainSummary = null;
@@ -166,6 +167,8 @@
          * anywhere -- and that needs the map itself.
          */
         healthCertificates = certificates;
+        // Only the facts view carries every host; the full report keeps what was known.
+        if (rows || report?.allCertificates || !issues.length) allCertificates = report?.allCertificates || {};
         healthDomains = report?.domains || {};
         healthDomainSummary = report?.domainSummary || null;
         healthFacts.clear();
@@ -306,6 +309,8 @@
         remember: rememberHealthFacts,
         /** Certificates by host, as the last report described them. */
         get certificates() { return healthCertificates; },
+        /** Every host seen over TLS, however far off its expiry; null before the facts arrived. */
+        get allCertificates() { return allCertificates; },
         /** Domain registrations by registrable domain, with a date to count down to. */
         get domains() { return healthDomains; },
         /** {enabled, watched, noDate} from the last report, or null before one arrived. */

@@ -123,6 +123,9 @@ type seerrDetails struct {
 	} `json:"genres"`
 }
 
+// seerrMaxPages bounds how far back one answer looks for requests to show.
+const seerrMaxPages = 5
+
 // The three tabs a request can sit under.
 var (
 	seerrPending   = MediaGroup{ID: "pending", Name: "Pending"}
@@ -144,6 +147,9 @@ func seerrGroup(r seerrRequest) (MediaGroup, bool) {
 		return seerrPending, true
 	case r.mediaStatus() == 5 || r.mediaStatus() == 4:
 		return seerrAvailable, true
+	case r.Status == 5 && r.mediaStatus() == 7:
+		// It arrived and was deleted since: not on its way.
+		return MediaGroup{}, false
 	case r.Status == 2 || r.Status == 5:
 		return seerrApproved, true
 	}
@@ -204,8 +210,14 @@ func (h *Handlers) fetchSeerr(ctx context.Context, spec seerrSpec, imageURL func
 	// the tile; the filters are applied here because not every Seerr version
 	// takes them as parameters.
 	take := spec.Rows * 3 * len(result.Libraries)
-	if take > 100 {
+	// One tab: Seerr's filter reads the state differently for some requests, and
+	// those are left out below, so there is more to read than is shown.
+	if take > 100 || len(result.Libraries) == 1 {
 		take = 100
+	}
+	wanted := map[string]bool{}
+	for _, group := range result.Libraries {
+		wanted[group.ID] = true
 	}
 	query := url.Values{
 		"take":   {strconv.Itoa(take)},
@@ -213,13 +225,6 @@ func (h *Handlers) fetchSeerr(ctx context.Context, spec seerrSpec, imageURL func
 		"sort":   {"added"},
 		"filter": {spec.Status},
 	}
-	var page struct {
-		Results []seerrRequest `json:"results"`
-	}
-	if err := h.seerrGet(ctx, spec.Server, credential, "/api/v1/request", query, &page); err != nil {
-		return result, images, err
-	}
-
 	type line struct {
 		request seerrRequest
 		group   MediaGroup
@@ -228,19 +233,59 @@ func (h *Handlers) fetchSeerr(ctx context.Context, spec seerrSpec, imageURL func
 	// all having arrived must not leave the other tabs empty.
 	perGroup := map[string]int{}
 	var lines []line
-	for _, r := range page.Results {
-		if spec.MediaType != "both" && r.Type != spec.MediaType {
-			continue
+	seen := map[int]bool{}
+	full := func() bool {
+		for id := range wanted {
+			if perGroup[id] < spec.Rows {
+				return false
+			}
 		}
-		if spec.RequestedBy != "" && strconv.Itoa(r.RequestedBy.ID) != spec.RequestedBy {
-			continue
+		return true
+	}
+	// An old request still waiting is on a later page than what came since.
+	for read, skip := 0, 0; read < seerrMaxPages && !full(); read++ {
+		if read > 0 {
+			take = 100
+			query.Set("take", strconv.Itoa(take))
+			query.Set("skip", strconv.Itoa(skip))
 		}
-		group, ok := seerrGroup(r)
-		if !ok || perGroup[group.ID] >= spec.Rows {
-			continue
+		var page struct {
+			Results []seerrRequest `json:"results"`
 		}
-		perGroup[group.ID]++
-		lines = append(lines, line{r, group})
+		if err := h.seerrGet(ctx, spec.Server, credential, "/api/v1/request", query, &page); err != nil {
+			if read > 0 {
+				result.Partial = true
+				break
+			}
+			return result, images, err
+		}
+		for _, r := range page.Results {
+			if seen[r.ID] {
+				continue // moved to this page by a request made meanwhile
+			}
+			seen[r.ID] = true
+			if spec.MediaType != "both" && r.Type != spec.MediaType {
+				continue
+			}
+			if spec.RequestedBy != "" && strconv.Itoa(r.RequestedBy.ID) != spec.RequestedBy {
+				continue
+			}
+			group, ok := seerrGroup(r)
+			// Partly there and still being fetched: on the Approved tab alone it is
+			// what is on its way.
+			if spec.Status == "approved" && r.Status == 2 && r.mediaStatus() == 4 {
+				group = seerrApproved
+			}
+			if !ok || !wanted[group.ID] || perGroup[group.ID] >= spec.Rows {
+				continue
+			}
+			perGroup[group.ID]++
+			lines = append(lines, line{r, group})
+		}
+		if len(page.Results) < take {
+			break
+		}
+		skip += len(page.Results)
 	}
 
 	// Titles and pictures, a few at a time. A line whose details fail stays,

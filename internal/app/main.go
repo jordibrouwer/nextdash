@@ -507,6 +507,8 @@ func Run(files assetFS) {
 	r.HandleFunc("/api/inbox", handlers.PutInboxItem).Methods("PUT")
 	r.HandleFunc("/api/inbox/batch", handlers.BatchInbox).Methods("POST")
 	r.HandleFunc("/api/inbox-stats", handlers.GetInboxStats).Methods("GET")
+	// How bookmarks are opened and finders used, per day (usage_stats.go).
+	r.HandleFunc("/api/usage-stats", handlers.GetUsageStats).Methods("GET")
 	r.HandleFunc("/api/trash", handlers.GetTrash).Methods("GET")
 	r.HandleFunc("/api/trash", handlers.AddTrashItems).Methods("POST")
 	r.HandleFunc("/api/trash", handlers.DeleteTrashItem).Methods("DELETE")
@@ -583,6 +585,7 @@ func Run(files assetFS) {
 	// Shutdown waits for handlers but never cancels their requests: end the
 	// live streams, or an open dashboard tab holds every restart for 15 seconds.
 	srv.RegisterOnShutdown(handlers.live.Close)
+	srv.RegisterOnShutdown(endDockerLogStreams)
 
 	// Weekly automatic local backups (keeps the latest few, respects the setting).
 	schedulerStop := make(chan struct{})
@@ -608,6 +611,8 @@ func Run(files assetFS) {
 	handlers.StartDigestScheduler(schedulerStop)
 	// The daily ledger behind the streaks and emblems in Config -> Overview.
 	handlers.StartStreaksScheduler(schedulerStop)
+	// One health trend point a day, also on a day nobody looks.
+	handlers.StartHealthTrendScheduler(schedulerStop)
 	// Pushes the reminders set on bookmarks when they come due.
 	handlers.StartReminderScheduler(schedulerStop)
 	// Uptime monitoring for bookmarks opted into the faster monitor tier.

@@ -144,7 +144,13 @@ func (h *Handlers) hostSoftNotFound(ctx context.Context, target string) softCont
 	if verdict.SoftNotFound && verdict.Landing == "" {
 		root := *parsed
 		root.Path, root.RawPath, root.RawQuery, root.Fragment = "/", "", "", ""
-		if status, length, _, ok := fetchSoftControl(ctx, client, root.String()); ok && status == http.StatusOK && softLengthsClose(length, verdict.Length) {
+		status, length, _, ok := fetchSoftControl(ctx, client, root.String())
+		switch {
+		case !ok || status != http.StatusOK:
+			// Not known whether this is a single-page app: asked again later
+			// rather than calling its working pages missing.
+			verdict.SoftNotFound, verdict.Unanswered = false, true
+		case softLengthsClose(length, verdict.Length):
 			verdict.SoftNotFound = false
 		}
 	}

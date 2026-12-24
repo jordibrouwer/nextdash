@@ -29,12 +29,27 @@ function getExtDraftBookmark() {
     };
 }
 
+/** The server everything in the popup asks, the preview's icons included. */
+function setExtServerUrl(url) {
+    extServerUrl = url || '';
+    if (!extFormPreview) return;
+    extFormPreview.apiBase = extServerUrl;
+    extFormPreview.iconBasePath = extIconBase();
+}
+
+function extIconBase() {
+    return extServerUrl ? `${extServerUrl.replace(/\/+$/, '')}/data/icons/` : '/data/icons/';
+}
+
+// A save on its way: a second Enter or click would store it twice.
+let extSaving = false;
+
 function initExtensionPreview() {
     if (!window.BookmarkFormPreview) return;
     extFormPreview = new window.BookmarkFormPreview({
         prefix: 'ext',
         apiBase: extServerUrl,
-        iconBasePath: extServerUrl ? `${extServerUrl.replace(/\/+$/, '')}/data/icons/` : '/data/icons/',
+        iconBasePath: extIconBase(),
         getSettings: () => ({}),
         t: (key, fb) => {
             const short = key.replace(/^config\./, '');
@@ -258,9 +273,13 @@ async function refreshPageBookmarks() {
 
     try {
         const response = await fetch(new URL(`/api/bookmarks?page=${pageId}`, serverUrl));
-        extPageBookmarks = response.ok ? await response.json() : [];
+        const list = response.ok ? await response.json() : [];
+        // Another page was picked meanwhile; its own answer is on the way.
+        if (document.getElementById('page-select')?.value !== pageId) return;
+        extPageBookmarks = list;
     } catch (error) {
         console.error('Error loading bookmarks for duplicate check:', error);
+        if (document.getElementById('page-select')?.value !== pageId) return;
         extPageBookmarks = [];
     }
 
@@ -315,7 +334,12 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // Load initial data
     loadSettings();
-    loadSaveTab();
+    // The address bar opens popup.html#settings while no server is set.
+    if (location.hash === '#settings') {
+        document.querySelector('.tab-button[data-tab="settings"]').click();
+    } else {
+        loadSaveTab();
+    }
 
     // Save form
     document.getElementById('save-form').addEventListener('submit', saveBookmark);
@@ -416,17 +440,21 @@ let saveTabFilled = false;
 async function loadSaveTab() {
     try {
         const settings = await chrome.storage.sync.get(['serverUrl']);
-        extServerUrl = settings.serverUrl || '';
+        setExtServerUrl(settings.serverUrl);
         if (!extFormPreview) initExtensionPreview();
 
         if (saveTabFilled) {
             await loadPages();
+            // The first setup: the form was filled before there was a server to ask.
+            if (!extDraftState.iconSource && !extDraftState.icon && !extDraftState.previewTitle) {
+                void autoFetchExtensionUrlMeta();
+            }
             return;
         }
         // No tab can come back (a detached or devtools window): an empty form
         // still loads the pages instead of throwing before them.
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        document.getElementById('bookmark-name').value = tab?.title || '';
+        document.getElementById('bookmark-name').value = [...(tab?.title || '')].slice(0, 500).join('');
         document.getElementById('bookmark-url').value = tab?.url || '';
         extDraftState = { icon: '', iconSource: '', previewTitle: '', previewDesc: '', previewImage: '' };
         extDuplicateAcknowledged = '';
@@ -458,7 +486,7 @@ async function loadPages(providedServerUrl) {
         showMessage(extT('msgSetServerUrl', 'Please set the nextDash URL in settings first.'), 'info');
         return;
     }
-    extServerUrl = serverUrl;
+    setExtServerUrl(serverUrl);
     if (!extFormPreview) initExtensionPreview();
 
     if (!(await hasServerAccess(serverUrl))) {
@@ -611,6 +639,8 @@ async function loadCategoriesForSettings(pageId) {
         if (!response.ok) throw new Error('Failed to fetch categories');
 
         const categories = await response.json();
+        const pageNow = document.getElementById('default-page')?.value;
+        if (pageNow && pageNow !== String(pageId)) return;
         const categorySelect = document.getElementById('default-category');
 
         // Clear existing options
@@ -637,12 +667,15 @@ async function loadCategories(pageId) {
     if (!serverUrl) {
         return; // No server URL, can't load
     }
+    const pageMoved = () => document.getElementById('page-select')?.value !== String(pageId);
 
     try {
         const response = await fetch(new URL(`/api/categories?page=${pageId}`, serverUrl));
         if (!response.ok) throw new Error('Failed to fetch categories');
 
         const categories = await response.json();
+        // A slow answer for a page no longer picked.
+        if (pageMoved()) return;
         const categorySelect = document.getElementById('category-select');
 
         // Clear existing options
@@ -658,7 +691,10 @@ async function loadCategories(pageId) {
         });
     } catch (error) {
         console.error('Error loading categories:', error);
-        // Don't show error message, just leave empty
+        // The last page's categories are not this page's: only "none" is left.
+        if (pageMoved()) return;
+        document.getElementById('category-select')
+            .replaceChildren(new Option(extT('noCategory', 'No Category'), ''));
     }
 }
 
@@ -680,6 +716,20 @@ function collectSaveFormData() {
 
 async function saveBookmark(event) {
     if (event) event.preventDefault();
+    await saveOnce(submitBookmark);
+}
+
+async function saveOnce(save) {
+    if (extSaving) return;
+    extSaving = true;
+    try {
+        await save();
+    } finally {
+        extSaving = false;
+    }
+}
+
+async function submitBookmark() {
 
     const data = collectSaveFormData();
     if (!data.serverUrl) {
@@ -712,6 +762,10 @@ async function saveBookmark(event) {
 }
 
 async function saveToInbox() {
+    await saveOnce(submitToInbox);
+}
+
+async function submitToInbox() {
     const data = collectSaveFormData();
     if (!data.serverUrl) {
         showMessage(extT('msgSetServerUrl', 'Please set the nextDash URL in settings first.'), 'error');
@@ -921,10 +975,20 @@ async function performSave(serverUrl, pageId, name, url, category, note, tags, s
                     { ...extras, allowDuplicate: true });
             }
         }
+        if (response.status === 400) {
+            // Refused with a reason, a name that is too long: said as it is.
+            const reason = (await response.text().catch(() => '')).trim();
+            if (reason && reason.length < 300 && !reason.startsWith('<') && !reason.startsWith('{')) {
+                showMessage(reason, 'error');
+                return;
+            }
+        }
         if (!response.ok) throw new Error('Failed to save bookmark');
         extDuplicateAcknowledged = '';
 
         await persistLastSaveContext(serverUrl, pageId, category);
+        // Not awaited: search catching up must not hold the save's own message.
+        void requestIndexRefresh({ again: true });
         const toastMessage = name
             ? extT('notifySavedNamed', '"{name}" saved to nextDash', { name: String(name).slice(0, 80) })
             : extT('notifySaved', 'Bookmark saved to nextDash');

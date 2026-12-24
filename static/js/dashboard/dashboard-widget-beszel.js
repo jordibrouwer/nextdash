@@ -374,11 +374,16 @@
         const total = ['up', 'down', 'paused', 'pending'].reduce((sum, key) => sum + (num(counts[key]) || 0), 0);
         if (!items.length) {
             if (!total) return empty(wrap, dash, widget);
+            // Only what is up is known to be fine; a paused one is not looked at.
+            const up = num(counts.up) || 0;
+            const idle = num(counts.paused) ? ['countPaused', num(counts.paused)] : ['countPending', num(counts.pending) || 0];
             const line = el('p', 'beszel-fine');
             const mark = el('span', 'beszel-dot');
-            mark.dataset.state = 'up';
+            mark.dataset.state = up ? 'up' : 'paused';
             mark.setAttribute('aria-hidden', 'true');
-            line.append(mark, Tile.say(dash, widget, total === 1 ? 'allFineOne' : 'allFine', { n: total }));
+            line.append(mark, up
+                ? Tile.say(dash, widget, up === 1 ? 'allFineOne' : 'allFine', { n: up })
+                : Tile.say(dash, widget, idle[0], { n: idle[1] }));
             wrap.appendChild(line);
             return;
         }

@@ -1048,7 +1048,8 @@ class DashboardInlineEdit {
             onUpload: () => iconFileInput.click(),
             onFetchAgain: () => { void runPreviewFetch({ force: true }); },
             onClear: () => { iconChoiceSeq += 1; pendingIcon = ''; pendingIconSources = []; iconUrlInput.value = ''; syncIconState(); void refreshIconSuggestions(); },
-            onRetry: () => { void runPreviewFetch({ force: true }); },
+            // The page's text again; an icon of the reader's own stays.
+            onRetry: () => { void runPreviewFetch({ force: true, icon: false }); },
         });
         // The old icon block stays in the form as the value the save reads --
         // the URL input, the file input -- and out of sight: the card is what
@@ -1114,7 +1115,7 @@ class DashboardInlineEdit {
             title.fetching();
             if (iconIsFetched) dropFetchedIcon();
         });
-        const runPreviewFetch = async ({ force = false } = {}) => {
+        const runPreviewFetch = async ({ force = false, icon = force } = {}) => {
             const urlValue = (urlInput.value || '').trim();
             if (!urlValue) return;
             if (!force && urlValue === lastFetchedUrl) return;
@@ -1126,7 +1127,7 @@ class DashboardInlineEdit {
             draftKeywords = [];
             // A bookmark set to its letter gets no fetched icon unless asked
             // for with Fetch again.
-            const replaceIcon = force || ((!pendingIcon || iconIsFetched) && bookmark.iconMode !== 'letter');
+            const replaceIcon = icon || ((!pendingIcon || iconIsFetched) && bookmark.iconMode !== 'letter');
             // The last address's icon is not this one's: the letter stands in
             // until the new page answers.
             if (iconIsFetched) card.setIcon('');
@@ -1139,7 +1140,7 @@ class DashboardInlineEdit {
                     pendingIconSources = sources;
                     iconUrlInput.value = '';
                     iconIsFetched = true;
-                } else if (iconIsFetched || (force && preview?.setIcon)) {
+                } else if (iconIsFetched || (icon && preview?.setIcon)) {
                     // The old address's icon is not this one's -- and on Fetch
                     // again, an app the icon sets know gives up its favicon
                     // for the set icon, as a new bookmark would.
@@ -2668,6 +2669,8 @@ class DashboardInlineEdit {
         }
 
         try {
+            // A drag still waiting to be saved goes first: see holdPageAfterAdd.
+            await window.DashboardData?.flushBeforeAdd?.(d, pageId);
             const post = (allowDuplicate) => (typeof nextDashFetch === 'function' ? nextDashFetch : fetch)('/api/bookmarks/add', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -2695,6 +2698,7 @@ class DashboardInlineEdit {
             if (!response.ok) {
                 throw new Error(d.formatDashboardLabel('errorCreatingBookmark', {}, 'Could not create bookmark.'));
             }
+            window.DashboardData?.holdPageAfterAdd?.(d, pageId);
             // Closed while it saved, and perhaps opened for something else:
             // that form, and the inbox item it is for, are not this save's.
             const formIsOurs = !this._formModalContext || this._formModalContext.bookmarkRef === bookmarkRef;
@@ -2887,6 +2891,9 @@ class DashboardInlineEdit {
             return false;
         }
 
+        // The page may have been read again under the open form: the row can
+        // stand somewhere else, and its own shortcut then counted against it.
+        if (bookmarkRef?.scope === 'current') this.liveRowForEdit(bookmarkRef);
         const ignoreBookmarkIndex = bookmarkRef?.scope === 'current' ? bookmarkRef.index : -1;
         const localConflict = (Array.isArray(d.bookmarks) ? d.bookmarks : []).some((bookmark, index) => {
             if (index === ignoreBookmarkIndex) {
@@ -3346,6 +3353,8 @@ class DashboardInlineEdit {
             // under the store's own lock, so a mid-move failure now leaves the
             // bookmark exactly where it started rather than nowhere.
             const category = await this.categoryOnPage(bookmarkState.category, targetPageId);
+            // Moved onto the page on screen: see holdPageAfterAdd.
+            await window.DashboardData?.flushBeforeAdd?.(d, targetPageId);
             const addRes = await dashFetch('/api/bookmarks/add', {
                 method: 'POST',
                 headers,
@@ -3356,7 +3365,8 @@ class DashboardInlineEdit {
                 // count against itself when the same edit changed the URL.
                 body: JSON.stringify({
                     page: targetPageId,
-                    bookmark: { ...bookmarkState, category },
+                    // The card of the category it left is not the card there.
+                    bookmark: { ...bookmarkState, category, featured: false },
                     allowDuplicate: true,
                     movedFrom: bookmarkRef.original?.url ?? bookmarkRef.bookmark?.url ?? '',
                     // The source page, so the server carries the network checks
@@ -3372,6 +3382,7 @@ class DashboardInlineEdit {
                 } catch { /* non-JSON error body, keep the default message */ }
                 throw new Error(message);
             }
+            window.DashboardData?.holdPageAfterAdd?.(d, targetPageId);
 
             const deleteRes = await dashFetch('/api/bookmarks', {
                 method: 'DELETE',

@@ -205,6 +205,61 @@ func (h *Handlers) backfillInboxIconsAsync() {
 	goBackground("inbox icon backfill", func() { h.backfillInboxIcons(downloadIconFromURL) })
 }
 
+// healInboxImagesAsync brings back the pictures of saved links whose file is
+// gone. An inbox item keeps only our copy's path, and nothing else asks for it
+// again.
+func (h *Handlers) healInboxImagesAsync() {
+	if os.Getenv("NEXTDASH_DISABLE_PREFETCH") == "1" {
+		return
+	}
+	goBackground("inbox pictures", func() { h.healInboxImages(downloadPreviewImage) })
+}
+
+func (h *Handlers) healInboxImages(download func(string, bool) (string, error)) {
+	prefix := "/data/" + previewImageDirName + "/"
+	for _, item := range h.store.GetInboxItems() {
+		gone := item.PreviewImage
+		if !strings.HasPrefix(gone, prefix) || previewMediaPresent(gone) {
+			continue
+		}
+		key := canonicalBookmarkURLKey(item.URL)
+		preview, ok := h.storedPreview(key)
+		if preview.ImageSource == "" && (!ok || !previewCacheEntryValid(preview)) {
+			// Not on record any more: the page itself says it.
+			if globalOutboundLimiter.saturated("global") {
+				return // the rest is for the next start
+			}
+			preview = h.fetchBookmarkPreview(context.Background(), item.URL, nil, false)
+			if preview.ImageSource != "" {
+				_ = h.mergePreviewCacheUpdates(map[string]BookmarkPreview{key: preview})
+			}
+		}
+		if preview.ImageSource == "" {
+			continue
+		}
+		if !previewMediaPresent(preview.Image) {
+			name, err := download(preview.ImageSource, h.allowLocalBookmarks())
+			if errors.Is(err, errOutboundRateLimited) {
+				return // the rest is for the next start
+			}
+			if err != nil || name == "" {
+				continue
+			}
+			preview.Image, preview.ImageFetchedAt = prefix+name, time.Now().UnixMilli()
+			h.applyPreviewMedia(key, preview)
+		}
+		if preview.Image == gone {
+			continue // the same picture has the same name
+		}
+		_, _ = h.store.UpdateInboxLink(item.ID, func(link *InboxLink) error {
+			if link.PreviewImage == gone {
+				link.PreviewImage = preview.Image
+			}
+			return nil
+		})
+	}
+}
+
 // backfillInboxIcons is the backfill's loop, with the download passed in so a
 // test can stand in for the network.
 func (h *Handlers) backfillInboxIcons(download func(string, bool) (string, error)) {
@@ -416,7 +471,8 @@ func (h *Handlers) PutInboxItem(w http.ResponseWriter, r *http.Request) {
 	// so nothing else held it). Restored as it was, the name pointed at nothing,
 	// was never fetched again because Icon was set, and a later Keep copied the
 	// dead name onto the bookmark.
-	needsIcon := false
+	// Nor was a link deleted before its first fetch was done ever read.
+	needsIcon := request.Item.Icon == "" && request.Item.IconFetchedAt == 0 && request.Item.AppIcon == ""
 	if request.Item.Icon != "" {
 		if _, err := os.Stat(filepath.Join(ResolveDataDir(), "icons", request.Item.Icon)); err != nil {
 			request.Item.Icon = ""

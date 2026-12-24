@@ -65,7 +65,7 @@ type aiTurnResult struct {
 	Proposals []aiProposal    `json:"proposals"`
 	TokensIn  int             `json:"tokensIn"`
 	TokensOut int             `json:"tokensOut"`
-	Limit     string          `json:"limit"` // "", rounds, calls, deadline, length
+	Limit     string          `json:"limit"` // "", rounds, calls, deadline, length, refused, empty
 }
 
 const aiSystemFixedLine = "You can look things up with the tools. You cannot change anything yourself: to suggest a change, call propose_changes, and the person applies it with a click."
@@ -201,6 +201,8 @@ var aiLimitLines = map[string]string{
 	"calls":    fmt.Sprintf("I stopped here: it took more than %d lookups.", aiMaxCalls),
 	"deadline": "I stopped here: it took longer than two minutes.",
 	"length":   "The answer stopped here: it reached the maximum length. Ask for the rest to go on.",
+	"refused":  "The model declined to answer this. Asking it in another way may help.",
+	"empty":    "The model gave no answer. Ask again, or pick another model under Config → AI Assistant.",
 }
 
 /*
@@ -276,9 +278,14 @@ func (h *Handlers) aiRunTurn(ctx context.Context, r *http.Request, p aiProvider,
 		}
 		res.TokensIn += reply.TokensIn
 		res.TokensOut += reply.TokensOut
-		if len(reply.ToolCalls) == 0 {
-			if reply.Cut {
+		if len(reply.ToolCalls) == 0 || reply.Refused {
+			switch {
+			case reply.Refused:
+				res.Limit = "refused"
+			case reply.Cut:
 				res.Limit = "length"
+			case strings.TrimSpace(text.String()) == "" && len(res.Proposals) == 0:
+				res.Limit = "empty"
 			}
 			break
 		}
@@ -369,7 +376,7 @@ way it was asked for) and returned follows it; the trend and a log's lines are
 oldest first, so they keep their newest. Any other shape gives up and is cut as
 text.
 */
-var aiFitRowLists = []string{"bookmarks", "containers", "issues", "items", "days"}
+var aiFitRowLists = []string{"bookmarks", "containers", "issues", "items", "checks", "days"}
 
 func aiFitPayload(payload map[string]any, max int) (string, bool) {
 	work := make(map[string]any, len(payload)+1)

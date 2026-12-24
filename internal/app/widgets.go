@@ -781,7 +781,23 @@ func (fs *FileStore) savePageBlocksLocked(pageID int, widgets []Widget, order []
 	// order, and reading the widgets before taking it wrote back a list that
 	// could miss a widget added in between.
 	if widgets != nil {
-		saved, err := normalizeWidgetsForSave(keepEverywhere(keepRedactedWidgetAddresses(widgets, page.Widgets), page.Widgets))
+		// A restore writes the server's own snapshot, which withheld nothing: an
+		// address it lacks was not set then.
+		if !forceHistory {
+			widgets = keepRedactedWidgetAddresses(widgets, page.Widgets)
+		} else {
+			// One that comes back was on every page when the layout was filed; the
+			// copies elsewhere may have changed or gone since.
+			here := map[string]bool{}
+			for _, widget := range page.Widgets {
+				here[widget.ID] = true
+			}
+			if order == nil {
+				order = page.BlockOrder
+			}
+			widgets, order = fs.rejoinWidgetsLocked(pageID, widgets, order, here)
+		}
+		saved, err := normalizeWidgetsForSave(keepEverywhere(widgets, page.Widgets))
 		if err != nil {
 			return err
 		}

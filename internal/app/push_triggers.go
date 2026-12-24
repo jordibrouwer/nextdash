@@ -61,9 +61,17 @@ func (h *Handlers) pushMonitorNotifications(ctx context.Context, notifications [
 // check is a monitor of its own, as in noticeKey: under the bookmark's tag its
 // recovery replaced "is offline" about a site that was still down.
 func monitorPushTag(n monitorNotification) string {
+	// A notice about several bookmarks: under the first one's tag that one
+	// coming back replaced it, with the others still down.
+	if n.group {
+		return "nextdash-monitor-group-" + pushSubscriptionID(n.Error)
+	}
 	tag := "nextdash-monitor-" + pushSubscriptionID(n.URL)
 	if n.CheckID != "" {
 		tag += "-" + n.CheckID
+	}
+	if noticeIsExpiry(n) {
+		tag += "-" + n.Event // "back online" does not answer it
 	}
 	return tag
 }
@@ -115,10 +123,27 @@ func (h *Handlers) pushAutoBackupResult(ctx context.Context, err error) {
 	h.sendWebPushNotification(ctx, msg)
 }
 
+// newsBySite joins the news of several feeds of one bookmark: the messages
+// count and name sites.
+func newsBySite(news []watchNews) []watchNews {
+	at := make(map[string]int, len(news))
+	out := make([]watchNews, 0, len(news))
+	for _, n := range news {
+		if i, ok := at[n.BookmarkKey]; ok {
+			out[i].Items = append(append([]FeedItem(nil), out[i].Items...), n.Items...)
+			continue
+		}
+		at[n.BookmarkKey] = len(out)
+		out = append(out, n)
+	}
+	return out
+}
+
 // newsPushMessage turns one round's news into a single notification: the item
 // when one site has news, a count and two names when several do. It is false
 // when there is nothing to say.
 func newsPushMessage(news []watchNews, names map[string]string) (webPushMessage, bool) {
+	news = newsBySite(news)
 	if len(news) == 0 {
 		return webPushMessage{}, false
 	}
@@ -151,6 +176,7 @@ func newsPushMessage(news []watchNews, names map[string]string) (webPushMessage,
 // newsNotifyNotice is the one-message-per-round sentence for the alert target:
 // "Site: title" for one site, "N sites have news: A, B" for several.
 func newsNotifyNotice(news []watchNews, names map[string]string, now time.Time) (monitorNotification, bool) {
+	news = newsBySite(news)
 	msg, ok := newsPushMessage(news, names)
 	if !ok {
 		return monitorNotification{}, false

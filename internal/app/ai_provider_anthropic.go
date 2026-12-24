@@ -179,6 +179,8 @@ func (p *anthropicProvider) Chat(ctx context.Context, req aiChatRequest, onText 
 			switch ev.Delta.StopReason {
 			case "max_tokens", "model_context_window_exceeded":
 				reply.Cut = true
+			case "refusal":
+				reply.Refused = true
 			}
 		case "message_stop":
 			finished = true

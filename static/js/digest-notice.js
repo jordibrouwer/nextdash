@@ -79,9 +79,9 @@
         return Boolean(snapshot && global.DigestCardState.shouldShow(readCard(snapshot), Date.now()));
     }
 
-    async function fetchLatest() {
+    async function fetchLatest({ fresh = false } = {}) {
         try {
-            const res = await (window.nextDashFetchShared || fetch)('/api/digest/latest', { cache: 'no-store' });
+            const res = await (window.nextDashFetchShared || fetch)('/api/digest/latest', { cache: 'no-store', fresh });
             if (res.status !== 200) return null;
             latest = await res.json();
             return latest;
@@ -762,7 +762,8 @@
 
     /** The digest in a window. Resolves false when there is none to show. */
     async function openDigest() {
-        const s = latest || await fetchLatest();
+        // Read again: the page may have been open since before this week's came out.
+        const s = await fetchLatest({ fresh: true }) || latest;
         if (!s || !global.AppModal?.show) return false;
         // Opening the digest is reading it: seen.
         markSeen();
@@ -1076,7 +1077,7 @@
      * while there is none.
      */
     async function summary() {
-        const s = latest || await fetchLatest();
+        const s = await fetchLatest() || latest;
         if (!s) return null;
         const progress = readProgress(s);
         const list = todo(s);

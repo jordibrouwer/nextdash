@@ -83,9 +83,14 @@
         if (target && anchor) dash()?.reminders?.openMenu(target, anchor);
     }
 
-    function done() {
+    async function done() {
         const target = ref();
-        if (target) void dash()?.reminders?.set(target, 0, { quiet: true });
+        if (!target) return;
+        if (await dash()?.reminders?.set(target, 0, { quiet: true })) return;
+        // The row slid away when the button was pressed; the reminder still
+        // stands, so it comes back.
+        global.DiscoverabilityState?.markBellNo?.(ID, { count: 0, ids: [] });
+        refresh();
     }
 
     function register() {

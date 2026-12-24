@@ -85,12 +85,15 @@ func heartbeatStates(buckets []HeartbeatBucket) string {
 
 // HealthFactsReport is the badge's and the preview card's half of the report.
 type HealthFactsReport struct {
-	GeneratedAt   int64                      `json:"generatedAt"`
-	Summary       HealthSummary              `json:"summary"`
-	Rows          []HealthFactsRow           `json:"rows,omitempty"`
-	Certificates  map[string]HostCertificate `json:"certificates,omitempty"`
-	Domains       map[string]HostDomain      `json:"domains,omitempty"`
-	DomainSummary DomainSummary              `json:"domainSummary"`
+	GeneratedAt  int64                      `json:"generatedAt"`
+	Summary      HealthSummary              `json:"summary"`
+	Rows         []HealthFactsRow           `json:"rows,omitempty"`
+	Certificates map[string]HostCertificate `json:"certificates,omitempty"`
+	// AllCertificates is every host seen over TLS. Certificates holds only the
+	// ones inside the warning ladder; the widget has a window of its own.
+	AllCertificates map[string]HostCertificate `json:"allCertificates,omitempty"`
+	Domains         map[string]HostDomain      `json:"domains,omitempty"`
+	DomainSummary   DomainSummary              `json:"domainSummary"`
 }
 
 // buildHealthFactsReport keeps the rows that say something and drops the rest.

@@ -529,6 +529,9 @@
                 // A plain refresh reuses who this is; only opening, another
                 // container chip and a container event work it out again.
                 const who = resolve || !this.current ? await this.resolve() : this.current;
+                // Another service was opened meanwhile: this answer is not who
+                // the buttons act on.
+                if (seq !== this._seq) return;
                 query = new URLSearchParams();
                 if (who.url) query.set('url', who.url);
                 if (who.page) query.set('page', String(who.page));

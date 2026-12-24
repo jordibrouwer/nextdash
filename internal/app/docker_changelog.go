@@ -168,7 +168,18 @@ func fetchGithubReleasesLive(ctx context.Context, owner, repo, current string) (
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
 		return nil, "unreachable"
 	}
-	wantPrerelease := strings.Contains(normalizeVersion(current), "-")
+	cur := normalizeVersion(current)
+	wantPrerelease := strings.Contains(cur, "-")
+	if wantPrerelease {
+		// A "-" can be a build number too (4.0.15-ls290 of linuxserver): the
+		// running version's own release says which it is.
+		for _, rr := range raw {
+			if tag := normalizeVersion(rr.TagName); !rr.Draft && (tag == cur || strings.HasPrefix(tag, cur+"-")) {
+				wantPrerelease = rr.Prerelease
+				break
+			}
+		}
+	}
 	out := make([]dockerGithubRelease, 0, len(raw))
 	for _, rr := range raw {
 		if rr.Draft {
@@ -192,14 +203,14 @@ func fetchGithubReleasesLive(ctx context.Context, owner, repo, current string) (
 // back to a stale cache entry rather than an empty list when the live fetch
 // is rate-limited or unreachable.
 //
-// The key carries whether prereleases were kept, which depends on the version
-// asked about: two containers of one repo, one on a prerelease, want different
+// The key carries a version with a "-" in it, which decides whether prereleases
+// were kept: two containers of one repo, one on a prerelease, want different
 // lists. An entry older than the last update check is fetched again -- the
 // check may have found the release this list does not have yet.
 func fetchGithubReleases(ctx context.Context, owner, repo, current string, checkedAt time.Time) ([]dockerGithubRelease, string) {
 	key := owner + "/" + repo
-	if strings.Contains(normalizeVersion(current), "-") {
-		key += "#prerelease"
+	if cur := normalizeVersion(current); strings.Contains(cur, "-") {
+		key += "#" + cur
 	}
 	if v, ok := changelogCache.Load(key); ok {
 		if entry := v.(changelogCacheEntry); time.Since(entry.fetched) < changelogCacheTTL && !entry.fetched.Before(checkedAt) {
@@ -268,7 +279,7 @@ func (h *Handlers) DockerChangelogHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 	h.dockerUpdatesMu.Lock()
-	checkedAt := time.UnixMilli(readDockerUpdateStore().CheckedAt)
+	checkedAt := time.UnixMilli(readDockerUpdateStoreAt(dockerUpdatesPathFor(dockerHostOf(r))).CheckedAt)
 	h.dockerUpdatesMu.Unlock()
 	all, reason := fetchGithubReleases(r.Context(), owner, repo, cl.Current, checkedAt)
 	cl.Reason = reason

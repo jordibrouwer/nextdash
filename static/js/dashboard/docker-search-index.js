@@ -9,16 +9,22 @@
  */
 (function () {
     const TTL = 30_000;
+    // After a failed read: what was known stays, and is asked again this soon.
+    const RETRY = 5_000;
+    // Raised by invalidate(): a read that began before it brings old news.
+    let generation = 0;
     let statusAt = 0, statusValue = null, statusPromise = null;
     let listAt = 0, list = [], listPromise = null;
 
     async function status() {
         if (statusValue && Date.now() - statusAt < TTL) return statusValue;
         if (statusPromise) return statusPromise;
+        const mine = generation;
         statusPromise = fetch('/api/docker/status').then((r) => r.ok ? r.json() : null).catch(() => null)
             .then((value) => {
-                statusValue = value || { socket: false, control: false, reason: 'unreachable' };
-                statusAt = Date.now();
+                if (mine !== generation) return status();
+                statusValue = value || statusValue || { socket: false, control: false, reason: 'unreachable' };
+                statusAt = Date.now() - (value ? 0 : TTL - RETRY);
                 statusPromise = null;
                 return statusValue;
             });
@@ -30,13 +36,19 @@
         if (!st.socket) { list = []; return list; }
         if (Date.now() - listAt < TTL) return list;
         if (listPromise) return listPromise;
+        const mine = generation;
         listPromise = fetch('/api/docker/containers').then((r) => r.ok ? r.json() : null).catch(() => null)
             .then((body) => {
+                if (mine !== generation) return refresh();
+                listPromise = null;
+                if (!Array.isArray(body?.containers)) {
+                    listAt = Date.now() - (TTL - RETRY);
+                    return list;
+                }
                 // This list is this host's own, whichever tab the Containers view
                 // shows: said outright so a match never reads the tab's address.
-                list = Array.isArray(body?.containers) ? body.containers.map((c) => (c.hostId ? c : { ...c, hostId: 'local' })) : [];
+                list = body.containers.map((c) => (c.hostId ? c : { ...c, hostId: 'local' }));
                 listAt = Date.now();
-                listPromise = null;
                 return list;
             });
         return listPromise;
@@ -69,7 +81,13 @@
         return hits.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).slice(0, limit);
     }
 
-    function invalidate() { statusAt = 0; listAt = 0; }
+    function invalidate() {
+        generation += 1;
+        statusAt = 0;
+        listAt = 0;
+        statusPromise = null;
+        listPromise = null;
+    }
 
     /**
      * What can be done to a container right now. The one place this is

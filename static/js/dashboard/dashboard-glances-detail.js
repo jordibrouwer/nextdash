@@ -113,6 +113,27 @@
                 : [`proc:${name}:cpu`, `proc:${name}:mem`];
         }
 
+        /** The word on the badge, and its colour. */
+        _state(kind, row) {
+            const state = String(row.status || '');
+            const tone = kind !== 'container' ? 'muted'
+                : (/^(running|healthy|unhealthy|starting)$/i.test(state) ? 'good' : 'bad');
+            return { state, tone };
+        }
+
+        /** The figures above the details, as markup. */
+        _chips(kind, row, link) {
+            const G = window.DashboardGlances;
+            const esc = (v) => this.view.dash.escapeHtml(String(v ?? ''));
+            const isContainer = kind === 'container';
+            return [
+                G.num(row.cpu_percent) !== null ? `CPU ${G.num(row.cpu_percent).toFixed(1)}%` : '',
+                isContainer && G.num(row.memory_usage) !== null ? `${this.t('dashboard.glancesTipMemory', 'Memory')} ${G.formatBytes(row.memory_usage)}` : '',
+                !isContainer && G.num(row.memory_percent) !== null ? `${this.t('dashboard.glancesTipMemory', 'Memory')} ${G.num(row.memory_percent).toFixed(1)}%` : '',
+                link ? this.t(link.by === 'port' ? 'dashboard.glancesLinkedPort' : 'dashboard.glancesLinkedName', link.by === 'port' ? 'Containers: {name} (same port)' : 'Containers: {name}', { name: link.container.name }) : '',
+            ].filter(Boolean).map((text) => window.SidePanelLayout.chip(esc, text)).join('');
+        }
+
         open(kind, row) {
             if (!row || typeof row !== 'object') return;
             const name = this._name(kind, row);
@@ -125,9 +146,7 @@
             const spec = window.DashboardGlancesSpecs?.[kind] || [];
 
             const isContainer = kind === 'container';
-            const running = isContainer && /^(running|healthy|unhealthy|starting)$/i.test(String(row.status || ''));
-            const state = isContainer ? String(row.status || '') : String(row.status || '');
-            const tone = isContainer ? (running ? 'good' : 'bad') : 'muted';
+            const { state, tone } = this._state(kind, row);
             const where = isContainer
                 ? [Array.isArray(row.image) ? row.image.join(', ') : row.image, row.uptime].filter(Boolean).join(' · ')
                 : [`PID ${row.pid}`, row.username, G.num(row.num_threads) !== null ? `${row.num_threads} ${this.t('dashboard.glancesTipThreads', 'Threads').toLowerCase()}` : ''].filter(Boolean).join(' · ');
@@ -158,14 +177,8 @@
                 { name: 'history', label: this.t('dashboard.glancesTabHistory', 'History') },
             ];
             const body = (key) => `<div class="glances-drawer-body" data-glances-drawer-body="${key}"></div>`;
-            const chips = [
-                G.num(row.cpu_percent) !== null ? `CPU ${G.num(row.cpu_percent).toFixed(1)}%` : '',
-                isContainer && G.num(row.memory_usage) !== null ? `${this.t('dashboard.glancesTipMemory', 'Memory')} ${G.formatBytes(row.memory_usage)}` : '',
-                !isContainer && G.num(row.memory_percent) !== null ? `${this.t('dashboard.glancesTipMemory', 'Memory')} ${G.num(row.memory_percent).toFixed(1)}%` : '',
-                link ? this.t(link.by === 'port' ? 'dashboard.glancesLinkedPort' : 'dashboard.glancesLinkedName', link.by === 'port' ? 'Containers: {name} (same port)' : 'Containers: {name}', { name: link.container.name }) : '',
-            ].filter(Boolean).map((text) => L.chip(esc, text)).join('');
             const layout = `${head}${L.tabs(esc, GROUP, tabs)}
-                ${L.pane(esc, GROUP, tabs, 'overview', `${L.viz(`<div class="config-bm-details-chips">${chips}</div>`)}${L.accList([
+                ${L.pane(esc, GROUP, tabs, 'overview', `${L.viz(`<div class="config-bm-details-chips" data-glances-drawer-chips>${this._chips(kind, row, link)}</div>`)}${L.accList([
                     L.acc(esc, GROUP, 'details', this.t('dashboard.glancesDrawerDetails', 'Details'), '', body('details'), true),
                     ...(!isContainer ? [L.acc(esc, GROUP, 'command', this.t('dashboard.glancesDrawerCommand', 'Command line'), '', body('command'))] : []),
                 ])}`)}
@@ -229,7 +242,7 @@
             const minutes = Math.max(1, Math.round(lasted / 60000));
             const length = minutes >= 120 ? `${Math.round(minutes / 60)} h` : `${minutes} min`;
             const where = [when(incident.start), ongoing ? this.t('dashboard.glancesInsOngoing', 'ongoing') : length,
-                incident.kind !== 'down' && incident.peak !== undefined ? `${this.t('dashboard.glancesInsPeak', 'Peak')} ${Math.round(incident.peak)}` : '']
+                incident.kind !== 'down' && incident.peak !== undefined ? `${this.t('dashboard.glancesInsPeak', 'Peak')} ${window.DashboardGlances.formatPeak(incident.kind, incident.peak)}` : '']
                 .filter(Boolean).join(' · ');
             this.item = { kind: 'incident', incident, name: key };
             L.moreLabel = this.t('dashboard.glancesMoreActions', 'More actions');
@@ -364,6 +377,14 @@
             const fresh = rows.find((r) => r && String(r[key]) === String(this.item.row[key]));
             if (!fresh) return;
             this.item.row = fresh;
+            const chips = this.base.panel?.querySelector('[data-glances-drawer-chips]');
+            if (chips) chips.innerHTML = this._chips(kind, fresh, this.item.link);
+            const badge = this.base.panel?.querySelector('.slp-badge');
+            const { state, tone } = this._state(kind, fresh);
+            if (badge && state) {
+                badge.textContent = state;
+                badge.dataset.tone = tone;
+            }
             const spec = window.DashboardGlancesSpecs?.[kind] || [];
             const details = this.base.panel?.querySelector('[data-glances-drawer-body="details"]');
             if (details && window.DashboardGlancesTip?.describe) details.replaceChildren(window.DashboardGlancesTip.describe(this.view, '', fresh, spec));
@@ -439,18 +460,22 @@
                 if (!host.childElementCount) host.replaceChildren(el('p', 'glances-note', this.view.failureText(null)));
                 return;
             }
-            if (!state.list.includes(key)) {
+            // The busiest are recorded without being on the list, and one taken off
+            // it keeps what it had: what is there is shown.
+            const listed = state.list.includes(key);
+            if (!listed && !(this.view.seriesNames || []).some((n) => n.startsWith(`${key}:`))) {
                 host.replaceChildren(this._trackPrompt(key, state));
                 return;
             }
             const kinds = item.kind === 'container'
                 ? [
-                    { id: 'detail-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], suffix: 'cpu', percent: true },
+                    // 100% is one core: no fixed top.
+                    { id: 'detail-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], suffix: 'cpu', unit: '%' },
                     { id: 'detail-mem', label: ['dashboard.glancesChartMem', 'Memory'], suffix: 'mem', bytes: true },
                     { id: 'detail-net', label: ['dashboard.glancesChartNetwork', 'Network'], suffixes: ['rx', 'tx'], rate: true },
                 ]
                 : [
-                    { id: 'detail-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], suffix: 'cpu', percent: true },
+                    { id: 'detail-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], suffix: 'cpu', unit: '%' },
                     { id: 'detail-mem', label: ['dashboard.glancesChartMem', 'Memory'], suffix: 'mem', percent: true },
                 ];
             const prefix = item.kind === 'container' ? 'ct' : 'proc';
@@ -464,7 +489,7 @@
             if (seq !== this._seq || this.item !== item || !this.base.panel) return;
             const figures = results.map(({ k, answer }) => {
                 const def = {
-                    id: k.id, label: k.label, percent: Boolean(k.percent), rate: Boolean(k.rate), unit: k.bytes ? '' : undefined,
+                    id: k.id, label: k.label, percent: Boolean(k.percent), rate: Boolean(k.rate), unit: k.bytes ? '' : k.unit,
                     match: (n) => n.startsWith(`${prefix}:${item.name}:`),
                     name: (n) => n.slice(`${prefix}:${item.name}:`.length).replace('rx', '↓').replace('tx', '↑'),
                 };
@@ -474,11 +499,14 @@
             const note = el('p', 'glances-note', item.kind === 'container'
                 ? this.t('dashboard.glancesDrawerHistoryContainer', 'Recorded by nextDash every few seconds since you switched it on; a gap is a moment the container did not answer.')
                 : this.t('dashboard.glancesDrawerHistoryProcess', 'Every process with this name together, recorded since you switched it on.'));
-            const stop = el('button', 'config-btn glances-track-btn', this.t('dashboard.glancesTrackStop', 'Stop recording history'));
-            stop.type = 'button';
-            stop.setAttribute('data-glances-track', 'off');
-            stop.addEventListener('click', () => { void this._setTracked(key, false); });
-            Chart.keepFocus(host, () => host.replaceChildren(...figures, note, stop));
+            const track = el('button', 'config-btn glances-track-btn', listed
+                ? this.t('dashboard.glancesTrackStop', 'Stop recording history') : this.t('dashboard.glancesTrackStart', 'Record history'));
+            track.type = 'button';
+            track.setAttribute('data-glances-track', listed ? 'off' : 'on');
+            track.addEventListener('click', () => { void this._setTracked(key, !listed); });
+            // "Since you switched it on" is only true of what was switched on.
+            const under = [...(listed ? [note] : []), ...(state.denied ? [] : [track])];
+            Chart.keepFocus(host, () => host.replaceChildren(...figures, ...under));
         }
 
         /** Which things have their history recorded: Config's list, behind the write token. */

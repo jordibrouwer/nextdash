@@ -601,13 +601,18 @@ func mergeActivityFields(base map[string]any, extra map[string]any) map[string]a
 type statusDedupeCache struct {
 	mu      sync.Mutex
 	ttl     time.Duration
-	entries map[string]time.Time
+	entries map[string]loggedStatus // the last one per address
+}
+
+type loggedStatus struct {
+	status string
+	at     time.Time
 }
 
 func newStatusDedupeCache(ttl time.Duration) *statusDedupeCache {
 	return &statusDedupeCache{
 		ttl:     ttl,
-		entries: make(map[string]time.Time),
+		entries: make(map[string]loggedStatus),
 	}
 }
 
@@ -615,21 +620,21 @@ func (c *statusDedupeCache) shouldLog(urlKey, status string, force bool) bool {
 	if force || urlKey == "" {
 		return true
 	}
-	key := urlKey + "\x00" + status
 	now := time.Now()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for entryKey, seenAt := range c.entries {
-		if now.Sub(seenAt) > c.ttl {
+	for entryKey, seen := range c.entries {
+		if now.Sub(seen.at) > c.ttl {
 			delete(c.entries, entryKey)
 		}
 	}
-	if seenAt, ok := c.entries[key]; ok && now.Sub(seenAt) <= c.ttl {
+	// Against the last status only: online, offline, online is a recovery.
+	if seen, ok := c.entries[urlKey]; ok && seen.status == status {
 		return false
 	}
-	c.entries[key] = now
+	c.entries[urlKey] = loggedStatus{status, now}
 	return true
 }
 

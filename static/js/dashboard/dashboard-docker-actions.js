@@ -396,13 +396,19 @@
             }
             window.DockerSearchIndex?.invalidate?.();
 
-            if (!res || !res.ok) {
+            // Gone already: a --rm container goes by itself once it stops, and
+            // Docker says so with a 404, or that the removal is under way.
+            const gone = action === 'remove' && res && !res.ok && ((res.status === 404 && body?.reason !== 'unknown-host')
+                || /removal of container .* is already in progress/i.test(String(body?.message || '')));
+            if ((!res || !res.ok) && !gone) {
                 // The overlay holds the reason; a notice as well would say it twice.
                 const text = await this.explain(res, body, { quiet: quiet || Boolean(overlay), host });
                 progress?.end(name, { ok: false, text });
                 overlay?.settle?.(text, this.t('dockerRunClose', 'Close'));
                 return { ok: false, text };
             }
+            // Its tick goes with it, or one made again under the name has it.
+            if (action === 'remove' && host === this.activeHost()) this.view.multi?.delete(name);
             const phase = body?.update?.phase;
             let rolledBackText = '';
             if (phase === 'rolled-back') {
@@ -506,6 +512,8 @@
                 'compose-no-labels': ['dockerComposeNoLabelsRun', 'Docker recorded no compose file for this stack, so compose cannot run it.'],
                 'compose-too-large': ['dockerComposeTooLargeSave', 'The file is over 1 MiB, which is more than nextDash saves.'],
                 'compose-backup-failed': ['dockerComposeBackupFailed', 'The backup could not be written, so the file was not changed.'],
+                'compose-home-unknown': ['dockerComposeHomeUnknown', 'The compose files use ~ or ${HOME}, and nextDash cannot tell which folder that is on the host. Set NEXTDASH_COMPOSE_HOME to the home folder of the user who owns the stack, or write the full path in the file.'],
+                'compose-not-utf8': ['dockerComposeNotUtf8', 'This file is not UTF-8 text, so nextDash leaves it as it is. Convert it to UTF-8 to edit it here.'],
                 'compose-stale': ['dockerComposeStale', 'The file changed on disk since it was opened.'],
                 'pinned-by-id': ['dockerPinnedById', 'This container was made from an image id, not a name, so there is nothing to update it to.'],
             };
@@ -864,11 +872,13 @@
             pop.setAttribute('aria-label', this.t('dockerMenuTitle', 'Container actions'));
 
             // On one of several ticked rows the menu is for all of them.
-            const bulk = this.view.multi?.size > 1 && this.view.multi.has(c.name);
+            // As the bulk actions take them: a tick a filter hides does not count.
+            const ticked = this.view.multi?.has(c.name) ? this.view.checkedContainers().length : 0;
+            const bulk = ticked > 1;
             const head = document.createElement('div');
             head.className = 'move-popover-current-hint';
             head.textContent = bulk
-                ? this.t('dockerBulkSelected', '{count} selected', { count: this.view.multi.size })
+                ? this.t('dockerBulkSelected', '{count} selected', { count: ticked })
                 : c.name;
             pop.appendChild(head);
 

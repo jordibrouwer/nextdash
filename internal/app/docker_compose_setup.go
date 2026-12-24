@@ -139,7 +139,7 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 			row.Skipped = true
 			row.Detail = "Nothing is mapped yet."
 		}
-		var ro, gone []composeMapping
+		var ro, gone, denied []composeMapping
 		for _, m := range maps {
 			switch err := writeAccess(m.Container); {
 			case err == nil:
@@ -147,6 +147,8 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 				ro = append(ro, m)
 			case errors.Is(err, syscall.ENOENT):
 				gone = append(gone, m)
+			case errors.Is(err, syscall.EACCES):
+				denied = append(denied, m)
 			}
 		}
 		switch {
@@ -160,6 +162,9 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 			row.OK = false
 			row.Detail = m.Container + " is mounted read-only: you can read the files but not save them."
 			row.Fix = &composeFix{Text: "Mount " + m.Host + ":" + m.Container + " without :ro to edit and apply.", Copy: m.Host + ":" + m.Container}
+		case len(denied) > 0:
+			// Mounted, but not for this user; the owner check below says so.
+			row.Detail = denied[0].Container + " is mounted."
 		case len(maps) > 0:
 			row.Detail = "Mounted read-write."
 		}
@@ -171,9 +176,13 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 		row := composeSetupRow{ID: composeCheckOwner, OK: true}
 		root := os.Geteuid() == 0
 		var blocked []string
-		var uid int
+		uid := -1 // unknown while the folder itself cannot be entered
 		for _, p := range projects {
 			f := resolveComposeFile(p.ConfigFiles[0], composeRoleCompose, maps)
+			if f.State == composeDenied {
+				blocked = append(blocked, p.Name)
+				continue
+			}
 			if f.State != composeStateOK {
 				continue
 			}
@@ -193,6 +202,9 @@ func composeSetupCheck(ctx context.Context, api *dockerAPI, list []dockerContain
 		case len(blocked) > 0:
 			row.OK = false
 			row.Detail = "nextDash runs as " + composeUsers() + "; the files of " + strings.Join(blocked, ", ") + " belong to uid " + strconv.Itoa(uid) + "."
+			if uid < 0 {
+				row.Detail = "nextDash runs as " + composeUsers() + ", which may not open the files of " + strings.Join(blocked, ", ") + "."
+			}
 			row.Fix = &composeFix{Text: "Set NEXTDASH_RUN_AS_ROOT=1, or give uid " + strconv.Itoa(os.Geteuid()) + " write access to the stack folder.", Copy: "NEXTDASH_RUN_AS_ROOT=1"}
 		case root:
 			row.Detail = "nextDash runs as root and can write every stack file."

@@ -233,13 +233,18 @@ class DashboardPasteChoice {
                 this.close();
                 return;
             }
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            // Kept from the page behind: the chooser is gone by the time the key
+            // gets there, and 2 went on to page 2, i to the search.
             if (e.key === '1' || e.key.toLowerCase() === 'b') {
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 this.choose('bookmark');
                 return;
             }
             if (e.key === '2' || e.key.toLowerCase() === 'i') {
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 this.choose('inbox');
             }
         };

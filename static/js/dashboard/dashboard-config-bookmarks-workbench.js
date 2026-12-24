@@ -678,6 +678,11 @@
             ${tabs.includes('tests') ? pane('tests', this.renderBmTestsPane?.(b) || '') : ''}`;
     },
 
+    /** Where a tab's open sections are kept; what Tests kept before was its own drawing. */
+    bmAccStoreKey(group) {
+        return `nextdash.bm.acc.${group === 'tests' ? 'tests2' : group}`;
+    },
+
     /**
      * One section of a tab's accordion, in the Health tab's markup: its head
      * says its answer, and which sections are open is remembered per tab.
@@ -686,13 +691,13 @@
         const esc = (v) => this.dash.escapeHtml(v);
         let stored = null;
         try {
-            stored = JSON.parse(global.localStorage?.getItem(`nextdash.bm.acc.${group}`) || 'null');
+            stored = JSON.parse(global.localStorage?.getItem(this.bmAccStoreKey(group)) || 'null');
         } catch {
             stored = null;
         }
         const open = forceOpen || (Array.isArray(stored) ? stored.includes(name) : openByDefault);
         // labelHtml: the label is markup the caller escaped itself (a status dot in the head).
-        return `<details class="config-bm-acc" data-bm-acc="${name}" data-bm-acc-group="${group}"${open ? ' open' : ''}>
+        return `<details class="config-bm-acc" data-bm-acc="${name}" data-bm-acc-group="${group}"${open ? ' data-bm-acc-drawn open' : ''}>
                 <summary><span>${labelHtml ? label : esc(label)}</span><span class="config-bm-acc-answer">${esc(answer)}</span></summary>
                 <div class="lvs-drawer-section-body">${body}</div>
             </details>`;
@@ -1373,10 +1378,15 @@
         panel.addEventListener('toggle', (e) => {
             const acc = e.target.closest?.('[data-bm-acc-group]');
             if (!acc || acc !== e.target) return;
+            // One drawn open reports a toggle as well, which is nobody's choice.
+            if (acc.hasAttribute('data-bm-acc-drawn')) {
+                acc.removeAttribute('data-bm-acc-drawn');
+                if (acc.open) return;
+            }
             const group = acc.getAttribute('data-bm-acc-group');
             const open = [...panel.querySelectorAll(`[data-bm-acc-group="${group}"][open]`)].map((d) => d.getAttribute('data-bm-acc'));
             try {
-                global.localStorage?.setItem(`nextdash.bm.acc.${group}`, JSON.stringify(open));
+                global.localStorage?.setItem(this.bmAccStoreKey(group), JSON.stringify(open));
             } catch {
                 // Private window: the choice lasts until the next bookmark.
             }
@@ -1479,7 +1489,7 @@
             e.stopPropagation();
             // The suggestion dropdown already used this key.
             if (e.defaultPrevented) return;
-            if (e.key === 'Enter' && el.tagName === 'INPUT') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && el.tagName === 'INPUT') {
                 e.preventDefault();
                 el.blur();
             }
@@ -1829,7 +1839,7 @@
             if (!el) return;
             e.stopPropagation();
             if (e.defaultPrevented) return;
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 void this.applyWorkbenchBulk();
             }
@@ -2373,9 +2383,9 @@
             .filter((b) => adds.has(this.bookmarkKey(b)));
         if (!picked.length) return;
         const ticked = new Set(this.bmSelected);
-        const snapshots = await this.mutateSelected(picked, (b) => {
+        const snapshots = await this.mutateSelected(picked, (b, row) => {
             const current = Array.isArray(b.tags) ? b.tags.map((tag) => String(tag).toLowerCase()) : [];
-            return { ...b, tags: [...new Set([...current, adds.get(this.bookmarkKey(b))])] };
+            return { ...b, tags: [...new Set([...current, adds.get(this.bookmarkKey(row))])] };
         });
         ticked.forEach((key) => this.bmSelected.add(key));
         const refresh = () => {

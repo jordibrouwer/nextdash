@@ -286,7 +286,9 @@ class DashboardEditModePanel {
                 ${this.field('view', this.t('editMode.view', 'View'), this.select('view',
                     [['rows', this.t('editMode.viewRows', 'Rows')], ['tiles', this.t('editMode.viewTiles', 'Tiles')]], view))}
                 ${this.field('sort', this.t('editMode.sort', 'Sort'), this.select('sort',
-                    [['order', this.t('editMode.sortOrder', 'As placed')], ['az', this.t('editMode.sortAz', 'A to Z')], ['recent', this.t('editMode.sortRecent', 'Recently opened')]], sort))}
+                    [['order', this.t('editMode.sortOrder', 'As placed')], ['az', this.t('editMode.sortAz', 'A to Z')], ['opened', this.t('editMode.sortRecent', 'Recently opened')],
+                        ['added', this.t('dashboard.sortModeAdded', 'Newest')], ['opens', this.t('dashboard.sortModeOpens', 'Most opened')],
+                        ['issues', this.t('dashboard.sortModeIssues', 'Issues first')]], sort))}
                 ${this.visibleOnField(selection.id)}
                 ${actions}
             </div>`;
@@ -345,7 +347,7 @@ class DashboardEditModePanel {
         if (!root) return;
         const name = root.querySelector('[data-edit-field="name"]');
         this.bindVisibleOn(root, selection);
-        name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
+        name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); name.blur(); } });
         name.addEventListener('change', () => { void this.saveName(selection, name.value); });
         // The count of broken links comes from the Health report, which is a request of its own.
         const broken = root.querySelector('[data-edit-broken]');
@@ -441,7 +443,10 @@ class DashboardEditModePanel {
             };
             const res = await (d.pageNav?.queuePagesSave ? d.pageNav.queuePagesSave(save) : save());
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            if (String(page.id) === String(d.currentPageId)) d.pageNav?.updatePageTitle?.(page.name);
+            if (String(page.id) === String(d.currentPageId)) {
+                d.pageNav?.updatePageTitle?.(page.name);
+                d.pageNav?.updateDocumentTitle?.();
+            }
         } catch (error) {
             Object.assign(page, previous);
             d.pageNav?.renderPageNavigation?.();
@@ -478,14 +483,14 @@ class DashboardEditModePanel {
         const root = this.el.querySelector('[data-edit-section="page"]');
         if (!root) return;
         const name = root.querySelector('[data-edit-field="page-name"]');
-        name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
+        name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); name.blur(); } });
         name.addEventListener('change', () => {
             const value = name.value.trim();
             if (!value) { this.render(selection); return; }
             void this.savePage(selection, { name: value });
         });
         const icon = root.querySelector('[data-edit-field="page-icon"]');
-        icon.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); icon.blur(); } });
+        icon.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); icon.blur(); } });
         icon.addEventListener('change', () => { void this.savePage(selection, { icon: icon.value.trim() || undefined }); });
         root.querySelectorAll('[data-edit-field="page-color"]').forEach((input) => input.addEventListener('change', () => {
             void this.savePage(selection, { color: input.value || undefined });
@@ -555,7 +560,7 @@ class DashboardEditModePanel {
         const name = root.querySelector('[data-edit-field="widget-name"]');
         this.bindVisibleOn(root, selection);
         this.bindEverywhere(root, selection);
-        name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
+        name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); name.blur(); } });
         name.addEventListener('change', async () => {
             const widget = this.widgetOf(selection.id);
             if (!widget) return;

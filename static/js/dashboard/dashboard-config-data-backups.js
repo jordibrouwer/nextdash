@@ -353,14 +353,15 @@
 
             // What the select showed before "+ New page…" was picked, so
             // cancelling puts it back rather than leaving the sentinel selected.
-            let lastValue = select.value;
+            // Kept on the select: the source's own page can be filled in after this.
+            const lastPage = () => select.dataset.lastPage || '';
 
             const close = () => {
                 row.box.hidden = true;
                 row.error.hidden = true;
                 row.input.value = '';
                 select.hidden = false;
-                select.value = lastValue;
+                select.value = lastPage();
                 select.focus({ preventScroll: true });
             };
 
@@ -372,7 +373,7 @@
                     }
                     this.fillSourcePageSelect(select, created.id);
                     select.value = String(created.id);
-                    lastValue = select.value;
+                    select.dataset.lastPage = select.value;
                     row.box.hidden = true;
                     row.error.hidden = true;
                     row.input.value = '';
@@ -386,12 +387,12 @@
 
             select.addEventListener('change', () => {
                 if (select.value !== DashboardConfig.SOURCE_NEW_PAGE) {
-                    lastValue = select.value;
+                    select.dataset.lastPage = select.value;
                     return;
                 }
                 // Put the real value back at once: a save while this row is open
                 // must not read the sentinel as the target page.
-                select.value = lastValue;
+                select.value = lastPage();
                 select.hidden = true;
                 row.box.hidden = false;
                 row.error.hidden = true;
@@ -416,6 +417,7 @@
     },
 
     bindWebhookControls(container) {
+        container.querySelector('[data-webhooks-retry]')?.addEventListener('click', () => { void this.loadWebhooks(); });
         container.querySelectorAll('[data-webhook-action]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const form = btn.closest('[data-webhook-form]');
@@ -766,7 +768,7 @@
                 if (hint) hint.hidden = true;
             });
             input.addEventListener('keydown', (e) => {
-                if (e.key !== 'Enter') return;
+                if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
                 if (matches()) finish(true);
                 else if (hint) hint.hidden = false;
@@ -857,6 +859,7 @@
             const res = await this.writeFetch(`/api/auto-backups?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this.notify(this.t('config.backupDeleteSuccess', 'Backup deleted.'), 'success');
+            delete this.dash._widgetBackups;
             await this.loadBackupData();
         } catch {
             this.notify(this.t('config.backupDeleteError', 'Could not delete the backup.'), 'error');
@@ -1040,6 +1043,8 @@
         if (!matched && pages.length) {
             select.value = String(this.dash.currentPageId || pages[0].id);
         }
+        // What a cancelled "New page" goes back to.
+        select.dataset.lastPage = select.value === DashboardConfig.SOURCE_NEW_PAGE ? '' : select.value;
         return matched;
     },
 
@@ -1274,6 +1279,11 @@
             return;
         }
 
+        if (action === 'save' && this._webhooksFailed) {
+            say(this.t('config.webhooksLoadFailed', 'The receivers could not be loaded.'));
+            return;
+        }
+
         if (action === 'delete') {
             const ok = await this.confirmAction(
                 this.t('config.webhookDeleteConfirm',
@@ -1281,7 +1291,17 @@
                 { confirmLabel: this.t('config.webhookDelete', 'Remove'), danger: true }
             );
             if (!ok) return;
-            await fetcher(`/api/webhooks?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+            const refused = this.t('config.webhookDeleteFailed', 'Could not remove it.');
+            try {
+                const res = await fetcher(`/api/webhooks?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+                if (!res.ok) {
+                    say((await window.nextDashErrorText?.(res)) || refused);
+                    return;
+                }
+            } catch {
+                say(refused);
+                return;
+            }
             await this.loadWebhooks();
             return;
         }
@@ -1414,8 +1434,11 @@
             const data = await res.json();
             this._webhookEndpoints = Array.isArray(data?.endpoints) ? data.endpoints : [];
             this._webhookEvents = Array.isArray(data?.events) ? data.events : null;
+            this._webhooksFailed = false;
         } catch (err) {
+            // Kept apart from "none yet": a name in use cannot be told now.
             this._webhookEndpoints = [];
+            this._webhooksFailed = true;
         }
         // The control group is only worth ticking where the server lets
         // containers be acted on; the Containers tab reads the same answer.
@@ -1468,8 +1491,9 @@
         }
         try {
             const prefetch = new window.ConfigFaviconPrefetch((key) => this.t(key));
-            await prefetch.run(null, { refreshAll: true });
-            this.notify(this.t('config.bulkRefreshFaviconsDone', 'Favicons refreshed.'), 'success');
+            const ok = await prefetch.run(null, { refreshAll: true });
+            if (ok === false) this.notify(this.t('config.bulkRefreshFaviconsError', 'Could not refresh the favicons.'), 'error');
+            else this.notify(this.t('config.bulkRefreshFaviconsDone', 'Favicons refreshed.'), 'success');
             await this.dash.loadAllBookmarks?.();
             this.dash.renderDashboard?.({ animate: false });
         } catch {
@@ -2213,8 +2237,12 @@
     renderDataWebhooks() {
         const esc = (v) => this.dash.escapeHtml(v);
         const rows = (this._webhookEndpoints || []).map((e) => this.renderWebhookRow(e)).join('');
-        const empty = `<p class="config-view-loading">${esc(this.t('config.webhooksEmpty',
-            'Nothing is listening yet.'))}</p>`;
+        const empty = this._webhooksFailed
+            ? `<p class="config-panel-empty">${esc(this.t('config.webhooksLoadFailed', 'The receivers could not be loaded.'))}</p>
+                <div class="config-actions"><button type="button" class="config-btn" data-webhooks-retry>${
+    esc(this.t('config.trashRetry', 'Try again'))}</button></div>`
+            : `<p class="config-view-loading">${esc(this.t('config.webhooksEmpty',
+                'Nothing is listening yet.'))}</p>`;
         return `
             <div class="config-view-intro-row">
                 <p class="config-view-intro">${esc(this.t('config.webhooksIntro',
@@ -2536,6 +2564,7 @@
             'bookmark.added': this.t('config.webhookEventBookmarkAdded', 'A bookmark is added'),
             'bookmark.updated': this.t('config.webhookEventBookmarkUpdated', 'A bookmark changes'),
             'bookmark.deleted': this.t('config.webhookEventBookmarkDeleted', 'A bookmark is removed'),
+            'bookmark.imported': this.t('config.webhookEventBookmarksImported', 'Bookmarks are imported'),
             'health.down': this.t('config.webhookEventHealthDown', 'A monitored bookmark goes down'),
             'health.up': this.t('config.webhookEventHealthUp', 'A monitored bookmark comes back'),
             'health.cert-expiring': this.t('config.webhookEventHealthCertExpiring',
@@ -2697,6 +2726,11 @@
     async restoreSelectedTrash() {
         const ids = [...(this._trashSelected instanceof Set ? this._trashSelected : new Set())];
         if (!ids.length) return;
+        // Pages before categories before bookmarks: what goes back into a page
+        // or category deleted along with it needs that one first.
+        const kinds = new Map((this._trashData?.items || []).map((it) => [String(it.id), it.kind]));
+        const rank = (id) => ({ page: 0, category: 1 }[kinds.get(String(id))] ?? 2);
+        ids.sort((a, b) => rank(a) - rank(b));
 
         // One at a time rather than one bulk call: the server has no bulk
         // restore endpoint, and a page whose id was reused legitimately refuses
@@ -2748,6 +2782,7 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this.finishProgressOverlay(this.t('config.backupRunSuccess', 'Backup created.'));
             this.notify(this.t('config.backupRunSuccess', 'Backup created.'), 'success');
+            delete this.dash._widgetBackups;
             await this.loadBackupData();
         } catch {
             this.hideProgressOverlay();

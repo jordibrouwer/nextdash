@@ -74,7 +74,11 @@ func glancesViewTTL(path string, cfg GlancesConfig) time.Duration {
 	if path == "pluginslist" {
 		return glancesPluginsTTL
 	}
-	return max(glancesViewMinTTL, time.Duration(cfg.Refresh)*time.Second*3/4)
+	// The recorder reads through the same answers at its own pace: on the page's
+	// alone it stored one reading over and over, and a host that had gone stayed
+	// up for minutes.
+	every := min(cfg.Refresh, normalizeGlancesRecord(cfg.RecordEvery))
+	return max(glancesViewMinTTL, time.Duration(every)*time.Second*3/4)
 }
 
 // ---- the shared answers ----

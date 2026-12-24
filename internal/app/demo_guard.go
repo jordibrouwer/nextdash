@@ -1,9 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,6 +52,9 @@ const (
 	demoWritesPerMinute     = 120
 	demoMaxBookmarksPerPage = 150
 	demoMaxPages            = 20
+	// demoStartWindow bounds the start-up round: writes wait for it, and a slow
+	// network must not keep them waiting for as long as it likes.
+	demoStartWindow = 10 * time.Minute
 )
 
 // demoOutboundRefused says whether an outbound request must be refused now.
@@ -73,7 +79,7 @@ func demoDialRefused(ctx context.Context) bool {
 }
 
 const (
-	demoStarting  = "The demo is starting; try again in a minute"
+	demoStarting  = "The demo is starting; try again in a few minutes"
 	demoResetting = "The demo is being reset; try again in a moment"
 )
 
@@ -201,8 +207,67 @@ func demoCountsAsWrite(r *http.Request) bool {
 	if r.URL.Path == "/share" || r.URL.Path == "/add" || r.URL.Path == "/add/undo" {
 		return true
 	}
+	if demoReadsAsPost[r.URL.Path] {
+		return false
+	}
 	return isWriteMethod(r.Method) && strings.HasPrefix(r.URL.Path, "/api/")
 }
+
+// demoReadsAsPost are questions asked with a POST: they change nothing.
+var demoReadsAsPost = map[string]bool{"/api/icon-sets/match": true, "/api/widgets/notes/render": true}
+
+/*
+demoPageWrite says whether a write is one the page sends by itself, on being
+opened: the host it was opened on, the statuses it pinged, and the tour or tip
+it showed. Counted as changes, a visitor who only looked armed the idle reset,
+and the page reloaded under whoever sat reading it.
+*/
+func demoPageWrite(r *http.Request, body []byte) bool {
+	switch r.URL.Path {
+	case "/api/discovery/host-seen", "/api/health/statuses":
+		return true
+	case "/api/settings":
+		var sent map[string]json.RawMessage
+		if json.Unmarshal(body, &sent) != nil || len(sent) != 1 {
+			return false
+		}
+		_, only := sent["discoverabilityState"]
+		return only
+	}
+	return false
+}
+
+/*
+demoReadBody takes a write's whole body in before the store is held for it: a
+visitor on a slow line held every other write, and the reset, until theirs
+timed out. A body past the limit is handed on as it was, error included, so
+the handler answers it as it does anywhere.
+*/
+func demoReadBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	if r.Body == nil {
+		return nil, nil
+	}
+	original := r.Body
+	data, err := io.ReadAll(http.MaxBytesReader(w, original, demoMaxBody))
+	var tooLarge *http.MaxBytesError
+	if err != nil && !errors.As(err, &tooLarge) {
+		return nil, err
+	}
+	var rest io.Reader = bytes.NewReader(data)
+	if err != nil {
+		rest = io.MultiReader(rest, demoErrReader{err})
+	}
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{rest, original}
+	return data, nil
+}
+
+// demoErrReader fails every read with the error it holds.
+type demoErrReader struct{ err error }
+
+func (e demoErrReader) Read([]byte) (int, error) { return 0, e.err }
 
 var demoWriteLimiter = newSlidingWindowLimiter(demoWritesPerMinute, time.Minute)
 
@@ -224,10 +289,28 @@ func demoGuard(next http.Handler) http.Handler {
 		r = r.WithContext(context.WithValue(r.Context(), demoVisitorKey{}, true))
 		if demoCountsAsWrite(r) {
 			track := strings.HasPrefix(r.URL.Path, "/api/track-")
+			round := demo.lastReset.Load()
+			if demo.resetting.Load() {
+				http.Error(w, demoResetting, http.StatusServiceUnavailable)
+				return
+			}
+			// Usage counters are posted on their own, by readers too: they
+			// do not spend the visitor's limit.
+			if !track && !demoWriteLimiter.allow(clientIP(r)) {
+				w.Header().Set("Retry-After", "60")
+				http.Error(w, "Too many changes in a minute; the demo is shared", http.StatusTooManyRequests)
+				return
+			}
+			body, err := demoReadBody(w, r)
+			if err != nil {
+				http.Error(w, "The request did not arrive whole", http.StatusBadRequest)
+				return
+			}
+			byItself := track || demoPageWrite(r, body)
 			// While the seed round is out fetching, a write could set off work
 			// of its own -- a new bookmark's favicon and preview -- on a
 			// background context the dialer cannot tell from the round's.
-			if !track && demoOutboundOpen.Load() {
+			if !byItself && demoOutboundOpen.Load() {
 				http.Error(w, demoStarting, http.StatusServiceUnavailable)
 				return
 			}
@@ -239,17 +322,18 @@ func demoGuard(next http.Handler) http.Handler {
 				return
 			}
 			defer demo.writes.RUnlock()
-			// Usage counters are posted on their own, by readers too: they
-			// are not a change that should arm the idle reset or spend the
-			// visitor's limit.
-			if !track {
-				if !demoWriteLimiter.allow(clientIP(r)) {
-					w.Header().Set("Retry-After", "60")
-					http.Error(w, "Too many changes in a minute; the demo is shared", http.StatusTooManyRequests)
-					return
-				}
+			// A reset that ran while the body came in: this write was meant for
+			// the data that is gone.
+			if demo.lastReset.Load() != round {
+				http.Error(w, demoResetting, http.StatusServiceUnavailable)
+				return
+			}
+			// What the page sends by itself is not a change that should arm
+			// the idle reset.
+			if !byItself {
 				demo.lastWrite.Store(time.Now().UnixMilli())
 			}
+		} else if isWriteMethod(r.Method) && r.Body != nil {
 			r.Body = http.MaxBytesReader(w, r.Body, demoMaxBody)
 		}
 		next.ServeHTTP(w, r)
@@ -270,6 +354,30 @@ func demoCheckPageWrite(path string, page PageWithBookmarks) error {
 	}
 	pages, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "bookmarks-*.json"))
 	if len(pages) >= demoMaxPages {
+		return fmt.Errorf("%w: %d pages", errDemoLimit, demoMaxPages)
+	}
+	return nil
+}
+
+// demoCheckPages holds a whole page list to the page limit before any of it is
+// written: refused halfway, the order was saved with pages that never came.
+func demoCheckPages(ids []int) error {
+	if !demoMode() {
+		return nil
+	}
+	files, _ := filepath.Glob(filepath.Join(ResolveDataDir(), "bookmarks-*.json"))
+	there := make(map[string]bool, len(files))
+	for _, file := range files {
+		there[filepath.Base(file)] = true
+	}
+	total := len(there)
+	for _, id := range ids {
+		if name := fmt.Sprintf("bookmarks-%d.json", id); !there[name] {
+			there[name] = true
+			total++
+		}
+	}
+	if total > len(files) && total > demoMaxPages {
 		return fmt.Errorf("%w: %d pages", errDemoLimit, demoMaxPages)
 	}
 	return nil

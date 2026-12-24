@@ -158,7 +158,20 @@
         trigger.addEventListener('blur', () => hide(trigger));
         // Touch has no hover: a tap on the control opens the bubble, and the
         // next tap anywhere closes it.
+        let touchOpen = null;
+        trigger.addEventListener('pointerdown', (e) => {
+            // The tap itself also hovers and focuses the control, which opens
+            // the bubble before the click: what counts is how it was before.
+            touchOpen = e.pointerType === 'touch' ? openFor === trigger : null;
+        });
         trigger.addEventListener('click', () => {
+            if (touchOpen !== null) {
+                const wasOpen = touchOpen;
+                touchOpen = null;
+                if (wasOpen) hide(trigger);
+                else show(trigger, text(), { variant: kind() });
+                return;
+            }
             if (openFor === trigger) hide(trigger);
             else show(trigger, text(), { variant: kind() });
         });

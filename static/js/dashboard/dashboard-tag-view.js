@@ -211,6 +211,10 @@
             this.tags = [];
             this.all = false;
             this.mode = 'any';
+            // Opened again on all bookmarks there is no change of tags to reset these.
+            this.filter = { page: null, health: null, untagged: false };
+            this.query = '';
+            this._relatedOpen = false;
             this.dash._tagFilters = [];
             this.dash.tagFilter?._syncTagFilterDomAttributes?.();
             window.DashboardTagCloud?.setActiveTags?.([]);
@@ -256,6 +260,12 @@
             this.renderHeader(shell, matches, shown);
             this.renderRail(shell, matches);
             this.updateCount(shown.length, matches.length);
+            if (!shown.length) {
+                // The keys act on this list: a row that is not shown is not in it.
+                this.rows = [];
+                this.focusIndex = -1;
+                this.syncModeStrip?.();
+            }
             if (!matches.length) {
                 shell.body.replaceChildren(this.buildEmpty());
                 return;
@@ -1792,7 +1802,7 @@
                     e.preventDefault();
                     if (options.length) at = (at + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
                     paint();
-                } else if (e.key === 'Enter') {
+                } else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     const typed = input.value.trim().toLowerCase();
                     const exact = all().find(({ tag }) => tag === typed);

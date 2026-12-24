@@ -47,6 +47,17 @@ var demoMonitors = []demoMonitor{
 	{url: "https://www.torproject.org/", page: 3, pingLow: 210, spread: 120, outages: []demoOutage{{daysAgo: 3.3, minutes: 240, code: 0}}},
 }
 
+// demoSeedMonitors says whether the seed monitors this address.
+func demoSeedMonitors(url string) bool {
+	key := canonicalBookmarkURLKey(url)
+	for _, m := range demoMonitors {
+		if canonicalBookmarkURLKey(m.url) == key {
+			return true
+		}
+	}
+	return false
+}
+
 // demoNetCheck is a network check the demo gives a bookmark, and what it has
 // been measuring: a sample every half hour for a week, in one steady state.
 type demoNetCheck struct {

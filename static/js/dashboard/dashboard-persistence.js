@@ -172,8 +172,10 @@ class DashboardPersistence {
         // be told its save was refused, but it must not write an older page
         // over a newer one either. Only the first of the two saves carries
         // it: that save moves the page, and the second would be refused for
-        // this tab's own change.
-        const knownRev = window.nextDashPageRevs?.get(pageId) || '';
+        // this tab's own change. The same goes for a save still on its way
+        // when the tab closes: the server has moved the page, this tab has not
+        // heard, and the drag made since was refused.
+        const knownRev = window.nextDashPageRevs?.saving?.(pageId) ? '' : (window.nextDashPageRevs?.get(pageId) || '');
         let pageHeaders = knownRev ? { ...headers, [window.nextDashPageRevs.header]: knownRev } : headers;
 
         if ((hadReorder || hadPreview) && Array.isArray(d.bookmarks) && Number.isFinite(pageId)) {

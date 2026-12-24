@@ -780,12 +780,12 @@
         wireFields(panel) {
             const city = panel.querySelector('[data-sg-city]');
             city.addEventListener('keydown', (event) => {
-                if (event.key === 'Enter') { event.preventDefault(); this.saveWeather({ city: city.value }); }
+                if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); this.saveWeather({ city: city.value }); }
             });
             city.addEventListener('change', () => this.saveWeather({ city: city.value }));
             const name = panel.querySelector('[data-sg-name]');
             name.addEventListener('keydown', (event) => {
-                if (event.key === 'Enter') { event.preventDefault(); this.saveName(name.value); }
+                if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); this.saveName(name.value); }
             });
             name.addEventListener('change', () => this.saveName(name.value));
             panel.querySelector('[data-sg-language]').addEventListener('change', (event) => {
@@ -801,7 +801,7 @@
             if (server) {
                 server.addEventListener('input', () => { this.starterServer = server.value; });
                 server.addEventListener('keydown', (event) => {
-                    if (event.key === 'Enter') { event.preventDefault(); void this.createStarter(); }
+                    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void this.createStarter(); }
                 });
             }
         }
@@ -901,7 +901,7 @@
             if (server) {
                 server.addEventListener('input', () => { this.starterServer = server.value; });
                 server.addEventListener('keydown', (event) => {
-                    if (event.key === 'Enter') { event.preventDefault(); void this.answerFirst(this.firstPick, 'choice'); }
+                    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void this.answerFirst(this.firstPick, 'choice'); }
                 });
             }
         }

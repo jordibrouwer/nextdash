@@ -144,6 +144,9 @@ func (h *Handlers) fetchDemoPreviews() {
 		}()
 	}
 	for _, rawURL := range urls {
+		if !demoOutboundOpen.Load() {
+			break
+		}
 		jobs <- rawURL
 	}
 	close(jobs)
@@ -207,7 +210,7 @@ has room. The favicon round just before spends most of a minute's worth, and a
 refused request would leave the preview empty rather than late.
 */
 func waitForOutboundRoom() {
-	for i := 0; i < 60 && globalOutboundLimiter.saturated("global"); i++ {
+	for i := 0; i < 60 && demoOutboundOpen.Load() && globalOutboundLimiter.saturated("global"); i++ {
 		time.Sleep(2 * time.Second)
 	}
 }

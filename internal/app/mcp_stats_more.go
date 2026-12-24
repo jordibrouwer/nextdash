@@ -263,7 +263,9 @@ func (h *Handlers) mcpBookmarkHistory(r *http.Request, args json.RawMessage) map
 		URL  string `json:"url"`
 		Days int    `json:"days"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	days := clampLimit(body.Days, mcpHistoryDefaultDays, mcpHistoryMaxDays)
 
 	key := canonicalBookmarkURLKey(body.URL)

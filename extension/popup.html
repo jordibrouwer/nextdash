@@ -4,12 +4,33 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>nextDash Bookmark Saver</title>
+    <meta name="color-scheme" content="light dark">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="fonts/fonts.css">
     <link rel="stylesheet" href="popup.css">
     <link rel="stylesheet" href="bookmark-form-preview.css">
+    <link rel="stylesheet" href="search/search-panel.css">
 </head>
-<body>
+<body class="popup">
     <div class="container">
+        <input type="search" id="ext-search-input" class="ext-search-field" autofocus autocomplete="off" spellcheck="false" aria-label="Search bookmarks" data-i18n-aria="searchPlaceholder" placeholder="Search bookmarks…" data-i18n-placeholder="searchPlaceholder">
+        <div id="ext-search-results" hidden>
+            <div id="ext-search-status" class="ext-search-status" role="status"></div>
+            <div id="ext-search-list" aria-label="Bookmarks" data-i18n-aria="searchResultsLabel"></div>
+            <p id="ext-search-hint" class="ext-search-hint"></p>
+        </div>
+        <div id="popup-main">
+        <section id="search-tips" class="search-tips" aria-labelledby="search-tips-title" hidden>
+            <div class="search-tips-head">
+                <h2 id="search-tips-title" data-i18n="tipsTitle">More ways to search</h2>
+                <button type="button" id="search-tips-close" class="search-tips-close" data-i18n-aria="tipsClose" aria-label="Close">✕</button>
+            </div>
+            <p><span data-i18n="tipsAddressBarShort">Address bar:</span> <kbd>nd</kbd> <kbd data-i18n="tipsSpace">space</kbd> <span data-i18n="tipsWord">your word</span></p>
+            <div class="search-tips-sidebar search-sidebar-only">
+                <p data-i18n="tipsSidebar">Your bookmarks next to the page.</p>
+                <button type="button" class="btn-secondary-small search-open-sidebar" data-i18n="tipsSidebarShort" data-i18n-title="tipsOpenSidebar" title="Open sidebar">Sidebar</button>
+            </div>
+        </section>
         <div class="tabs">
             <button class="tab-button active" type="button" data-tab="save" data-i18n="tabSave">Save</button>
             <button class="tab-button" type="button" data-tab="settings" data-i18n="tabSettings">Settings</button>
@@ -107,15 +128,29 @@
                     <input type="url" id="server-url" data-i18n-placeholder="serverUrlPlaceholder" placeholder="http://localhost:8080" required>
                     <button type="button" id="reload-pages-btn" data-i18n-title="reloadPagesTitle" title="Reload Pages">⟳</button>
                 </div>
-                <label for="default-page" data-i18n="labelDefaultPage">Default Page:</label>
-                <select id="default-page"></select>
-
-                <label for="default-category" data-i18n="labelDefaultCategory">Default Category:</label>
-                <select id="default-category"></select>
+                <div class="ext-placement-row">
+                    <div class="ext-placement-col">
+                        <label for="default-page" data-i18n="labelDefaultPage">Default Page:</label>
+                        <select id="default-page"></select>
+                    </div>
+                    <div class="ext-placement-col">
+                        <label for="default-category" data-i18n="labelDefaultCategory">Default Category:</label>
+                        <select id="default-category"></select>
+                    </div>
+                </div>
 
                 <label for="write-token" data-i18n="labelWriteToken">Write token (optional):</label>
                 <input type="password" id="write-token" autocomplete="off" spellcheck="false" data-i18n-placeholder="writeTokenPlaceholder" placeholder="Same as NEXTDASH_WRITE_TOKEN on server">
                 <p class="ext-setting-hint" data-i18n="settingWriteTokenHint">Only needed when your nextDash server requires X-NextDash-Token for write API calls.</p>
+
+                <div class="ext-setting-row">
+                <label for="color-scheme" data-i18n="labelColorScheme">Appearance:</label>
+                <select id="color-scheme">
+                    <option value="" data-i18n="colorSchemeSystem">Same as the browser</option>
+                    <option value="light" data-i18n="colorSchemeLight">Light</option>
+                    <option value="dark" data-i18n="colorSchemeDark">Dark</option>
+                </select>
+                </div>
 
                 <label class="ext-setting-checkbox" for="extension-allow-duplicate-urls">
                     <input type="checkbox" id="extension-allow-duplicate-urls">
@@ -129,13 +164,26 @@
                 </div>
             </form>
         </div>
+        <div id="message" class="message"></div>
+        <div id="search-strip" class="search-strip" hidden>
+            <span><span data-i18n="tipsAddressBarShort">Address bar:</span> <kbd>nd</kbd> <kbd data-i18n="tipsSpace">space</kbd></span>
+            <button type="button" class="btn-secondary-small search-open-sidebar search-sidebar-only" data-i18n="tipsSidebarShort">Sidebar</button>
+        </div>
+        </div>
     </div>
-    <div id="message" class="message"></div>
     <script src="save-common.js"></script>
     <script src="bookmark-form/bookmark-url-utils.js"></script>
     <script src="bookmark-form/bookmark-preview-service.js"></script>
     <script src="bookmark-form/bookmark-form-preview.js"></script>
     <script src="i18n.js"></script>
+    <script src="search/fuzzy-search.js"></script>
+    <script src="search/typo-match.js"></script>
+    <script src="search/search-engine.js"></script>
+    <script src="search/index-store.js"></script>
+    <script src="search/open-bookmark.js"></script>
+    <script src="search/search-panel.js"></script>
+    <script src="popup-search.js"></script>
+    <script src="popup-tips.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

@@ -349,6 +349,8 @@ func readDocker() DockerMetrics {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		refusal, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		forgetOldDockerAPIVersion(endpoint, resp.StatusCode, string(refusal))
 		return DockerMetrics{MetricStatus: MetricStatus{Reason: reasonReadFailed}}
 	}
 

@@ -262,6 +262,11 @@ func updateDockerHost(id string, in DockerHost, u dockerHostSecretUpdate) (Docke
 		return h, err
 	}
 	forgetDockerEndpoint(dockerEndpointOf(old, oldSecret))
+	// Another address is another machine: what was found about the images of
+	// the one before does not hold there.
+	if h.Address != old.Address {
+		removeDockerUpdatesOf(id)
+	}
 	return h, nil
 }
 
@@ -297,10 +302,14 @@ func removeDockerHost(id string) error {
 	}
 	forgetDockerEndpoint(dockerEndpointOf(*gone, secret))
 	// What was found about its images goes with it.
-	if err := os.Remove(dockerUpdatesPathFor(id)); err != nil && !os.IsNotExist(err) {
-		logWarn(logComponentMutate, "the update results of a removed Docker host could not be deleted: %v", err)
-	}
+	removeDockerUpdatesOf(id)
 	return nil
+}
+
+func removeDockerUpdatesOf(id string) {
+	if err := os.Remove(dockerUpdatesPathFor(id)); err != nil && !os.IsNotExist(err) {
+		logWarn(logComponentMutate, "the update results of a Docker host could not be deleted: %v", err)
+	}
 }
 
 func dockerEndpointOf(h DockerHost, s dockerHostSecret) dockerHostEndpoint {

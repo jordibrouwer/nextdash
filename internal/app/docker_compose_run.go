@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -214,7 +215,7 @@ func composeHelperBody(p composeProject, args []string, socket string) dockerCre
 	if dir := envPath("NEXTDASH_COMPOSE_DOCKER_CONFIG"); filepath.IsAbs(dir) {
 		binds = append(binds, dir+":/root/.docker:ro")
 	}
-	return dockerCreateBody{
+	body := dockerCreateBody{
 		"Image":      composeHelperImage(),
 		"Entrypoint": []string{"docker"},
 		"Cmd":        cmd,
@@ -226,23 +227,39 @@ func composeHelperBody(p composeProject, args []string, socket string) dockerCre
 			"AutoRemove":  false,
 		},
 	}
+	if p.Home != "" {
+		// ~ and ${HOME} are read as on the host, and the logins stay where they
+		// are mounted.
+		body["Env"] = []string{"HOME=" + p.Home, "DOCKER_CONFIG=/root/.docker"}
+	}
+	return body
 }
 
 // composeProfilesOf is every profile a RUNNING service of the stack belongs to,
 // read from the compose files. Without it `up` would treat those services as
-// outside the project and leave them as they are, or drop them.
+// outside the project and leave them as they are, or drop them. --profile takes
+// the place of COMPOSE_PROFILES, so what the env files set there goes along.
 func composeProfilesOf(p composeProject) []string {
 	if len(p.Members) == 0 {
 		return p.Profiles // taken down: what ran then
 	}
+	files := composeFilesOf(p, composeMap())
+	set := map[string]bool{}
+	env, _, _ := composeVarSources(p, files, nil)
+	for _, pr := range strings.Split(env["COMPOSE_PROFILES"], ",") {
+		if pr = strings.TrimSpace(pr); pr != "" {
+			set[pr] = true
+		}
+	}
+	// The services in several profiles: any one of them will do.
+	var several [][]string
 	running := map[string]bool{}
 	for _, m := range p.Members {
 		if s := m.Labels[composeLabelService]; s != "" {
 			running[s] = true
 		}
 	}
-	set := map[string]bool{}
-	for _, f := range composeFilesOf(p, composeMap()) {
+	for _, f := range files {
 		if f.Role != composeRoleCompose || f.State != composeStateOK {
 			continue
 		}
@@ -266,11 +283,23 @@ func composeProfilesOf(p composeProject) []string {
 			if profiles == nil || profiles.Kind != yaml.SequenceNode {
 				continue
 			}
+			var names []string
 			for _, pr := range profiles.Content {
 				if pr.Kind == yaml.ScalarNode && pr.Value != "" {
-					set[pr.Value] = true
+					names = append(names, pr.Value)
 				}
 			}
+			switch {
+			case len(names) == 1:
+				set[names[0]] = true
+			case len(names) > 1:
+				several = append(several, names)
+			}
+		}
+	}
+	for _, names := range several {
+		if !set["*"] && !slices.ContainsFunc(names, func(pr string) bool { return set[pr] }) {
+			set[names[0]] = true
 		}
 	}
 	out := make([]string, 0, len(set))
@@ -603,6 +632,11 @@ func composeStepFailed(err error, budget time.Duration) composeRunOutcome {
 // budget. allowUnset lets a run go on although a variable is not set;
 // removeOrphans adds --remove-orphans to `up` (stack-wide only).
 func composeExecute(ctx context.Context, api *dockerAPI, p composeProject, action, service string, allowUnset, removeOrphans bool) composeRunOutcome {
+	home, known := composeHomeOf(p)
+	if !known && (action == "up" || action == "update") {
+		return composeRunOutcome{Reason: composeHomeUnknown, Tail: []string{composeHomeUnknownMessage}}
+	}
+	p.Home = home
 	if err := composeEnsureImage(ctx, api); err != nil {
 		return composeRunOutcome{Err: err}
 	}
@@ -688,11 +722,41 @@ func (h *Handlers) composeRecordUpdates(ctx context.Context, api *dockerAPI, bef
 			continue
 		}
 		h.recordDockerUpdate(ctx, api, "update", b.name(), b.Image, b.ImageID, c.ImageID, "compose")
+		// The badge goes with the update, as after a single container's.
+		if c.Image == b.Image {
+			h.markDockerImageCurrent(c.Image)
+		}
 	}
+}
+
+// composeAllGone is whether a stack has no containers left.
+func composeAllGone(api *dockerAPI, project string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	list, err := api.listContainers(ctx)
+	if err != nil {
+		return false
+	}
+	_, found := composeProjectFrom(list, project)
+	return !found
 }
 
 func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Request) {
 	action := mux.Vars(r)["action"]
+	if action == "forget" {
+		// A stack that was taken down for good leaves the list.
+		p, ok := h.composeWriteGateOpen(w, r)
+		if !ok {
+			return
+		}
+		if len(p.Members) > 0 {
+			dockerRefuse(w, http.StatusConflict, "stack-running")
+			return
+		}
+		composeDownStore(p.Name, nil)
+		writeJSON(w, map[string]any{"ok": true})
+		return
+	}
 	if action != "up" && action != "down" && action != "pull" && action != "restart" && action != "update" {
 		dockerRefuse(w, http.StatusNotFound, "unknown-action")
 		return
@@ -765,16 +829,33 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 	}
 	// The watch of an earlier Up would read what happens now as a failure.
 	var paused *composeWatchState
-	if action == "down" {
-		h.composeWatchEnd(p.Name)
-	} else if action != "pull" {
+	if action != "pull" {
 		paused = composeWatchPause(p.Name)
+	}
+	p.RanAt = time.Now()
+	if action == "down" {
+		p.Home, _ = composeHomeOf(p) // its containers tell, and they go
 	}
 	out := composeExecute(ctx, api, p, action, service, r.URL.Query().Get("allowUnset") == "1" || r.URL.Query().Get("allow-unset") == "1", removeOrphans)
 	if out.OK && (action == "up" || action == "update") {
 		h.composeWatchStart(api, p, service)
+	} else if out.OK && action == "down" {
+		h.composeWatchEnd(p.Name)
 	} else if paused != nil {
-		h.composeWatchBegin(api, p, paused.Service, paused.AfterRestore)
+		if action == "restart" && out.OK {
+			// Compose starts what it restarts, also what was stopped.
+			for _, m := range members {
+				composeWatchStopped(m.name(), false)
+			}
+		}
+		h.composeWatchBegin(api, p, paused.Service, paused.AfterRestore, true)
+	}
+	if !out.OK && action == "down" && composeAllGone(api, p.Name) {
+		// Cut off or not, it took the containers away: over, like a Down that
+		// answered well, its problem notice included.
+		h.composeWatchEnd(p.Name)
+		composeAppliedStore(p.Name, nil)
+		composeDownStore(p.Name, &p)
 	}
 	if out.OK {
 		switch {
@@ -814,6 +895,10 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 		writeDockerError(w, out.Err)
 	case out.Reason == composeRunning:
 		dockerRefuse(w, http.StatusConflict, composeRunning)
+	case out.Reason == composeHomeUnknown:
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		writeJSON(w, map[string]any{"reason": composeHomeUnknown, "message": composeHomeUnknownMessage})
 	case out.Reason == composeUnsetVars:
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)

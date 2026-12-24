@@ -230,11 +230,16 @@ class DashboardFeedWatch {
     }
 
     async unwatch(url) {
-        const res = await this._fetch()('/api/feeds/unwatch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ bookmarkUrl: url }),
-        });
+        let res;
+        try {
+            res = await this._fetch()('/api/feeds/unwatch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bookmarkUrl: url }),
+            });
+        } catch {
+            return false;
+        }
         if (res.ok) await this.load({ force: true });
         return res.ok;
     }
@@ -405,6 +410,14 @@ class DashboardFeedWatch {
             this._renderQueued = true;
             requestAnimationFrame(() => {
                 this._renderQueued = false;
+                // Not under a row being dragged: once it is let go.
+                if (window.__dragReorderState?.selected?.isConnected) {
+                    setTimeout(queueRender, 1000);
+                    return;
+                }
+                // Config → Watch feeds paints its own list; drawing the whole
+                // section again took the field being typed in away.
+                if (this.dash?.activeView === 'config' && this.dash.config?.instance?.section === 'feed-watch') return;
                 // Keeps the reader's place: a watch saved from the modal must
                 // not throw the page back to the top.
                 const rc = this.dash?.renderCore;
@@ -469,8 +482,23 @@ class DashboardFeedWatch {
     }
 
     /** One site's news is read; the same as opening its bookmark. */
-    markSiteRead(bookmarkUrl) {
-        this.markSeen({ url: bookmarkUrl });
+    async markSiteRead(bookmarkUrl) {
+        const key = this.key(bookmarkUrl);
+        const entry = this.byKey.get(key);
+        if (Number(entry?.newCount) > 0) {
+            this.byKey.set(key, { ...entry, newCount: 0, newest: null });
+            document.dispatchEvent(new CustomEvent('feedwatch:changed'));
+        }
+        // Sent whatever this page counted: the news window can show an item
+        // found after the page last looked.
+        try {
+            await this._fetch()('/api/feeds/watch/seen', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bookmarkUrl }),
+            });
+        } catch { /* the load below shows what the server holds */ }
+        await this.load({ force: true });
     }
 
     /** Everything is read, on every watched site. */
@@ -515,11 +543,11 @@ class DashboardFeedWatch {
             // The server makes its own key of what it is asked for.
             const address = this.byKey.get(key)?.bookmarkUrl || key;
             const res = await fetch(`/api/feeds/watch/items${key ? `?key=${encodeURIComponent(address)}` : ''}`);
-            if (!res.ok) return { items: [], earlier: [] };
+            if (!res.ok) return { items: [], earlier: [], failed: true };
             const data = await res.json();
             return { items: data.items || [], earlier: (data.recent || []).map((r) => ({ ...r, earlier: true })) };
         } catch {
-            return { items: [], earlier: [] };
+            return { items: [], earlier: [], failed: true };
         }
     }
 

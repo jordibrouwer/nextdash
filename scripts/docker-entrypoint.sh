@@ -15,6 +15,18 @@ if [ "$(id -u)" = "0" ]; then
         chown -R nextdash:nextdash "$data_dir" 2>/dev/null || true
     fi
     backup_dir="${NEXTDASH_AUTO_BACKUP_DIR:-}"
+    # A folder inside a mount that is not there yet: the app user may not make
+    # it. Only inside a mount: with the volume line forgotten it would be made in
+    # the container itself, and the backups would go with the next update.
+    case "$backup_dir" in
+        /*)
+            parent="$backup_dir"
+            while [ ! -d "$parent" ]; do parent="$(dirname "$parent")"; done
+            if [ "$(stat -c %d "$parent")" != "$(stat -c %d /)" ]; then
+                mkdir -p "$backup_dir" 2>/dev/null || true
+            fi
+            ;;
+    esac
     if [ -n "$backup_dir" ] && [ -d "$backup_dir" ]; then
         chown nextdash:nextdash "$backup_dir" 2>/dev/null || true
     fi

@@ -376,7 +376,10 @@ class DashboardPostcard {
 
     fileName(snapshot) {
         const slug = String(snapshot.page || 'dashboard').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dashboard';
-        return `nextdash-${slug}-${new Date().toISOString().slice(0, 10)}.png`;
+        // The reader's own date; toISOString gives the one in Greenwich.
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `nextdash-${slug}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.png`;
     }
 
     async open() {

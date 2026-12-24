@@ -21,6 +21,21 @@ class DashboardData {
         return Number(a) === Number(b);
     }
 
+    /** What the reader dragged is saved before a bookmark is added to the page. */
+    static async flushBeforeAdd(d, pageId) {
+        if (!d || Number(pageId) !== Number(d.currentPageId)) return;
+        try { await d.flushPendingDashboardSaves?.(); } catch { /* it reports itself */ }
+    }
+
+    /**
+     * The add moved the page's revision on, and the list on screen does not
+     * have the row yet. A save of that whole list would be accepted and take
+     * the new bookmark away, so it is refused until the page is read again.
+     */
+    static holdPageAfterAdd(d, pageId) {
+        if (d && Number(pageId) === Number(d.currentPageId)) window.nextDashPageRevs?.set(Number(pageId), 'unread');
+    }
+
     needsCrossPageBookmarks() {
         const d = this.dash;
         const s = d.settings;
@@ -84,7 +99,7 @@ class DashboardData {
     // dash.smartCollections' helpers.
     _smartCollectionFilterNeedsCrossPageData(pageIds) {
         const sc = this.dash.smartCollections;
-        const { currentPageId, currentPageNumber } = sc._resolveSmartCollectionPageIdentity();
+        const { currentPageId } = sc._resolveSmartCollectionPageIdentity();
         if (!Array.isArray(pageIds) || pageIds.length === 0) {
             return true;
         }
@@ -92,7 +107,7 @@ class DashboardData {
         if (normalizedIds.length === 0) {
             return true;
         }
-        return !normalizedIds.every((id) => id === currentPageId || id === currentPageNumber);
+        return !normalizedIds.every((id) => id === currentPageId);
     }
 
     deferredLoadAllBookmarks() {
@@ -136,6 +151,8 @@ class DashboardData {
     async loadData(options = {}) {
         const d = this.dash;
         const { skipPageBookmarks = false } = options;
+        // Read here: the flag is set further down on the first load too.
+        const reload = d._settingsLoaded === true;
         const writeSeqAtStart = d._settingsWriteSeq || 0;
         const writeOnTheWire = d._settingsWriteInFlight || null;
         try {
@@ -439,7 +456,13 @@ class DashboardData {
                     initialPageId = d.pages[pageIndex].id;
                 }
             }
-            d.currentPageId = initialPageId;
+            // A reload (another tab or device changed something) keeps the page
+            // the reader is on. The address says less: a view's hash holds no
+            // page, and a number is a place in an order that may have changed.
+            if (!reload || !d.pages.some((p) => Number(p.id) === Number(d.currentPageId))) {
+                if (reload) this.dropPendingPageSaves();
+                d.currentPageId = initialPageId;
+            }
 
             await window.DashboardCategorySort?.migrateLegacySortAllPages?.(d);
             
@@ -667,10 +690,39 @@ class DashboardData {
         }
     }
 
-    async fetchAndStoreDataRevision() {
+    /**
+     * The page on screen was deleted elsewhere: a move still waiting to be
+     * saved would be written over the page that takes its place.
+     */
+    dropPendingPageSaves() {
+        const d = this.dash;
+        clearTimeout(d.pendingReorderSave);
+        clearTimeout(d._pendingCategorySave);
+        clearTimeout(d.pendingPreviewSave);
+        d.pendingReorderSave = null;
+        d.pendingReorderSnapshot = null;
+        d._pendingCategorySave = null;
+        d.pendingPreviewSave = null;
+    }
+
+    /**
+     * @param {{keepPageId?: number}} [options] the page whose cached copy was
+     *   just read; the page on screen when it is left out.
+     */
+    async fetchAndStoreDataRevision({ keepPageId } = {}) {
+        const d = this.dash;
         const revision = await this.fetchDataRevision();
         if (revision) {
-            this.dash._serverDataRevision = revision;
+            // Storing it says every change up to here is known. A change made
+            // on another device to another page is in it too, so what this tab
+            // still holds of the other pages has to go.
+            const prev = String(d._serverDataRevision || '');
+            if (prev && prev !== revision) {
+                const keep = Number(keepPageId ?? d.currentPageId);
+                [...(d._pageDataCache?.keys() || [])].filter((pid) => Number(pid) !== keep)
+                    .forEach((pid) => this.invalidatePageDataCache(pid));
+            }
+            d._serverDataRevision = revision;
         }
         // Seeded once, from the load: the poll only reads a settings change
         // against a revision it already holds, and nothing else set one until a
@@ -718,7 +770,20 @@ class DashboardData {
         if (!d._bookmarksReady || d.isInlineEditActive?.()) {
             return false;
         }
+        // A row in the hand belongs to the list on screen. Before the revision
+        // is read, so the change is still new at the next focus.
+        if (window.__dragReorderState?.selected?.isConnected) {
+            return false;
+        }
+        const heldData = d._serverDataRevision;
+        const heldSettings = d._serverSettingsRevision;
         const changed = await this.syncDataRevision({ invalidateOnChange: true });
+        const readData = d._serverDataRevision;
+        // Seen is not read: when what changed could not be fetched, the next
+        // focus has to find it new again.
+        const forgetRevision = () => {
+            if (d._serverDataRevision === readData) d._serverDataRevision = heldData;
+        };
         let settingsChanged = Boolean(this._lastSettingsRevision)
             && Boolean(d._serverSettingsRevision)
             && this._lastSettingsRevision !== d._serverSettingsRevision;
@@ -745,7 +810,14 @@ class DashboardData {
         // Routed through the same path a config save uses locally, so there is
         // one way to apply settings rather than two that can drift.
         if (settingsChanged && typeof d.configSync?.refreshAfterConfigSettingsUpdate === 'function') {
-            await d.configSync.refreshAfterConfigSettingsUpdate({});
+            const readSettings = d._serverSettingsRevision;
+            try {
+                await d.configSync.refreshAfterConfigSettingsUpdate({});
+            } catch (error) {
+                forgetRevision();
+                if (d._serverSettingsRevision === readSettings) d._serverSettingsRevision = heldSettings;
+                throw error;
+            }
             return true;
         }
 
@@ -761,15 +833,64 @@ class DashboardData {
         d.renderCore?.refreshWidgets?.('trash');
         // A block in the hand belongs to the layout that is about to be redrawn.
         window.DashboardBlockMover?.finish?.(false);
-        if (d.activeView === 'inbox' && d.inbox?.isEnabled?.()) {
-            await d.inbox.loadAndRender();
-            return true;
+        const moved = await this.refreshPagesAndFinders();
+        const inInbox = () => d.activeView === 'inbox' && Boolean(d.inbox?.isEnabled?.());
+        let inboxFailed = false;
+        if (inInbox()) {
+            // With what changed: without it the list already held was drawn again.
+            await d.inbox.loadAndRender({ refresh: true });
+            inboxFailed = Boolean(d.inbox.instance?._loadFailed);
         }
         if (d.needsCrossPageBookmarks?.()) {
             await this.loadAllBookmarks();
         }
-        await this.loadPageBookmarks(d.currentPageId, { forceFetch: true, animate: false, quiet: true });
+        // Which page, and whether the Inbox is on screen, is asked now: the
+        // reader may have gone to another page while the lists were read.
+        const pageId = moved && Number(d.currentPageId) === moved.from ? moved.to : d.currentPageId;
+        // The page under the Inbox is read too, and drawn on the way back to it.
+        const loaded = await this.loadPageBookmarks(pageId, {
+            forceFetch: true, animate: false, quiet: true, skipRender: inInbox,
+        });
+        if (loaded === false) forgetRevision();
+        // The page load took the revision over, the missed Inbox with it.
+        if (inboxFailed) d._serverDataRevision = heldData;
         return true;
+    }
+
+    /**
+     * The page tabs and the finders after a change elsewhere: both are in the
+     * revision, and only a full load read them. A page added, renamed or
+     * deleted on another device never reached an open tab.
+     *
+     * Answers with `{from, to}` when the page on screen was deleted: the page to
+     * go to is the first one. The id changes with its lists, in loadPageBookmarks --
+     * set here, the deleted page's bookmarks stood under the first page, and
+     * the next save wrote them over it.
+     */
+    async refreshPagesAndFinders() {
+        const d = this.dash;
+        const read = (url) => fetch(url, { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null)).catch(() => null);
+        const [pages, finders] = await Promise.all([read('/api/pages'), read('/api/finders')]);
+        if (Array.isArray(finders) && JSON.stringify(finders) !== JSON.stringify(d.finders)) {
+            d.finders = finders;
+            d.updateSearchComponent?.();
+        }
+        // A page edit in Config that still has to be saved reads the list
+        // itself, and keeps what it holds.
+        if (!Array.isArray(pages) || !pages.length || !Array.isArray(d.pages)) return null;
+        const config = d.config?.instance;
+        if ((config?._pagesSavesWaiting || 0) > 0 || config?._pagesUnsaved?.size) return null;
+        const known = (list) => list.some((p) => Number(p.id) === Number(d.currentPageId));
+        const isKept = Number(d.currentPageId) === Number(window.UnsortedPage?.PAGE_ID);
+        const gone = !known(pages) && !isKept;
+        if (JSON.stringify(pages) !== JSON.stringify(d.pages)) {
+            d.pages.splice(0, d.pages.length, ...pages);
+            d.renderPageNavigation?.();
+        }
+        if (!gone) return null;
+        this.dropPendingPageSaves();
+        return { from: Number(d.currentPageId), to: Number(pages[0].id) };
     }
 
     _bookmarkUrlKey(url) {
@@ -799,7 +920,8 @@ class DashboardData {
             .join('\0');
     }
 
-    // Field set mirrors the Go side's bookmarkContentFingerprint
+    // Field set mirrors the Go side's bookmarkContentFingerprint and
+    // bookmarkSettingsFingerprint
     // (activity_bookmark.go) — kept in sync by hand, since a field one side
     // treats as content and the other omits would let a real change through
     // undetected. Encoding (case-folding, tag sort order) differs from Go's
@@ -807,14 +929,21 @@ class DashboardData {
     _bookmarkStaleFingerprint(bookmark) {
         const name = String(bookmark?.name ?? '').trim();
         const shortcut = String(bookmark?.shortcut ?? '').trim().toUpperCase();
-        const url = this._bookmarkUrlKey(bookmark?.url);
+        // As written: the key drops what follows the #, which is part of the
+        // address of an app routed by it.
+        const url = String(bookmark?.url ?? '').trim();
         const category = String(bookmark?.category ?? '').trim();
         const tags = this._bookmarkTagsKey(bookmark?.tags);
         const pinned = bookmark?.pinned ? '1' : '0';
         const checkStatus = bookmark?.checkStatus ? '1' : '0';
         const icon = String(bookmark?.icon ?? '').trim();
         const note = String(bookmark?.note ?? '').trim();
-        return [name, url, shortcut, category, tags, pinned, checkStatus, icon, note].join('\x01');
+        // What the server leaves out when empty reads the same as false, 0 or ''.
+        const settings = ['iconMode', 'monitor', 'monitorIntervalMinutes', 'expectText', 'expectTextAbsent',
+            'expectStatus', 'checkUrl', 'credentialId', 'allowInsecureTls', 'watchDrift', 'notifyMuted',
+            'featured', 'pinnedUntil'].map((key) => String(bookmark?.[key] || ''));
+        const ignored = bookmark?.healthIgnored?.length ? JSON.stringify(bookmark.healthIgnored) : '';
+        return [name, url, shortcut, category, tags, pinned, checkStatus, icon, note, ...settings, ignored].join('\x01');
     }
 
     isPageBookmarksStale(pageId, bookmarks) {
@@ -959,7 +1088,7 @@ class DashboardData {
             layoutClass: 'docker-layout',
             // #docker/<name> selects and opens a container, same shape as
             // health's own sub-hash.
-            matchesHash: (hash) => hash === '#docker' || hash.startsWith('#docker/'),
+            matchesHash: (hash) => hash === '#docker' || hash.startsWith('#docker/') || hash.startsWith('#docker?'),
             // No settings gate of its own yet — reachability is the socket and
             // control env vars the view itself checks, not something this
             // table can see — so always true, same as health's would be with
@@ -1242,6 +1371,7 @@ class DashboardData {
         const {
             rethrow = false,
             skipInlineEditConfirm = false,
+            // True, or a function asked at the moment of drawing.
             skipRender = false,
             animate = false,
             forceFetch = false,
@@ -1362,7 +1492,7 @@ class DashboardData {
                 }
                 this.setPageDataCache(targetPageId, bookmarks, categories, blocks);
             }
-            await this.fetchAndStoreDataRevision();
+            await this.fetchAndStoreDataRevision({ keepPageId: targetPageId });
             // A later load may have started while the revision was on its way:
             // the older one drew its page over the newer and moved the hash
             // back to it.
@@ -1370,7 +1500,9 @@ class DashboardData {
                 return false;
             }
 
-            this._applyLoadedPageData(targetPageId, bookmarks, categories, { skipRender, animate, blocks });
+            this._applyLoadedPageData(targetPageId, bookmarks, categories, {
+                skipRender: typeof skipRender === 'function' ? skipRender() : skipRender, animate, blocks,
+            });
             return true;
         } catch (error) {
             if (!this.isCurrentPageBookmarksLoad(loadId)) {
@@ -1455,7 +1587,12 @@ class DashboardData {
             this.invalidateStalePageCaches();
 
             const currentPageId = Number(d.currentPageId);
-            if (Number.isFinite(currentPageId)
+            // A page deleted on another device is about to be left; asking for
+            // it again only brings a 404.
+            const deleted = Array.isArray(d.pages) && d.pages.length > 0
+                && currentPageId !== Number(window.UnsortedPage?.PAGE_ID)
+                && !d.pages.some((page) => Number(page.id) === currentPageId);
+            if (Number.isFinite(currentPageId) && !deleted
                 && this.isPageBookmarksStale(currentPageId, d.bookmarks)
                 && !d._pageBookmarksHealInFlight) {
                 await this.loadPageBookmarks(currentPageId, {

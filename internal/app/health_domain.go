@@ -329,7 +329,8 @@ func crossedThreshold(entry *HostDomain, now time.Time, thresholds []int) *HostD
 			reached = threshold
 		}
 	}
-	if reached == 0 || containsInt(entry.NotifiedDays, reached) {
+	// At or below: a higher "warn me N days before" announced every domain again.
+	if reached == 0 || notifiedAtOrBelow(entry.NotifiedDays, reached) {
 		return nil
 	}
 	for _, threshold := range thresholds {
@@ -496,18 +497,20 @@ var domainRDAP = newRDAPClient()
 // bookmark points at. The same set certificates are kept alive by, so the two
 // agree about which hosts are watched.
 func (h *Handlers) domainsOfCheckedBookmarks() map[string]struct{} {
+	return checkedDomains(h.store.GetAllBookmarks())
+}
+
+func checkedDomains(bookmarks []Bookmark) map[string]struct{} {
 	out := map[string]struct{}{}
-	for _, page := range h.store.GetPages() {
-		for _, bm := range h.store.GetBookmarksByPage(page.ID) {
-			if !bm.CheckStatus && !bm.Monitor {
-				continue
-			}
-			if domain, ok := domainOfURL(bm.URL); ok {
-				out[domain] = struct{}{}
-			}
-			if domain, ok := registrableDomain(bm.CertHost); ok {
-				out[domain] = struct{}{}
-			}
+	for _, bm := range bookmarks {
+		if !bm.CheckStatus && !bm.Monitor {
+			continue
+		}
+		if domain, ok := domainOfURL(bm.URL); ok {
+			out[domain] = struct{}{}
+		}
+		if domain, ok := registrableDomain(bm.CertHost); ok {
+			out[domain] = struct{}{}
 		}
 	}
 	return out
@@ -532,7 +535,8 @@ func (h *Handlers) refreshDomainExpiry(ctx context.Context) {
 	if !settings.DomainExpiry {
 		return
 	}
-	live := h.domainsOfCheckedBookmarks()
+	bookmarks, complete := h.store.getAllBookmarksChecked()
+	live := checkedDomains(bookmarks)
 	now := time.Now()
 	thresholds := domainThresholdsFor(settings)
 
@@ -599,7 +603,9 @@ func (h *Handlers) refreshDomainExpiry(ctx context.Context) {
 		changed = true
 		crossed = append(crossed, hits...)
 	}
-	if h.pruneDomains(live) {
+	// Not when a page could not be read: its domains would go, and their
+	// warnings be sent again once it can.
+	if complete && h.pruneDomains(live) {
 		changed = true
 	}
 	if changed {

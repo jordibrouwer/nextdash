@@ -69,7 +69,7 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 			// the new URL in the same place. Without this the checks went with
 			// the old address, and their history with them.
 			if len(next) == len(stored) && i < len(stored) && !sentKeys[canonicalBookmarkURLKey(stored[i].URL)] {
-				next[i].Checks = stored[i].Checks
+				next[i].Checks = checksForNewHost(stored[i].Checks, stored[i].URL, next[i].URL)
 				// A reminder goes with the row, not with the address: fixing a
 				// typo in the URL must not push a reminder that already went out.
 				next[i].RemindAt = stored[i].RemindAt
@@ -158,6 +158,9 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		}
 		if next[i].CertHost == "" {
 			next[i].CertHost = previous.CertHost
+		}
+		if next[i].CertHost == previous.CertHost {
+			next[i].CertPort = previous.CertPort
 		}
 		// Drift and archive bookkeeping is written by the checks alone. A tab
 		// loaded before a check sent the rows without it, and the finding, its

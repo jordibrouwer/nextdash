@@ -38,7 +38,9 @@
             return '';
         }
         if (!typed.hostname) return '';
-        const port = typed.port || base.port;
+        // From the text: URL drops a port that is http's own default, so a typed
+        // :80 read as none and became the app's.
+        const port = /:(\d+)$/.exec(server)?.[1] || base.port;
         return `${scheme || base.protocol.replace(':', '')}://${typed.hostname}${port ? `:${port}` : ''}`;
     }
 

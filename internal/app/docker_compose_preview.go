@@ -430,6 +430,7 @@ func (h *Handlers) DockerComposePreviewHandler(w http.ResponseWriter, r *http.Re
 		return
 	}
 	p.Profiles = composeProfilesOf(p)
+	p.Home, _ = composeHomeOf(p)
 	if staged != nil && staged.Role == composeRoleEnv {
 		if _, can := composeEnvFilesStaged(p, staged.File); !can {
 			staged = nil // a service's own env_file does not feed the plan

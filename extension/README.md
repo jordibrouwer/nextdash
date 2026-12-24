@@ -117,14 +117,19 @@ Both builds list `http://*/*` and `https://*/*` as `optional_host_permissions`; 
 
 ### Publishing on addons.mozilla.org
 
-Publishing is a separate, manual step.
+A push to GitHub does not reach people who use the add-on. Mozilla gets a new version when you raise the number:
 
-1. Raise `version` in `extension/manifest.json`; addons.mozilla.org refuses a version it has seen.
-2. Run `npm run build:extension` and `npm run lint:extension-firefox`.
-3. Sign in at the [Developer Hub](https://addons.mozilla.org/developers/) and choose **Submit a New Add-on** (the first time) or **Upload New Version**.
-4. Upload `dist/extension/nextdash-firefox-<version>.zip`. Choose **On this site** to have it listed, or **On your own** for a signed `.xpi` to share yourself.
-5. The code is not minified or bundled, so no source code upload is needed.
-6. The first time, fill in the listing: description, icon, screenshots and the data the add-on sends (the URL and title you save, to your own nextDash server).
+1. Raise `version` in `extension/manifest.json`. addons.mozilla.org takes each number once.
+2. Add a `## <version>` section to `extension/CHANGELOG.md`: what changed, for people who use the extension.
+3. Release nextDash as usual. The workflow *Send the Firefox extension to Mozilla* builds the package from the release's `dev` commit and sends it. If Mozilla has the version already, it does nothing.
+
+To send an update without a nextDash release, push `dev` and start that workflow by hand under **Actions** (or `gh workflow run extension-firefox.yml`). It takes the tip of `dev`. With *dry run* on, it only says what it would send.
+
+Mozilla then checks the package and mails when it is public. Firefox updates the add-on by itself, usually within a day. A version that asks for new permissions waits until the user accepts them.
+
+The workflow needs two repository secrets, `AMO_API_KEY` (the *JWT issuer*) and `AMO_API_SECRET` (the *JWT secret*), from [Manage API Keys](https://addons.mozilla.org/developers/addon/api/key/). Whoever has them can publish as you, so keep them nowhere else.
+
+The description, screenshots and other listing texts are not part of an update. Change them in the [Developer Hub](https://addons.mozilla.org/developers/).
 
 ## Requirements
 

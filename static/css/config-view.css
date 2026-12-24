@@ -1007,17 +1007,15 @@ body.no-animations .config-panel--fold.is-unfolding > .config-panel-body {
     flex: 0 0 auto;
 }
 
-/* The two series must stay distinguishable in every theme, and several themes
-   define --accent-success as the same colour as --accent-primary, which made
-   both series identical. So the second is derived from the first — same hue,
-   clearly lighter — rather than trusting a second variable to differ. The pair
-   also survives greyscale, since the separation is lightness rather than hue. */
+/* The second series is the muted text colour, not --accent-success: several
+   themes define that as the accent itself, which made both series identical.
+   mountStatsColumns (dashboard-config-stats.js) draws its bars in the same two. */
 .config-chart-swatch--a {
     background: var(--accent-primary, #4a90d9);
 }
 
 .config-chart-swatch--b {
-    background: color-mix(in srgb, var(--accent-primary, #4a90d9) 42%, var(--background-primary, #fff));
+    background: var(--text-muted, #888);
 }
 
 /* SVG rects take fill, not background. */
@@ -1026,7 +1024,7 @@ body.no-animations .config-panel--fold.is-unfolding > .config-panel-body {
 }
 
 .config-chart-bar-fill--b {
-    fill: color-mix(in srgb, var(--accent-primary, #4a90d9) 42%, var(--background-primary, #fff));
+    fill: var(--text-muted, #888);
 }
 
 .config-chart-tip-row {
@@ -5303,6 +5301,13 @@ body.no-animations .config-new-features-panel-star {
     display: flex;
     flex-direction: column;
     gap: 9px;
+}
+
+/* What follows a list in a statistics panel, a note or a second list's
+   column heads, sat against its last row. */
+.config-stats-panel .config-dist-list + .config-panel-note,
+.config-stats-panel .config-dist-list + .config-dist-axis {
+    margin-top: 14px;
 }
 
 .config-dist-row {

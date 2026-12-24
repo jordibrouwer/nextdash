@@ -260,7 +260,7 @@
         const dayLabel = (ms) => {
             const day = startOfDay(ms);
             if (day === today) return this.t('config.timelineToday', 'Today');
-            if (day === today - 86400e3) return this.t('config.timelineYesterday', 'Yesterday');
+            if (day === startOfDay(today - 43200e3)) return this.t('config.timelineYesterday', 'Yesterday');
             return dayFmt.format(new Date(ms));
         };
 

@@ -140,9 +140,11 @@
             if (!entry) continue;
             if (heldByFirstStart(source)) continue;
             const stored = States()?.getBellRecord(source.id) || {};
-            const model = { count: entry.count, ids: entry.ids || [], kind: source.kind, no: source.no && typeof source.no === 'object' ? source.no : undefined };
+            // A row can grow quieter with time (the holiday theme after December).
+            const kind = entry.kind || source.kind;
+            const model = { count: entry.count, ids: entry.ids || [], kind, no: source.no && typeof source.no === 'object' ? source.no : undefined };
             const status = Model.rowStatus(model, stored);
-            out.push({ source, entry, kind: source.kind, visible: status.visible, unread: status.unread });
+            out.push({ source, entry, kind, visible: status.visible, unread: status.unread });
         }
         return out;
     }
@@ -455,7 +457,7 @@
         const li = el('li', 'notification-bell-row');
         li.dataset.bellId = source.id;
         if (row.unread) li.classList.add('is-unread');
-        li.classList.add(`is-${source.kind}`);
+        li.classList.add(`is-${row.kind}`);
         li.appendChild(el('span', 'notification-bell-row-icon', source.icon || ''));
 
         const body = el('div', 'notification-bell-row-body');
@@ -513,8 +515,47 @@
         return li;
     }
 
+    // Where the keyboard last was in the open panel. Kept apart from
+    // document.activeElement: a row's buttons are disabled while it slides out,
+    // and a disabled button loses the focus before the panel is drawn again.
+    let held = null;
+
+    function holdFocus(event) {
+        const li = event.target.closest?.('[data-bell-id]');
+        const list = [...panel.querySelectorAll('[data-bell-id]')];
+        held = li ? { id: li.dataset.bellId, row: list.indexOf(li), button: [...li.querySelectorAll('button')].indexOf(event.target) } : null;
+    }
+
+    /** The place in the panel before it is drawn again, or null when it was closed. */
+    function panelPlace() {
+        if (!isOpen || panel.hidden) return null;
+        const active = document.activeElement;
+        const inside = panel.contains(active);
+        return {
+            top: panel.querySelector('.notification-bell-body')?.scrollTop || 0,
+            focus: held && (inside || active === document.body) ? held : null,
+            // The buttons in the head are drawn again too.
+            head: inside && !held ? ['notification-bell-help', 'notification-bell-markall', 'notification-bell-more'].find((name) => active.classList.contains(name)) : '',
+        };
+    }
+
+    function restorePlace(place) {
+        if (!place) return;
+        const body = panel.querySelector('.notification-bell-body');
+        if (body) body.scrollTop = place.top;
+        if (place.head) panel.querySelector(`.${place.head}`)?.focus({ preventScroll: true });
+        if (!place.focus) return;
+        const list = [...panel.querySelectorAll('[data-bell-id]')];
+        const same = list.find((li) => li.dataset.bellId === place.focus.id);
+        const li = same || list[Math.min(place.focus.row, list.length - 1)];
+        const buttons = [...(li?.querySelectorAll('button') || [])];
+        const next = (same && buttons[place.focus.button]) || buttons[0] || panel.querySelector('.notification-bell-help');
+        next?.focus({ preventScroll: Boolean(same) });
+    }
+
     function renderPanel() {
         if (!panel) return;
+        const place = panelPlace();
         panel.textContent = '';
         const head = el('div', 'notification-bell-head');
         head.appendChild(el('strong', 'notification-bell-title', t('title', 'Notifications')));
@@ -553,6 +594,7 @@
         panel.appendChild(more);
         body.addEventListener('scroll', updateMore, { passive: true });
         renderBody(body);
+        restorePlace(place);
         updateMore();
     }
 
@@ -673,6 +715,7 @@
         if (!panel || !isOpen) return;
         if (typeof via === 'string') track({ action: 'close', via });
         isOpen = false;
+        held = null;
         button.setAttribute('aria-expanded', 'false');
         animatePanel('is-shrinking');
         // animationend hides it; the timer is the fallback when no animation runs.
@@ -826,6 +869,7 @@
         host.appendChild(button);
 
         panel = el('div', 'notification-bell-panel');
+        panel.addEventListener('focusin', holdFocus);
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-label', t('title', 'Notifications'));
         panel.hidden = true;

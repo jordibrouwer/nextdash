@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -56,19 +58,27 @@ const (
 
 // bookmarkLinkedContainers maps a bookmark address to the container that the
 // Containers view links it to, by canonical URL.
-func (h *Handlers) bookmarkLinkedContainers() map[string]string {
-	out := map[string]string{}
-	for name, link := range h.store.GetSettings().DockerBookmarkLinks {
-		_, address, ok := strings.Cut(link, "::")
-		if !ok || link == "-" {
+func (h *Handlers) bookmarkLinkedContainers() map[string]linkedContainer {
+	out := map[string]linkedContainer{}
+	links := h.store.GetSettings().DockerBookmarkLinks
+	// In order, so two containers on one address give the same icon every time.
+	for _, name := range slices.Sorted(maps.Keys(links)) {
+		_, address, ok := strings.Cut(links[name], "::")
+		if !ok {
 			continue
 		}
-		if key := canonicalBookmarkURLKey(address); key != "" {
-			out[key] = name
+		host, container, ok := dockerBookmarkLinkName(name)
+		key := canonicalBookmarkURLKey(address)
+		if _, have := out[key]; key == "" || !ok || have {
+			continue
 		}
+		out[key] = linkedContainer{Host: host, Name: container}
 	}
 	return out
 }
+
+// linkedContainer is a container by name; Host is empty for this machine's.
+type linkedContainer struct{ Host, Name string }
 
 // containerImages reads image by container name, once per request and only
 // when a linked bookmark needs it. No Docker: no images, and the name alone
@@ -95,7 +105,7 @@ func containerImages(ctx context.Context) map[string]string {
 // once: a linked container first, then the host.
 type bookmarkIconMatcher struct {
 	x      *iconSetIndex
-	links  map[string]string
+	links  map[string]linkedContainer
 	images map[string]string
 	ctx    context.Context
 }
@@ -106,11 +116,17 @@ func (h *Handlers) newBookmarkIconMatcher(ctx context.Context, x *iconSetIndex) 
 
 func (m *bookmarkIconMatcher) candidates(rawURL string) []string {
 	var cands []string
-	if name, ok := m.links[canonicalBookmarkURLKey(rawURL)]; ok {
-		if m.images == nil {
-			m.images = containerImages(m.ctx)
+	if linked, ok := m.links[canonicalBookmarkURLKey(rawURL)]; ok {
+		image := ""
+		// Only this machine's containers are listed here; one of the same name
+		// on another server is another app.
+		if linked.Host == "" {
+			if m.images == nil {
+				m.images = containerImages(m.ctx)
+			}
+			image = m.images[linked.Name]
 		}
-		cands = append(cands, containerIconCandidates(m.images[name], name)...)
+		cands = append(cands, containerIconCandidates(image, linked.Name)...)
 	}
 	return append(cands, bookmarkHostCandidates(rawURL)...)
 }

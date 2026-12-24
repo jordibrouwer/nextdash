@@ -210,6 +210,8 @@
             filter.focus({ preventScroll: true });
             const onKey = (e) => {
                 if (!pop) return;
+                // Enter and Escape belong to the input method while it is composing.
+                if (e.isComposing || e.keyCode === 229) return;
                 if (e.key === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); setFocus(focused + 1); }
                 else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); setFocus(focused - 1); }
                 else if (e.key === 'Enter') {

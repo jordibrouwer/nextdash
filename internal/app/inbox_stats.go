@@ -21,6 +21,10 @@ const (
 	inboxEventPromoted = "promoted"
 	inboxEventDeleted  = "deleted"
 	inboxEventKept     = "kept"
+	// inboxEventUndone takes an added link back out of the counts: a capture
+	// called off is neither an arrival nor something the reader discarded.
+	// AtMs is when the link was added, so the right day is corrected.
+	inboxEventUndone = "undone"
 )
 
 // InboxDayCounts holds per-day inbox throughput for the trend sparkline.
@@ -181,7 +185,7 @@ func (fs *FileStore) RecordInboxEvents(evts []InboxEvent) {
 func applyInboxEvent(stats *InboxStats, evt InboxEvent) bool {
 	evtType := strings.ToLower(strings.TrimSpace(evt.Type))
 	switch evtType {
-	case inboxEventAdded, inboxEventPromoted, inboxEventDeleted, inboxEventKept:
+	case inboxEventAdded, inboxEventPromoted, inboxEventDeleted, inboxEventKept, inboxEventUndone:
 	default:
 		return false
 	}
@@ -190,22 +194,31 @@ func applyInboxEvent(stats *InboxStats, evt InboxEvent) bool {
 	if at <= 0 {
 		at = time.Now().UnixMilli()
 	}
-	if stats.FirstEventAt == 0 || at < stats.FirstEventAt {
+	if evtType != inboxEventUndone && (stats.FirstEventAt == 0 || at < stats.FirstEventAt) {
 		stats.FirstEventAt = at
 	}
 
 	day := time.UnixMilli(at).UTC().Format("2006-01-02")
 	bucket := stats.DailyBuckets[day]
 
+	source := strings.ToLower(strings.TrimSpace(evt.Source))
+	if source == "" {
+		source = "unknown"
+	}
+
 	switch evtType {
 	case inboxEventAdded:
 		stats.TotalAdded++
 		bucket.Added++
-		source := strings.ToLower(strings.TrimSpace(evt.Source))
-		if source == "" {
-			source = "unknown"
-		}
 		stats.BySource[source]++
+	case inboxEventUndone:
+		stats.TotalAdded = max(stats.TotalAdded-1, 0)
+		bucket.Added = max(bucket.Added-1, 0)
+		if stats.BySource[source] > 1 {
+			stats.BySource[source]--
+		} else {
+			delete(stats.BySource, source)
+		}
 	case inboxEventPromoted:
 		stats.TotalPromoted++
 		bucket.Promoted++
@@ -222,7 +235,11 @@ func applyInboxEvent(stats *InboxStats, evt InboxEvent) bool {
 		stats.SumRetentionMs += evt.RetentionMs
 	}
 
-	stats.DailyBuckets[day] = bucket
+	if bucket == (InboxDayCounts{}) {
+		delete(stats.DailyBuckets, day)
+	} else {
+		stats.DailyBuckets[day] = bucket
+	}
 	return true
 }
 

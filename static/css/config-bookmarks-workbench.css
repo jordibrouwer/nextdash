@@ -1816,6 +1816,8 @@ html body .config-bm-more-menu .config-btn {
     font-size: var(--font-size-small);
 }
 
+.config-bm-usage-kv[hidden] { display: none; }
+
 .config-bm-usage-kv > span:first-child {
     color: var(--text-secondary);
 }

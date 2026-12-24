@@ -240,9 +240,16 @@
         return PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix));
     }
 
-    /** The last two labels: jellyfin.example.cc -> example.cc. Rough, and only used to group a reader's own hosts. */
+    const SECOND_LEVEL = /\.(?:co|com|org|net|ac|gov|edu|ne|or)\.[a-z]{2}$/;
+
+    /**
+     * The last two labels: jellyfin.example.cc -> example.cc, or three under a
+     * country's own second level (example.co.uk). Rough, and only used to
+     * group a reader's own hosts.
+     */
     function siteOf(host) {
-        return String(host || '').split('.').slice(-2).join('.');
+        const name = String(host || '');
+        return name.split('.').slice(SECOND_LEVEL.test(name) ? -3 : -2).join('.');
     }
 
     /*
@@ -262,8 +269,8 @@
             } catch (error) {
                 return;
             }
-            if (isPrivateHost(host) || host.split('.').length < 3) return;
             const site = siteOf(host);
+            if (isPrivateHost(host) || site === host) return;
             const apps = appsBySite.get(site) || new Set();
             apps.add(found.app.id);
             appsBySite.set(site, apps);

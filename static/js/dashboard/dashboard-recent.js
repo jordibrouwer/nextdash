@@ -47,10 +47,13 @@ class DashboardRecent {
 
 
     openBookmarksInNewTabs(bookmarks) {
-        (bookmarks || []).forEach((bookmark) => {
+        const opened = (bookmarks || []).filter((bookmark) => {
             const url = window.BookmarkUrlUtils?.safeHttpResourceUrl?.(bookmark?.url) || '';
             if (url) window.open(url, '_blank', 'noopener,noreferrer');
+            return Boolean(url);
         });
+        // After the tabs, which need the click: recording redraws collections.
+        opened.forEach((bookmark) => this.recordBookmarkOpened(bookmark));
     }
 
 
@@ -615,7 +618,7 @@ class DashboardRecent {
         bookmark.lastOpened = Date.now();
         // The server appends the same moment to its log (TrackBookmarkOpen);
         // kept here too, so the usage bars show it without a reload.
-        bookmark.openLog = [...(Array.isArray(bookmark.openLog) ? bookmark.openLog : []), bookmark.lastOpened].slice(-365);
+        bookmark.openLog = [...(Array.isArray(bookmark.openLog) ? bookmark.openLog : []), bookmark.lastOpened].slice(-1000);
         // Opening is what clears a fresh count, on the server and here: the
         // server recomputes it against lastOpened, and this keeps the row you
         // just read from still claiming three new until a reload.

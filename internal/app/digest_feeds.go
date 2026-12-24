@@ -52,6 +52,18 @@ func buildDigestFeeds(in digestInput) *digestFeeds {
 				n++
 			}
 		}
+		// Recent has no found time, so entries without a date are counted from
+		// the items; those there when the watch began were not published then.
+		undated := 0
+		for _, it := range w.Items {
+			if it.PublishedAt == 0 && it.FoundAt != w.WatchedAt && it.FoundAt >= since && it.FoundAt <= now {
+				undated++
+			}
+		}
+		if undated >= feedWatchMaxItems {
+			f.AtLeast = true
+		}
+		n += undated
 		if n == 0 {
 			continue
 		}

@@ -102,6 +102,18 @@ func tlsVerifyFailure(err error, out TLSResult, host string) (class, sentence, d
 	var unknown x509.UnknownAuthorityError
 	switch {
 	case errors.As(err, &inv) && inv.Reason == x509.Expired:
+		// The error can be about a certificate further up the chain.
+		if inv.Cert != nil && inv.Cert.IsCA {
+			name := inv.Cert.Subject.CommonName
+			if name == "" {
+				name = inv.Cert.Subject.String()
+			}
+			now := time.Now()
+			if days := certDaysLeft(inv.Cert.NotAfter.UnixMilli(), now); now.After(inv.Cert.NotAfter) {
+				return class, fmt.Sprintf("The intermediate certificate %q in the chain expired %d days ago.", name, -days), "intermediate expired"
+			}
+			return class, fmt.Sprintf("The intermediate certificate %q in the chain is not valid yet.", name), "intermediate not valid yet"
+		}
 		if out.DaysLeft < 0 {
 			return class, fmt.Sprintf("The certificate expired %d days ago.", -out.DaysLeft), tlsDaysPhrase(out.DaysLeft)
 		}

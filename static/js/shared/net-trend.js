@@ -86,6 +86,25 @@
     }
 
     /**
+     * The points with an empty one in every stretch nothing was measured in: the
+     * server leaves those out, and the line ran straight across a night the
+     * server was off as if it had answered.
+     */
+    function withGaps(points) {
+        const steps = points.slice(1).map((p, i) => p.t - points[i].t).sort((a, b) => a - b);
+        const usual = steps[Math.floor(steps.length / 2)] || 0;
+        const out = [];
+        points.forEach((p, i) => {
+            const before = points[i - 1];
+            if (before && p.t - before.t > 3 * usual && p.t - before.t > 2 * p.w) {
+                out.push({ t: before.t + (before.w || p.w), w: p.w, a: 0, x: 0, f: 0, gap: true });
+            }
+            out.push(p);
+        });
+        return out;
+    }
+
+    /**
      * The chart of one range for NdChart.chart: the mean as a line with its
      * fill, the slowest in each stretch as a dashed line, the slow threshold as
      * a dashed line across, and a mark on the floor wherever a check failed.
@@ -93,7 +112,7 @@
      */
     function chartSpec(data, t) {
         const say = t || ((k, f) => f);
-        const pts = Array.isArray(data?.points) ? data.points : [];
+        const pts = withGaps(Array.isArray(data?.points) ? data.points : []);
         const x = pts.map((p) => (p.t + p.w / 2) / 1000);
         const avg = pts.map((p) => (p.a > 0 ? p.a : null));
         const series = [{ label: say('nettrend.average', 'Average'), values: avg, color: '--accent-primary', format: formatMs }];
@@ -119,13 +138,14 @@
                     ? { weekday: 'short', day: 'numeric', month: 'short' }
                     : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
                 const bits = [when];
+                if (p.gap) bits.push(say('nettrend.noData', 'no data'));
                 if (p.a > 0) bits.push(`${formatMs(p.a)} ${say('nettrend.avgShort', 'avg')}`);
                 if (p.x > p.a && p.a > 0) bits.push(`${formatMs(p.x)} ${say('nettrend.peakShort', 'peak')}`);
                 if (p.f > 0) bits.push(`${p.f} ${say('nettrend.failedShort', 'failed')}`);
                 return bits.join(' · ');
             },
             scales: { y: { range: () => [0, top * 1.15] } },
-            summary: say('nettrend.summary', 'Response time, {count} points, average {avg}').replace('{count}', String(pts.length)).replace('{avg}', formatMs(data?.avg || 0)),
+            summary: say('nettrend.summary', 'Response time, {count} points, average {avg}').replace('{count}', String(pts.filter((p) => !p.gap).length)).replace('{avg}', formatMs(data?.avg || 0)),
             height: 190,
             axisWidth: 52,
         };

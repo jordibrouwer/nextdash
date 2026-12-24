@@ -37,6 +37,17 @@ type FeedItem struct {
 	ReadCounted bool `json:"readCounted,omitempty"`
 }
 
+// parseWatchedFeed is parseFeedItems for a feed that is watched: one with
+// nothing in it (a new blog, a release feed before its first release) is a feed
+// with no news, not a failure.
+func parseWatchedFeed(body []byte, baseURL string) (string, []FeedItem, error) {
+	title, items, err := parseFeedItems(body, baseURL)
+	if errors.Is(err, errFeedNoEntries) && (isJSONFeed(body) || isFeedDocument(body)) {
+		return title, nil, nil
+	}
+	return title, items, err
+}
+
 var errFeedNoEntries = errors.New("that address did not answer with a feed")
 
 // parseFeedItems reads every entry of an RSS, Atom or RSS 1.0 body, newest
@@ -107,7 +118,8 @@ func feedEntryContent(e feedSourceEntry) string {
 }
 
 // feedItemID identifies an entry across polls: its guid, else Atom id, else
-// link, else a hash of title and date.
+// link, else a hash of title and date. The title as written: a change in how it
+// is read must not make every old entry new.
 func feedItemID(e feedSourceEntry) string {
 	if v := strings.TrimSpace(e.GUID); v != "" {
 		return v
@@ -118,7 +130,7 @@ func feedItemID(e feedSourceEntry) string {
 	if v := e.url(); v != "" {
 		return v
 	}
-	sum := sha256.Sum256([]byte(e.title() + "|" + e.Published + e.PubDate + e.Updated + e.Date))
+	sum := sha256.Sum256([]byte(strings.TrimSpace(e.ownTitle().Text) + "|" + e.Published + e.PubDate + e.Updated + e.Date))
 	return hex.EncodeToString(sum[:])[:16]
 }
 
@@ -185,21 +197,80 @@ func resolveFeedURL(base, raw string) string {
 
 // jsonFeedDoc is the part of a JSON Feed 1.0 or 1.1 document the watch reads.
 type jsonFeedDoc struct {
-	Version string `json:"version"`
-	Title   string `json:"title"`
-	Items   []struct {
-		ID            string `json:"id"`
-		URL           string `json:"url"`
-		ExternalURL   string `json:"external_url"`
-		Title         string `json:"title"`
-		ContentHTML   string `json:"content_html"`
-		ContentText   string `json:"content_text"`
-		Summary       string `json:"summary"`
-		Image         string `json:"image"`
-		BannerImage   string `json:"banner_image"`
-		DatePublished string `json:"date_published"`
-		DateModified  string `json:"date_modified"`
-	} `json:"items"`
+	Version string         `json:"version"`
+	Title   string         `json:"title"`
+	Items   []jsonFeedItem `json:"items"`
+}
+
+type jsonFeedItem struct {
+	ID            jsonFeedID `json:"id"`
+	URL           string     `json:"url"`
+	ExternalURL   string     `json:"external_url"`
+	Title         string     `json:"title"`
+	ContentHTML   string     `json:"content_html"`
+	ContentText   string     `json:"content_text"`
+	Summary       string     `json:"summary"`
+	Image         string     `json:"image"`
+	BannerImage   string     `json:"banner_image"`
+	DatePublished string     `json:"date_published"`
+	DateModified  string     `json:"date_modified"`
+}
+
+// jsonFeedID is an item's id: a string by the letter of the format, a number in
+// feeds that take it from a database.
+type jsonFeedID string
+
+func (id *jsonFeedID) UnmarshalJSON(raw []byte) error {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		*id = jsonFeedID(text)
+		return nil
+	}
+	var number json.Number
+	if json.Unmarshal(raw, &number) == nil {
+		*id = jsonFeedID(number.String())
+	}
+	return nil
+}
+
+// decodeCutJSONFeed reads a body cut off at the read cap: every item that is
+// whole, as decodeCappedFeedXML does for XML.
+func decodeCutJSONFeed(body []byte, doc *jsonFeedDoc) bool {
+	*doc = jsonFeedDoc{}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if _, err := dec.Token(); err != nil {
+		return false
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			break
+		}
+		switch key {
+		case "title":
+			err = dec.Decode(&doc.Title)
+		case "items":
+			if _, err = dec.Token(); err != nil {
+				break
+			}
+			for err == nil && dec.More() {
+				var item jsonFeedItem
+				if err = dec.Decode(&item); err == nil {
+					doc.Items = append(doc.Items, item)
+				}
+			}
+			if err == nil {
+				_, err = dec.Token()
+			}
+		default:
+			var skip json.RawMessage
+			err = dec.Decode(&skip)
+		}
+		if err != nil {
+			break
+		}
+	}
+	return len(doc.Items) > 0
 }
 
 const jsonFeedVersionPrefix = "https://jsonfeed.org/version/1"
@@ -211,21 +282,38 @@ func isJSONFeed(body []byte) bool {
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return false
 	}
-	var head struct {
-		Version string `json:"version"`
-	}
-	if json.Unmarshal(trimmed, &head) != nil {
+	// Key by key, so a body cut off at the read cap still says what it is.
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	if _, err := dec.Token(); err != nil {
 		return false
 	}
-	return strings.HasPrefix(head.Version, jsonFeedVersionPrefix)
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if key == "version" {
+			var version string
+			return dec.Decode(&version) == nil && strings.HasPrefix(version, jsonFeedVersionPrefix)
+		}
+		var skip json.RawMessage
+		if dec.Decode(&skip) != nil {
+			return false
+		}
+	}
+	return false
 }
 
 // parseJSONFeedItems reads a JSON Feed the way parseFeedItems reads XML: the
 // same sanitiser, the same http(s)-only links and pictures, newest first.
 func parseJSONFeedItems(body []byte, baseURL string) (string, []FeedItem, error) {
 	var doc jsonFeedDoc
-	if err := json.Unmarshal(bytes.TrimLeft(body, " \t\r\n\xef\xbb\xbf"), &doc); err != nil {
-		return "", nil, err
+	trimmed := bytes.TrimLeft(body, " \t\r\n\xef\xbb\xbf")
+	if err := json.Unmarshal(trimmed, &doc); err != nil {
+		cut := len(body) == feedMaxBytes || len(body) == feedDiscoverMaxBytes
+		if !cut || !decodeCutJSONFeed(trimmed, &doc) {
+			return "", nil, err
+		}
 	}
 	title := strings.TrimSpace(doc.Title)
 	items := make([]FeedItem, 0, len(doc.Items))
@@ -253,7 +341,7 @@ func parseJSONFeedItems(body []byte, baseURL string) (string, []FeedItem, error)
 		if itemTitle == "" {
 			itemTitle = jsonFeedFirstLine(e.ContentText)
 		}
-		id := strings.TrimSpace(e.ID)
+		id := strings.TrimSpace(string(e.ID))
 		if id == "" {
 			id = strings.TrimSpace(e.URL)
 		}

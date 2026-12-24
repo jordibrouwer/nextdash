@@ -82,6 +82,7 @@ type openAIChunk struct {
 	Choices []struct {
 		Delta struct {
 			Content   *string `json:"content"`
+			Refusal   *string `json:"refusal"`
 			ToolCalls []struct {
 				Index    int    `json:"index"`
 				ID       string `json:"id"`
@@ -153,10 +154,17 @@ func (p *openAIProvider) Chat(ctx context.Context, req aiChatRequest, onText fun
 		if len(chunk.Choices) == 0 {
 			return nil
 		}
-		if chunk.Choices[0].FinishReason == "length" {
+		switch chunk.Choices[0].FinishReason {
+		case "length":
 			reply.Cut = true
+		case "content_filter":
+			reply.Refused = true
 		}
 		delta := chunk.Choices[0].Delta
+		if delta.Content == nil || *delta.Content == "" {
+			// Why it will not answer, in its own words: that is the answer.
+			delta.Content = delta.Refusal
+		}
 		if delta.Content != nil && *delta.Content != "" {
 			text.WriteString(*delta.Content)
 			if onText != nil {

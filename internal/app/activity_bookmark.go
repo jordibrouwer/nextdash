@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -35,6 +36,62 @@ func bookmarkActivitySnapshot(bm Bookmark) map[string]any {
 		"name":   strings.TrimSpace(bm.Name),
 		"url":    activityUserText(strings.TrimSpace(bm.URL)),
 	}
+}
+
+// bookmarkWebhookFields is what a webhook says about a bookmark: its whole
+// address. How the activity trail shows one (NEXTDASH_ACTIVITY_LOG_URLS) is
+// about the trail; a receiver needs to know which bookmark it was.
+func bookmarkWebhookFields(bm Bookmark) map[string]any {
+	return map[string]any{
+		"pageId": bm.PageID,
+		"name":   strings.TrimSpace(bm.Name),
+		"url":    strings.TrimSpace(bm.URL),
+	}
+}
+
+// bookmarkChange is one row as it was and as it is now, with what differs.
+type bookmarkChange struct {
+	Bookmark Bookmark
+	Changed  []string
+}
+
+// maxSingleBookmarkChanges is how many rows of one edit are told one by one. A
+// tag renamed on hundreds of bookmarks is one edit, and one delivery each would
+// spend a receiver's whole minute.
+const maxSingleBookmarkChanges = 20
+
+// logBookmarkChanges tells what an edit in place changed. The MCP tools go
+// through the same handlers and log for themselves.
+func logBookmarkChanges(changes []bookmarkChange, r *http.Request) {
+	if requestFromMCP(r) {
+		return
+	}
+	if len(changes) <= maxSingleBookmarkChanges {
+		for _, c := range changes {
+			logBookmarkUpdate(c.Bookmark, c.Changed, r)
+		}
+		return
+	}
+	var changed []string
+	var pageIDs []int
+	for _, c := range changes {
+		for _, field := range c.Changed {
+			if !slices.Contains(changed, field) {
+				changed = append(changed, field)
+			}
+		}
+		if !slices.Contains(pageIDs, c.Bookmark.PageID) {
+			pageIDs = append(pageIDs, c.Bookmark.PageID)
+		}
+	}
+	slices.Sort(pageIDs)
+	data := map[string]any{"count": len(changes), "changed": changed, "pageIds": pageIDs}
+	emitWebhookEvent(webhookEventBookmarkUpdated, data)
+	if !activityEnabled(activityCategoryMutate) {
+		return
+	}
+	logActivity(activityCategoryMutate, "bookmark.update", mergeActivityFields(activityFieldsFromRequest(r), data),
+		fmt.Sprintf("changed %s of %d bookmarks", strings.Join(changed, ", "), len(changes)))
 }
 
 func bookmarkChangedFields(before, after Bookmark) []string {
@@ -77,13 +134,17 @@ func bookmarkContentFingerprint(bm Bookmark) string {
 	}
 	return strings.Join([]string{
 		strings.TrimSpace(bm.Name),
-		canonicalBookmarkURLKey(bm.URL),
+		// As written, not the canonical key: that one drops what follows the #,
+		// and an app routed by it is another address (page_rev.go let an older
+		// tab put the old one back).
+		strings.TrimSpace(bm.URL),
 		normalizeShortcut(bm.Shortcut),
 		strings.TrimSpace(bm.Category),
 		strings.Join(normalizeTags(bm.Tags), ","),
 		strconv.FormatBool(bm.Pinned),
 		strconv.FormatBool(bm.CheckStatus),
 		icon,
+		bm.IconMode,
 		strings.TrimSpace(bm.Note),
 	}, "\x01")
 }
@@ -149,7 +210,7 @@ func isBookmarkReorderOnly(before, after []Bookmark) bool {
 }
 
 func logBookmarkAdd(bm Bookmark, r *http.Request) {
-	emitWebhookEvent(webhookEventBookmarkAdded, bookmarkActivitySnapshot(bm))
+	emitWebhookEvent(webhookEventBookmarkAdded, bookmarkWebhookFields(bm))
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}
@@ -159,7 +220,7 @@ func logBookmarkAdd(bm Bookmark, r *http.Request) {
 }
 
 func logBookmarkDelete(bm Bookmark, r *http.Request) {
-	emitWebhookEvent(webhookEventBookmarkDeleted, bookmarkActivitySnapshot(bm))
+	emitWebhookEvent(webhookEventBookmarkDeleted, bookmarkWebhookFields(bm))
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}
@@ -169,6 +230,9 @@ func logBookmarkDelete(bm Bookmark, r *http.Request) {
 }
 
 func logBookmarkRestore(item TrashedBookmark, r *http.Request) {
+	restored := item.Bookmark
+	restored.PageID = item.PageID
+	emitWebhookEvent(webhookEventBookmarkAdded, bookmarkWebhookFields(restored))
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}
@@ -178,7 +242,27 @@ func logBookmarkRestore(item TrashedBookmark, r *http.Request) {
 		fmt.Sprintf("restored %q from the trash to page %d", bookmarkActivityName(item.Bookmark), item.PageID))
 }
 
+// logPageDelete tells one event for the page rather than one per bookmark.
+func logPageDelete(page Page, count int, r *http.Request) {
+	if count > 0 {
+		emitWebhookEvent(webhookEventBookmarkDeleted, map[string]any{"pageId": page.ID, "page": page.Name, "count": count})
+	}
+	if !activityEnabled(activityCategoryMutate) {
+		return
+	}
+	fields := activityFieldsFromRequest(r)
+	fields["pageId"] = page.ID
+	fields["count"] = count
+	logActivity(activityCategoryMutate, "page.delete", fields,
+		fmt.Sprintf("deleted page %q with %d bookmarks", page.Name, count))
+}
+
 func logPageRestore(item TrashedBookmark, r *http.Request) {
+	if item.TrashedPage != nil && len(item.TrashedPage.Bookmarks) > 0 {
+		emitWebhookEvent(webhookEventBookmarkAdded, map[string]any{
+			"pageId": item.PageID, "page": item.PageName, "count": len(item.TrashedPage.Bookmarks),
+		})
+	}
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}
@@ -213,7 +297,7 @@ func logBookmarkUpdate(bm Bookmark, changed []string, r *http.Request) {
 		return
 	}
 	emitWebhookEvent(webhookEventBookmarkUpdated,
-		mergeActivityFields(bookmarkActivitySnapshot(bm), map[string]any{"changed": changed}))
+		mergeActivityFields(bookmarkWebhookFields(bm), map[string]any{"changed": changed}))
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}
@@ -324,7 +408,10 @@ func logDataReset(r *http.Request) {
 		"reset all data to the starting state")
 }
 
-func logBookmarksDeletedAll(r *http.Request) {
+func logBookmarksDeletedAll(count int, r *http.Request) {
+	if count > 0 {
+		emitWebhookEvent(webhookEventBookmarkDeleted, map[string]any{"count": count})
+	}
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}

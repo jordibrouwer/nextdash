@@ -51,7 +51,7 @@ func demoInboxLinks(now time.Time) []InboxLink {
 		added := now.Add(-time.Duration(e.hoursAgo * float64(time.Hour)))
 		link := InboxLink{
 			URL: e.url, Title: e.title, PreviewTitle: e.title, PreviewDesc: e.desc,
-			AddedAt: added.UnixMilli(), Tags: e.tags, Note: e.note,
+			AddedAt: added.UnixMilli(), Source: demoInboxSource(i), Tags: e.tags, Note: e.note,
 		}
 		if e.read {
 			link.ReadAt = added.Add(time.Duration(2+i%5) * time.Hour).UnixMilli()

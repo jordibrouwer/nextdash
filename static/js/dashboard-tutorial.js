@@ -273,7 +273,7 @@
                     const keys = [['+', f('dashTourBarAdd', 'add')], ['>', f('dashTourKeySearch', 'search')],
                         [':', f('dashTourKeyCommands', 'commands')], ['!', f('dashTourKeyFinders', 'finders')],
                         ['/', f('dashTourKeyTagCloud', 'tag cloud')], ['*', f('dashTourBarRecent', 'recent')],
-                        [',', f('dashTourBarPages', 'pages')], ['.', f('dashTourBarFold', 'fold all')],
+                        ['Shift+P', f('dashTourBarPages', 'pages')], ['.', f('dashTourBarFold', 'fold all')],
                         ['?', f('dashTourKeyCheat', 'cheat sheet')]];
                     return svg(`
                         ${keys.map(([k, l], i) => {
@@ -426,7 +426,7 @@
                     ${keycap(332, 104, 'Shift+Enter')}${label(332, 140, f('dashTour4SearchWeb', 'the web'))}
                 `, f('dashTourS2Alt', 'Typed letters go to the search line, and its three modes')),
                 body: `<p>${esc(f('dashTour4SearchBody1',
-                    'Type anything on the dashboard and it goes to the search line; Enter opens the top result. > searches your bookmarks, : runs a command, ? sends the text to a search engine or finder.'))}</p>
+                    'Type anything on the dashboard and it goes to the search line; Enter opens the top result. > searches your bookmarks, : runs a command, ! sends the text to a search engine or finder.'))}</p>
                     <p>${esc(f('dashTour4SearchBody2',
                     'With a web search engine set up in Config, Shift+Enter searches the web as well.'))}</p>
                     ${example ? `<p class="dtv-try">${esc(f('dashTourS2Try', 'Try it: type {name} and press Enter.').replace('{name}', example.name.toLowerCase()))}</p>` : ''}`,
@@ -591,7 +591,7 @@
                 body: `<p>${esc(f('dashTour4YoursBody1',
                     'Widgets sit between your categories: health, weather, your media server, Home Assistant, or any address that answers JSON. Add them in Config → Widgets. Shift+A opens the theme browser beside your page.'))}</p>
                     <p>${esc(f('dashTour4YoursBody2',
-                    '! opens the cheat sheet with every key. Config → Help is the full guide, and Config → Behavior plays any tour again.'))}</p>`,
+                    '? opens the cheat sheet with every key. Config → Help is the full guide, and Config → Behavior plays any tour again.'))}</p>`,
             },
         ];
     }

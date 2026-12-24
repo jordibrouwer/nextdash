@@ -226,6 +226,8 @@ type Bookmark struct {
 	// are stored per host, not per bookmark (health_cert.go), so the report needs
 	// this to look one up under the right key instead of guessing from URL.
 	CertHost string `json:"certHost,omitempty"`
+	// CertPort is the port that was on, when it is not 443 (health_https_upgrade.go).
+	CertPort string `json:"certPort,omitempty"`
 }
 
 /*
@@ -536,7 +538,7 @@ type Settings struct {
 	SkipFastPing                  bool     `json:"skipFastPing"`
 	StatusOfflineRetries          int      `json:"statusOfflineRetries"`                    // Failed pings per check before marking offline (1-10)
 	StatusOfflineRetryDelayMs     int      `json:"statusOfflineRetryDelayMs"`               // Delay between retry pings in ms (100-3000)
-	StatusRecheckIntervalMinutes  int      `json:"statusRecheckIntervalMinutes"`            // Background re-check interval in minutes (1-60)
+	StatusRecheckIntervalMinutes  int      `json:"statusRecheckIntervalMinutes"`            // Background re-check interval in minutes (1-1440)
 	GlobalShortcuts               bool     `json:"globalShortcuts"`                         // Use shortcuts from all pages
 	HyprMode                      bool     `json:"hyprMode"`                                // Launcher mode for PWA usage
 	LockLayout                    bool     `json:"lockLayout"`                              // Disable drag-and-drop reordering of bookmarks and categories
@@ -594,7 +596,8 @@ type Settings struct {
 	// LinkPreviewParts names the rows the card may draw, from the set in
 	// normalizeLinkPreviewParts. Absent means all of them; someone who writes
 	// no notes never needs the note row.
-	LinkPreviewParts []string `json:"linkPreviewParts,omitempty"`
+	// No omitempty: an empty list is a choice, and left out it read as "all".
+	LinkPreviewParts []string `json:"linkPreviewParts"`
 	// LinkPreviewPartsUpgraded marks that the rows added after the checklist
 	// shipped have been put back into a stored list. One-way: it is set once
 	// and then the reader's own choice stands.
@@ -824,7 +827,7 @@ type Settings struct {
 	CategorySpreads             map[string]map[string]bool `json:"categorySpreads,omitempty"`         // Per-page switch for uncategorized/smart collections, which have no stored category
 	LauncherIconSize            string                     `json:"launcherIconSize"`                  // Launcher tile icon size: small, normal, large
 	CalendarUrl                 string                     `json:"calendarUrl"`                       // URL for calendar link in date popover (empty = hidden)
-	CalendarIcsUrl              string                     `json:"calendarIcsUrl"`                    // ICS feed address the Calendar widget reads (empty = widget shows nothing)
+	CalendarIcsUrl              string                     `json:"calendarIcsUrl,omitempty"`          // ICS feed address the Calendar widget reads (empty = widget shows nothing)
 	BackgroundOpacity           float64                    `json:"backgroundOpacity"`                 // Background opacity (0.0-1.0)
 	FontWeight                  string                     `json:"fontWeight"`                        // Font weight: normal, 600, bold
 	FontPreset                  string                     `json:"fontPreset"`                        // UI font preset: source-code-pro, jetbrains-mono, etc.
@@ -1859,6 +1862,7 @@ type Store interface {
 	TrashLimits() (days, maxItems int)
 	RestorePage(snapshot TrashedPage) error
 	AddTrashedBookmarks(entries []TrashedBookmark) error
+	ReturnTrashItem(item TrashedBookmark) error
 	TakeTrashItem(id string) (TrashedBookmark, error)
 	DeleteTrashItem(id string) error
 	EmptyTrash() (int, error)
@@ -3276,28 +3280,44 @@ func (fs *FileStore) deleteBookmarkFromPage(pageID int, bookmarkToDelete Bookmar
 }
 
 func (fs *FileStore) removeBookmarkFromSlice(bookmarks []Bookmark, toDelete Bookmark) ([]Bookmark, bool) {
-	deleteKey := canonicalBookmarkURLKey(toDelete.URL)
-	deleteName := strings.TrimSpace(toDelete.Name)
-	result := make([]Bookmark, 0, len(bookmarks))
-	removed := false
-	for _, b := range bookmarks {
-		if removed {
-			result = append(result, b)
-			continue
-		}
-		matched := false
-		if deleteKey != "" {
-			matched = canonicalBookmarkURLKey(b.URL) == deleteKey
-		} else if deleteName != "" {
-			matched = strings.TrimSpace(b.Name) == deleteName
-		}
-		if matched {
-			removed = true
-			continue
-		}
-		result = append(result, b)
+	at := bookmarkToDeleteIndex(bookmarks, toDelete)
+	if at < 0 {
+		return append([]Bookmark{}, bookmarks...), false
 	}
-	return result, removed
+	result := make([]Bookmark, 0, len(bookmarks))
+	return append(append(result, bookmarks[:at]...), bookmarks[at+1:]...), true
+}
+
+// bookmarkToDeleteIndex is the row a delete means, or -1. An older file can hold
+// two rows whose addresses differ only in a slash or what follows the #, and the
+// first of them went whichever was asked for. So the closest match wins: address
+// and name as written, then the address, then the key both share.
+func bookmarkToDeleteIndex(bookmarks []Bookmark, toDelete Bookmark) int {
+	key := canonicalBookmarkURLKey(toDelete.URL)
+	address, name := strings.TrimSpace(toDelete.URL), strings.TrimSpace(toDelete.Name)
+	best, bestRank := -1, 0
+	for i, b := range bookmarks {
+		sameName := name != "" && strings.TrimSpace(b.Name) == name
+		rank := 0
+		switch {
+		case key == "":
+			if sameName {
+				return i
+			}
+		case canonicalBookmarkURLKey(b.URL) == key:
+			rank = 1
+			if strings.TrimSpace(b.URL) == address {
+				rank += 2
+			}
+			if sameName {
+				rank++
+			}
+		}
+		if rank > bestRank {
+			best, bestRank = i, rank
+		}
+	}
+	return best
 }
 
 func (fs *FileStore) GetAllBookmarks() []Bookmark {
@@ -4604,11 +4624,11 @@ func (fs *FileStore) SavePage(page Page) error {
 	if existing.Bookmarks == nil {
 		existing.Bookmarks = []Bookmark{}
 	}
-	if len(existing.Categories) == 0 && !bookmarksReferenceCategories(existing.Bookmarks) {
-		existing.Categories = getDefaultNewPageCategories()
-	}
-	// A page that is new carries the widgets that are on every page.
+	// A page that is new starts with a category and carries the widgets that are
+	// on every page. Not one that was saved before: a page whose last category
+	// was deleted got it back when any tab was renamed.
 	if os.IsNotExist(err) {
+		existing.Categories = getDefaultNewPageCategories()
 		fs.mirrorEverywhereIntoNewPage(&existing)
 	}
 
@@ -5168,6 +5188,9 @@ func (fs *FileStore) getSettingsShared() Settings {
 		clampBookmarkViewSettings(&settings)
 		clampInboxViewSettings(&settings)
 		clampNotesProcessing(&settings)
+		// Without a file the alert lines were 0 %: during a demo reset every
+		// container was reported as using too much.
+		normalizeDockerSettings(&settings)
 		// Only a missing file is a fresh install. Defaults for an unreadable
 		// one are an answer for now, not one to keep.
 		if os.IsNotExist(err) {
@@ -5423,7 +5446,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["statusOfflineRetryDelayMs"]; !ok || settings.StatusOfflineRetryDelayMs < 100 || settings.StatusOfflineRetryDelayMs > 3000 {
 			settings.StatusOfflineRetryDelayMs = 450
 		}
-		if _, ok := rawSettings["statusRecheckIntervalMinutes"]; !ok || settings.StatusRecheckIntervalMinutes < 1 || settings.StatusRecheckIntervalMinutes > 60 {
+		if _, ok := rawSettings["statusRecheckIntervalMinutes"]; !ok || settings.StatusRecheckIntervalMinutes < 1 || settings.StatusRecheckIntervalMinutes > 1440 {
 			settings.StatusRecheckIntervalMinutes = 5
 		}
 		if _, ok := rawSettings["showShortcuts"]; !ok {
@@ -7649,6 +7672,8 @@ type HealthIssue struct {
 	// post-redirect host a check actually saw, which can differ from this
 	// bookmark's own URL. Empty until a check has recorded one.
 	CertHost string `json:"certHost,omitempty"`
+	// CertPort is the port that was on, when it is not 443 (health_https_upgrade.go).
+	CertPort string `json:"certPort,omitempty"`
 	// Domain is the registrable domain of this bookmark's own address, the key
 	// into the report's domains map. Empty for addresses and private names.
 	Domain string `json:"domain,omitempty"`
@@ -7965,6 +7990,8 @@ type BookmarkPreview struct {
 	// ImageFetchedAt is when the media fetch was last attempted, successful or
 	// not, so a source that 404s is not retried on every hover forever.
 	ImageFetchedAt int64 `json:"imageFetchedAt,omitempty"`
+	// IconFetchedAt is the same for the site's icon.
+	IconFetchedAt int64 `json:"iconFetchedAt,omitempty"`
 	/*
 	 * SiteName is og:site_name -- what the publisher calls itself.
 	 *

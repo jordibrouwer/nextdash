@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -178,6 +179,18 @@ func applyLogSettings(s Settings) {
 	if level := strings.TrimSpace(s.ActivityOpenDetail); level != "" {
 		setActivityOpenDetailForRuntime(level)
 	}
+}
+
+// resetRuntimeLogSettings takes back the level and the channels a settings save
+// put in charge: what the environment says, as at start-up.
+func resetRuntimeLogSettings() {
+	setLogLevel(logLevelInfoName)
+	setLogLevel(os.Getenv("NEXTDASH_LOG_LEVEL"))
+	loadActivityConfigOnce()
+	activityCfgMu.Lock()
+	defer activityCfgMu.Unlock()
+	cfg := loadActivityLogConfig()
+	activityCfg.Store(&cfg)
 }
 
 /*

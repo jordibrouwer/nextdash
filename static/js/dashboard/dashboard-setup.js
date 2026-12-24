@@ -342,10 +342,11 @@ class DashboardSetup {
             return;
         }
 
-        const q = d._findFilter.toLowerCase();
+        const fold = window.DashboardGridFilter?.fold || ((value) => value.toLowerCase());
+        const q = fold(d._findFilter);
         layout?.querySelectorAll('.bookmark-link').forEach(tile => {
-            const name = (tile.querySelector('.bookmark-text')?.textContent || '').toLowerCase();
-            const url  = (tile.getAttribute('data-bookmark-url') || '').toLowerCase();
+            const name = fold(tile.querySelector('.bookmark-text')?.textContent || '');
+            const url  = fold(tile.getAttribute('data-bookmark-url') || '');
             tile.classList.toggle('find-hidden', !name.includes(q) && !url.includes(q));
         });
         d.keyboardNavigation?.scheduleUpdate?.();

@@ -122,6 +122,10 @@ type Handlers struct {
 	// install holds (PUT /api/net/checks, a bookmark's return from the trash), so
 	// the ceiling and the check IDs are settled one writer at a time.
 	netChecksMu sync.Mutex
+	// mcpNetChecksMu is held by an assistant's check tools from reading a
+	// bookmark's list to storing it whole, so two calls at once do not undo each
+	// other. Always taken before netChecksMu, which the store step takes itself.
+	mcpNetChecksMu sync.Mutex
 	// netRunner runs one network check for the monitor loop; nil means
 	// runNetCheck. A seam for tests that must not touch the network.
 	netRunner        func(ctx context.Context, bm Bookmark, c NetCheck) NetResult
@@ -433,6 +437,7 @@ func NewHandlers(store Store, files assetFS) *Handlers {
 	// Existing inbox items predate icon storage; fetch their favicons once so the
 	// inbox shows real site icons like the health view, not just link glyphs.
 	h.backfillInboxIconsAsync()
+	h.healInboxImagesAsync()
 	return h
 }
 
@@ -481,7 +486,9 @@ func (h *Handlers) GetBookmarkHealth(w http.ResponseWriter, r *http.Request) {
 	// full report is a row per bookmark and grows with the collection; only the
 	// health view draws that.
 	if r.URL.Query().Get("view") == "facts" {
-		json.NewEncoder(w).Encode(buildHealthFactsReport(report))
+		facts := buildHealthFactsReport(report)
+		facts.AllCertificates = h.hostCertificates()
+		json.NewEncoder(w).Encode(facts)
 		return
 	}
 	json.NewEncoder(w).Encode(report)
@@ -1239,6 +1246,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				// would render a control that governs nothing.
 				NotifyMuted: bm.Monitor && bm.NotifyMuted,
 				CertHost:    bm.CertHost,
+				CertPort:    bm.CertPort,
 				Domain:      bookmarkDomain(bm),
 				// Not gated on Monitor, unlike the block above: these say how to
 				// reach the service rather than what to expect back, and every
@@ -1622,6 +1630,11 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 
 	var bookmarks []Bookmark
 	if err := json.NewDecoder(r.Body).Decode(&bookmarks); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "Request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -1736,6 +1749,7 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logBookmarkSaveDiff(pageID, beforeBookmarks, bookmarks, r)
+	h.carryEditedAddresses(w, pageAddressEdits(pageID, beforeBookmarks, bookmarks))
 	h.refuseRemovedTags(w, r, beforeBookmarks, bookmarks)
 	reportListSave(w, pageID, move)
 	w.Header().Set("Content-Type", "application/json")
@@ -1841,18 +1855,19 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	shortcut := normalizeShortcut(request.Bookmark.Shortcut)
 	if shortcut != "" {
 		others := h.store.GetAllBookmarks()
-		if request.AllowDuplicate && newKey != "" {
+		if movedKey := canonicalBookmarkURLKey(request.MovedFrom); request.AllowDuplicate && movedKey != "" {
 			// A move from the dashboard is this add followed by a delete of the
 			// source row, which still holds the shortcut: it is not a conflict
-			// with itself. Under its old address too, when the same edit
-			// changed the URL.
-			movedKey := canonicalBookmarkURLKey(request.MovedFrom)
+			// with itself. Only that row: a second copy kept on purpose is no
+			// move, and both holding the shortcut had every later save of
+			// either page refused.
 			kept := others[:0:0]
 			for _, bm := range others {
-				key := canonicalBookmarkURLKey(bm.URL)
-				if key != newKey && (movedKey == "" || key != movedKey) {
-					kept = append(kept, bm)
+				if canonicalBookmarkURLKey(bm.URL) == movedKey &&
+					(request.MovedFromPage <= 0 || bm.PageID == request.MovedFromPage) {
+					continue
 				}
+				kept = append(kept, bm)
 			}
 			others = kept
 		}
@@ -1899,7 +1914,7 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// reminder that came back unsent would be pushed a second time.
 	request.Bookmark.RemindSentAt = 0
 	if request.AllowDuplicate {
-		request.Bookmark.Checks = checksOfMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page)
+		request.Bookmark.Checks = checksForNewHost(checksOfMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page), request.MovedFrom, request.Bookmark.URL)
 		if src, ok := storedMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page); ok {
 			request.Bookmark.RemindAt, request.Bookmark.RemindSentAt = src.RemindAt, src.RemindSentAt
 		}
@@ -1933,6 +1948,13 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// and after the write: the bookmark is already saved, and a page captured
 	// today is a page that outlives its own site.
 	h.archiveNewBookmark(request.Bookmark.URL)
+	if request.AllowDuplicate && request.MovedFromPage > 0 {
+		if src, ok := storedMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page); ok {
+			h.carryEditedAddresses(w, []addressEdit{{
+				fromPage: request.MovedFromPage, toPage: request.Page, from: src.URL, to: request.Bookmark.URL, pending: true,
+			}})
+		}
+	}
 	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
@@ -2142,9 +2164,6 @@ func sanitizeDismissedTagSuggestions(raw []string) []string {
 	clean := make([]string, 0, len(raw))
 	seen := map[string]struct{}{}
 	for _, entry := range raw {
-		if len(clean) >= dismissedTagSuggestionsMax {
-			break
-		}
 		parts := strings.SplitN(strings.ToLower(strings.TrimSpace(entry)), "|", 2)
 		if len(parts) != 2 {
 			continue
@@ -2166,6 +2185,10 @@ func sanitizeDismissedTagSuggestions(raw []string) []string {
 		}
 		seen[key] = struct{}{}
 		clean = append(clean, key)
+	}
+	// The oldest give way: the one just turned down is last.
+	if len(clean) > dismissedTagSuggestionsMax {
+		clean = clean[len(clean)-dismissedTagSuggestionsMax:]
 	}
 	return clean
 }
@@ -2558,6 +2581,7 @@ func (h *Handlers) DeleteBookmark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	request.Bookmark.PageID = request.Page
 	logBookmarkDelete(request.Bookmark, r)
 	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
@@ -2758,6 +2782,10 @@ func (h *Handlers) SavePages(w http.ResponseWriter, r *http.Request) {
 	// Saved, it came back as an empty page with default categories, and the
 	// real one in the trash answered 409 on Restore. A deleted page is left
 	// out; a new page has no trash entry and is saved as before.
+	// Held through the writes, as a delete holds it: one landing in between
+	// was undone by the page being written again, empty.
+	h.pageDeleteMu.Lock()
+	defer h.pageDeleteMu.Unlock()
 	deleted := h.trashedPageIDs()
 	kept := pages[:0]
 	for _, page := range pages {
@@ -2772,6 +2800,10 @@ func (h *Handlers) SavePages(w http.ResponseWriter, r *http.Request) {
 	order := make([]int, len(pages))
 	for i, page := range pages {
 		order[i] = page.ID
+	}
+
+	if !respondStorePersistError(w, demoCheckPages(order)) {
+		return
 	}
 
 	// Save the order
@@ -2852,6 +2884,7 @@ func (h *Handlers) DeletePage(w http.ResponseWriter, r *http.Request) {
 	widgets, blockOrder := h.store.GetPageBlocks(pageID)
 	// Named here so a delete that fails below can take its entry back out.
 	trashID := generateTrashID()
+	pageBookmarks := h.store.GetBookmarksByPage(pageID)
 	if err := h.store.AddTrashedBookmarks([]TrashedBookmark{{
 		ID:       trashID,
 		Kind:     TrashKindPage,
@@ -2861,7 +2894,7 @@ func (h *Handlers) DeletePage(w http.ResponseWriter, r *http.Request) {
 		TrashedPage: &TrashedPage{
 			Page:       deleted,
 			Categories: h.store.GetCategoriesByPage(pageID),
-			Bookmarks:  h.store.GetBookmarksByPage(pageID),
+			Bookmarks:  pageBookmarks,
 			Widgets:    widgets,
 			BlockOrder: blockOrder,
 			OrderIndex: orderIndex,
@@ -2879,6 +2912,7 @@ func (h *Handlers) DeletePage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error deleting page", http.StatusInternalServerError)
 		return
 	}
+	logPageDelete(deleted, len(pageBookmarks), r)
 
 	// One locked read and write: an unreadable pages.json is an error here,
 	// not an empty order saved over every other tab's place.
@@ -2938,9 +2972,13 @@ func (h *Handlers) resetLeftoverState() {
 	drop(&statusPageMu, statusPageFilePath(), statusSecretsFilePath())
 	drop(&feedWatchMu, feedWatchFilePath())
 	drop(&feedStatsMu, feedStatsFilePath())
+	drop(&usageStatsMu, usageStatsFilePath())
+	drop(&dockerUsageDaysMu, dockerUsageDaysFilePath())
+	forgetDockerUsage()
 	drop(&h.healthHistoryMu, healthHistoryFilePath())
 	drop(&h.healthTrendMu, healthTrendFilePath())
 	drop(&quietMu, notifyHeldFilePath(), notifyOpenFilePath())
+	forgetSourceProgress()
 	h.invalidateHealthReportCache()
 }
 
@@ -2959,12 +2997,13 @@ func (h *Handlers) DeleteAllBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	count := len(h.store.GetAllBookmarks())
 	if err := h.store.DeleteAllBookmarks(); err != nil {
 		http.Error(w, "Error deleting bookmarks", http.StatusInternalServerError)
 		return
 	}
 	h.invalidateHealthReportCache()
-	logBookmarksDeletedAll(r)
+	logBookmarksDeletedAll(count, r)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
 }
@@ -3243,6 +3282,8 @@ func (h *Handlers) SaveSettings(w http.ResponseWriter, r *http.Request) {
 	if !respondStorePersistError(w, h.store.SaveSettings(settings)) {
 		return
 	}
+	// Read back: the store clamps numbers of its own on the way in and out.
+	settings = h.store.GetSettings()
 	applyRuntimeSettings(settings)
 	w.Header().Set("Content-Type", "application/json")
 	response := map[string]any{"status": "success"}
@@ -4986,6 +5027,12 @@ func (h *Handlers) fetchBookmarkPreview(ctx context.Context, rawURL string, cach
 	}
 	bodySample, _ := io.ReadAll(io.LimitReader(resp.Body, previewBodySample))
 
+	if pageIsWindows1252(headBytes, resp.Header.Get("Content-Type")) {
+		headBytes = []byte(windows1252ToUTF8(string(headBytes)))
+		overRead = []byte(windows1252ToUTF8(string(overRead)))
+		bodySample = []byte(windows1252ToUTF8(string(bodySample)))
+	}
+
 	htmlBody := string(headBytes)
 	preview.Title = h.extractTitleFromHTML(htmlBody)
 	if preview.Title == "" {
@@ -5032,15 +5079,10 @@ func (h *Handlers) fetchBookmarkPreview(ctx context.Context, rawURL string, cach
 	}
 	if hadPrevious {
 		if previous.ImageSource == preview.ImageSource {
-			preview.Image = previous.Image
+			preview.Image, preview.ImageFetchedAt = previous.Image, previous.ImageFetchedAt
 		}
 		if previous.IconSource == preview.IconSource {
-			preview.Icon = previous.Icon
-		}
-		// One stamp covers both: with either source new, that one was never
-		// tried and must not wait out the other's.
-		if previous.ImageSource == preview.ImageSource && previous.IconSource == preview.IconSource {
-			preview.ImageFetchedAt = previous.ImageFetchedAt
+			preview.Icon, preview.IconFetchedAt = previous.Icon, previous.IconFetchedAt
 		}
 	}
 
@@ -5579,6 +5621,9 @@ func (h *Handlers) TrackBookmarkOpen(w http.ResponseWriter, r *http.Request) {
 	} else if opened := firstNonEmpty(strings.TrimSpace(openedURL), bookmark.URL); opened != "" {
 		// Opening a watched bookmark reads its news.
 		h.recordBookmarkOpenReads(opened)
+		source, _ := raw["source"].(string)
+		method, _ := raw["method"].(string)
+		recordOpenUsage(usageStatsNow(), source, method)
 	}
 
 	// Cached JS in an open tab, or the browser extension, may still be
@@ -6130,7 +6175,7 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 				setBookmarkCheckResult(&current[i], update.lastChecked, update.lastError)
 				result := driftResults[key]
 				if result.CertHost != "" {
-					current[i].CertHost = result.CertHost
+					current[i].CertHost, current[i].CertPort = result.CertHost, result.CertPort
 				}
 				applyDriftResult(&current[i], result, update.lastChecked)
 			}
@@ -6263,11 +6308,13 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 
 	pageIDs := append([]int{req.TargetPageID}, req.SourcePageIDs...)
 	mergedCount := 0
+	var gone []Bookmark
+	keeperURL := ""
 	// Validation and deletion run on the lists read under the store lock, so an
 	// add, an open or a check result landing on one of these pages mid-request
 	// is not written back over with an older copy.
 	err := h.store.MutateBookmarkPages(pageIDs, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
-		mergedCount = 0
+		mergedCount, gone = 0, nil
 		targetBookmarks := pages[req.TargetPageID]
 		if req.TargetIndex < 0 || req.TargetIndex >= len(targetBookmarks) {
 			return nil, mergeRequestError("Invalid target index")
@@ -6312,6 +6359,7 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			}
 			sources = append(sources, src)
 			deletes = append(deletes, ref)
+			gone = append(gone, Bookmark{PageID: pageID, Name: src.Name, URL: strings.TrimSpace(src.URL)})
 		}
 
 		merged := keeper
@@ -6344,6 +6392,7 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			return nil, fmt.Errorf("target bookmark missing after merge")
 		}
 		targetBookmarks[targetIndex] = merged
+		keeperURL = strings.TrimSpace(merged.URL)
 		changed[req.TargetPageID] = targetBookmarks
 		return changed, nil
 	})
@@ -6356,12 +6405,72 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.invalidateHealthReportCache()
+	for _, bm := range gone {
+		logBookmarkDelete(bm, r)
+	}
+	if err := h.carryMergedAddresses(gone, req.TargetPageID, keeperURL); err != nil {
+		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the merged bookmark: %v", err)
+	}
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status": "merged",
 		"count":  mergedCount,
 	})
+}
+
+// carryMergedAddresses points what is filed by address at the bookmark that
+// stayed: Quick launch and the container links, which compare letter for letter
+// and would name one that is gone.
+func (h *Handlers) carryMergedAddresses(gone []Bookmark, keeperPage int, keeperURL string) error {
+	if len(gone) == 0 || keeperURL == "" {
+		return nil
+	}
+	linkOf := func(page int, url string) string { return strconv.Itoa(page) + "::" + url }
+	left := map[string]bool{}
+	for _, bm := range h.store.GetAllBookmarks() {
+		url := strings.TrimSpace(bm.URL)
+		left[url], left[linkOf(bm.PageID, url)] = true, true
+	}
+	addresses, links := map[string]bool{}, map[string]bool{}
+	for _, bm := range gone {
+		if !left[bm.URL] {
+			addresses[bm.URL] = true
+		}
+		if link := linkOf(bm.PageID, bm.URL); !left[link] {
+			links[link] = true
+		}
+	}
+	apply := func(s *Settings) bool {
+		changed := false
+		move := func(list []string) []string {
+			out := make([]string, 0, len(list))
+			for _, address := range list {
+				if addresses[strings.TrimSpace(address)] {
+					address, changed = keeperURL, true
+				}
+				if address != keeperURL || !containsString(out, address) {
+					out = append(out, address)
+				}
+			}
+			return out
+		}
+		added, hidden := move(s.QuickLaunchAdded), move(s.QuickLaunchHidden)
+		for name, link := range s.DockerBookmarkLinks {
+			if links[link] {
+				s.DockerBookmarkLinks[name], changed = linkOf(keeperPage, keeperURL), true
+			}
+		}
+		if changed {
+			s.QuickLaunchAdded, s.QuickLaunchHidden = added, hidden
+		}
+		return changed
+	}
+	// GetSettings hands out a copy, so this only looks.
+	if s := h.store.GetSettings(); !apply(&s) {
+		return nil
+	}
+	return h.updateSettings(func(s *Settings) { apply(s) })
 }
 
 // mergeRequestError is a merge request that does not match the stored pages:
@@ -6454,6 +6563,14 @@ func (h *Handlers) AutoHealSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	bookmarks := h.store.GetBookmarksByPage(pageID)
+	// The row's address, when it came along: on the index alone another row's
+	// redirect was offered once the page had changed, and applied to this one.
+	if raw := strings.TrimSpace(r.URL.Query().Get("url")); raw != "" {
+		if index = locateBookmark(bookmarks, index, raw); index < 0 {
+			http.Error(w, "Bookmark has changed; reload the health report", http.StatusConflict)
+			return
+		}
+	}
 	if index >= len(bookmarks) {
 		http.Error(w, "Bookmark index out of range", http.StatusNotFound)
 		return
@@ -6580,7 +6697,8 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 	// outside MutateBookmarkAt because that holds the store write lock.
 	verified := PingResult{}
 	if updatedURL != "" && updatedURL != strings.TrimSpace(sourceBookmark.URL) {
-		verified = h.pingURLExpecting(r.Context(), updatedURL, expectationFor(sourceBookmark).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings())))
+		// A reader who leaves the page meanwhile says nothing about the site.
+		verified = h.pingURLExpecting(context.WithoutCancel(r.Context()), updatedURL, expectationFor(sourceBookmark).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings())))
 	}
 
 	// Read before the store lock is taken: text reads the settings, which wait
@@ -6631,7 +6749,7 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 			bookmark.DriftSince = 0
 			bookmark.DriftReason = ""
 			if verified.CertHost != "" {
-				bookmark.CertHost = verified.CertHost
+				bookmark.CertHost, bookmark.CertPort = verified.CertHost, verified.CertPort
 			}
 			applyDriftResult(bookmark, verified, bookmark.LastChecked)
 		}

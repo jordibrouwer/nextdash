@@ -276,9 +276,9 @@
         const up = pool.filter((b) => dash?.statusMonitor?.getBookmarkReachability?.(b) !== 'offline');
         let candidates = up.length ? up : pool;
         const last = lastSurprisePick.get(scopeKey);
-        if (candidates.length > 1) {
-            candidates = candidates.filter((b) => b.url !== last);
-        }
+        // The same address can be in there twice, and be all there is.
+        const other = candidates.filter((b) => b.url !== last);
+        if (other.length) candidates = other;
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
         lastSurprisePick.set(scopeKey, pick.url);
         dash.searchComponent.openBookmark(pick, { source: 'surprise' });

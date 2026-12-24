@@ -38,14 +38,32 @@
     }
 
     /** A colour as rgba at this alpha, whatever form the theme wrote it in. */
+    /**
+     * The points of a line with nothing on either side: a line needs two, so one
+     * measurement between two gaps was not drawn at all. null when there are none.
+     */
+    function lonelyPoints(u, seriesIdx) {
+        const values = u.data[seriesIdx];
+        const alone = [];
+        for (let i = 0; i < values.length; i += 1) {
+            if (values[i] != null && values[i - 1] == null && values[i + 1] == null) alone.push(i);
+        }
+        return alone.length ? alone : null;
+    }
+
     function withAlpha(color, alpha) {
         const probe = document.createElement('span');
         probe.style.color = color;
         document.body.appendChild(probe);
         const rgb = getComputedStyle(probe).color;
         probe.remove();
-        const m = rgb.match(/[\d.]+/g);
-        return m ? `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})` : color;
+        const m = rgb.match(/-?[\d.]+(?:e-?\d+)?/g);
+        if (!m) return color;
+        if (rgb.startsWith('rgb')) return `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})`;
+        // A color-mix() reads back as color(srgb 0.8 0.8 0.6): from 0 to 1, not
+        // to 255, and as rgba() that was black.
+        if (rgb.startsWith('color(srgb ')) return `color(srgb ${m[0]} ${m[1]} ${m[2]} / ${alpha})`;
+        return `color-mix(in srgb, ${rgb} ${alpha * 100}%, transparent)`;
     }
 
     function timeText(seconds, kind) {
@@ -223,7 +241,8 @@
                         // and draws no line between them.
                         points: s.points
                             ? { show: true, size: 7, width: 0, fill: color, stroke: color }
-                            : { show: false },
+                            : { show: false, size: 5, width: 0, fill: color, stroke: color,
+                                filter: s.bars ? undefined : lonelyPoints },
                     };
                 })],
                 hooks: {

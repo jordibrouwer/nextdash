@@ -29,7 +29,7 @@ class DashboardDateWeather {
     _stopDateTimeInterval() {
         const d = this.dash;
         if (d.dateTimeRefreshTimer) {
-            clearInterval(d.dateTimeRefreshTimer);
+            clearTimeout(d.dateTimeRefreshTimer);
             d.dateTimeRefreshTimer = null;
         }
     }
@@ -50,14 +50,20 @@ class DashboardDateWeather {
             this.bindDateTimeVisibilityResume();
             return;
         }
-        d.dateTimeRefreshTimer = setInterval(() => {
-            if (document.hidden) {
-                this._stopDateTimeInterval();
-                this.bindDateTimeVisibilityResume();
-                return;
-            }
-            this.renderDateWeatherLine();
-        }, 60 * 1000);
+        // On the minute itself: counted from the load, the clock ran up to 59
+        // seconds behind for as long as the page was open.
+        const next = () => {
+            d.dateTimeRefreshTimer = setTimeout(() => {
+                if (document.hidden) {
+                    this._stopDateTimeInterval();
+                    this.bindDateTimeVisibilityResume();
+                    return;
+                }
+                next();
+                this.renderDateWeatherLine();
+            }, 60_000 - (Date.now() % 60_000) + 50);
+        };
+        next();
     }
 
 
@@ -672,18 +678,31 @@ class DashboardDateWeather {
         // fetchWeather caches under getCacheKey(settings), so hand it a snapshot:
         // the live object may already point at a new location when it resolves.
         const settingsSnapshot = { ...d.settings };
+        const key = d.weatherService.getCacheKey?.(settingsSnapshot);
+        // One request that failed (a laptop waking up before its network) does
+        // not make the weather on screen wrong. Other settings do, and so does
+        // missing three rounds in a row.
+        const keepFor = 3 * Number(d.settings.weatherRefreshMinutes || 30) * 60_000;
+        const keep = () => Boolean(d.weatherData) && key !== undefined && this._weatherKey === key
+            && Date.now() - this._weatherAt < keepFor;
         try {
             const data = await d.weatherService.fetchWeather(settingsSnapshot, {
                 useCache: !forceRefresh
             });
             const fetchError = d.weatherService.lastFetchError || null;
             if (seq !== this._weatherSeq) return;
-            d.weatherData = data;
-            d.weatherLastError = fetchError;
+            if (data || fetchError === 'offline_mode' || !keep()) {
+                d.weatherData = data;
+                d.weatherLastError = fetchError;
+                this._weatherKey = key;
+                this._weatherAt = Date.now();
+            }
         } catch (error) {
             if (seq !== this._weatherSeq) return;
-            d.weatherData = null;
-            d.weatherLastError = 'weather_fetch_failed';
+            if (!keep()) {
+                d.weatherData = null;
+                d.weatherLastError = 'weather_fetch_failed';
+            }
         }
         this.renderDateWeatherLine();
     }

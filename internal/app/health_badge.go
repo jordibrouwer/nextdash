@@ -42,8 +42,7 @@ func (h *Handlers) UptimeBadge(w http.ResponseWriter, r *http.Request) {
 		file := readHealthHistoryFile()
 		h.healthHistoryMu.Unlock()
 		samples := append([]HealthSample(nil), file.Samples[key]...)
-		daysSummary := foldSamplesIntoDays(append([]HealthDay(nil), file.Days[key]...), samples)
-		window := uptimeWithDays(samples, daysSummary, time.Duration(days)*24*time.Hour, time.Now())
+		window := uptimeWithDays(samples, file.Days[key], time.Duration(days)*24*time.Hour, time.Now())
 		if window.Samples > 0 {
 			value, colour = badgeValue(window.Ratio)
 		}

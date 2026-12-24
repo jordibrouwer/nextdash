@@ -1096,7 +1096,9 @@
             (item.genres || []).join(', '),
             item.library,
             // A photo's date is when it was taken, not when it is due.
-            item.left || (Number(item.when) > 0 && !isPhoto(item) ? whenText(dash, widget, item.when, item.kind) : ''),
+            item.left || (Number(item.when) > 0 && !isPhoto(item)
+                // A machine's is when it was last heard from.
+                ? (item.kind === 'system' ? agoText(dash, widget, item.when) : whenText(dash, widget, item.when, item.kind)) : ''),
             Number(item.speed) > 0 ? speedText(dash, widget, item.speed) : '',
             Number(item.size) > 0 ? formatBytes(item.size) : '',
         ].filter(Boolean).join(' · ');
@@ -1163,6 +1165,10 @@
 
     /** Names the control that has focus, so a redraw can give it back. */
     function focusKey(el) {
+        if (el?.dataset?.mediaAction !== undefined) {
+            return `[data-media-action="${CSS.escape(el.dataset.mediaAction)}"]`
+                + (el.dataset.mediaTarget !== undefined ? `[data-media-target="${CSS.escape(el.dataset.mediaTarget)}"]` : '');
+        }
         for (const name of ['haRun', 'haToggle', 'mediaTab', 'mediaItem']) {
             if (el?.dataset?.[name] !== undefined) {
                 const attr = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -1180,8 +1186,8 @@
     async function render(body, widget, dash, service, { quiet = false } = {}) {
         quiet = quiet || !!body.querySelector('.media-panel');
         const pageId = Number(dash?.currentPageId) || Number(dash?.pages?.[0]?.id) || 1;
-        const activeTab = body.querySelector('[data-media-tab][aria-selected="true"]')?.dataset.mediaTab;
-        const focused = body.contains(document.activeElement) ? focusKey(document.activeElement) : '';
+        let activeTab = body.querySelector('[data-media-tab][aria-selected="true"]')?.dataset.mediaTab;
+        let focused = body.contains(document.activeElement) ? focusKey(document.activeElement) : '';
         // The answer from a moment ago, drawn at once while the real one is on its way.
         let showingHeld = false;
         if (!quiet) {
@@ -1193,11 +1199,26 @@
                 quiet = true;
             }
         }
-        if (!quiet) sayIn(body, 'dashboard-widget-waiting', say(dash, widget, 'waiting'));
+        const cleared = !quiet;
+        if (cleared) sayIn(body, 'dashboard-widget-waiting', say(dash, widget, 'waiting'));
+        // Drawing it (again) took the focused control away; it comes back below.
+        const lost = cleared || (showingHeld && document.activeElement === document.body);
 
         const result = await load(dash, widget, pageId, service);
+        // Where the reader is by now: a tab chosen or a click elsewhere while
+        // the service was answering was undone with the state from before it.
+        activeTab = body.querySelector('[data-media-tab][aria-selected="true"]')?.dataset.mediaTab || activeTab;
+        const active = document.activeElement;
+        if (body.contains(active)) focused = focusKey(active);
+        else if (!lost || (active && active !== document.body)) focused = '';
         // No answer: what is on screen stays, with its age, rather than a blank "unreachable".
         if (!result && showingHeld) return;
+        const last = entityState.get(widget.id);
+        if (!result && last?.result && last.pageId === pageId && body.querySelector('.media-panel')) {
+            paint(body, widget, dash, service, { ...last.result, stale: false, controls: false },
+                { pageId, activeTab, focused, heldAt: last.at });
+            return;
+        }
         if (!result) {
             sayIn(body, 'dashboard-widget-empty', errorText(dash, widget, 'unreachable'));
             return;
@@ -1212,7 +1233,8 @@
             if (heldAt) wrap.appendChild(textBlock('p', 'media-stale', agoText(dash, widget, heldAt)));
         };
         const items = Array.isArray(result.items) ? result.items : [];
-        entityState.set(widget.id, { pageId, controls: result.controls === true, result,
+        entityState.set(widget.id, { pageId, controls: result.controls === true, result, // A stale answer is as old as the last good one, not as this fetch.
+            at: heldAt || (result.stale && Number(result.fetchedAt)) || Date.now(),
             redraw: () => render(body, widget, dash, service, { quiet: true }) });
         if (result.error && !items.length) {
             sayIn(body, 'dashboard-widget-empty', errorText(dash, widget, result.error));

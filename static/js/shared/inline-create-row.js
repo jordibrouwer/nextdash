@@ -115,6 +115,8 @@
             onCancel?.();
         });
         ui.input.addEventListener('keydown', (e) => {
+            // Enter and Escape belong to the input method while it is composing.
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter') {
                 e.preventDefault();
                 e.stopPropagation();

@@ -179,6 +179,8 @@
 
         if (dash.settings?.categorySpreads) {
             const pageKey = String(dash.currentPageId);
+            const before = dash.settings.categorySpreads;
+            dash.settings.categorySpreads = { ...before };
             if (reach === 'all') {
                 changed += Object.values(dash.settings.categorySpreads)
                     .reduce((sum, spreads) => sum + Object.keys(spreads || {}).length, 0);
@@ -187,8 +189,10 @@
                 changed += Object.keys(dash.settings.categorySpreads[pageKey]).length;
                 delete dash.settings.categorySpreads[pageKey];
             }
-            if (changed > 0) {
-                await dash.saveSettings?.();
+            if (changed > 0 && await dash.saveSettings?.() === false) {
+                // Refused: still spread, and not counted as reset.
+                dash.settings.categorySpreads = before;
+                changed = 0;
             }
         }
 

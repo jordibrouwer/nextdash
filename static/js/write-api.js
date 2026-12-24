@@ -50,7 +50,20 @@
      * older list would quietly put the refused tags back on offer.
      */
     function takeRefusedTags(response) {
-        const read = (name) => String(response?.headers?.get?.(name) || '')
+        const text = (name) => {
+            const raw = String(response?.headers?.get?.(name) || '');
+            // The server writes UTF-8; a header is read byte for byte as Latin-1.
+            try {
+                return new TextDecoder('utf-8', { fatal: true })
+                    .decode(Uint8Array.from(raw, (c) => {
+                        if (c.charCodeAt(0) > 255) throw new RangeError('not a byte');
+                        return c.charCodeAt(0);
+                    }));
+            } catch {
+                return raw;
+            }
+        };
+        const read = (name) => text(name)
             .split(',').map((entry) => entry.trim().toLowerCase()).filter(Boolean);
         const refused = read('X-NextDash-Refused-Tags');
         // And the ones a save took back: a tag put on a bookmark again.
@@ -63,6 +76,16 @@
         if (next.length === list.length && next.every((entry, i) => entry === list[i])) return;
         dash.settings.dismissedTagSuggestions = next;
         global.TagSuggestLive?.changed?.(dash);
+    }
+
+    /*
+     * A bookmark that moved or got another address took its container link
+     * along on the server (internal/app/bookmark_address_moves.go). Read back at
+     * once: this tab's next settings save sends the links it holds.
+     */
+    function takeMovedAddresses(response) {
+        if (response?.headers?.get?.('X-NextDash-Moved-Addresses') !== '1') return;
+        void global.dashboardInstance?.data?.adoptMovedAddresses?.();
     }
 
     /*
@@ -104,6 +127,10 @@
 
     global.nextDashPageRevs = {
         header: PAGE_REV_HEADER,
+        /** A save of this page is on its way: the revision held here is about to move. */
+        saving(pageId) {
+            return pageSaveQueue.has(Number(pageId));
+        },
         get(pageId) {
             return pageRevs.get(Number(pageId)) || '';
         },
@@ -253,6 +280,7 @@
         return request.then((response) => {
             try {
                 takeRefusedTags(response);
+                takeMovedAddresses(response);
             } catch {
                 // Bookkeeping only: the save itself already happened.
             }

@@ -362,6 +362,11 @@ func sanitizeColorTheme(c ColorTheme) ColorTheme {
 
 const jsonBodyLimit = 4 << 20 // 4 MB for JSON endpoints
 
+// bookmarksBodyLimit is the ceiling for a page of bookmarks, sent whole: a few
+// thousand with notes and open history pass 4 MB, and then no change to that
+// page could be saved.
+const bookmarksBodyLimit = 32 << 20
+
 /*
 multipartBodyLimit is the ceiling on an uploaded body: a full backup with every
 icon in it, and nothing like enough room to be a way of filling a disk.
@@ -453,6 +458,8 @@ func securityHeaders(next http.Handler) http.Handler {
 			if r.URL.Path == "/api/import" {
 				limit = backupImportBodyLimit
 			}
+		} else if r.URL.Path == "/api/bookmarks" {
+			limit = bookmarksBodyLimit
 		} else if r.URL.Path == "/api/bookmarks/import-html" {
 			// A browser's bookmark export, posted as the raw file: its
 			// ICON="data:..." attributes put a few thousand bookmarks past the

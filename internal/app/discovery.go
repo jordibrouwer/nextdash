@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,6 +42,25 @@ const (
 	// discoveryForget is how long a name that is no longer listed stays known.
 	discoveryForget = 7 * 24 * time.Hour
 )
+
+var dockerUpPattern = regexp.MustCompile(`^Up (?:(Less than a second|About a minute|\d+ seconds?)|(\d+) minutes?)\b`)
+
+// startedWithin says whether a container was created or came up less than
+// window ago. The list has no start time; its status ("Up 5 seconds") does.
+func (c dockerContainerSummary) startedWithin(now time.Time, window time.Duration) bool {
+	if now.Sub(time.Unix(c.Created, 0)) < window {
+		return true
+	}
+	m := dockerUpPattern.FindStringSubmatch(c.Status)
+	if m == nil {
+		return false
+	}
+	if m[1] != "" {
+		return true
+	}
+	minutes, err := strconv.Atoi(m[2])
+	return err == nil && time.Duration(minutes)*time.Minute < window
+}
 
 // discoveredApp is one container with a web page. Icon is the icon-set entry as
 // "set/name", or "". DisplayName is the nextdash.name label, when there is one;
@@ -617,10 +637,15 @@ func (h *Handlers) runDiscovery(ctx context.Context, now time.Time) (discoveryRu
 			if created, ok := prevRetry[e.name]; ok {
 				newRetry[e.name] = created
 			}
+			// What the first run listed was there already, also when the run was
+			// cut short before asking it.
+			if !first {
+				newKnown[e.name] = now.Unix()
+			}
 			continue
 		}
 		newSeen[e.name] = e.c.ID
-		retrying := e.probe && !e.ok && !e.dup && now.Sub(time.Unix(e.c.Created, 0)) < discoveryRetryWindow
+		retrying := e.probe && !e.ok && !e.dup && e.c.startedWithin(now, discoveryRetryWindow)
 		if retrying {
 			newRetry[e.name] = e.c.Created
 		}
@@ -673,7 +698,7 @@ func (h *Handlers) runDiscovery(ctx context.Context, now time.Time) (discoveryRu
 		case "inbox":
 			for _, e := range fresh {
 				_, _, err := h.store.AddInboxLink(InboxLink{
-					URL:           e.app.URL,
+					URL:           e.app.onHost(bareHost, linkHost).URL,
 					Title:         e.app.bookmarkName(),
 					Source:        "discovery",
 					Icon:          iconFiles[e.name],
@@ -924,6 +949,8 @@ func (h *Handlers) addDiscoveredBookmarks(ctx context.Context, st *discoveryStat
 			err = addErr
 			continue
 		}
+		bm.PageID = pageID
+		logBookmarkAdd(bm, nil)
 		key := strconv.Itoa(pageID) + "::" + u
 		links[it.App.Name] = key
 		outcome[it.App.Name] = true

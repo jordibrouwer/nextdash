@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"sort"
-	"strconv"
 
 	"github.com/gorilla/mux"
 )
@@ -188,18 +187,14 @@ func (h *Handlers) RestorePageHistoryHandler(w http.ResponseWriter, r *http.Requ
 	if widgets == nil {
 		widgets = []Widget{}
 	}
-	// The tiles answer from a cache keyed by widget; a custom one restored with
-	// another address would otherwise show the old address's answer until it ran out.
-	for _, widget := range widgets {
-		if widget.Type == WidgetTypeCustom {
-			customWidgetForget(strconv.Itoa(pageID) + ":" + widget.ID)
-		}
-	}
 	// A save like any other: the layout it replaces is kept as the newest entry.
 	if err := h.store.RestoreLayout(pageID, widgets, found.Order); err != nil {
 		respondStorePersistError(w, err)
 		return
 	}
+	// The tiles answer from a cache keyed by widget; a custom one restored with
+	// another address would otherwise show the old address's answer until it ran out.
+	h.forgetCustomWidgets(pageID, widgets)
 	savedWidgets, savedOrder := h.store.GetPageBlocks(pageID)
 	if savedWidgets == nil {
 		savedWidgets = []Widget{}

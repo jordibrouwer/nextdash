@@ -107,7 +107,7 @@ func (g netGuard) explainBlocked(ctx context.Context, host string) []netip.Addr 
 	if demoDialRefused(ctx) {
 		return nil
 	}
-	host = strings.TrimSpace(host)
+	host = asciiHost(strings.TrimSpace(host))
 	if ip, err := netip.ParseAddr(host); err == nil {
 		return []netip.Addr{ip.Unmap()}
 	}

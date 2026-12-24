@@ -898,7 +898,9 @@
                         this._lookStudio.ui?.repaint();
                         return;
                     }
-                    const body = document.getElementById('config-appearance-body');
+                    // Every Appearance tab draws in this body.
+                    const here = this.section === 'appearance' && this.appearanceTab === 'background';
+                    const body = here && document.getElementById('config-appearance-body');
                     if (body) {
                         body.innerHTML = this.renderAppearanceBackgroundBody();
                         this.bindAppearanceControls(body);

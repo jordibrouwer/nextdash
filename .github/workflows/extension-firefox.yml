@@ -1,0 +1,71 @@
+name: Send the Firefox extension to Mozilla
+
+# Runs when a GitHub Release is published. Most releases do not touch the
+# extension: scripts/publish-extension.mjs then sees that addons.mozilla.org
+# has this version already and stops. Raising "version" in
+# extension/manifest.json (with a section in extension/CHANGELOG.md) is what
+# sends an update to people.
+#
+# main has no build scripts, so the package is built from the dev commit the
+# release was made of; release-to-main.sh writes it in the commit's subject.
+# This file is in KEEP_FILES there: the release event runs it from main.
+on:
+  release:
+    types: [published]
+  # An extension update without a nextDash release, from the tip of dev:
+  #   gh workflow run extension-firefox.yml
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only say what would be sent'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-firefox
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || 'dev' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Go to the dev commit of this release
+        if: github.event_name == 'release'
+        run: |
+          set -euo pipefail
+          subject="$(git log -1 --format=%s)"
+          if [[ ! "$subject" =~ \(dev\ ([0-9a-f]{7,40})\)$ ]]; then
+            echo "::error::No dev commit in the release subject: $subject"
+            exit 1
+          fi
+          dev="${BASH_REMATCH[1]}"
+          if ! git diff --quiet HEAD "$dev" -- extension; then
+            echo "::error::extension/ in this release is not the one in dev $dev"
+            exit 1
+          fi
+          git checkout --quiet --detach "$dev"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Build and check the package
+        run: |
+          npm run test:extension-build
+          npm run test:extension-search
+          npm run build:extension
+          npm run lint:extension-firefox
+      # The only step that gets the key. It runs no third-party code.
+      - name: Send it if the version is new
+        env:
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node scripts/publish-extension.mjs $DRY_RUN

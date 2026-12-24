@@ -47,6 +47,20 @@ const dockerLogResumeMax = 5000
 // dockerLogSince is a unix timestamp, with the fraction Docker allows.
 var dockerLogSince = regexp.MustCompile(`^\d{1,12}(\.\d{1,9})?$`)
 
+// dockerLogStreams ends every followed log when the server stops: Shutdown
+// waits for them and never cancels their requests.
+var dockerLogStreams, endDockerLogStreams = context.WithCancel(context.Background())
+
+// withDockerLogStreams is the request, cancelled when the server stops too.
+func withDockerLogStreams(r *http.Request) (*http.Request, func()) {
+	ctx, cancel := context.WithCancel(r.Context())
+	release := context.AfterFunc(dockerLogStreams, cancel)
+	return r.WithContext(ctx), func() { release(); cancel() }
+}
+
+// dockerLogStamp is the timestamp the daemon puts in front of every message.
+var dockerLogStamp = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d) `)
+
 type dockerLogLine struct {
 	T string `json:"t"` // the daemon's RFC 3339 timestamp
 	S string `json:"s"` // "out" or "err"
@@ -103,6 +117,10 @@ func readDockerLogFrames(r io.Reader, tty bool, emit func(dockerLogLine), flush 
 	}
 	take := func(stream string, payload []byte) {
 		buf := partial[stream]
+		if !tty && (buf.Len() > 0 || continued[stream]) {
+			// The daemon keeps a long line as parts of 16 KiB and stamps each.
+			payload = payload[len(dockerLogStamp.Find(payload)):]
+		}
 		for len(payload) > 0 {
 			i := bytes.IndexByte(payload, '\n')
 			if i < 0 {
@@ -220,6 +238,8 @@ func (h *Handlers) DockerContainerLogStreamHandler(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
+	r, release := withDockerLogStreams(r)
+	defer release()
 	in, err := api.inspectContainer(r.Context(), c.ID)
 	if err != nil {
 		writeDockerError(w, err)

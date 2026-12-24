@@ -25,11 +25,21 @@
 
     const { el } = window.DashboardGlancesDom;
 
+    const UNIT_SECONDS = { sec: 1, min: 60, hour: 3600, day: 86400, week: 604800, month: 2592000, year: 31536000 };
+
+    /** An age in words ("5 mins", "About an hour", "yesterday") as seconds; null when it is something else. */
+    function uptimeSeconds(value) {
+        if (/^just now$/i.test(value)) return 0;
+        if (/^yesterday$/i.test(value)) return UNIT_SECONDS.day;
+        const found = /(\d+|\ban?)\s+(sec|min|hour|day|week|month|year)/i.exec(value);
+        return found ? (Number(found[1]) || 1) * UNIT_SECONDS[found[2].toLowerCase()] : null;
+    }
+
     /** The columns: what a row sorts on (null sorts last), numbers lead with the biggest. */
     const COLUMNS = [
         { key: 'name', label: ['dashboard.glancesCtName', 'Name'], sort: (r) => r.name.toLowerCase() },
         { key: 'status', label: ['dashboard.glancesCtStatus', 'Status'], sort: (r) => r.status.toLowerCase() },
-        { key: 'uptime', label: ['dashboard.glancesCtUptime', 'Uptime'], sort: (r) => r.uptime.toLowerCase() },
+        { key: 'uptime', label: ['dashboard.glancesCtUptime', 'Uptime'], sort: (r) => uptimeSeconds(r.uptime), numeric: true },
         { key: 'cpu', label: ['dashboard.glancesCtCpu', 'CPU'], sort: (r) => r.cpu, numeric: true },
         { key: 'mem', label: ['dashboard.glancesCtMem', 'RAM'], sort: (r) => r.mem, numeric: true },
         { key: 'io', label: ['dashboard.glancesCtIo', 'Disk read / write'], sort: (r) => r.ioRead, numeric: true },
@@ -262,7 +272,7 @@
                 if (r.status && !/^(running|healthy|unhealthy|starting)$/i.test(r.status)) tr.setAttribute('data-state', 'stopped');
                 return tr;
             });
-            this.tbody.replaceChildren(...trs);
+            window.DashboardGlancesTable.keepSortFocus(this.tbody, () => this.tbody.replaceChildren(...trs));
             // Asked for from the Containers view ("Open in Glances"): its side panel opens.
             const ask = window.__glancesOpenContainer;
             if (ask && this.rows.length) {

@@ -136,8 +136,8 @@ type jellyfinRawItem struct {
 	SeriesName              string            `json:"SeriesName"`
 	SeriesID                string            `json:"SeriesId"`
 	SeriesPrimaryImageTag   string            `json:"SeriesPrimaryImageTag"`
-	ParentIndexNumber       int               `json:"ParentIndexNumber"`
-	IndexNumber             int               `json:"IndexNumber"`
+	ParentIndexNumber       *int              `json:"ParentIndexNumber"`
+	IndexNumber             *int              `json:"IndexNumber"`
 	ProductionYear          int               `json:"ProductionYear"`
 	Genres                  []string          `json:"Genres"`
 	RunTimeTicks            int64             `json:"RunTimeTicks"`
@@ -155,6 +155,18 @@ type jellyfinRawItem struct {
 	// groupedEpisodes is how many episodes of one series were folded into
 	// this line when Jellyfin was not asked to group them.
 	groupedEpisodes int
+}
+
+// mediaEpisodeLine is "S02E07 · Title"; an episode without a number (a daily
+// show, a special) is its title alone.
+func mediaEpisodeLine(season, episode *int, title string) string {
+	switch {
+	case episode == nil:
+		return title
+	case season == nil:
+		return fmt.Sprintf("E%02d · %s", *episode, title)
+	}
+	return fmt.Sprintf("S%02dE%02d · %s", *season, *episode, title)
 }
 
 func mapJellyfinItem(raw jellyfinRawItem, library JellyfinLibrary, server string, flavor jellyfinFlavor, imageURL func(mediaImageRef) string) (MediaItem, []mediaImageRef) {
@@ -179,7 +191,7 @@ func mapJellyfinItem(raw jellyfinRawItem, library JellyfinLibrary, server string
 	}
 	if raw.Type == "Episode" {
 		item.Title = raw.SeriesName
-		item.Subtitle = fmt.Sprintf("S%02dE%02d · %s", raw.ParentIndexNumber, raw.IndexNumber, raw.Name)
+		item.Subtitle = mediaEpisodeLine(raw.ParentIndexNumber, raw.IndexNumber, raw.Name)
 	}
 
 	var refs []mediaImageRef
@@ -386,36 +398,62 @@ What was watched is a user's, so nothing is known of it and hideWatched has no
 effect without one.
 */
 func (h *Handlers) jellyfinRecentWithoutUser(ctx context.Context, spec jellyfinSpec, credential HealthCredential, library JellyfinLibrary) ([]jellyfinRawItem, error) {
+	types := "Movie,Episode"
+	if library.CollectionType == "homevideos" {
+		types += ",Video" // a home video is neither a film nor an episode
+	}
 	query := url.Values{
 		"parentId":         {library.ID},
 		"recursive":        {"true"},
-		"includeItemTypes": {"Movie,Episode"},
+		"includeItemTypes": {types},
 		"sortBy":           {"DateCreated"},
 		"sortOrder":        {"Descending"},
 		// Room for several episodes of the same series before the cut.
-		"limit":            {strconv.Itoa(spec.Rows * 6)},
+		"limit":            {strconv.Itoa(spec.Rows * 6)}, // and more pages below
 		"fields":           {"Overview,Genres,ProductionYear,DateCreated"},
 		"enableImageTypes": {"Primary,Backdrop"},
 		"imageTypeLimit":   {"1"},
 	}
-	var answer struct {
-		Items []jellyfinRawItem `json:"Items"`
-	}
-	if err := h.jellyfinGet(ctx, spec.Flavor, spec.Server, credential, "/Items", query, &answer); err != nil {
-		return nil, err
-	}
 	var out []jellyfinRawItem
 	at := map[string]int{}
-	for _, entry := range answer.Items {
-		if entry.Type == "Episode" && entry.SeriesID != "" {
-			if i, seen := at[entry.SeriesID]; seen {
-				out[i].groupedEpisodes++
-				continue
-			}
-			at[entry.SeriesID] = len(out)
-			entry.groupedEpisodes = 1
+	seen := map[string]bool{}
+	// A season added at once fills the first page with one series: read on
+	// until there are enough lines, or a bounded number of pages.
+	limit, start := spec.Rows*6, 0
+	for page := 0; page < 5 && len(out) < spec.Rows; page++ {
+		if page > 0 {
+			limit = 200
+			query.Set("limit", strconv.Itoa(limit))
+			query.Set("startIndex", strconv.Itoa(start))
 		}
-		out = append(out, entry)
+		var answer struct {
+			Items []jellyfinRawItem `json:"Items"`
+		}
+		if err := h.jellyfinGet(ctx, spec.Flavor, spec.Server, credential, "/Items", query, &answer); err != nil {
+			if page > 0 {
+				break // what was read is still an answer
+			}
+			return nil, err
+		}
+		for _, entry := range answer.Items {
+			if entry.ID != "" && seen[entry.ID] {
+				continue // moved to this page by something added meanwhile
+			}
+			seen[entry.ID] = true
+			if entry.Type == "Episode" && entry.SeriesID != "" {
+				if i, seen := at[entry.SeriesID]; seen {
+					out[i].groupedEpisodes++
+					continue
+				}
+				at[entry.SeriesID] = len(out)
+				entry.groupedEpisodes = 1
+			}
+			out = append(out, entry)
+		}
+		if len(answer.Items) < limit {
+			break
+		}
+		start += len(answer.Items)
 	}
 	if len(out) > spec.Rows {
 		out = out[:spec.Rows]

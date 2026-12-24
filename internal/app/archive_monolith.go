@@ -702,6 +702,26 @@ func (h *Handlers) attachBookmarkNames(captures []LocalCapture) {
 	}
 }
 
+// localArchiveTime is when a copy was taken: the stamp localArchiveName put in
+// its name. The file's own time is that of the restore or the move that wrote
+// it again.
+func localArchiveTime(name string, fallback time.Time) time.Time {
+	const layout = "20060102-150405"
+	stem := strings.TrimSuffix(name, ".html")
+	if len(stem) <= len(layout) {
+		return fallback
+	}
+	at, err := time.ParseInLocation(layout, stem[len(stem)-len(layout):], time.UTC)
+	if err != nil {
+		return fallback
+	}
+	// Two in one second keep their order, and a name says no more than that.
+	if d := fallback.Sub(at); d >= 0 && d < time.Second {
+		return fallback
+	}
+	return at
+}
+
 // listLocalArchives reads the directory, newest first, optionally narrowed to
 // one page's captures.
 func listLocalArchives(prefix string) []LocalCapture {
@@ -726,7 +746,7 @@ func listLocalArchives(prefix string) []LocalCapture {
 			Path:  filepath.Join(localArchiveDir(), entry.Name()),
 			Bytes: info.Size(),
 			URL:   "/api/archives/" + entry.Name(),
-			At:    info.ModTime().UnixMilli(),
+			At:    localArchiveTime(entry.Name(), info.ModTime()).UnixMilli(),
 		})
 	}
 	sort.Slice(captures, func(i, j int) bool { return captures[i].At > captures[j].At })

@@ -111,6 +111,10 @@ func sabnzbdSwitch(mode string) func(context.Context, *Handlers, widgetActionReq
 		if err := h.sabnzbdGet(ctx, spec.Server, credential, query, &answer); err != nil {
 			return nil, err
 		}
+		if !answer.Status {
+			// A job that has finished or gone meanwhile: a 200 that did nothing.
+			return nil, errors.New("SABnzbd did not do it")
+		}
 		return nil, nil
 	}
 }

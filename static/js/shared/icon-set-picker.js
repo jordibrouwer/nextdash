@@ -291,7 +291,7 @@
                 close();
                 return;
             }
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 e.stopPropagation();
                 void chooseSelected();

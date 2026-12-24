@@ -24,18 +24,23 @@ import (
  */
 
 // previewMediaFetchDue answers whether an entry still has media worth fetching.
-// An attempt stamps ImageFetchedAt whether or not it succeeded, so a source that
-// 404s is left alone until the entry's TTL brings it round again.
 func previewMediaFetchDue(entry BookmarkPreview) bool {
-	wantImage := entry.ImageSource != "" && !previewMediaPresent(entry.Image)
-	wantIcon := entry.IconSource != "" && !previewMediaPresent(entry.Icon)
-	if !wantImage && !wantIcon {
-		return false
+	image, icon := previewMediaDue(entry)
+	return image || icon
+}
+
+// previewMediaDue answers it for the picture and the icon apart. An attempt
+// stamps its own of the two whether or not it succeeded, so a source that 404s
+// is left alone until the TTL brings it round again. A file that was there and
+// is gone is due at once: evicting it promised one download, not a week without.
+func previewMediaDue(entry BookmarkPreview) (image, icon bool) {
+	due := func(source, local string, at int64) bool {
+		if source == "" || previewMediaPresent(local) {
+			return false
+		}
+		return local != "" || at == 0 || time.Now().UnixMilli()-at >= previewMediaTTLMs(source)
 	}
-	if entry.ImageFetchedAt == 0 {
-		return true
-	}
-	return time.Now().UnixMilli()-entry.ImageFetchedAt >= previewMediaTTLMs(entry.ImageSource+entry.IconSource)
+	return due(entry.ImageSource, entry.Image, entry.ImageFetchedAt), due(entry.IconSource, entry.Icon, entry.IconFetchedAt)
 }
 
 /*
@@ -161,10 +166,15 @@ func (h *Handlers) queuePreviewMediaFetch(key string, entry BookmarkPreview) {
 	if os.Getenv("NEXTDASH_DISABLE_PREFETCH") == "1" {
 		return
 	}
-	if key == "" || !previewMediaFetchDue(entry) {
+	if key == "" {
+		return
+	}
+	dueImage, dueIcon := previewMediaDue(entry)
+	if !dueImage && !dueIcon {
 		return
 	}
 	wantImage, wantIcon := h.previewMediaWanted()
+	wantImage, wantIcon = wantImage && dueImage, wantIcon && dueIcon
 	if !wantImage && !wantIcon {
 		return
 	}
@@ -191,15 +201,21 @@ func (h *Handlers) runPreviewMediaJob(job previewMediaJob) {
 	if tryImage {
 		if name, err := downloadPreviewImage(entry.ImageSource, allowLocal); err == nil && name != "" {
 			entry.Image = "/data/" + previewImageDirName + "/" + name
+		} else {
+			// The file it named is gone too; kept, it was due at every hover.
+			entry.Image = ""
 		}
+		// Stamped even when it failed: that is what stops the retry loop.
+		entry.ImageFetchedAt = time.Now().UnixMilli()
 	}
 	if tryIcon {
 		if name, err := downloadPreviewIcon(entry.IconSource, allowLocal); err == nil && name != "" {
 			entry.Icon = "/data/" + previewImageDirName + "/" + name
+		} else {
+			entry.Icon = ""
 		}
+		entry.IconFetchedAt = time.Now().UnixMilli()
 	}
-	// Stamped even when both failed: that is what stops the retry loop.
-	entry.ImageFetchedAt = time.Now().UnixMilli()
 
 	h.applyPreviewMedia(job.key, entry)
 	_, _ = evictPreviewImages(h.previewImageCapBytes())
@@ -222,17 +238,22 @@ func (h *Handlers) applyPreviewMedia(key string, done BookmarkPreview) {
 	}
 	changed := false
 	if current.ImageSource == done.ImageSource {
-		current.Image = done.Image
+		if done.Image != "" || !previewMediaPresent(current.Image) {
+			current.Image = done.Image
+		}
+		current.ImageFetchedAt = max(current.ImageFetchedAt, done.ImageFetchedAt)
 		changed = true
 	}
 	if current.IconSource == done.IconSource {
-		current.Icon = done.Icon
+		if done.Icon != "" || !previewMediaPresent(current.Icon) {
+			current.Icon = done.Icon
+		}
+		current.IconFetchedAt = max(current.IconFetchedAt, done.IconFetchedAt)
 		changed = true
 	}
 	if !changed {
 		return
 	}
-	current.ImageFetchedAt = done.ImageFetchedAt
 	h.previewCache.Cache[key] = current
 	h.previewCacheDirty = true
 }

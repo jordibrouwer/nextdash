@@ -73,7 +73,7 @@ func (h *Handlers) tagScanTargets() []tagScanTarget {
 			if key == "" {
 				continue
 			}
-			if entry, ok := h.getPreviewCacheEntry(key); ok && entry.KeywordsAt > 0 {
+			if entry, ok := h.storedPreview(key); ok && entry.KeywordsAt > 0 {
 				continue
 			}
 			targets = append(targets, tagScanTarget{pageID: page.ID, url: raw, key: key})
@@ -133,7 +133,7 @@ func (h *Handlers) TagKeywords(w http.ResponseWriter, r *http.Request) {
 			if key == "" {
 				continue
 			}
-			if entry, ok := h.getPreviewCacheEntry(key); ok && len(entry.Keywords) > 0 {
+			if entry, ok := h.storedPreview(key); ok && len(entry.Keywords) > 0 {
 				byURL[raw] = entry.Keywords
 			}
 		}
@@ -174,7 +174,7 @@ func (h *Handlers) TagKeywordsClear(w http.ResponseWriter, r *http.Request) {
 			if _, done := updates[key]; done {
 				continue
 			}
-			entry, ok := h.getPreviewCacheEntry(key)
+			entry, ok := h.storedPreview(key)
 			if !ok || len(entry.Keywords) == 0 {
 				continue
 			}
@@ -224,7 +224,7 @@ func (h *Handlers) TagScanReset(w http.ResponseWriter, r *http.Request) {
 			if _, done := updates[key]; done {
 				continue
 			}
-			entry, ok := h.getPreviewCacheEntry(key)
+			entry, ok := h.storedPreview(key)
 			if !ok || entry.KeywordsAt == 0 {
 				continue
 			}
@@ -388,7 +388,7 @@ func (h *Handlers) previewOrStampOnly(key string, fresh BookmarkPreview) Bookmar
 	defer h.previewCacheMu.Unlock()
 	h.ensurePreviewCacheLoadedLocked()
 	stored, ok := h.previewCache.Cache[key]
-	if !ok || (stored.Title == "" && stored.Description == "" && stored.ImageSource == "") {
+	if !ok || (stored.Title == "" && stored.Description == "" && stored.ImageSource == "" && len(stored.Keywords) == 0) {
 		return fresh
 	}
 	stored.KeywordsAt = fresh.KeywordsAt

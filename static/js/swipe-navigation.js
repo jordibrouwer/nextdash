@@ -139,7 +139,8 @@ class SwipeNavigation {
         if (this.touchStartTarget?.closest?.('input, select, textarea, [contenteditable="true"]')) {
             return true;
         }
-        if (document.body.classList.contains('bookmark-dragging')) {
+        if (document.body.classList.contains('bookmark-dragging')
+            || document.body.classList.contains('is-moving-block')) {
             return true;
         }
         if (document.body.classList.contains('bookmark-inline-edit-active')) {

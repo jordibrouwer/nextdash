@@ -39,7 +39,8 @@
                 + `&tzOffset=${new Date().getTimezoneOffset()}`);
             if (!res.ok) {
                 window.WidgetState?.fromResult(widget.id, null, [], window.WidgetState.meta(widget, pageId, false));
-                return null;
+                // What was read before is still the news; the badge says it failed.
+                return held?.result ?? null;
             }
             const result = await res.json();
             // Five minutes: short enough that adding an event shows up soon,
@@ -49,7 +50,7 @@
             return result;
         } catch (error) {
             window.WidgetState?.fromResult(widget.id, null, [], window.WidgetState.meta(widget, pageId, false));
-            return null;
+            return held?.result ?? null;
         }
     }
 
@@ -89,21 +90,29 @@
         const start = new Date(Number(event?.start) || 0);
         if (!Number(event?.start)) return '';
         const locale = dash?.settings?.language || document.documentElement.getAttribute('data-lang') || 'en';
-        let date;
-        try {
-            date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(event?.allDay ? { timeZone: 'UTC' } : {}) }).format(start);
-        } catch (error) {
-            date = start.toLocaleDateString();
-        }
+        const day = (at) => {
+            try {
+                return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(event?.allDay ? { timeZone: 'UTC' } : {}) }).format(at);
+            } catch (error) {
+                return at.toLocaleDateString();
+            }
+        };
+        let date = day(start);
         if (event?.allDay) {
+            // The end of an all-day event is the day after its last (RFC 5545).
+            const last = (Number(event?.end) || 0) - 24 * 60 * 60 * 1000;
+            if (last > Number(event.start)) date = `${date} – ${day(new Date(last))}`;
             return `${date} · ${label(dash, 'dashboard.widgetCalendarAllDay', 'all day')}`;
         }
         const end = Number(event?.end) || 0;
         if (end > Number(event.start)) {
             const minutes = Math.round((end - Number(event.start)) / 60000);
-            const text = minutes >= 60
-                ? label(dash, 'dashboard.widgetCalendarHours', '{n}h').replace('{n}', String(Math.round(minutes / 60)))
-                : label(dash, 'dashboard.widgetCalendarMinutes', '{n}m').replace('{n}', String(minutes));
+            const hours = Math.floor(minutes / 60);
+            const rest = minutes % 60;
+            const text = [
+                hours ? label(dash, 'dashboard.widgetCalendarHours', '{n}h').replace('{n}', String(hours)) : '',
+                rest || !hours ? label(dash, 'dashboard.widgetCalendarMinutes', '{n}m').replace('{n}', String(rest)) : '',
+            ].filter(Boolean).join(' ');
             return `${date} · ${text}`;
         }
         return date;

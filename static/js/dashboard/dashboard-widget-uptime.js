@@ -11,6 +11,12 @@
 (function () {
     'use strict';
 
+    /** Never a rounded-up 100% when something failed. */
+    function uptimeText(ratio) {
+        const pct = ratio * 100;
+        return `${(ratio < 1 && pct >= 99.95 ? 99.9 : pct).toFixed(1)}%`;
+    }
+
     function label(dash, key, fallback) {
         const value = dash?.language?.t?.(key);
         return value && value !== key ? value : fallback;
@@ -127,13 +133,23 @@
      * a report read once by Config or the health view stays as it was, and a
      * site that went down since was not on the tile.
      */
+    // Tags are stored in lower case; a setting typed by hand need not be.
+    const plainTag = (tag) => String(tag ?? '').trim().toLowerCase();
+
     function rowsFrom(dash) {
         const facts = rowsFromFacts(dash);
         if (facts) return facts;
         const report = dash.healthReport || dash.health?.report || null;
         if (!report?.issues) return null;
+        // One address can be saved more than once, each with its own tags.
+        const tagsOf = new Map();
+        (dash.allBookmarks || dash.bookmarks || []).forEach((bookmark) => {
+            const url = String(bookmark?.url);
+            tagsOf.set(url, [...(tagsOf.get(url) || []), ...(Array.isArray(bookmark?.tags) ? bookmark.tags : [])]);
+        });
         return report.issues.filter((issue) => issue?.monitor).map((issue) => ({
             url: issue.url,
+            tags: tagsOf.get(String(issue.url)) || [],
             uptime7d: issue.monitorStats?.uptime7d || null,
             heartbeat: (issue.monitorStats?.heartbeat || []).map((bucket) => String(bucket?.state || 'empty')),
             down: Boolean(issue.monitorStats?.downSince),
@@ -159,6 +175,7 @@
             if (!entry?.monitor) return;
             rows.push({
                 url: bookmark.url,
+                tags: Array.isArray(bookmark.tags) ? bookmark.tags : [],
                 uptime7d: entry.uptime7dSamples > 0
                     ? { ratio: entry.uptime7d, samples: entry.uptime7dSamples }
                     : null,
@@ -191,17 +208,12 @@
         const downOnly = config.downOnly === true;
         const wantSpark = config.sparkline !== false;
         const wantLatency = config.latency === true;
-        const tags = Array.isArray(config.tags) ? config.tags : null;
+        const tags = Array.isArray(config.tags) ? config.tags.map(plainTag).filter(Boolean) : null;
 
         let shown = rows;
         if (downOnly) shown = shown.filter((row) => row.down);
         if (tags?.length) {
-            const byUrl = new Map((dash.allBookmarks || dash.bookmarks || [])
-                .map((bookmark) => [String(bookmark.url), bookmark]));
-            shown = shown.filter((row) => {
-                const bookmarkTags = byUrl.get(String(row.url))?.tags;
-                return Array.isArray(bookmarkTags) && bookmarkTags.some((tag) => tags.includes(tag));
-            });
+            shown = shown.filter((row) => row.tags.some((tag) => tags.includes(plainTag(tag))));
         }
         // Worst first: a tile with room for five rows should spend them on the
         // five that need attention.
@@ -241,7 +253,7 @@
                 tone: downNow > 0 ? 'bad' : undefined,
             },
             {
-                value: average === null ? '—' : `${(average * 100).toFixed(1)}%`,
+                value: average === null ? '—' : uptimeText(average),
                 label: label(dash, 'dashboard.widgetUptimeAverageLabel', '7-day average'),
             },
         ]);
@@ -270,7 +282,7 @@
             if (row.down) {
                 detail.textContent = label(dash, 'dashboard.widgetUptimeDown', 'down');
             } else if (Number(window7d?.samples) > 0) {
-                detail.textContent = `${(Number(window7d.ratio) * 100).toFixed(1)}%`;
+                detail.textContent = uptimeText(Number(window7d.ratio));
             } else {
                 // "No data" and "0% up" are different answers, and the samples
                 // count is what tells them apart.

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -78,6 +79,32 @@ type glancesNoticeMemory struct {
 	sync.Mutex
 	lastOpen map[string]time.Time
 	muted    map[string]bool
+	// carried are the incidents that were open when nextDash stopped, with when
+	// they were read back.
+	carried map[string]glancesCarried
+}
+
+type glancesCarried struct {
+	at       time.Time
+	incident GlancesIncident
+}
+
+func (m *glancesNoticeMemory) carry(in GlancesIncident, now time.Time) {
+	m.Lock()
+	defer m.Unlock()
+	if m.carried == nil {
+		m.carried = map[string]glancesCarried{}
+	}
+	m.carried[in.Kind+"\x00"+in.Subject] = glancesCarried{at: now, incident: in}
+}
+
+// ended takes a carried incident out: it was over before it could open again.
+func (m *glancesNoticeMemory) ended(key string) (GlancesIncident, bool) {
+	m.Lock()
+	defer m.Unlock()
+	c, ok := m.carried[key]
+	delete(m.carried, key)
+	return c.incident, ok
 }
 
 // allow says whether this event is announced. An opening within the cooldown
@@ -91,6 +118,15 @@ func (m *glancesNoticeMemory) allow(ev GlancesIncidentEvent, now time.Time) bool
 	}
 	switch {
 	case ev.Opened:
+		// Announced before the restart, and still going on: not news. Not muted
+		// either, so its end is told and nothing falls due.
+		if c, ok := m.carried[key]; ok {
+			delete(m.carried, key)
+			if now.Sub(c.at) < glancesNoticeCooldown {
+				m.lastOpen[key] = now
+				return false
+			}
+		}
 		if last, ok := m.lastOpen[key]; ok && now.Sub(last) < glancesNoticeCooldown {
 			m.muted[key] = true
 			return false
@@ -105,6 +141,12 @@ func (m *glancesNoticeMemory) allow(ev GlancesIncidentEvent, now time.Time) bool
 		}
 		return true
 	}
+}
+
+func (m *glancesNoticeMemory) isMuted(key string) bool {
+	m.Lock()
+	defer m.Unlock()
+	return m.muted[key]
 }
 
 // overdue are the muted openings whose cooldown is over, keyed like allow: the
@@ -132,6 +174,19 @@ func (hs *glancesHost) openIncident(key string) (GlancesIncident, bool) {
 		return GlancesIncident{}, false
 	}
 	return hs.incidents.log[i], true
+}
+
+// setIncidentQuiet records whether the opening of an incident going on is still
+// to be announced, for a restart in between.
+func (hs *glancesHost) setIncidentQuiet(key string, quiet bool) {
+	hs.incidents.Lock()
+	defer hs.incidents.Unlock()
+	i, ok := hs.incidents.index[key]
+	if !ok || i >= len(hs.incidents.log) || hs.incidents.log[i].Quiet == quiet {
+		return
+	}
+	hs.incidents.log[i].Quiet = quiet
+	hs.saveIncidentsLocked()
 }
 
 // glancesNoticeFor is the message for an incident that opened or closed.
@@ -186,8 +241,13 @@ func (h *Handlers) glancesNotify(ctx context.Context, cfg GlancesConfig, hs *gla
 	for _, ev := range events {
 		// A lost reading goes through allow like a close: it replaces an alert,
 		// and one that was muted had no alert to replace.
-		if cfg.notifies(ev.Incident.Kind) && hs.notices.allow(ev, time.Now()) {
+		if !cfg.notifies(ev.Incident.Kind) {
+			continue
+		}
+		if hs.notices.allow(ev, time.Now()) {
 			notices = append(notices, glancesNoticeFor(cfg, ev))
+		} else if key := ev.Incident.Kind + "\x00" + ev.Incident.Subject; ev.Opened && hs.notices.isMuted(key) {
+			hs.setIncidentQuiet(key, true)
 		}
 	}
 	now := time.Now()
@@ -199,6 +259,7 @@ func (h *Handlers) glancesNotify(ctx context.Context, cfg GlancesConfig, hs *gla
 		ev := GlancesIncidentEvent{Incident: in, Opened: true}
 		if hs.notices.allow(ev, now) {
 			notices = append(notices, glancesNoticeFor(cfg, ev))
+			hs.setIncidentQuiet(key, false)
 		}
 	}
 	if len(notices) == 0 {
@@ -278,10 +339,17 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	hs.forecast.last = now
 	if hs.forecast.sent == nil {
 		hs.forecast.sent = map[string]bool{}
+		if err := readStateFile(hs.forecastPath(), logComponentWidgets, &hs.forecast.sent); err != nil {
+			logWarn(logComponentWidgets, "Glances: which disks were announced could not be read: %v", err)
+		}
+		if hs.forecast.sent == nil {
+			hs.forecast.sent = map[string]bool{}
+		}
 	}
+	changed := false
 	host := glancesNoticeHost(cfg)
 	var out []monitorNotification
-	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot()), now)
+	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot(), cfg.recordInterval()), now)
 	// A disk that left the forecast (unplugged, wiped) is forgotten, not announced.
 	listed := map[string]bool{}
 	for _, f := range forecasts {
@@ -290,6 +358,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	for mount := range hs.forecast.sent {
 		if !listed[mount] {
 			delete(hs.forecast.sent, mount)
+			changed = true
 		}
 	}
 	for _, f := range forecasts {
@@ -299,6 +368,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 		switch {
 		case near && !hs.forecast.sent[f.Mount]:
 			hs.forecast.sent[f.Mount] = true
+			changed = true
 			out = append(out, monitorNotification{
 				Event: "down", Status: "warning", Source: noticeSourceGlances, Host: cfg.ID, At: now.UnixMilli(),
 				Name:  host + " " + f.Mount + " forecast",
@@ -307,11 +377,20 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 			})
 		case clear && hs.forecast.sent[f.Mount]:
 			delete(hs.forecast.sent, f.Mount)
+			changed = true
 			out = append(out, monitorNotification{
 				Event: "up", Status: "online", Source: noticeSourceGlances, Host: cfg.ID, At: now.UnixMilli(),
 				Name:  host + " " + f.Mount + " forecast",
 				Title: fmt.Sprintf("%s: %s is no longer filling up", host, f.Mount),
 			})
+		}
+	}
+	// Kept over a restart, or each one announced every disk again.
+	if changed && !hs.removed.Load() {
+		if data, err := json.Marshal(hs.forecast.sent); err == nil {
+			if err := writeFileAtomic(hs.forecastPath(), data, 0644); err != nil {
+				logWarn(logComponentWidgets, "Glances: which disks were announced could not be saved: %v", err)
+			}
 		}
 	}
 	return out

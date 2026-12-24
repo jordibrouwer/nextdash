@@ -404,6 +404,7 @@
             this.setBusy(true);
             let res = null;
             try {
+                await global.DashboardData?.flushBeforeAdd?.(this.dash, where.pageId);
                 res = await post('/api/bookmarks/add', { page: where.pageId, bookmark, allowDuplicate: false });
             } catch {
                 this.setBusy(false);
@@ -416,6 +417,7 @@
                 this.showError(message);
                 return;
             }
+            global.DashboardData?.holdPageAfterAdd?.(this.dash, where.pageId);
             global.nextdashTrack?.('bookmark-created', { result: 'ok', source: 'first-start-phone', withIcon: false, withTags: false, withShortcut: false });
             try {
                 await this.dash.data?.refreshAfterBookmarkAdded?.(where.pageId);

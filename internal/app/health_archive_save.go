@@ -410,6 +410,13 @@ func (h *Handlers) archiveNewBookmark(target string) {
 	goBackground("archive capture", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), spnRequestTimeout+5*time.Second)
 		defer cancel()
+		// A page on the home network is not the archive's to fetch, and its
+		// address is nobody else's to know.
+		if host := hostOfURL(target); host == "" {
+			return
+		} else if private, _ := tagLookupPrivate(ctx, strings.ToLower(host)); private {
+			return
+		}
 		result, err := h.SubmitArchiveCapture(ctx, target)
 		if err != nil {
 			if !errors.Is(err, errSPNNoCredentials) {

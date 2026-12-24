@@ -401,6 +401,7 @@ environment:
 | `NEXTDASH_COMPOSE_IMAGE` | `docker:29.7-cli` | The helper image that runs `docker compose` for a stack |
 | `NEXTDASH_COMPOSE_SOCKET` | *(derived)* | The Docker socket's path on the host, when nextDash cannot tell from its own mounts |
 | `NEXTDASH_COMPOSE_DOCKER_CONFIG` | *(unset)* | A folder with `config.json` mounted read-only into the helper, so a pull can use your registry logins |
+| `NEXTDASH_COMPOSE_HOME` | *(derived)* | The home folder on the host that `~` and `${HOME}` in a compose file stand for, when nextDash cannot tell from the running containers |
 | `NEXTDASH_DISABLE_PREFETCH` | off | `1` skips the icon prefetch at start-up |
 | `NEXTDASH_HEALTH_STARTUP_GRACE` | `15m` | How long after start-up a bookmark's first failed check is held back (a Go duration such as `15m`); `0` turns it off |
 | `NEXTDASH_DEMO` | off | `1` makes a public demo. **It empties `NEXTDASH_DATA_DIR` on every start and reset**; never set it on your own install. See `deploy/demo/docker-compose.yml` |
@@ -435,7 +436,7 @@ The [manual](MANUAL.md) explains everything.
 
 ## What nextDash talks to
 
-- **Browser extension:** load `extension/` as an unpacked extension. [Manual](MANUAL.md#22-browser-extension-and-capture)
+- **Browser extension:** saves the current tab and finds your bookmarks from the toolbar button, the address bar (`nd`) or a Firefox sidebar. Load `extension/` as an unpacked extension. [Manual](MANUAL.md#22-browser-extension-and-capture)
 - **Capture route:** `GET /add?url=…&title=…` saves to the inbox. [Manual](MANUAL.md#222-capture-without-the-extension)
 - **[`integrations/`](integrations/):** shell, Raycast, [Dropzone 5](https://github.com/jordibrouwer/dropzone-script-for-nextdash-on-macos), Ulauncher, Alfred, Apple Shortcuts.
 - **Bookmarklet and share sheet:** [manual](MANUAL.md#23-phones-tablets-and-the-installed-app).

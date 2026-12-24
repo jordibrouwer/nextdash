@@ -69,7 +69,9 @@ func (h *Handlers) mcpContainerAction(r *http.Request, args json.RawMessage) map
 		Container string `json:"container"`
 		Action    string `json:"action"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	allowed := false
 	for _, a := range mcpContainerActions {
 		if a == body.Action {

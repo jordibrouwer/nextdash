@@ -300,6 +300,8 @@ func (h *Handlers) mcpMoveBookmark(r *http.Request, args json.RawMessage) map[st
 	} else if category != "" {
 		changed = append(changed, "category")
 	}
+	// Logged where it is now, not where it was.
+	bm.PageID = body.ToPage
 	logBookmarkUpdate(bm, changed, mcpLogRequest(r))
 	out := map[string]any{
 		"moved": true, "url": bm.URL,

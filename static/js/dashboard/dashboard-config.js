@@ -329,6 +329,8 @@ class DashboardConfig {
     // Which of the two usage charts the reader picked, when they picked one.
     static STATS_OPENS_MODE_KEY = 'nextdash:config-stats-opens-mode-v1';
     static STATS_FEEDS_RANGE_KEY = 'nextdash:config-stats-feeds-range-v1';
+    static STATS_FEEDS_SERIES_KEY = 'nextdash:config-stats-feeds-series-v1';
+    static STATS_INBOX_RANGE_KEY = 'nextdash:config-stats-inbox-range-v1';
 
     constructor(dashboard) {
         this.dash = dashboard;
@@ -433,7 +435,17 @@ class DashboardConfig {
         this.statsOpensMode = (() => {
             try { return localStorage.getItem(DashboardConfig.STATS_OPENS_MODE_KEY) || ''; } catch { return ''; }
         })();
-        this.statsInboxRange = 30;
+        this.statsInboxRange = (() => {
+            try {
+                const stored = Number(localStorage.getItem(DashboardConfig.STATS_INBOX_RANGE_KEY));
+                return [7, 30, 90].includes(stored) ? stored : 30;
+            } catch { return 30; }
+        })();
+        this.statsFeedsSeries = (() => {
+            try {
+                return localStorage.getItem(DashboardConfig.STATS_FEEDS_SERIES_KEY) === 'read' ? 'read' : 'published';
+            } catch { return 'published'; }
+        })();
         // Statistics sub-tab.
         this.statsTab = 'overview';
         this.widgetsTab = 'widgets';
@@ -478,6 +490,7 @@ class DashboardConfig {
         this._statsInboxItems = undefined;
         this._statsInboxAgg = undefined;
         this._statsFinders = undefined;
+        this._statsUsage = undefined;
         // Latest release for the overview: undefined until fetched, null on failure.
         this._latestRelease = undefined;
         /** The news stream: undefined until fetched, [] when there is nothing. */
@@ -904,7 +917,11 @@ class DashboardConfig {
             const target = DashboardConfig.appearancePanelFromHash(hash);
             this._pendingAppearancePanel = target ? { ...target, tab } : null;
         }
-        if (this[prop] === tab) return false;
+        // A link into Help says which text to show: a search still standing in the
+        // field would show its hits instead.
+        const searched = section === 'help' && Boolean(this.helpQuery);
+        if (searched) this.helpQuery = '';
+        if (this[prop] === tab) return searched;
         this[prop] = tab;
         return true;
     }
@@ -1014,11 +1031,6 @@ class DashboardConfig {
             return `bookmarks${page}${this.bookmarksFilterQuery()}`;
         }
         if (!section || section === 'overview') return 'config';
-        if (section === 'bookmarks') {
-            const page = this.bmPageFilter ? `/${encodeURIComponent(this.bmPageFilter)}` : '';
-            const query = this.bookmarksFilterQuery();
-            if (page || query) return `config/bookmarks${page}${query}`;
-        }
         // Keep the sub-tab in the URL so the address bar is a link you can
         // actually hand to someone.
         const prop = DashboardConfig.SUB_TAB_STATE[section];
@@ -1196,6 +1208,7 @@ class DashboardConfig {
         const wants = {
             inbox: all || tab === 'inbox' || tab === 'overview',
             finders: all || tab === 'usage',
+            usage: all || tab === 'usage',
             health: all || tab === 'health' || tab === 'overview' || tab === 'collection',
             library: all || tab === 'collection',
             // Overview reads it for the server lines in its attention list.
@@ -1205,6 +1218,7 @@ class DashboardConfig {
         };
         if (wants.inbox && this._statsInboxItems === undefined) once('inbox', () => this.loadStatsInbox());
         if (wants.finders && this._statsFinders === undefined) once('finders', () => this.loadStatsFinders());
+        if (wants.usage && this._statsUsage === undefined) once('usage', () => this.loadStatsUsage());
         if (wants.health && this._statsHealth === undefined) once('health', () => this.loadStatsHealth());
         if (wants.library && this._statsLibrary === undefined) once('library', () => this.loadStatsLibrary());
         if (wants.server && this._statsServer === undefined) once('server', () => this.loadStatsServer());
@@ -1388,6 +1402,7 @@ class DashboardConfig {
                 }
                 if (stored.section !== this.section) {
                     this.section = stored.section;
+                    this.dropFilterWithoutBar();
                     this.renderWhenSectionLoaded();
                 } else if (stored.subTab) {
                     this.render();
@@ -1410,6 +1425,7 @@ class DashboardConfig {
             if (!this.standalone) this.saveLastConfigLocation();
             if (!DashboardConfig.subTabFromHash(hash)) this.resetExpiredTab(section);
             this.section = section;
+            this.dropFilterWithoutBar();
             this.renderWhenSectionLoaded();
         } else if (tabChanged || pageChanged) {
             this.render();
@@ -1443,15 +1459,18 @@ class DashboardConfig {
         const targetSection = this.resolveConfigOpenTarget(section);
         // From the Bookmarks view: the same instance, but Config's own shell.
         this.standalone = false;
+        this.stopLeaving();
         if (d.activeView === DashboardConfig.VIEW) {
             if (targetSection !== this.section) {
                 this.section = targetSection;
+                this.dropFilterWithoutBar();
                 if (targetSection === 'structure') this.forgetCategoryLists();
                 // Config is already open, but the section's own file may not be:
                 // drawn before it lands, render() threw and left the old body
                 // under the new heading.
                 const ok = await this.ensureSection(targetSection);
                 if (!ok || this.section !== targetSection) return ok;
+                if (!this.isActiveView()) return false;
                 this.render();
                 this.restoreConfigHash();
             } else if (section && this.tabDiffersFromHash()) {
@@ -1469,6 +1488,7 @@ class DashboardConfig {
         this.clearListKeyboardSelection();
         this.clearBookmarkKeyboardSelection();
         this.section = targetSection;
+        this.dropFilterWithoutBar();
         // Which widget sections the reader folded or opened lasts one visit to
         // Config and is never stored. Cleared on the way in rather than out:
         // a repaint still in flight as the view closes reads the old panel
@@ -1497,7 +1517,7 @@ class DashboardConfig {
         d.pageNav?.setActiveConfigTab?.();
         d.pageNav?.updateDocumentTitle?.();
         d.pageNav?.updatePageTitle?.();
-        await this.loadAndRender();
+        if ((await this.loadAndRender()) === false) return false;
         this.restoreConfigHash();
         return true;
     }
@@ -1527,6 +1547,7 @@ class DashboardConfig {
         d.inbox?.clearKeyboardSelection?.();
         this.clearListKeyboardSelection();
         this.clearBookmarkKeyboardSelection();
+        this.stopLeaving();
         this.standalone = true;
         this.section = 'bookmarks';
         this.bmTab = 'list';
@@ -1543,7 +1564,7 @@ class DashboardConfig {
         d.setActiveView(DashboardConfig.LIBRARY_VIEW);
         window.nextdashTrack?.('view:library');
         d.pageNav?.setActiveConfigTab?.();
-        await this.loadAndRender();
+        if ((await this.loadAndRender()) === false) return false;
         this.restoreConfigHash();
         return true;
     }
@@ -1559,6 +1580,13 @@ class DashboardConfig {
         }
     }
 
+    /** Opened again while a save still held up the way out: this is where the reader stays. */
+    stopLeaving() {
+        if (!this._leaving) return;
+        this._leaving = null;
+        this.dash._leavingConfig = false;
+    }
+
     closeConfigView() {
         this.closeWorkbenchOverlays?.();
         window.ModeStrip?.set?.(null);
@@ -1566,6 +1594,7 @@ class DashboardConfig {
         if (!this.isActiveView()) {
             return false;
         }
+        this.forgetTagList();
         // Every way out remembers where you were, not just Shift+H and Shift+I.
         // The five-minute expiry in loadLastConfigLocation is what keeps that
         // from turning into a tab that greets you forever. The Bookmarks view
@@ -1593,6 +1622,8 @@ class DashboardConfig {
             // Search reads this flag; without it they were dropped for as long
             // as the save took, which under load was most of a query.
             d._leavingConfig = true;
+            const leaving = {};
+            this._leaving = leaving;
             // And the control that was just changed must let go of focus: a
             // focused checkbox still in the page is a text target as far as
             // the key handlers are concerned, and swallowed them regardless.
@@ -1602,6 +1633,15 @@ class DashboardConfig {
                 focused.blur();
             }
             void pendingSave.finally(() => {
+                // Gone on to another view while the save was out: the grid
+                // must not be drawn over it. Config or the Bookmarks view opened
+                // again is this same instance, hence the token.
+                if (this._leaving !== leaving) return;
+                this._leaving = null;
+                if (!this.isActiveView()) {
+                    d._leavingConfig = false;
+                    return;
+                }
                 finishRestore();
             });
             return true;
@@ -1620,10 +1660,25 @@ class DashboardConfig {
         }
         // Started when config opened, so this is normally already resolved.
         await this.ensureSection(this.section);
+        // The reader may have gone on to another view while the files were on
+        // their way; Config drawn then lies over it, deaf to its own keys.
+        if (!this.isActiveView()) return false;
         // Phase 1 has no async data of its own yet; kept async so later phases can
         // fetch settings/stats here without touching the shell wiring.
         this.render();
         this.preloadRemainingSections();
+        return true;
+    }
+
+    /**
+     * "Only changed" and the settings filter have a bar only where the band
+     * draws one; carried into Containers they hid settings with no way to turn
+     * them off there.
+     */
+    dropFilterWithoutBar() {
+        if (this._changedFilterContext()) return;
+        this.changedOnly = false;
+        this.settingsFilter = '';
     }
 
     setupEscapeShortcut() {
@@ -2273,6 +2328,7 @@ class DashboardConfig {
         }
 
         this[ctx.prop] = tab;
+        if (ctx.section === 'bookmarks' && tab === 'tags') this.forgetTagList();
         this.restoreConfigHash();
 
         const container = document.getElementById('dashboard-layout');
@@ -2349,6 +2405,7 @@ class DashboardConfig {
                     this.render();
                     break;
                 }
+                this.clearHelpSearch();
                 body.innerHTML = this.renderHelpBody();
                 this.bindHelpActions(body);
                 break;
@@ -3009,6 +3066,7 @@ class DashboardConfig {
             // and the Ko-fi block's own links — so the same wiring runs here.
             this.bindHelpActions(container);
             this.bindAboutTabs(container);
+            this.bindOverviewActions(container);
         }
         window.ConfigSettingPromo?.scheduleForSection?.(this.section, { config: this });
         this.bindFormKeyboard(container);
@@ -5044,8 +5102,14 @@ class DashboardConfig {
         }
         if (id === 'backups' || id === 'import') {
             // Whatever tab was last open there (Reset, Trash) is the wrong one.
+            const already = this.section === 'data-backups';
             this.dbTab = 'backups';
-            this.selectSection('data-backups', 'keyboard');
+            if (already) {
+                this.render();
+                this.restoreConfigHash();
+            } else {
+                this.selectSection('data-backups', 'keyboard');
+            }
             if (!(await this.ensureSection('data-backups'))) return;
         }
     }
@@ -5087,7 +5151,7 @@ class DashboardConfig {
      */
     settingsJumpValueText(field) {
         if (!field) return '';
-        const value = this.dash?.settings?.[field];
+        const value = this.shownSettingValue(field, this.dash?.settings?.[field]);
         if (value === undefined || value === null || value === '') return '';
         if (typeof value === 'boolean') {
             return value ? this.t('config.on', 'On') : this.t('config.off', 'Off');
@@ -5244,7 +5308,7 @@ class DashboardConfig {
                 this.syncSettingsJumpResults(entries);
                 return;
             }
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 const entry = entries[this._settingsJumpSelected];
                 if (entry) {
                     e.preventDefault();
@@ -5388,11 +5452,13 @@ class DashboardConfig {
         }
         if (entry.subTab) {
             const prop = DashboardConfig.SUB_TAB_STATE[entry.section];
-            if (prop && this[prop] !== entry.subTab) {
+            const searched = entry.section === 'help' && Boolean(this.helpQuery);
+            if (prop && (this[prop] !== entry.subTab || searched)) {
                 if (this.inSection('appearance')) {
                     await this.switchAppearanceTab(entry.subTab);
                 } else if (entry.section === 'help') {
                     this.helpTab = entry.subTab;
+                    this.helpQuery = '';
                     this.render();
                     this.restoreConfigHash();
                 } else {
@@ -6545,7 +6611,11 @@ class DashboardConfig {
         // Tiles on the page in view that could not read what they show. Only
         // the page that has been drawn knows, so this is a floor, not a count.
         const widgetsFailing = (window.WidgetState?.snapshot?.() || [])
-            .filter((w) => w.state === 'error').length;
+            .filter((w) => w.state === 'error'
+                // One that is gone, or on a page that is, does not fail.
+                && (w.pageId == null || (d.pages || []).some((p) => String(p.id) === String(w.pageId)))
+                && (String(w.pageId) !== String(d.currentPageId) || !Array.isArray(d.widgets)
+                    || d.widgets.some((live) => String(live?.id) === w.widgetId))).length;
         const backupFailed = String(this._overviewBackups?.lastRunError || '').trim() !== '' ? 1 : 0;
 
         return [
@@ -6936,9 +7006,8 @@ class DashboardConfig {
         // Not awaited with the rest: the overview must not wait on a request to
         // another website, however cached the server keeps it. The stream draws
         // as "loading" and fills itself in.
-        if (this._newsStream === undefined) {
-            void this.loadNewsStream();
-        }
+        // Asked every time: within half an hour it answers with what it has.
+        void this.loadNewsStream();
         // Also not awaited: a slow Docker daemon must not hold the page up.
         // The panel appears when the list lands.
         void this.loadOverviewContainers();
@@ -7020,12 +7089,18 @@ class DashboardConfig {
         if (!this.inSection('about') || this.aboutTab !== 'news') return;
         const body = document.getElementById('config-view-body');
         if (!body) return;
+        // As repaintOverview: the filter chip keeps the keyboard, and the intro
+        // goes back in the band.
+        const active = body.contains(document.activeElement) ? document.activeElement : null;
+        const heldFilter = active?.getAttribute?.('data-news-filter');
         body.innerHTML = this.renderAbout();
         const container = document.getElementById('dashboard-layout');
         if (container) {
+            this._fillShellHeadFromSection(container);
             this.bindTileActions(container);
             this.bindOverviewActions(container);
         }
+        if (heldFilter != null) body.querySelector(`[data-news-filter="${CSS.escape(heldFilter)}"]`)?.focus({ preventScroll: true });
     }
 
     repaintOverview() {
@@ -7147,6 +7222,7 @@ class DashboardConfig {
             }
             if (target.helpTab && target.section === 'help') {
                 this.helpTab = target.helpTab;
+                this.helpQuery = '';
             }
             // Same rule as Help: set the tab before the section renders, since
             // the strip reads the field rather than being told.
@@ -7267,13 +7343,7 @@ class DashboardConfig {
         this.resetExpiredTab(section);
         this.section = section;
         if (section === 'structure') this.forgetCategoryLists();
-        // "Only changed" and the settings filter have a bar only where the
-        // band draws one; carried into Containers they hid settings with no
-        // way to turn them off there.
-        if (!this._changedFilterContext()) {
-            this.changedOnly = false;
-            this.settingsFilter = '';
-        }
+        this.dropFilterWithoutBar();
         this._trackAction('section', { section, via });
         // The bookmark list's renderers arrive on demand. Waiting for them is
         // better than drawing a placeholder and repainting over it: the second
@@ -7281,7 +7351,7 @@ class DashboardConfig {
         // Normally they are here already — the fetch starts when config opens.
         if (section === 'bookmarks' && typeof this.renderBookmarksList !== 'function') {
             void this.ensureBookmarkRenderers().then(() => {
-                if (this.section !== 'bookmarks') return;
+                if (this.section !== 'bookmarks' || !this.isActiveView()) return;
                 this.render();
                 this.restoreConfigHash();
             });
@@ -7290,7 +7360,7 @@ class DashboardConfig {
         const mod = DashboardConfig.SECTION_MODULES[section];
         if (mod && !mod.ready()) {
             void this.ensureSection(section).then(() => {
-                if (this.section !== section) return;
+                if (this.section !== section || !this.isActiveView()) return;
                 this.render();
                 this.restoreConfigHash();
             });
@@ -7381,9 +7451,9 @@ class DashboardConfig {
         this._trackAction('tile-open', { view, ...(filter ? { filter } : {}) });
         if (view === 'health') {
             const health = DashboardConfig.isHealthFilterKey(filter) ? filter : '';
-            history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}#bookmarks${health ? `?health=${health}` : ''}`);
-            return this.openLibraryView();
+            return this.openLibraryAt(`#bookmarks${health ? `?health=${health}` : ''}`);
         }
+        if (view === 'bookmarks') return this.openLibraryAt('#bookmarks');
         if (view === 'inbox' && d.inbox?.openInboxView) {
             return d.inbox.openInboxView();
         }
@@ -7394,6 +7464,29 @@ class DashboardConfig {
             return d.docker.openDockerView();
         }
         return Promise.resolve();
+    }
+
+    /**
+     * The Bookmarks view at an address of its own. A step in the history, as
+     * from the header, so Back returns to the view this was asked from; and
+     * the old address again when the reader chose to stay there.
+     */
+    async openLibraryAt(hash) {
+        const before = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        const next = `${window.location.pathname}${window.location.search}${hash}`;
+        const open = this.dash.activeView === DashboardConfig.LIBRARY_VIEW;
+        if (open || !window.DashboardHistory?.pushLocation?.(next)) {
+            history.replaceState(history.state, '', next);
+        }
+        const from = this.dash.activeView;
+        const opened = await this.openLibraryView();
+        // Only over the address written here: a page picked while the view was
+        // loading has written its own.
+        const now = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (opened === false && this.dash.activeView === from && now === next) {
+            history.replaceState(history.state, '', before);
+        }
+        return opened;
     }
 
     /**
@@ -7408,8 +7501,7 @@ class DashboardConfig {
      * the row, as when the Containers view hands a web UI's bookmark over.
      */
     async openLibraryOnBookmark(pageId, url, { tab = 'health', focusRow = false } = {}) {
-        history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}#bookmarks`);
-        await this.openLibraryView();
+        if ((await this.openLibraryAt('#bookmarks')) === false) return false;
         const wanted = String(url || '').trim();
         const b = (this.dash.allBookmarks || []).find((x) => Number(x.pageId) === Number(pageId)
             && String(x.url || '').trim() === wanted);
@@ -7687,6 +7779,8 @@ class DashboardConfig {
             this._tagKeywords = {};
             this._tagKeywordsPromise = null;
             this._tagScanState = null;
+            // How many pages can be read now; the read buttons need it.
+            await this.ensureTagKeywords();
             this.renderTagSuggestionsSafe();
             this.syncTagSuggestionCount();
             this.notify(this.t('config.clearTagKeywordsDone', 'Keywords forgotten for {n} bookmarks.')
@@ -8500,6 +8594,7 @@ class DashboardConfig {
 
     /** Wait for any in-flight settings write before swapping appearance tabs. */
     async switchAppearanceTab(tab) {
+        tab = DashboardConfig.APPEARANCE_TAB_ALIASES[tab] || tab;
         // Every way here is a tab the reader chose -- the strip, Find settings,
         // a tile, a link to a panel -- so a promo's ensureSubTab must not pull
         // them back to Theme & type half a second later. Only the strip's click
@@ -8520,6 +8615,9 @@ class DashboardConfig {
             await this._colorsSavePromise;
         }
         await this.loadColorsData();
+        // Nor for a tab nobody is on any more.
+        const left = () => ask !== this._appearanceTabAsk || !this.isActiveView() || this.section !== 'appearance';
+        if (left()) return;
         // Leaving the editor for General while a custom theme is selected should
         // apply that theme first — otherwise harmonisation and other appearance
         // controls still target settings.theme (the old choice).
@@ -8530,7 +8628,7 @@ class DashboardConfig {
             this.clearThemePreview();
             await this.applyThemeChoice(this._themeSelected);
         }
-        if (ask !== this._appearanceTabAsk) return;
+        if (left()) return;
         this.appearanceTab = tab;
         this.restoreConfigHash();
         // Leaving the tab drops any unsaved preview so the dashboard
@@ -9087,6 +9185,12 @@ class DashboardConfig {
             this._lookStudio.ui?.refresh?.();
             return true;
         }
+        // The order of the own themes travels as a list: the server keeps them
+        // in a map, which it writes sorted.
+        const whole = () => JSON.stringify({ ...this._colorsData, customOrder: Object.keys(this._colorsData?.custom || {}) });
+        // The studio swaps the colours while it compares: what it saves is what
+        // there is now, not when its turn comes.
+        const held = this._lookStudio ? whole() : null;
         const run = async () => {
             if (!this._colorsData || this._colorsData._unloaded) {
                 this.notify(this.t('config.themeSaveError', 'Could not save the theme.'), 'error');
@@ -9096,9 +9200,7 @@ class DashboardConfig {
                 const res = await this.writeFetch('/api/colors', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    // The order of the own themes travels as a list: the server
-                    // keeps them in a map, which it writes sorted.
-                    body: JSON.stringify({ ...this._colorsData, customOrder: Object.keys(this._colorsData?.custom || {}) }),
+                    body: held ?? whole(),
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 this.syncCustomThemeIds();
@@ -9140,7 +9242,10 @@ class DashboardConfig {
                 return false;
             }
         };
-        const promise = run();
+        // After the one before it: each sends the whole document, and an older
+        // one landing last took the newer edit away.
+        const before = this._colorsSavePromise;
+        const promise = before ? before.then(run) : run();
         this._colorsSavePromise = promise;
         try {
             return await promise;
@@ -10104,6 +10209,14 @@ class DashboardConfig {
     }
 
     /** A value as the changed-settings list prints it: On/Off, text, or a dash when empty. */
+    /** Stored as "leave out", shown as "include": the label says the opposite of the field. */
+    static SHOWN_INVERTED = ['backupExcludeSecrets', 'backupExcludeArchives'];
+
+    /** A setting's value as its label reads it. */
+    shownSettingValue(field, value) {
+        return DashboardConfig.SHOWN_INVERTED.includes(field) ? value !== true : value;
+    }
+
     changedValueText(value) {
         if (value === undefined || value === null || value === '') return '—';
         if (typeof value === 'boolean') return value ? this.t('config.on', 'On') : this.t('config.off', 'Off');
@@ -10126,8 +10239,8 @@ class DashboardConfig {
             entry,
             // An absent number is the zero it was stored as (isFieldDefault says
             // the same), so it is printed as one rather than as a dash.
-            now: this.changedValueText(typeof this.fieldMeta(entry.field)?.def === 'number' ? Number(s[entry.field] ?? 0) : s[entry.field]),
-            was: this.changedValueText(this.fieldMeta(entry.field)?.def),
+            now: this.changedValueText(typeof this.fieldMeta(entry.field)?.def === 'number' ? Number(s[entry.field] ?? 0) : this.shownSettingValue(entry.field, s[entry.field])),
+            was: this.changedValueText(this.shownSettingValue(entry.field, this.fieldMeta(entry.field)?.def)),
         })).sort((a, b) => `${a.entry.subtitle} ${a.entry.title}`.localeCompare(`${b.entry.subtitle} ${b.entry.title}`));
         this._changedList = entries;
         const body = entries.length
@@ -12522,6 +12635,9 @@ class DashboardConfig {
         container.querySelectorAll(`[data-${prefix}-field]`).forEach((el) => {
             const field = el.getAttribute(`data-${prefix}-field`);
             const type = el.getAttribute(`data-${prefix}-type`);
+            // The collection editor's own fields share the attribute and save
+            // themselves; as settings they left a stray "name" in the file.
+            if (!type) return;
             const special = el.getAttribute(`data-${prefix}-special`) || '';
             const numericSelect = el.hasAttribute(`data-${prefix}-numeric`);
             // What has been handed to a save; see captureControlPanelFocus.
@@ -12566,8 +12682,19 @@ class DashboardConfig {
                 });
             } else if (type === 'number' || numericSelect) {
                 el.addEventListener('change', () => {
-                    this.repaintControlArt(container, prefix, field, Number(el.value));
-                    return this.setBehavior(field, Number(el.value), special);
+                    let value = Number(el.value);
+                    if (type === 'number') {
+                        // The server takes whole numbers here. One it refused
+                        // stayed in the settings and went along with every
+                        // later save, which then failed too.
+                        value = Math.round(value) || 0;
+                        if (el.min !== '') value = Math.max(Number(el.min), value);
+                        if (el.max !== '') value = Math.min(Number(el.max), value);
+                        el.value = String(value);
+                        el._committedValue = el.value;
+                    }
+                    this.repaintControlArt(container, prefix, field, value);
+                    return this.setBehavior(field, value, special);
                 });
                 // A number field is typed into, not chosen: waiting for the
                 // change event to redraw means the drawing lags a whole field
@@ -14433,6 +14560,9 @@ class DashboardConfig {
         }
         await this.applySettingSpecial(field, value, special);
         await this.saveSettingsWithFeedback();
+        // Loaded under the old setting: asked again when Statistics is opened.
+        if (field === 'feedStatsEnabled' || field === 'feedStatsKeepDays') this._statsFeeds = undefined;
+        if (field === 'tagLookupOnline') window.TagCatalogue?.resetLookup?.();
         // Repaint the active control panel so the ↺ reset button's visibility and
         // the control's own value reflect the change (important after a reset).
         this.repaintActiveControlPanels();
@@ -15113,17 +15243,20 @@ class DashboardConfig {
          * Tab starting from the top of the page: the exact hazard the comment
          * above says this function exists to prevent.
          */
-        const ATTRS = ['data-behavior-field', 'data-appearance-toggle',
+        const ATTRS = ['data-behavior-field', 'data-collection-field', 'data-appearance-toggle',
             'data-appearance-select', 'data-appearance-text', 'data-appearance-range'];
         const active = document.activeElement;
         const attr = ATTRS.find((name) => active?.getAttribute?.(name));
         const field = attr ? active.getAttribute(attr) : '';
         if (!field) return () => {};
+        // Every chip or card of one setting carries its name; the value says which.
+        const valueAttr = attr.replace(/-field$/, '-value');
+        const picked = valueAttr !== attr ? active.getAttribute(valueAttr) : null;
         const selectionStart = active.selectionStart;
         const selectionEnd = active.selectionEnd;
         // Text typed here that no `change` has handed over yet: a save of the
         // field before it repaints the panel while this one is being filled in.
-        const typed = attr === 'data-behavior-field'
+        const typed = (attr === 'data-behavior-field' || attr === 'data-collection-field')
             && active.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])')
             && active.value !== active.defaultValue && active.value !== active._committedValue
             ? active.value : null;
@@ -15133,7 +15266,9 @@ class DashboardConfig {
             // Matched on the attribute it was found under: the same name can
             // exist under two prefixes, and returning focus to the other one
             // would move the reader to a different control.
-            const next = document.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+            const same = `[${attr}="${CSS.escape(field)}"]`;
+            const next = (picked !== null && document.querySelector(`${same}[${valueAttr}="${CSS.escape(picked)}"]`))
+                || document.querySelector(same);
             if (!next) return;
             next._replaced = false;
             if (typed !== null && next.value !== typed) {
@@ -15186,8 +15321,9 @@ class DashboardConfig {
             if (body) {
                 body.innerHTML = this.renderBehaviorBody();
                 this.bindControlPanels(container, 'behavior');
-                // The body was replaced, so the key panel's handlers went with it.
-                this.bindWebSearchPanel(container);
+                // The body was replaced, so the handlers of its buttons and of the
+                // key panel went with it.
+                this.bindBehaviorActions(body);
                 this.labelSettingsControls();
                 restoreFocus();
             }
@@ -15267,7 +15403,11 @@ class DashboardConfig {
         }
         if (this.section === 'structure' && this.ptTab === 'collections') {
             const body = document.getElementById('config-pt-body');
-            if (body) { body.innerHTML = this.renderCollections(); this.bindCollections(container); }
+            if (body) {
+                body.innerHTML = this.renderCollections();
+                this.bindCollections(container);
+                restoreFocus();
+            }
         }
     }
 
@@ -15468,7 +15608,9 @@ class DashboardConfig {
         // sort, add and delete handlers still repaint through here.
         if (this.section === 'finders') { this.repaintFindersBody(); return; }
         const body = document.getElementById('config-pt-body');
-        if (!body) { this.render(); return; }
+        // Config left meanwhile (an Undo pressed on the dashboard, a slow save):
+        // drawn now it lay over the grid.
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         body.innerHTML = this.renderPtTab();
         this.syncSubTabStrip('data-pt-tab', this.ptTab);
         // The Bookmarks view's pages-and-categories modal holds these editors
@@ -15657,7 +15799,7 @@ class DashboardConfig {
     /** Redraw the finders list without refetching it. */
     repaintFindersBody() {
         const body = document.getElementById('config-finders-body');
-        if (!body) { this.render(); return; }
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         body.innerHTML = this.renderFinders();
         const container = document.getElementById('dashboard-layout');
         if (!container) return;
@@ -15953,6 +16095,11 @@ class DashboardConfig {
             const body = await res.json().catch(() => null);
             this._findersBase = sent;
             if (body?.rev) this.rememberFindersRead([...sent.values()], null, body.rev);
+            // This tab's own search reads the dashboard's list: a new finder was
+            // unknown there and a deleted one still worked, till a reload.
+            // Copies, since search keeps its counts in the rows it is given.
+            this.dash.finders = [...sent.values()].map((f) => ({ ...f }));
+            this.dash.updateSearchComponent?.();
             this.dash.configSync?.publishConfigSync?.('structure');
             return true;
         } catch {
@@ -16231,6 +16378,9 @@ class DashboardConfig {
             return `<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>`;
         }
         if (this._tagList.length === 0) {
+            if (this._tagList._failed) {
+                return `<p class="config-panel-empty">${esc(this.t('config.tagsLoadFailed', 'The tags could not be loaded. Open this tab again to retry.'))}</p>`;
+            }
             return `<p class="config-panel-empty">${esc(this.t('config.tagsEmpty', 'No tags yet. Add tags to bookmarks to manage them here.'))}</p>`;
         }
         const visible = this.visibleTags();
@@ -16278,11 +16428,22 @@ class DashboardConfig {
         `;
     }
 
+    /**
+     * Read again at the next look. What is there stays on screen until then:
+     * tags change in many places, and read once per page load the list missed
+     * every one of them.
+     */
+    forgetTagList() {
+        if (this._tagList) this._tagList._loaded = false;
+    }
+
     async loadTagsManager() {
-        if (this._tagList != null && this._tagList._loaded) return;
+        const shown = this._tagList;
+        if (shown?._loaded) return;
         try {
-            const res = await fetch('/api/bookmarks?all=true');
-            const bookmarks = res && res.ok ? await res.json() : [];
+            const res = await fetch('/api/bookmarks?all=true', { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const bookmarks = await res.json();
             const counts = new Map();
             (Array.isArray(bookmarks) ? bookmarks : []).forEach((bm) => {
                 (Array.isArray(bm.tags) ? bm.tags : []).forEach((raw) => {
@@ -16294,8 +16455,12 @@ class DashboardConfig {
                 .map(([tag, count]) => ({ tag, count }))
                 .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { sensitivity: 'base' }));
             this._tagList._loaded = true;
+            // Nothing new: the filter being typed in keeps its focus.
+            if (shown && !shown._failed && JSON.stringify(shown) === JSON.stringify(this._tagList)) return;
         } catch {
-            this._tagList = [];
+            // Loaded all the same, or drawing it would ask again without end.
+            this._tagList = shown || [];
+            this._tagList._failed = true;
             this._tagList._loaded = true;
         }
         // The repaint re-binds the tags controls against the markup it just
@@ -16380,38 +16545,9 @@ class DashboardConfig {
      * uses too; what stays here is what the tags tab redraws afterwards.
      */
     async rewriteTag(from, to) {
-        const was = String(from || '').trim().toLowerCase();
-        // As the server stored it: "home lab" becomes "home-lab".
-        let now = '';
-        // The colours both tags had before a change that moved one, for its undo.
-        let before = null;
         await window.TagRewrite.rewrite(this.dash, from, to, {
-            onDone: async ({ to: stored, undone } = {}) => {
-                now = String(stored || '').trim().toLowerCase();
-                // The colour belongs to the tag: it follows a rename (a merge
-                // keeps the colour of the tag it merged into) and goes with a delete.
-                const colors = this.dash.settings.tagColors;
-                if (undone) {
-                    if (before) {
-                        const back = { ...(colors || {}) };
-                        // A colour chosen for the new tag since is the reader's own.
-                        if (now && back[now] === before.moved) {
-                            if (before.now) back[now] = before.now; else delete back[now];
-                        }
-                        back[was] = before.was;
-                        this.dash.settings.tagColors = back;
-                        await this.saveSettingsWithFeedback();
-                    }
-                } else if (colors && Object.prototype.hasOwnProperty.call(colors, was)) {
-                    const moved = { ...colors };
-                    const color = moved[was];
-                    delete moved[was];
-                    before = { was: color, now: now ? moved[now] : undefined };
-                    if (now && !moved[now]) moved[now] = color;
-                    before.moved = now ? moved[now] : undefined;
-                    this.dash.settings.tagColors = moved;
-                    await this.saveSettingsWithFeedback();
-                }
+            saveSettings: () => this.saveSettingsWithFeedback(),
+            onDone: async () => {
                 this._tagList = null;
                 await this.loadTagsManager();
                 await this.refreshBookmarksAfterWrite({ silent: true });
@@ -17221,7 +17357,21 @@ class DashboardConfig {
         return Math.max(maxId, window.DashboardTrash?.highestPageIdInSettings?.(this.dash.settings) || 0);
     }
 
-    async addPage() {
+    /**
+     * One new page at a time: each takes the id after the highest, and two
+     * clicks working that out together made two rows of one page.
+     */
+    inPageLine(make) {
+        const next = (this._pageLine || Promise.resolve()).then(make);
+        this._pageLine = next.catch(() => {});
+        return next;
+    }
+
+    addPage() {
+        return this.inPageLine(() => this.addPageNow());
+    }
+
+    async addPageNow() {
         const maxId = await this.highestPageId();
         // Read after: highestPageId brings the list up to date.
         const pages = this.dash.pages || (this.dash.pages = []);
@@ -17664,7 +17814,10 @@ class DashboardConfig {
                 'Copy the bookmarks too? Choosing no gives you the same categories, empty.'),
             { confirmLabel: this.t('config.pageDuplicateWith', 'With bookmarks') }
         ) === true;
+        await this.inPageLine(() => this.duplicatePageNow(source, pageId, withBookmarks));
+    }
 
+    async duplicatePageNow(source, pageId, withBookmarks) {
         const maxId = await this.highestPageId();
         // Read after: highestPageId brings the list up to date.
         const pages = this.dash.pages || (this.dash.pages = []);
@@ -17828,11 +17981,19 @@ class DashboardConfig {
             window.DashboardWidgetTimer?.park?.(timers);
             this.dash.pages = (this.dash.pages || []).filter((p) => Number(p.id) !== Number(id));
             this.dash.pageNav?.renderPageNavigation?.();
+            let left = null;
             // The page on screen: it stayed there, every edit on it a 404,
             // until a reload. Go to the first page left.
             if (Number(id) === Number(this.dash.currentPageId)) {
-                void this.dash.pageNav?.requestPageNavigation?.(this.dash.pages[0]?.id ?? 1);
+                left = this.dash.pageNav?.requestPageNavigation?.(this.dash.pages[0]?.id ?? 1);
             }
+            // Its bookmarks were still found by search and listed in collections.
+            // Not before the page is left: the read finds the page on screen
+            // changed and loads that one again, which is gone.
+            void Promise.resolve(left).then(() => {
+                if (this.dash.allBookmarks?.length) return this.dash.data?.loadAllBookmarks?.();
+                return null;
+            });
 
             // The server puts the whole page in the trash -- bookmarks,
             // categories and widgets -- and the undo restores that entry. It
@@ -19146,6 +19307,7 @@ class DashboardConfig {
                 }
                 this.noteCategoriesSeen(pageId, list);
                 this.noteCategoriesOnServer(pageId, list);
+                this.showCategoriesOnDashboard(pageId, list);
                 return list;
             });
         this._catSaveChains.set(key, run);
@@ -19182,6 +19344,17 @@ class DashboardConfig {
         return run;
     }
 
+    /**
+     * The dashboard's own copy of a page's categories, after a save here. Left
+     * as it was, going back drew the old list and the next drag stored it.
+     */
+    showCategoriesOnDashboard(pageId, list) {
+        const data = this.dash.data;
+        data?.invalidatePageDataCache?.(Number(pageId));
+        if (Number(pageId) !== Number(this.dash.currentPageId) || !data?.clonePageCategories) return;
+        this.dash.categories = data.clonePageCategories(list.map(({ originalId: _drop, ...row }) => row));
+    }
+
     async saveCategoriesNow(pageId, fallback) {
         // That page's own list from the table, whichever page the editor
         // points at by now; _categories only for a caller outside the table.
@@ -19195,6 +19368,8 @@ class DashboardConfig {
                 'Categories could not be loaded, so they will not be saved. Reload and try again.'), 'error');
             return false;
         }
+        // An order dragged on the dashboard a moment ago goes first.
+        if (Number(pageId) === Number(this.dash.currentPageId)) await this.dash.flushPendingCategorySave?.();
         if (await this.addCategoriesMadeElsewhere(pageId, list) && this.ptTab === 'categories') this.repaintPtBody();
         const payload = JSON.stringify(list);
         try {
@@ -19208,6 +19383,7 @@ class DashboardConfig {
             // category deleted here still counted as on the server, and the
             // undo of that delete took it out again.
             this.noteCategoriesOnServer(pageId, JSON.parse(payload));
+            this.showCategoriesOnDashboard(pageId, JSON.parse(payload));
             this.dash.renderDashboard?.({ animate: false });
             this.invalidateBookmarkCategoriesCache(pageId);
             // Tell the other tabs; without this they show stale categories
@@ -19349,10 +19525,16 @@ class DashboardConfig {
         return Math.max(page, Math.min(wanted, Number(total) || 0) || page);
     }
 
+    onBookmarksSection() {
+        return this.isActiveView() && this.section === 'bookmarks';
+    }
+
     scheduleBookmarkSearchRepaint() {
         clearTimeout(this._bmSearchTimer);
         this._bmSearchTimer = setTimeout(() => {
             this._bmSearchTimer = null;
+            // Left within the pause: the address is another view's by now.
+            if (!this.onBookmarksSection()) return;
             this.repaintBookmarksList();
             // The query is part of what the list is showing, so it belongs in
             // the address bar with the other filters — debounced with the
@@ -19397,6 +19579,7 @@ class DashboardConfig {
         this.resetBookmarkVisibleLimit();
         this._bmDuplicateUrls = null;
         void this.ensureBookmarkCategoriesForFilter().then(() => {
+            if (!this.onBookmarksSection()) return;
             this.repaintBookmarksList();
             this.restoreConfigHash();
             this.updateConfigShellHead();
@@ -20498,6 +20681,8 @@ class DashboardConfig {
             fetch('/api/tags/scan', { cache: 'no-cache' })
                 .then((response) => (response.ok ? response.json() : null))
                 .then((data) => {
+                    // A round going on keeps its own: replaced, it stopped.
+                    if (this._tagScanState?.running) return;
                     this._tagScanState = {
                         pending: Number(data?.pending) || 0,
                         batch: Number(data?.batch) || 20,
@@ -20505,7 +20690,7 @@ class DashboardConfig {
                         progress: '',
                     };
                 })
-                .catch(() => { this._tagScanState = null; }),
+                .catch(() => { if (!this._tagScanState?.running) this._tagScanState = null; }),
         ]);
         return this._tagKeywordsPromise;
     }
@@ -20961,11 +21146,14 @@ class DashboardConfig {
     }
 
     async fetchBookmarkCategoriesForPage(key) {
+        const asked = this._bmCategoriesChanged?.get(key) || 0;
         try {
             const res = await fetch(`/api/categories?page=${encodeURIComponent(key)}`);
             if (!res || !res.ok) throw new Error(`HTTP ${res?.status ?? 'network'}`);
             const data = await res.json();
             const list = Array.isArray(data) ? data : [];
+            // Changed since it was asked for: not kept, the next look asks again.
+            if ((this._bmCategoriesChanged?.get(key) || 0) !== asked) return list;
             this._bmCategoriesCache.set(key, list);
             this._bmCategoryRevision = (this._bmCategoryRevision || 0) + 1;
             return list;
@@ -20980,6 +21168,8 @@ class DashboardConfig {
         this._bmCategoryRevision = (this._bmCategoryRevision || 0) + 1;
         if (pageId != null && pageId !== '') {
             this._bmCategoriesCache.delete(String(pageId));
+            if (!this._bmCategoriesChanged) this._bmCategoriesChanged = new Map();
+            this._bmCategoriesChanged.set(String(pageId), (this._bmCategoriesChanged.get(String(pageId)) || 0) + 1);
             // An answer still on its way predates the change.
             this._bmCategoriesInflight?.delete(String(pageId));
         }
@@ -21995,6 +22185,7 @@ class DashboardConfig {
         if (!record) return;
         this.closeBookmarkMenus();
         const url = String(record.record?.url || '').trim();
+        const occurrence = this.occurrenceOf(record.bookmark);
         const fetchIcon = window.BookmarkPreviewService?.fetchAndUploadFavicon;
         if (!url || typeof fetchIcon !== 'function') {
             this.notify(this.t('dashboard.healthFaviconFailed', 'Could not refresh the favicon'), 'error');
@@ -22018,7 +22209,7 @@ class DashboardConfig {
             const save = await fetcher('/api/bookmarks', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ page: Number(record.pageId), updates: [{ url, icon: iconPath }] }),
+                body: JSON.stringify({ page: Number(record.pageId), updates: [{ url, occurrence, icon: iconPath }] }),
             });
             if (!save.ok) throw new Error(`save HTTP ${save.status}`);
             const saved = await save.json().catch(() => ({}));
@@ -22074,7 +22265,7 @@ class DashboardConfig {
         try {
             // fetcher, with the token: see the same call in dashboard-health.
             const res = await fetcher(
-                `/api/health/auto-heal-suggest?pageId=${encodeURIComponent(record.pageId)}&index=${encodeURIComponent(record.index)}&redirectOnly=1`
+                `/api/health/auto-heal-suggest?pageId=${encodeURIComponent(record.pageId)}&index=${encodeURIComponent(record.index)}&url=${encodeURIComponent(record.record?.url || '')}&redirectOnly=1`
             );
             if (!res.ok) throw new Error(`suggest HTTP ${res.status}`);
             const suggestion = await res.json();
@@ -22289,6 +22480,7 @@ class DashboardConfig {
         }
         this.bindSubTabStrip(container, 'data-bm-tab', (tab) => {
             if (tab === this.bmTab) return;
+            if (tab === 'tags') this.forgetTagList();
             // Tags is a row list with a cursor of its own; leaving it must not
             // leave that cursor pointing at a row nobody can see.
             this.clearListKeyboardSelection();
@@ -22361,7 +22553,7 @@ class DashboardConfig {
 
     repaintBookmarkTagsBody() {
         const body = document.getElementById('config-bm-body');
-        if (!body) { this.render(); return; }
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         body.innerHTML = this.renderBmTab();
         this.syncSubTabStrip('data-bm-tab', this.bmTab);
         const container = document.getElementById('dashboard-layout');
@@ -22462,6 +22654,7 @@ class DashboardConfig {
         this.resetBookmarkVisibleLimit();
         this._bmDuplicateUrls = null;
         await this.ensureBookmarkCategoriesForFilter();
+        if (!this.onBookmarksSection()) return;
         this.repaintBookmarksList();
         this.updateBookmarkListChrome();
         this.restoreConfigHash();
@@ -23266,7 +23459,8 @@ class DashboardConfig {
             const forward = [];
             const back = [];
             rows.forEach((b) => {
-                const after = mutate({ ...b });
+                // The row itself too: which copy of a link it is goes by identity.
+                const after = mutate({ ...b }, b);
                 const fields = DashboardConfig.changedFields(b, after);
                 if (!Object.keys(fields).length) return;
                 const occurrence = this.occurrenceOf(b);
@@ -23385,6 +23579,9 @@ class DashboardConfig {
         // Set before the repaint below, which is what reads it.
         if (keepSelection && result.moved?.length) this._bmPendingFocus = { pageId: targetPage, index: -1 };
         const movedKeys = new Set(result.moved.map((m) => `${m.fromPage}\u0000${m.url}`));
+        // Leaving a page drops the featured card; the undo puts it back.
+        const wasFeatured = new Set(picked.filter((b) => b.featured && String(b.pageId) !== targetPage)
+            .map((b) => `${Number(b.pageId)}\u0000${b.url}`));
         const moving = picked.filter((b) => movedKeys.has(`${Number(b.pageId)}\u0000${b.url}`)
             && String(b.pageId) !== String(targetPage));
         if (keepSelection) {
@@ -23404,10 +23601,15 @@ class DashboardConfig {
                 home.get(m.fromPage).push({ pageId: Number(targetPage), url: m.url, category: m.category ?? '' });
             });
             try {
+                let stayed = 0;
                 for (const [fromPage, items] of home) {
-                    await this.moveRows(fromPage, null, items);
+                    const back = await this.moveRows(fromPage, null, items);
+                    stayed += back.skipped.length;
+                    const featured = back.moved.filter((m) => wasFeatured.has(`${Number(fromPage)}\u0000${m.url}`));
+                    await this.patchRows(fromPage, featured.map((m) => ({ url: m.url, fields: { featured: true } })), { undo: true });
                 }
                 await this.refreshBookmarksAfterWrite();
+                if (stayed) throw new Error('not every row went back');
                 this.notify(this.t('config.bmBulkUndone', 'Changes put back.'), 'success');
             } catch {
                 this.notify(this.t('config.bulkUndoFailed', 'Could not undo that.'), 'error');
@@ -23491,9 +23693,9 @@ class DashboardConfig {
         // -- that is what it was acting on. This panel acts on a group of its
         // own, so ticks the reader made in the list are none of its business.
         const ticked = new Set(this.bmSelected);
-        const snapshots = await this.mutateSelected(picked, (b) => {
+        const snapshots = await this.mutateSelected(picked, (b, row) => {
             const current = Array.isArray(b.tags) ? b.tags.map((tag) => String(tag).toLowerCase()) : [];
-            return { ...b, tags: [...new Set([...current, ...(adds.get(this.bookmarkKey(b)) || [])])] };
+            return { ...b, tags: [...new Set([...current, ...(adds.get(this.bookmarkKey(row)) || [])])] };
         });
         ticked.forEach((key) => this.bmSelected.add(key));
         if (!snapshots.failed) this.notify(this.t('config.tagSuggestionApplied', 'Tags added.'), 'success', {
@@ -23530,7 +23732,9 @@ class DashboardConfig {
     showOfferedBookmarks(targetCount) {
         window.TagSuggestLive?.invalidate?.();
         if (!document.getElementById('config-bm-list')) return;
-        if (targetCount > 1 && this.bmCleanupFilter !== 'offered') {
+        // Unsorted is a filter of its own over other rows: replaced, the ones
+        // just searched were gone from the list.
+        if (targetCount > 1 && this.bmCleanupFilter !== 'offered' && !this.isUnsortedBookmarkView()) {
             this.bmCleanupFilter = 'offered';
             this.resetBookmarkVisibleLimit?.();
             this.invalidateVisibleBookmarks();
@@ -23623,9 +23827,9 @@ class DashboardConfig {
         const picked = [...(this.dash.allBookmarks || []), ...(this.dash.unsortedBookmarks || [])]
             .filter((b) => tagsFor.has(this.bookmarkKey(b)));
         const ticked = new Set(this.bmSelected);
-        const snapshots = await this.mutateSelected(picked, (b) => {
+        const snapshots = await this.mutateSelected(picked, (b, row) => {
             const current = Array.isArray(b.tags) ? b.tags.map((tag) => String(tag).toLowerCase()) : [];
-            return { ...b, tags: [...new Set([...current, ...tagsFor.get(this.bookmarkKey(b))])] };
+            return { ...b, tags: [...new Set([...current, ...(tagsFor.get(this.bookmarkKey(row)) || [])])] };
         });
         ticked.forEach((key) => this.bmSelected.add(key));
         if (!snapshots.failed) this.notify(this.t('config.tagSearchApplied', '{n} bookmarks got a tag.')
@@ -23659,15 +23863,20 @@ class DashboardConfig {
         // Held tall while the view is drawn again, so there is nothing to
         // scroll back from: the page never gets short enough to clamp.
         const root = document.documentElement;
-        const held = root.style.minHeight;
+        // A second click before the first write is done: the height from before
+        // is the first one's to hold, and goes back when the last is through.
+        this._tagPlaceHolds = (this._tagPlaceHolds || 0) + 1;
+        if (this._tagPlaceHolds === 1) this._tagPlaceHeight = root.style.minHeight;
         root.style.minHeight = `${root.scrollHeight}px`;
         try {
             await work();
         } finally {
             // Two frames: the repaint and the panel's own draw after it.
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            window.scrollTo({ top: y, behavior: 'instant' });
-            root.style.minHeight = held;
+            // Gone to another view meanwhile: its place is not this one's.
+            if (document.getElementById('config-bm-suggestions')) window.scrollTo({ top: y, behavior: 'instant' });
+            this._tagPlaceHolds -= 1;
+            if (!this._tagPlaceHolds) root.style.minHeight = this._tagPlaceHeight;
             if (attr && position >= 0) {
                 const now = [...document.querySelectorAll(`#config-bm-suggestions [${attr}]`)];
                 const next = now[Math.min(position, now.length - 1)];
@@ -23747,8 +23956,11 @@ class DashboardConfig {
     }
 
     /** Config → Bookmarks → Tag suggestions, from wherever the reader is. */
-    openTagSuggestionsTab() {
-        if (this.bmTab === 'tag-suggestions' && document.getElementById('config-bm-suggestions')) return;
+    async openTagSuggestionsTab() {
+        if (!this.standalone && this.bmTab === 'tag-suggestions' && document.getElementById('config-bm-suggestions')) return;
+        // The view first: the Bookmarks view has no such tab, and drawing one
+        // there left its list on screen with nothing bound to it.
+        if (await this.openConfigView('bookmarks') === false) return;
         this.bmTab = 'tag-suggestions';
         this.render?.();
         this.restoreConfigHash?.();
@@ -23845,7 +24057,9 @@ class DashboardConfig {
         this.syncTagSuggestionCount();
         this.notify(this.t('config.tagSuggestionDismissed', 'Suggestion turned down.'), 'success', {
             undoCallback: async () => {
-                await this.setBehavior('dismissedTagSuggestions', before);
+                // Only this one: others may have been turned down since.
+                await this.setBehavior('dismissedTagSuggestions',
+                    (this.dash.settings?.dismissedTagSuggestions || []).filter((key) => !fresh.includes(key)));
                 this.renderTagSuggestionsSafe();
                 this.syncTagSuggestionCount();
             },
@@ -23888,7 +24102,8 @@ class DashboardConfig {
         this.syncTagSuggestionCount();
         this.notify(this.t('config.tagSuggestionsRestored', 'Turned-down suggestions are back.'), 'success', {
             undoCallback: async () => {
-                await this.setBehavior('dismissedTagSuggestions', before);
+                await this.setBehavior('dismissedTagSuggestions',
+                    [...new Set([...before, ...(this.dash.settings?.dismissedTagSuggestions || [])])]);
                 this.renderTagSuggestionsSafe();
                 this.syncTagSuggestionCount();
             },
@@ -24380,15 +24595,11 @@ class DashboardConfig {
         // The whole foot is replaced, not the line inside it: swapping the line
         // for a foot nested a second copy of the buttons in the first.
         const foot = host.parentElement?.querySelector('.config-stats-foot');
-        if (foot) {
-            foot.outerHTML = this.renderStatsTimestampSafe();
-            // Replaced wholesale, so its buttons need binding again — before,
-            // the foot only ever appeared in a full render, which bound them.
-            const panel = document.getElementById('config-section-panel') || document;
-            this.bindStats?.(panel);
-        }
-        const container = document.getElementById('dashboard-layout');
-        if (container) this.bindStats(container);
+        if (foot) foot.outerHTML = this.renderStatsTimestampSafe();
+        // Once, over everything: the new body and the new foot. The section
+        // panel is inside the layout, so binding both gave every button in the
+        // body two listeners.
+        this.bindStats?.(document.getElementById('dashboard-layout') || document);
     }
 
     /**
@@ -24399,14 +24610,29 @@ class DashboardConfig {
     async loadStatsFinders() {
         try {
             const res = await fetch('/api/finders');
-            const data = res && res.ok ? await res.json() : [];
-            this._statsFinders = Array.isArray(data) ? data : [];
+            const data = res && res.ok ? await res.json() : null;
+            // null for "could not be read", which is not "no finders".
+            this._statsFinders = Array.isArray(data) ? data : null;
         } catch {
-            this._statsFinders = [];
+            this._statsFinders = null;
         }
         if (this.isActiveView() && this.inSection('stats') && this.statsTab === 'usage') {
             const host = document.getElementById('config-stats-finders');
             if (host) host.innerHTML = this.renderStatsFinders();
+        }
+    }
+
+    /** How bookmarks are opened and finders used, per day (usage_stats.go). */
+    async loadStatsUsage() {
+        try {
+            const res = await fetch('/api/usage-stats', { cache: 'no-store' });
+            const data = res && res.ok ? await res.json() : null;
+            this._statsUsage = data && data.days && typeof data.days === 'object' ? data : null;
+        } catch {
+            this._statsUsage = null;
+        }
+        if (this.isActiveView() && this.inSection('stats') && this.statsTab === 'usage') {
+            this.repaintStatsBody();
         }
     }
 
@@ -24541,7 +24767,16 @@ class DashboardConfig {
      * period on screen and the feed whose hours are shown. The period is kept
      * per device, like the other choices on this page.
      */
-    async loadStatsFeeds() {
+    loadStatsFeeds() {
+        // Two choices in a row: only the newest is drawn, and whoever waits for
+        // an older one (the export) waits for the newest instead.
+        const seq = this._statsFeedsSeq = (this._statsFeedsSeq || 0) + 1;
+        const run = this.fetchStatsFeeds(seq);
+        this._statsFeedsRun = run;
+        return run;
+    }
+
+    async fetchStatsFeeds(seq) {
         if (!this.statsFeedsRange) {
             let stored = 0;
             try { stored = Number(localStorage.getItem(DashboardConfig.STATS_FEEDS_RANGE_KEY)); } catch { /* per session then */ }
@@ -24549,15 +24784,19 @@ class DashboardConfig {
         }
         const q = new URLSearchParams({ days: String(this.statsFeedsRange) });
         if (this.statsFeedsHour) q.set('feed', this.statsFeedsHour);
+        let answer = null;
         try {
             const res = await fetch(`/api/feeds/stats?${q}`, { cache: 'no-store' });
-            this._statsFeeds = res.ok ? await res.json() : null;
+            answer = res.ok ? await res.json() : null;
         } catch {
-            this._statsFeeds = null;
+            answer = null;
         }
+        if (seq !== this._statsFeedsSeq) return this._statsFeedsRun;
+        this._statsFeeds = answer;
         if (this.isActiveView() && this.inSection('stats') && this.statsTab === 'feeds') {
             this.repaintStatsBody();
         }
+        return undefined;
     }
 
     /**
@@ -25059,30 +25298,40 @@ class DashboardConfig {
         const now = Date.now();
         const DAY = 86400000;
         const bucketDays = days <= 30 ? 1 : (days <= 90 ? 7 : 30);
-        const bucketCount = Math.max(1, Math.round(days / bucketDays));
+        // Rounded up: twelve blocks of 30 days are five short of a year. The
+        // oldest block then holds only the days the range still has.
+        const bucketCount = Math.max(1, Math.ceil(days / bucketDays));
         const buckets = new Array(bucketCount).fill(0);
-        const cutoff = now - days * DAY;
+        // Local calendar days, today included, as the opens chart counts them.
+        // Blocks of 24 hours back from now put yesterday evening under today's
+        // date, so the two charts disagreed about the same day.
+        const midnight = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+        const startDay = new Date(midnight(now));
+        startDay.setDate(startDay.getDate() - (bucketCount * bucketDays - 1));
+        const startAt = startDay.getTime();
+        const fromDay = new Date(midnight(now));
+        fromDay.setDate(fromDay.getDate() - (days - 1));
+        const fromAt = fromDay.getTime();
+        const dayAt = (offset) => { const d = new Date(startAt); d.setDate(d.getDate() + offset); return d; };
 
         // One predicate for the bars and the headline figures beneath them, so a
         // bookmark can never be counted in "42 bookmarks used" while missing
         // from every bar.
         const inWindow = (b) => {
             const last = Number(b.lastOpened || 0);
-            return Number.isFinite(last) && last > 0 && last >= cutoff;
+            return Number.isFinite(last) && last >= fromAt;
         };
 
         all.forEach((b) => {
             if (!inWindow(b)) return;
             const last = Number(b.lastOpened || 0);
             // A timestamp ahead of now (clock skew between devices, or an import
-            // carrying a bad date) makes age negative, and floor() of that is
-            // negative too — which pushed idx past the end and wrote outside the
-            // array, stretching it with holes so every sum came out NaN. Clamping
-            // both ends folds a future date into the newest bucket instead.
-            const age = now - last;
-            const offset = Math.floor(age / (bucketDays * DAY));
-            const idx = bucketCount - 1 - Math.max(0, Math.min(bucketCount - 1, offset));
-            buckets[idx] += 1;
+            // carrying a bad date) lands past the end, where writing stretched
+            // the array with holes and every sum came out NaN. It is folded
+            // into the newest bucket instead. Rounded: a clock change makes a
+            // day 23 or 25 hours long.
+            const day = Math.round((midnight(last) - startAt) / DAY);
+            buckets[Math.min(bucketCount - 1, Math.floor(day / bucketDays))] += 1;
         });
 
         const labels = buckets.map((_, i) => {
@@ -25097,12 +25346,10 @@ class DashboardConfig {
         const dateFmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined,
             { day: 'numeric', month: 'short' });
         const dateLabels = buckets.map((_, i) => {
-            const agoBuckets = bucketCount - 1 - i;
-            const end = new Date(now - agoBuckets * bucketDays * DAY);
-            if (bucketDays === 1) return dateFmt.format(end);
+            const start = new Date(Math.max(dayAt(i * bucketDays).getTime(), fromAt));
+            if (bucketDays === 1) return dateFmt.format(start);
             // A multi-day bucket is a span, so name both ends of it.
-            const start = new Date(end.getTime() - (bucketDays - 1) * DAY);
-            return `${dateFmt.format(start)} – ${dateFmt.format(end)}`;
+            return `${dateFmt.format(start)} – ${dateFmt.format(dayAt((i + 1) * bucketDays - 1))}`;
         });
 
         const activeCount = all.filter(inWindow).length;
@@ -25143,9 +25390,11 @@ class DashboardConfig {
         try {
             const body = itemsRes.status === 'fulfilled' && itemsRes.value.ok
                 ? await itemsRes.value.json() : null;
-            this._statsInboxItems = Array.isArray(body?.items) ? body.items : [];
+            // null when it could not be read: an empty list claims an empty
+            // inbox. An answer without items is that empty inbox.
+            this._statsInboxItems = body ? (Array.isArray(body.items) ? body.items : []) : null;
         } catch {
-            this._statsInboxItems = [];
+            this._statsInboxItems = null;
         }
         try {
             this._statsInboxAgg = statsRes.status === 'fulfilled' && statsRes.value.ok
@@ -25186,6 +25435,8 @@ class DashboardConfig {
         let newestCopyAt = 0;
         let newestCopyName = '';
         let brokenWithoutCopy = 0;
+        let oldestBrokenAt = 0;
+        let oldestBrokenName = '';
         issues.forEach((issue) => {
             (Array.isArray(issue?.flags) ? issue.flags : []).forEach((f) => {
                 flags[f] = (flags[f] || 0) + 1;
@@ -25198,6 +25449,13 @@ class DashboardConfig {
             }
             const broken = String(issue?.lastError || '').trim() !== '';
             if (broken && !(Number(issue?.localCopies) > 0)) brokenWithoutCopy += 1;
+            // From the report, so it covers the same links as the count beside
+            // it, whatever page the statistics are filtered on.
+            const since = Number(issue?.brokenSince) || 0;
+            if (broken && since > 0 && (!oldestBrokenAt || since < oldestBrokenAt)) {
+                oldestBrokenAt = since;
+                oldestBrokenName = String(issue?.name || issue?.url || '');
+            }
         });
         return {
             flags,
@@ -25205,6 +25463,8 @@ class DashboardConfig {
             newestCopyAt,
             newestCopyName,
             brokenWithoutCopy,
+            oldestBrokenAt,
+            oldestBrokenName,
             missingPreview: Number(data?.summary?.missingPreviewCount) || 0,
             worst: Array.isArray(data?.fleet?.worst) ? data.fleet.worst : [],
             incidents: Array.isArray(data?.fleet?.incidents) ? data.fleet.incidents : [],
@@ -25354,7 +25614,7 @@ class DashboardConfig {
             .catch(() => {})
             .finally(() => {
                 this._helpProsePending = false;
-                if (this.section !== 'help') return;
+                if (this.section !== 'help' || !this.isActiveView()) return;
                 if (typeof lang.translations?.config?.helpStartBody !== 'string') return;
                 const body = document.getElementById('config-help-body');
                 if (!body) { this.render(); return; }
@@ -25398,7 +25658,8 @@ class DashboardConfig {
     /** The panels of one search source, as rendered markup. */
     renderHelpSourceBody(source) {
         if (source.kind === 'section') {
-            return source.id === 'about' ? this.renderAbout() : '';
+            // Not the tab last open there: News marks itself read when drawn.
+            return source.id === 'about' ? this.renderAboutProject() : '';
         }
         return this.renderHelpBodyFor(source.id);
     }
@@ -25444,7 +25705,7 @@ class DashboardConfig {
         }
 
         return hits.map((hit) => `
-            <div class="config-help-result">
+            <div class="config-help-result"${hit.source.kind === 'section' ? '' : ` data-help-source="${esc(hit.source.id)}"`}>
                 <button type="button" class="config-help-result-tab"
                         ${hit.source.kind === 'section'
                             ? `data-help-section-jump="${esc(hit.source.id)}"`
@@ -25784,7 +26045,9 @@ class DashboardConfig {
             go: { section: 'monitoring', monitoringTab: 'checks' },
         },
         'config.helpNotificationsTitle': {
-            isOn: (s) => s.monitorNotifyEnabled === true,
+            isOn: (s) => Boolean(s.monitorNotifyUrl)
+                || (s.monitorNotifyPreset === 'pushover' && Boolean(s.monitorNotifyPushoverToken && s.monitorNotifyPushoverUserKey))
+                || (s.pushNotifyEnabled === true && s.pushNotifyMonitor === true),
             go: { section: 'monitoring', monitoringTab: 'notifications' },
         },
         'config.helpStatsPrivacyTitle': {
@@ -26207,14 +26470,22 @@ class DashboardConfig {
      * one asks for one. A line someone has to edit before it works is a line
      * most people never use.
      */
-    renderCapturePanel() {
-        const esc = (v) => this.dash.escapeHtml(v);
-        const origin = window.location.origin;
+    /** The bookmarklet, with the token typed in the field when there is one. */
+    captureBookmarklet() {
         const token = String(this._captureToken || '').trim();
-        const suffix = token ? `&token=${encodeURIComponent(token)}` : '';
-        const bookmarklet = `javascript:(function(){window.open('${origin}/add?url='`
+        // Twice, because the browser decodes a javascript: address once before
+        // it runs it; and the quote by hand, as it would end the string.
+        const suffix = token
+            ? `&token=${encodeURIComponent(encodeURIComponent(token).replace(/'/g, '%27'))}` : '';
+        return `javascript:(function(){window.open('${window.location.origin}/add?url='`
             + `+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)`
             + `+'${suffix}','_blank');})();`;
+    }
+
+    renderCapturePanel() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const token = String(this._captureToken || '').trim();
+        const bookmarklet = this.captureBookmarklet();
 
         return `
             <div class="config-panel">
@@ -26684,9 +26955,11 @@ class DashboardConfig {
      * paste into a chat window and lands on the panel rather than on the tab it
      * happens to live in this month.
      */
-    async copyHelpPanelLink(panelId) {
+    async copyHelpPanelLink(panelId, sourceTab = '') {
         if (!panelId) return;
-        const url = `${window.location.origin}${window.location.pathname}#config/help/${this.helpTab}/${panelId}`;
+        // A search result comes from another tab than the one behind the search.
+        const tab = sourceTab || this.helpTab;
+        const url = `${window.location.origin}${window.location.pathname}#config/help/${tab}/${panelId}`;
         try {
             await navigator.clipboard.writeText(url);
             this.notify(this.t('config.helpLinkCopied', 'Link to this topic copied.'), 'success');
@@ -26694,7 +26967,7 @@ class DashboardConfig {
             // Clipboard access is refused outside a secure context, which is
             // every plain-http install — so the address goes in the bar instead,
             // where it can be copied by hand.
-            window.location.hash = `config/help/${this.helpTab}/${panelId}`;
+            window.location.hash = `config/help/${tab}/${panelId}`;
             this.notify(this.t('config.helpLinkInAddressBar', 'The link is in the address bar.'), 'info');
         }
     }
@@ -26728,7 +27001,10 @@ class DashboardConfig {
         body.querySelectorAll('[data-help-section-jump]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 this.helpQuery = '';
-                void this.openConfigView(btn.getAttribute('data-help-section-jump'));
+                const section = btn.getAttribute('data-help-section-jump');
+                // What Help finds of About is on its Project tab.
+                if (section === 'about') this.aboutTab = 'project';
+                void this.openConfigView(section);
             });
         });
         body.querySelectorAll('[data-help-tab-jump]').forEach((btn) => {
@@ -26745,10 +27021,12 @@ class DashboardConfig {
 
     bindHelpActions(container) {
         this.bindTipsFilter(container);
+        this.bindCapturePanel?.(container);
         // The state lines carry the same data-overview-go the Overview cards
         // use, but that handler is bound to the overview body and returns early
         // anywhere else — so the button would render and do nothing.
-        container.querySelectorAll('[data-overview-go]').forEach((btn) => {
+        // About answers them on its body (bindOverviewActions), so not twice.
+        if (this.section !== 'about') container.querySelectorAll('[data-overview-go]').forEach((btn) => {
             if (btn.dataset.helpGoBound === '1') return;
             btn.dataset.helpGoBound = '1';
             btn.addEventListener('click', () => this.handleOverviewGo(btn));
@@ -26766,7 +27044,8 @@ class DashboardConfig {
         container.querySelectorAll('[data-help-panel-link]').forEach((btn) => {
             if (btn.dataset.helpLinkBound === '1') return;
             btn.dataset.helpLinkBound = '1';
-            btn.addEventListener('click', () => this.copyHelpPanelLink(btn.getAttribute('data-help-panel-link')));
+            btn.addEventListener('click', () => this.copyHelpPanelLink(btn.getAttribute('data-help-panel-link'),
+                btn.closest('[data-help-source]')?.getAttribute('data-help-source')));
         });
         // "Continues in": the hash carries the destination, so arriving by the
         // link and arriving by the button land in exactly the same place.

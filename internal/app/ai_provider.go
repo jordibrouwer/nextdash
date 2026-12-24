@@ -49,6 +49,8 @@ type aiChatReply struct {
 	TokensIn, TokensOut int
 	// Cut: the answer stopped at the output limit, not where it was finished.
 	Cut bool
+	// Refused: the model, or a filter in front of it, declined to answer.
+	Refused bool
 }
 
 type aiProvider interface {

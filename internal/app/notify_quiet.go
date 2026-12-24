@@ -235,6 +235,9 @@ type openAlert struct {
 	// LastAt is the last time anyone was told: the alert, or a reminder.
 	LastAt int64 `json:"lastAt"`
 	Count  int   `json:"count,omitempty"`
+	// Check and CheckID: the network check it is about, when it is one.
+	Check   string `json:"check,omitempty"`
+	CheckID string `json:"checkId,omitempty"`
 }
 
 type openFile struct {
@@ -296,10 +299,22 @@ func writeOpenFile(f openFile) {
 	}
 }
 
+// noticeIsExpiry: a certificate or a domain name that is about to run out.
+func noticeIsExpiry(n monitorNotification) bool {
+	return n.Event == "cert-expiring" || n.Event == "domain-expiring"
+}
+
 // noticeKey identifies what a notice is about, for the register and for the
 // summary: a monitor by its canonical address, anything else by its name.
 func noticeKey(source string, n monitorNotification) string {
 	if source == noticeSourceMonitor {
+		if noticeIsExpiry(n) {
+			// Its own matter: a certificate that runs out is no outage, and an
+			// outage that ends does not renew it.
+			about := n
+			about.Event = ""
+			return noticeKey(source, about) + "#" + n.Event
+		}
 		// A network check is its own alert: its "up" must not close the HTTP
 		// outage of the same bookmark.
 		if n.CheckID != "" {
@@ -466,7 +481,7 @@ func (h *Handlers) trackOpenAlerts(source string, notices []monitorNotification)
 		}
 		switch n.Event {
 		case "down":
-			fresh := openAlert{Key: key, Source: source, Name: n.Name, URL: n.URL, Since: n.At, LastAt: n.At}
+			fresh := openAlert{Key: key, Source: source, Name: n.Name, URL: n.URL, Since: n.At, LastAt: n.At, Check: n.Check, CheckID: n.CheckID}
 			if at < 0 {
 				file.Open = append(file.Open, fresh)
 				changed = true
@@ -560,10 +575,7 @@ func summariseHeld(held []heldNotice) quietSummary {
 	sum := quietSummary{StillKeys: map[string]bool{}}
 	for _, key := range order {
 		e := last[key]
-		name := strings.TrimSpace(e.Notice.Name)
-		if name == "" {
-			name = e.Notice.URL
-		}
+		name := monitorNotificationLabel(e.Notice)
 		switch e.Notice.Event {
 		case "down":
 			sum.Still = append(sum.Still, name)
@@ -860,17 +872,19 @@ func localContainerNames() map[string]bool {
 // reminderNotice is the message for an outage that is still going.
 func reminderNotice(alert openAlert, now time.Time) monitorNotification {
 	since := formatOutageDuration(now.UnixMilli() - alert.Since)
-	title := alert.Name + " is still down"
+	n := monitorNotification{
+		Event: "reminder", Name: alert.Name, URL: alert.URL, Status: "offline",
+		At: now.UnixMilli(), Source: alert.Source, Check: alert.Check, CheckID: alert.CheckID,
+	}
+	title := monitorNotificationLabel(n) + " is still down"
 	if alert.Source == noticeSourceContainer {
 		title = alert.Name + " still has a problem"
 	}
 	if since != "" {
 		title += " after " + since
 	}
-	return monitorNotification{
-		Event: "reminder", Name: alert.Name, URL: alert.URL, Status: "offline",
-		Title: title, At: now.UnixMilli(), Source: alert.Source,
-	}
+	n.Title = title
+	return n
 }
 
 // sendReminders sends one reminder per open alert that is due. Never during the

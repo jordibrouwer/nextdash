@@ -300,9 +300,10 @@ func (fs *FileStore) DataGeneration() uint64 {
 
 /*
 withoutNewDemoChecks keeps a page write in the demo from switching checking
-on: a bookmark may keep the Periodic or Monitor it already had on disk (the
-seeded monitors, whose history is a picture the demo shows), and loses any it
-did not have. Here, where every page write passes, rather than in each handler
+on: a bookmark may keep the Periodic or Monitor it already had on disk, and
+loses any it did not have. The seeded monitors, whose history is a picture the
+demo shows, keep theirs on any page: moved, they are new to the other page's
+file. Here, where every page write passes, rather than in each handler
 that can set it. The demo checks no site either way; this is what keeps the
 switches honest.
 */
@@ -325,7 +326,7 @@ func withoutNewDemoChecks(path string, v any) any {
 	for i := range bookmarks {
 		prior := had[canonicalBookmarkURLKey(bookmarks[i].URL)]
 		bookmarks[i].CheckStatus = bookmarks[i].CheckStatus && prior[0]
-		bookmarks[i].Monitor = bookmarks[i].Monitor && prior[1]
+		bookmarks[i].Monitor = bookmarks[i].Monitor && (prior[1] || demoSeedMonitors(bookmarks[i].URL))
 	}
 	page.Bookmarks = bookmarks
 	return page

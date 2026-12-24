@@ -12,7 +12,7 @@ function normalizeStatusOfflineRetryDelayMs(value) {
 }
 
 function normalizeStatusRecheckIntervalMinutes(value) {
-    const allowed = [1, 3, 5, 10, 15, 30];
+    const allowed = [1, 3, 5, 10, 15, 30, 60, 360, 1440];
     const parsed = Number.parseInt(String(value), 10);
     if (!Number.isFinite(parsed) || !allowed.includes(parsed)) return 5;
     return parsed;

@@ -17,8 +17,11 @@
     // A collapsed category with a hit in it, opened while the query lasts.
     const BLOCK_OPEN = 'grid-filter-open';
 
+    /** Lower case and without accents, as the search does: "ete" finds "Été". */
+    const fold = (value) => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase();
+
     /** The query as words; a row must hold every one of them. */
-    const wordsOf = (query) => String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const wordsOf = (query) => fold(query).trim().split(/\s+/).filter(Boolean);
 
     class DashboardGridFilter {
         constructor(dashboard) {
@@ -223,7 +226,7 @@
             // neither, whatever the comment above promised.
             const url = row.getAttribute('data-bookmark-url') || row.getAttribute('href') || '';
             const tags = row.getAttribute('data-bookmark-tags') || row.getAttribute('data-tags') || '';
-            return `${text} ${url} ${tags}`.toLowerCase();
+            return fold(`${text} ${url} ${tags}`);
         }
 
         /**
@@ -312,7 +315,10 @@
                 if (row.classList.contains(ROW_HIDDEN)) return;
                 const node = row.querySelector('.bookmark-text')?.firstChild;
                 if (!node || node.nodeType !== Node.TEXT_NODE) return;
-                const text = node.data.toLowerCase();
+                // Only while the folded name has the same places: a letter that
+                // takes two ("İ" in lower case) puts the marks past the end.
+                const text = fold(node.data);
+                if (text.length !== node.data.length) return;
                 // Each word where it first appears in the name.
                 words.forEach((word) => {
                     const at = text.indexOf(word);
@@ -344,5 +350,6 @@
         }
     }
 
+    DashboardGridFilter.fold = fold;
     global.DashboardGridFilter = DashboardGridFilter;
 }(typeof window !== 'undefined' ? window : globalThis));

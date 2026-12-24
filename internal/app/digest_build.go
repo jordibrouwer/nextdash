@@ -405,6 +405,9 @@ func buildDigestWeek(in digestInput) *digestWeek {
 				continue
 			}
 			inputs = append(inputs, fleetMonitorInput{url: url, samples: samples, days: in.Days[url]})
+			// One outage can have two samples marked as alerted (the stored
+			// failure and the round's own); the first of a run counts.
+			counted := false
 			for _, s := range samples {
 				if s.T >= weekAgo.UnixMilli() && s.T <= now && !s.Maint {
 					if d, ok := digestDayIndex(s.T, in.Now, loc); ok {
@@ -414,9 +417,13 @@ func buildDigestWeek(in digestInput) *digestWeek {
 						}
 					}
 				}
-				if !s.Alerted {
+				if s.Up && !s.Maint {
+					counted = false
+				}
+				if !s.Alerted || counted {
 					continue
 				}
+				counted = !s.Up
 				switch {
 				case s.T >= weekAgo.UnixMilli() && s.T <= now:
 					w.Outages++

@@ -333,7 +333,7 @@ library with a few thousand groups is more than the limit a list is read with;
 only how many there are is wanted, so they are read one at a time and dropped.
 */
 func (h *Handlers) immichCount(ctx context.Context, server string, credential HealthCredential, path string) (int, error) {
-	ctx, cancel := context.WithTimeout(ctx, mediaAnswerTimeout)
+	ctx, cancel := context.WithTimeout(withMediaTimeout(ctx, mediaAnswerTimeout), mediaAnswerTimeout)
 	defer cancel()
 	resp, err := h.mediaRequest(ctx, server, credential, "/api"+path, nil, "application/json", nil)
 	if err != nil {

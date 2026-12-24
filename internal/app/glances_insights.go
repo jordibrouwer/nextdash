@@ -59,6 +59,9 @@ func (s glancesSnap) window(since, until int64, now time.Time) ([]glancesPoint, 
 	switch glancesTier(now.UnixMilli() - since) {
 	case "fine":
 		source, spacing = s.Fine, glancesSampleEvery
+		if glancesFineFallsShort(s.Fine, s.Coarse, since) {
+			source, spacing = s.Coarse, glancesSampleEvery*glancesCoarseEvery
+		}
 	case "coarse":
 		source, spacing = s.Coarse, glancesSampleEvery*glancesCoarseEvery
 	}
@@ -144,7 +147,7 @@ func glancesLast(s glancesSnap) (float64, bool) {
 // sensor that left. Their last value stays in the history for weeks and is not
 // how the machine is now. Measured against the newest reading of the host, so
 // one that is paused keeps its last picture.
-func glancesCurrentSnaps(snaps map[string]glancesSnap) map[string]glancesSnap {
+func glancesCurrentSnaps(snaps map[string]glancesSnap, every time.Duration) map[string]glancesSnap {
 	at := func(s glancesSnap) float64 {
 		var newest float64
 		for _, points := range [][]glancesPoint{s.Fine, s.Coarse, s.Long} {
@@ -158,8 +161,8 @@ func glancesCurrentSnaps(snaps map[string]glancesSnap) map[string]glancesSnap {
 	for _, s := range snaps {
 		newest = math.Max(newest, at(s))
 	}
-	// Well over three beats of the slowest pace, so one failed read is no departure.
-	cutoff := newest - float64(time.Hour.Milliseconds())
+	// Well over three beats of the host's own pace, so one failed read is no departure.
+	cutoff := newest - float64(max(time.Hour, 3*every+15*time.Minute).Milliseconds())
 	out := make(map[string]glancesSnap, len(snaps))
 	for name, s := range snaps {
 		if at(s) >= cutoff {
@@ -351,7 +354,7 @@ func glancesComputeInsights(cfg GlancesConfig, rangeID string, heat string, loc 
 		}
 	}
 
-	current := glancesCurrentSnaps(snaps)
+	current := glancesCurrentSnaps(snaps, cfg.recordInterval())
 	out.Health = glancesComputeHealth(cfg, current, now, out)
 	out.Forecast = glancesComputeForecast(current, now)
 	out.Memory = glancesComputeMemoryTrend(snaps, now)

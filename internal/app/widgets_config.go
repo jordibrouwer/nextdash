@@ -40,6 +40,8 @@ const (
 	widgetMaxListLen = 24
 	// widgetMaxIDLen bounds one entry in such a list.
 	widgetMaxIDLen = 64
+	// widgetMaxMountLen bounds a mount path: /run/media/<user>/<uuid> and longer.
+	widgetMaxMountLen = 512
 	// widgetMaxDays bounds a "within N days" or "over N days" window. Two years
 	// is past every useful reading and short of anything absurd.
 	widgetMaxDays = 730
@@ -194,8 +196,9 @@ var widgetFields = map[WidgetType][]widgetField{
 		{Key: "refreshSeconds", Kind: "int", Min: 5, Max: 3600},
 		// Named rather than enumerated: a container sees dozens of overlay
 		// mounts, and a tile listing them all is noise.
-		{Key: "mounts", Kind: "list"},
-		{Key: "labels", Kind: "list"},
+		{Key: "mounts", Kind: "list", MaxLen: widgetMaxMountLen},
+		// "<path>=<name>", so the path must fit with room for the name.
+		{Key: "labels", Kind: "list", MaxLen: widgetMaxMountLen + widgetMaxIDLen},
 		{Key: "showMeter", Kind: "bool"},
 		{Key: "showInodes", Kind: "bool"},
 		// Where a disk turns amber and red, in percent used.
@@ -643,7 +646,7 @@ func sanitizeWidgetConfig(widgetType WidgetType, config map[string]any) map[stri
 				}
 			}
 		case "list":
-			if list := widgetConfigList(raw, field.Allowed); len(list) > 0 {
+			if list := widgetConfigListOf(raw, field.Allowed, field.MaxLen); len(list) > 0 {
 				clean[field.Key] = list
 			}
 		case "entityList":
@@ -703,6 +706,15 @@ func widgetConfigInt(raw any) (int, bool) {
 // widgetConfigList reads a bounded list of short strings, dropping blanks,
 // duplicates and anything outside the allowed set.
 func widgetConfigList(raw any, allowed []string) []string {
+	return widgetConfigListOf(raw, allowed, 0)
+}
+
+// widgetConfigListOf is widgetConfigList with its own length for an entry; 0 is
+// an identifier's.
+func widgetConfigListOf(raw any, allowed []string, maxLen int) []string {
+	if maxLen <= 0 {
+		maxLen = widgetMaxIDLen
+	}
 	/*
 	 * Both shapes, for the reason widgetConfigURLList gives: off the wire a
 	 * JSON array is []any, and read back from a widget this function has
@@ -739,7 +751,7 @@ func widgetConfigList(raw any, allowed []string) []string {
 		if !isString {
 			continue
 		}
-		text = trimToLength(strings.TrimSpace(text), widgetMaxIDLen)
+		text = trimToLength(strings.TrimSpace(text), maxLen)
 		if text == "" || !widgetValueAllowed(text, allowed) {
 			continue
 		}

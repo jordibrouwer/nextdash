@@ -1067,7 +1067,8 @@
         this._logTimer = setInterval(() => {
             // Belt and braces: if a repaint ever loses the teardown, the timer
             // stops itself rather than polling behind a closed config view.
-            if (this.section !== 'logs' || this.logsTab !== 'server') {
+            // The header's page and view buttons leave Config without closing it.
+            if (!this.isActiveView() || this.section !== 'logs' || this.logsTab !== 'server') {
                 this.stopServerLogTimer();
                 return;
             }

@@ -169,27 +169,42 @@ var customWidgetCache = struct {
 type customWidgetEntry struct {
 	result  CustomWidgetResult
 	expires time.Time
+	// fingerprint is the settings the answer was made with; an answer under
+	// other settings is not this widget's.
+	fingerprint string
 }
 
-func customWidgetCached(id string, now time.Time) (CustomWidgetResult, bool) {
+// customWidgetFingerprint names everything the drawn figures depend on.
+func customWidgetFingerprint(spec customWidgetSpec, temperature string) string {
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return temperature
+	}
+	return string(raw) + temperature
+}
+
+func customWidgetCached(id, fingerprint string, now time.Time) (CustomWidgetResult, bool) {
 	customWidgetCache.Lock()
 	defer customWidgetCache.Unlock()
 	entry, ok := customWidgetCache.at[id]
-	if !ok || now.Add(widgetBeatSlack).After(entry.expires) {
+	if !ok || entry.fingerprint != fingerprint || now.Add(widgetBeatSlack).After(entry.expires) {
 		return CustomWidgetResult{}, false
 	}
 	return entry.result, true
 }
 
 // customWidgetLast is whatever a widget last answered with, expired or not.
-func customWidgetLast(id string) (CustomWidgetResult, bool) {
+func customWidgetLast(id, fingerprint string) (CustomWidgetResult, bool) {
 	customWidgetCache.Lock()
 	defer customWidgetCache.Unlock()
 	entry, ok := customWidgetCache.at[id]
-	return entry.result, ok
+	if !ok || entry.fingerprint != fingerprint {
+		return CustomWidgetResult{}, false
+	}
+	return entry.result, true
 }
 
-func customWidgetStore(id string, result CustomWidgetResult, ttl time.Duration, now time.Time) {
+func customWidgetStore(id, fingerprint string, result CustomWidgetResult, ttl time.Duration, now time.Time) {
 	customWidgetCache.Lock()
 	defer customWidgetCache.Unlock()
 	// A cache with no bound is a leak with a schedule. Widgets are few, so the
@@ -201,7 +216,7 @@ func customWidgetStore(id string, result CustomWidgetResult, ttl time.Duration, 
 			}
 		}
 	}
-	customWidgetCache.at[id] = customWidgetEntry{result: result, expires: now.Add(ttl)}
+	customWidgetCache.at[id] = customWidgetEntry{result: result, expires: now.Add(ttl), fingerprint: fingerprint}
 }
 
 // customWidgetForget drops one widget's cached answer, so a settings change is
@@ -945,6 +960,8 @@ func toFloat(raw any) (float64, bool) {
 // lists print as JSON rather than Go's map[...].
 func jsonText(v any) string {
 	switch value := v.(type) {
+	case nil:
+		return "null"
 	case float64:
 		return strconv.FormatFloat(value, 'f', -1, 64)
 	case map[string]any, []any:
@@ -1416,6 +1433,9 @@ func customWidgetFigures(answer customWidgetAnswer, spec customWidgetSpec, fetch
 					if len(result.Items) >= customWidgetMaxItems {
 						break
 					}
+					if item == nil {
+						continue
+					}
 					result.Items = append(result.Items, trimToLength(jsonText(item), 200))
 				}
 			}
@@ -1486,6 +1506,11 @@ func (h *Handlers) CustomWidgetHandler(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	cacheKey := strconv.Itoa(pageID) + ":" + widgetID
+	fingerprint := customWidgetFingerprint(spec, h.temperatureSuffix())
+	if spec.CredentialID != "" {
+		// An answer read with a key that was changed since is not this one's.
+		fingerprint += "@" + strconv.FormatInt(healthCredentialEpoch.Load(), 10)
+	}
 	/*
 	 * refresh=1 is the one parameter here that costs a request at somebody
 	 * else's service, with this install's stored credential on it -- it skips
@@ -1500,7 +1525,7 @@ func (h *Handlers) CustomWidgetHandler(w http.ResponseWriter, r *http.Request) {
 	if forced && !h.requireWriteAccess(w, r) {
 		return
 	}
-	if cached, ok := customWidgetCached(cacheKey, now); ok && !forced {
+	if cached, ok := customWidgetCached(cacheKey, fingerprint, now); ok && !forced {
 		_ = json.NewEncoder(w).Encode(cached)
 		return
 	}
@@ -1517,12 +1542,12 @@ func (h *Handlers) CustomWidgetHandler(w http.ResponseWriter, r *http.Request) {
 		// The tile keeps its last good figures, as the log line promises;
 		// their FetchedAt says how old they are. A forced refresh is the
 		// reader asking what the service says now, so it sees the error.
-		if previous, ok := customWidgetLast(cacheKey); ok && !forced &&
+		if previous, ok := customWidgetLast(cacheKey, fingerprint); ok && !forced &&
 			previous.Error == "" && (len(previous.Values) > 0 || len(previous.Items) > 0) {
 			result = previous
 		}
 	}
-	customWidgetStore(cacheKey, result, ttl, now)
+	customWidgetStore(cacheKey, fingerprint, result, ttl, now)
 	_ = json.NewEncoder(w).Encode(result)
 }
 

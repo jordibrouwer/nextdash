@@ -231,6 +231,10 @@
         /** `via: 'pointer'` when the mouse closed it (× or a press beside it); onClose hears which. */
         close({ silent = false, via = 'keyboard' } = {}) {
             const wasOpen = this.isOpen();
+            // A field left by its panel closing reports its change only in
+            // Chromium; blurred first, it does so in every browser.
+            const active = document.activeElement;
+            if (wasOpen && active !== document.body && this._host?.contains(active)) active.blur();
             document.removeEventListener('pointerdown', this._outside, true);
             this._releaseLock();
             this._panel = null;

@@ -35,6 +35,10 @@
     pointer-events: none;
 }
 
+/* The bookmark form stays open when a save fails; the answer belongs above it
+   and above its own question (10300). */
+body.bookmark-form-modal-open .app-notification { z-index: 10310; }
+
 .app-notification.show {
     opacity: 1;
     visibility: visible;
