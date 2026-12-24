@@ -242,13 +242,15 @@ publish_github_release() {
 # workflow that builds and publishes that same image on every release, and
 # docker-stable.yml moves :stable on a schedule, which GitHub runs from main,
 # and release-binaries.yml attaches the binaries to the release, run from the
-# tagged commit like docker-publish.yml.
+# tagged commit like docker-publish.yml. extension-firefox.yml sends a new
+# extension version to Mozilla; it reads the dev commit from release_subject.
 KEEP_FILES=(
   scripts/docker-entrypoint.sh
   scripts/gen-asset-hashes.go
   .github/workflows/docker-publish.yml
   .github/workflows/docker-stable.yml
   .github/workflows/release-binaries.yml
+  .github/workflows/extension-firefox.yml
 )
 
 is_kept() {

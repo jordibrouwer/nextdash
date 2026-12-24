@@ -79,7 +79,8 @@ jobs:
         run: bash scripts/check-extension-bookmark-form.sh
       # Builds the Chromium and Firefox packages into a temp folder and checks
       # the Firefox manifest made from the Chromium one, so a broken build shows
-      # here rather than on upload to addons.mozilla.org.
+      # here rather than on upload to addons.mozilla.org. Also tests that upload,
+      # against a stand-in for Mozilla.
       - name: Check the extension build
         run: npm run test:extension-build
       # The node unit tests ran nowhere. news-stream-model asserted a feature

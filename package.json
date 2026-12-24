@@ -49,7 +49,7 @@
     "test:tag-view-model": "node tests/tag-view-model.test.cjs",
     "test:tag-rewrite": "node tests/tag-rewrite.test.cjs",
     "test:featured-preview-asks": "node tests/featured-preview-asks.test.cjs",
-    "test:extension-build": "node tests/build-extension.test.mjs",
+    "test:extension-build": "node tests/build-extension.test.mjs && node tests/publish-extension.test.mjs",
     "test:extension-search": "node tests/extension-search-engine.test.cjs && node tests/extension-index-store.test.cjs && node tests/extension-omnibox.test.cjs"
   },
   "devDependencies": {

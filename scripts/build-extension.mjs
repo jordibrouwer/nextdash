@@ -26,7 +26,7 @@ export const GECKO_ID = 'bookmark-saver@nextdash.cc';
 export const GECKO_MIN_VERSION = '140.0';
 
 // Files in extension/ that are not part of the extension itself.
-const SKIP = new Set(['README.md', 'manifest.json', '.DS_Store']);
+const SKIP = new Set(['README.md', 'CHANGELOG.md', 'manifest.json', '.DS_Store']);
 // Chromium gets no sidebar.
 const FIREFOX_ONLY = new Set(['sidebar.html', 'sidebar.js', 'sidebar.css']);
 
