@@ -921,10 +921,9 @@
                 if (!log.total) {
                     body = `<p class="config-panel-empty">${esc(this.t('config.statsOpensEmpty', 'No opens recorded in this period. Opens are kept from the moment this chart arrived, so it fills in as you use your bookmarks.'))}</p>`;
                 } else {
-                    const labels = log.dates.map((t) => {
+                    const labels = log.dates.map((t, i) => {
                         if (log.bucketDays === 1) return dateFmt.format(new Date(t));
-                        const end = new Date(t);
-                        end.setDate(end.getDate() + log.bucketDays - 1);
+                        const end = this.statsBucketEnd(log, i);
                         return `${dateFmt.format(new Date(t))} – ${dateFmt.format(end)}`;
                     });
                     const figures = [`<span><strong>${esc(this.statsNumber(log.total))}</strong> ${esc(this.t('config.statsOpensInPeriod', 'opens in this period'))}</span>`];
@@ -1266,9 +1265,9 @@
                     id: 'config-stats-finder-use',
                     body: this.statsColumns({
                         series: [{ values: w.finderBuckets, label: this.t('config.statsFinderUses', 'finder uses') }],
-                        dates: w.dates.map((t) => (w.bucketDays === 1
+                        dates: w.dates.map((t, i) => (w.bucketDays === 1
                             ? dateFmt.format(new Date(t))
-                            : `${dateFmt.format(new Date(t))} – ${dateFmt.format(new Date(new Date(t).setDate(new Date(t).getDate() + w.bucketDays - 1)))}`)),
+                            : `${dateFmt.format(new Date(t))} – ${dateFmt.format(this.statsBucketEnd(w, i))}`)),
                         axisY: this.t('config.statsAxisUses', 'Uses'),
                         axisX: this.statsActivityAxisXLabel(range),
                         aria: finderTitle,

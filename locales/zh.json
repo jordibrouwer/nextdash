@@ -524,7 +524,7 @@
       "caPreview": "开关悬停预览卡片",
       "caPacked": "开关紧密排列（宽度可变）的列",
       "caHealth": "在书签视图中打开健康筛选：broken / duplicate / stale；refresh 重新扫描",
-      "caSort": "更改排序方式：order / az / recent / custom",
+      "caSort": "更改排序方式：order / az / opened / added / opens / issues",
       "cnInbox": "打开收件箱（Shift + I）",
       "cnDigest": "打开最新的每周摘要",
       "cnInboxTriage": "逐条分拣收件箱条目",

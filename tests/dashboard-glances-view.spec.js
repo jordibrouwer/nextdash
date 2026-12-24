@@ -978,7 +978,7 @@ test.describe('Glances page: recording, insights and the data kept', () => {
         // What belongs to one host says so, and what is shared says that.
         await expect(page.locator('[data-glances-panel="connection"] .glances-scope--host')).toHaveText('This host');
         await page.locator('[data-glances-tab="page"]').click();
-        await expect(page.locator('[data-glances-panel="page"] .glances-scope--all')).toHaveCount(2);
+        await expect(page.locator('[data-glances-panel="page"] .glances-scope--all')).toHaveCount(3);
         // The host bar says how the host is.
         await expect(page.locator('[data-glances-bar-status]')).toHaveText('Connected');
     });

@@ -48,6 +48,18 @@ func (n *plexNumber) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// plexIndex is a season or episode number. Tautulli sends "" for an episode that
+// has a date and no number, which is not episode 0.
+type plexIndex struct{ n *int }
+
+func (x *plexIndex) UnmarshalJSON(raw []byte) error {
+	x.n = nil
+	if value, err := strconv.Atoi(strings.Trim(strings.TrimSpace(string(raw)), `"`)); err == nil {
+		x.n = &value
+	}
+	return nil
+}
+
 // plexText is an id Tautulli may send as a string or as a number.
 type plexText string
 
@@ -266,8 +278,8 @@ type plexRecent struct {
 	Title                string     `json:"title"`
 	ParentTitle          string     `json:"parent_title"`
 	GrandparentTitle     string     `json:"grandparent_title"`
-	MediaIndex           plexNumber `json:"media_index"`
-	ParentMediaIndex     plexNumber `json:"parent_media_index"`
+	MediaIndex           plexIndex  `json:"media_index"`
+	ParentMediaIndex     plexIndex  `json:"parent_media_index"`
 	Year                 plexNumber `json:"year"`
 	AddedAt              plexNumber `json:"added_at"`
 	Thumb                string     `json:"thumb"`
@@ -340,7 +352,7 @@ func plexMapRecent(raws []plexRecent, library MediaGroup, serverID string, image
 				item.OpenURL = plexOpenURL(serverID, key)
 			} else {
 				if raw.MediaType == "episode" {
-					item.Subtitle = fmt.Sprintf("S%02dE%02d · %s", raw.ParentMediaIndex, raw.MediaIndex, raw.Title)
+					item.Subtitle = mediaEpisodeLine(raw.ParentMediaIndex.n, raw.MediaIndex.n, raw.Title)
 				} else {
 					item.Subtitle = raw.Title
 				}
@@ -462,8 +474,8 @@ type plexRawSession struct {
 	Title                string     `json:"title"`
 	GrandparentTitle     string     `json:"grandparent_title"`
 	Year                 plexNumber `json:"year"`
-	ParentMediaIndex     plexNumber `json:"parent_media_index"`
-	MediaIndex           plexNumber `json:"media_index"`
+	ParentMediaIndex     plexIndex  `json:"parent_media_index"`
+	MediaIndex           plexIndex  `json:"media_index"`
 	RatingKey            plexText   `json:"rating_key"`
 	GrandparentRatingKey plexText   `json:"grandparent_rating_key"`
 	ViewOffset           plexNumber `json:"view_offset"`
@@ -525,7 +537,7 @@ func (h *Handlers) fetchPlexPlaying(ctx context.Context, spec plexPlayingSpec, i
 			item.Kind = "tv"
 		case session.MediaType == "episode":
 			item.Title = plexFirst(session.GrandparentTitle, session.Title)
-			item.Subtitle = fmt.Sprintf("S%02dE%02d · %s", session.ParentMediaIndex, session.MediaIndex, session.Title)
+			item.Subtitle = mediaEpisodeLine(session.ParentMediaIndex.n, session.MediaIndex.n, session.Title)
 			if session.GrandparentThumb != "" {
 				thumb = session.GrandparentThumb
 			}
@@ -638,7 +650,7 @@ func (h *Handlers) PlexSetupHandler(w http.ResponseWriter, r *http.Request) {
 // fetchPlexImage asks Tautulli for a poster, scaled down by Plex itself so the
 // proxy never carries a full-size original.
 func (h *Handlers) fetchPlexImage(ctx context.Context, server string, credential HealthCredential, ref mediaImageRef) ([]byte, error) {
-	query := url.Values{"cmd": {"pms_image_proxy"}, "img": {ref.Item}, "width": {"300"}, "height": {"450"}, "fallback": {"poster"}}
+	query := url.Values{"cmd": {"pms_image_proxy"}, "img": {ref.Item}, "width": {"300"}, "height": {"450"}}
 	ctx, cancel := context.WithTimeout(ctx, mediaRequestTimeout)
 	defer cancel()
 	resp, err := h.mediaRequest(ctx, server, credential, "/api/v2", query, "image/*", nil)

@@ -524,7 +524,7 @@
       "caPreview": "Activer/désactiver les cartes d'aperçu au survol",
       "caPacked": "Activer/désactiver les colonnes compactes (largeur variable)",
       "caHealth": "Ouvrir la vue Favoris sur un filtre Health : broken / duplicate / stale ; refresh relance l’analyse",
-      "caSort": "Changer l'ordre de tri : order / az / recent / custom",
+      "caSort": "Changer l'ordre de tri : order / az / opened / added / opens / issues",
       "cnInbox": "Ouvrir Inbox (Maj + I)",
       "cnDigest": "Ouvrir le dernier résumé hebdomadaire",
       "cnInboxTriage": "Trier les éléments de l'Inbox un par un",

@@ -242,8 +242,10 @@ type dockerInspect struct {
 		Running   bool   `json:"Running"`
 		Paused    bool   `json:"Paused"`
 		StartedAt string `json:"StartedAt"`
-		ExitCode  int    `json:"ExitCode"`
-		Health    *struct {
+		// FinishedAt is when it last stopped.
+		FinishedAt string `json:"FinishedAt"`
+		ExitCode   int    `json:"ExitCode"`
+		Health     *struct {
 			Status        string `json:"Status"`
 			FailingStreak int    `json:"FailingStreak"`
 			Log           []struct {

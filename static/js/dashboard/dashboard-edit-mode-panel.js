@@ -286,7 +286,9 @@ class DashboardEditModePanel {
                 ${this.field('view', this.t('editMode.view', 'View'), this.select('view',
                     [['rows', this.t('editMode.viewRows', 'Rows')], ['tiles', this.t('editMode.viewTiles', 'Tiles')]], view))}
                 ${this.field('sort', this.t('editMode.sort', 'Sort'), this.select('sort',
-                    [['order', this.t('editMode.sortOrder', 'As placed')], ['az', this.t('editMode.sortAz', 'A to Z')], ['recent', this.t('editMode.sortRecent', 'Recently opened')]], sort))}
+                    [['order', this.t('editMode.sortOrder', 'As placed')], ['az', this.t('editMode.sortAz', 'A to Z')], ['opened', this.t('editMode.sortRecent', 'Recently opened')],
+                        ['added', this.t('dashboard.sortModeAdded', 'Newest')], ['opens', this.t('dashboard.sortModeOpens', 'Most opened')],
+                        ['issues', this.t('dashboard.sortModeIssues', 'Issues first')]], sort))}
                 ${this.visibleOnField(selection.id)}
                 ${actions}
             </div>`;

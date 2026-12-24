@@ -81,16 +81,30 @@ type glancesNoticeMemory struct {
 	muted    map[string]bool
 	// carried are the incidents that were open when nextDash stopped, with when
 	// they were read back.
-	carried map[string]time.Time
+	carried map[string]glancesCarried
 }
 
-func (m *glancesNoticeMemory) carry(key string, now time.Time) {
+type glancesCarried struct {
+	at       time.Time
+	incident GlancesIncident
+}
+
+func (m *glancesNoticeMemory) carry(in GlancesIncident, now time.Time) {
 	m.Lock()
 	defer m.Unlock()
 	if m.carried == nil {
-		m.carried = map[string]time.Time{}
+		m.carried = map[string]glancesCarried{}
 	}
-	m.carried[key] = now
+	m.carried[in.Kind+"\x00"+in.Subject] = glancesCarried{at: now, incident: in}
+}
+
+// ended takes a carried incident out: it was over before it could open again.
+func (m *glancesNoticeMemory) ended(key string) (GlancesIncident, bool) {
+	m.Lock()
+	defer m.Unlock()
+	c, ok := m.carried[key]
+	delete(m.carried, key)
+	return c.incident, ok
 }
 
 // allow says whether this event is announced. An opening within the cooldown
@@ -106,9 +120,9 @@ func (m *glancesNoticeMemory) allow(ev GlancesIncidentEvent, now time.Time) bool
 	case ev.Opened:
 		// Announced before the restart, and still going on: not news. Not muted
 		// either, so its end is told and nothing falls due.
-		if at, ok := m.carried[key]; ok {
+		if c, ok := m.carried[key]; ok {
 			delete(m.carried, key)
-			if now.Sub(at) < glancesNoticeCooldown {
+			if now.Sub(c.at) < glancesNoticeCooldown {
 				m.lastOpen[key] = now
 				return false
 			}
@@ -335,7 +349,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	changed := false
 	host := glancesNoticeHost(cfg)
 	var out []monitorNotification
-	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot()), now)
+	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot(), cfg.recordInterval()), now)
 	// A disk that left the forecast (unplugged, wiped) is forgotten, not announced.
 	listed := map[string]bool{}
 	for _, f := range forecasts {

@@ -33,6 +33,27 @@ func (h *Handlers) carryEditedAddresses(w http.ResponseWriter, edits []addressEd
 	if len(edits) == 0 {
 		return
 	}
+	// An edit put back gives back what the first one took along, also when the
+	// address it had meanwhile is another bookmark's.
+	moved, done := map[string]*movedReferences{}, []httpsUpgradeDone{}
+	for _, e := range edits {
+		if canonicalBookmarkURLKey(e.from) == canonicalBookmarkURLKey(e.to) {
+			continue
+		}
+		d := httpsUpgradeDone{PageID: e.toPage, From: e.from, To: e.to}
+		if refs := h.takeMoved(d); refs != nil {
+			h.giveBackMoved(d, refs)
+			continue
+		}
+		done = append(done, d)
+	}
+	refsFor := func(from, to string) *movedReferences {
+		key := movedReferencesKey(from, to)
+		if moved[key] == nil {
+			moved[key] = &movedReferences{}
+		}
+		return moved[key]
+	}
 	raw, onPage, rows, arrived := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	place := func(page int, address string) string { return strconv.Itoa(page) + "::" + address }
 	count := func(page int, address string, by int) {
@@ -69,12 +90,14 @@ func (h *Handlers) carryEditedAddresses(w http.ResponseWriter, edits []addressEd
 			byKey[at] = target
 		}
 	}
-	unused := func(string, string) *movedReferences { return &movedReferences{} }
-	if err := carryFeedWatches(watches, func(key string) bool { return rows[key] > arrived[key] }, unused); err != nil {
+	if err := carryFeedWatches(watches, func(key string) bool { return rows[key] > arrived[key] }, refsFor); err != nil {
 		logWarn(logComponentFeeds, "the watched feeds could not be carried to the new address: %v", err)
 	}
-	if err := carryStatusPageMonitors(status, nil, unused); err != nil {
+	if err := carryStatusPageMonitors(status, nil, refsFor); err != nil {
 		logWarn(logComponentHealth, "the status page could not be carried to the new address: %v", err)
+	}
+	if len(moved) > 0 {
+		h.rememberMoved(done, moved)
 	}
 
 	apply := func(s *Settings) bool {

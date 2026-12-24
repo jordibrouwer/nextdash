@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -55,7 +56,10 @@ func (h *Handlers) CheckBookmarkHealthURL(w http.ResponseWriter, r *http.Request
 	if bm, ok := h.findBookmarkByURL(url); ok {
 		expect = expectationFor(bm).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings()))
 	}
-	result := h.pingURLExpecting(r.Context(), url, expect)
+	// The answer is saved for everyone: a page left before it came must not
+	// read as a site that is down.
+	ctx := context.WithoutCancel(r.Context())
+	result := h.pingURLExpecting(ctx, url, expect)
 	errMsg := ""
 	if result.Status != "online" {
 		errMsg = result.ErrorDetail
@@ -113,7 +117,7 @@ func (h *Handlers) CheckBookmarkHealthURL(w http.ResponseWriter, r *http.Request
 	// so record it here too rather than only in the monitor sweep — otherwise a
 	// bookmark that is only ever checked on demand never contributes one.
 	if result.CertExpiry > 0 && result.CertHost != "" {
-		h.recordCertificatesAndAlert(r.Context(), []PingResult{result})
+		h.recordCertificatesAndAlert(ctx, []PingResult{result})
 	}
 
 	h.invalidateHealthReportCache()

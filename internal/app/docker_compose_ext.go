@@ -380,6 +380,7 @@ func (h *Handlers) DockerComposeCheckHandler(w http.ResponseWriter, r *http.Requ
 	// The first run pulls the helper image, which can outlast the server's 60 s.
 	extendWriteDeadline(w, composeRunTimeout+time.Minute)
 	p.Profiles = composeProfilesOf(p)
+	p.Home, _ = composeHomeOf(p)
 	// What the files use that nothing sets, read from the text (the unsaved
 	// edit when there is one), whatever compose then says.
 	varCheck := composeVarCheck(p, staged)

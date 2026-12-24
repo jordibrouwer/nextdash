@@ -118,6 +118,14 @@ func recordDockerUsageDay(hist *dockerStatsHistory, list []dockerContainerSummar
 	dockerUsageWrittenAt = now
 }
 
+// forgetDockerUsage drops what was sampled and not written yet.
+func forgetDockerUsage() {
+	dockerUsageDaysMu.Lock()
+	defer dockerUsageDaysMu.Unlock()
+	dockerUsagePending = map[string]*dockerUsageDay{}
+	dockerUsageWrittenAt = time.Time{}
+}
+
 // dockerUsageDayRows are the last n days that have readings, oldest first,
 // with what is not written yet.
 func dockerUsageDayRows(now time.Time, n int) []dockerUsageDayRow {

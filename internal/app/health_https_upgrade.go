@@ -263,11 +263,15 @@ func giveBackWatches(from, to string, refs *movedReferences) error {
 		return err
 	}
 	changed := false
+	var stats [][2]string
 	for _, m := range refs.watches {
 		at := watchIndex(file.Watches, from, m.watch.FeedURL)
 		// Unwatched since, or back already.
 		if at < 0 || watchIndex(file.Watches, to, m.watch.FeedURL) >= 0 {
 			continue
+		}
+		if !m.own {
+			stats = append(stats, [2]string{feedStatsID(from, m.watch.FeedURL), feedStatsID(to, m.watch.FeedURL)})
 		}
 		if m.own {
 			watch := m.watch
@@ -287,7 +291,11 @@ func giveBackWatches(from, to string, refs *movedReferences) error {
 			delete(file.SeenAt, from)
 		}
 	}
-	return writeFeedWatchFile(file)
+	if err := writeFeedWatchFile(file); err != nil {
+		return err
+	}
+	moveFeedStats(stats)
+	return nil
 }
 
 /*
@@ -453,6 +461,7 @@ func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool, r
 		return err
 	}
 	changed := false
+	var stats [][2]string
 	for from, to := range moved {
 		inUse := wasInUse(to)
 		kept := make([]FeedWatch, 0, len(file.Watches))
@@ -466,6 +475,7 @@ func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool, r
 				if own {
 					continue
 				}
+				stats = append(stats, [2]string{feedStatsID(from, wt.FeedURL), feedStatsID(to, wt.FeedURL)})
 				wt.BookmarkKey = to
 			case to:
 				if !inUse && watchIndex(file.Watches, from, wt.FeedURL) >= 0 {
@@ -488,7 +498,11 @@ func carryFeedWatches(moved map[string]string, wasInUse func(key string) bool, r
 	if !changed {
 		return nil
 	}
-	return writeFeedWatchFile(file)
+	if err := writeFeedWatchFile(file); err != nil {
+		return err
+	}
+	moveFeedStats(stats)
+	return nil
 }
 
 // carryStatusPageMonitors gives the services of a converted bookmark its new

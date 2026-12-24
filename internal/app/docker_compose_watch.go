@@ -74,6 +74,8 @@ type composeWatchService struct {
 	State     string `json:"state"`  // the container's: running, restarting, exited ...
 	Health    string `json:"health"` // healthy | unhealthy | starting | "" (no health check)
 	Restarts  int    `json:"restarts"`
+
+	finished time.Time // when an exited container stopped
 }
 
 type composeWatchIssue struct {
@@ -116,6 +118,7 @@ type composeWatchState struct {
 	gen      int
 	notices  []string        // the containers a problem notice is open for
 	stopped  map[string]bool // containers the reader stopped since the Up
+	since    time.Time       // when the run began; zero when not known
 }
 
 var composeWatches = struct {
@@ -268,7 +271,7 @@ func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service s
 		Project: p.Name, State: composeWatchWatching, StartedAt: now.UnixMilli(), UpdatedAt: now.UnixMilli(),
 		WindowSeconds: int(composeWatchWindow / time.Second), Service: service, Services: []composeWatchService{},
 		Restore: composeRestoreInfo{Files: []composeRestoreFile{}}, AfterRestore: afterRestore,
-		deadline: now.Add(composeWatchWindow), cancel: cancel,
+		deadline: now.Add(composeWatchWindow), cancel: cancel, since: p.RanAt,
 	}
 	if !afterRestore {
 		w.Restore = composeRestoreFor(dockerLocalHostID, p)
@@ -286,6 +289,7 @@ func (h *Handlers) composeWatchBegin(api *dockerAPI, p composeProject, service s
 		w.notices = append([]string(nil), prev.notices...)
 		if resumed {
 			w.stopped = maps.Clone(prev.stopped)
+			w.since = prev.since
 		}
 	}
 	composeWatches.m[p.Name] = w
@@ -387,6 +391,11 @@ func composeWatchPoll(ctx context.Context, api *dockerAPI, project, service stri
 	out := make([]composeWatchService, 0, len(members))
 	var starts []time.Duration
 	for _, m := range members {
+		// A `compose run` container is a job of its own, not part of the stack
+		// an Up starts.
+		if strings.EqualFold(m.Labels[composeLabelOneoff], "true") {
+			continue
+		}
 		in, err := api.inspectContainer(ctx, m.ID)
 		if err != nil {
 			return nil, nil, err
@@ -409,6 +418,7 @@ func composeWatchPoll(ctx context.Context, api *dockerAPI, project, service stri
 		cs := composeWatchService{Service: svc, Container: m.name(), State: state, Health: health, Restarts: in.RestartCount}
 		if state == "exited" && in.State.ExitCode != 0 {
 			cs.Health = "exited:" + strconv.Itoa(in.State.ExitCode)
+			cs.finished, _ = time.Parse(time.RFC3339Nano, in.State.FinishedAt)
 		}
 		out = append(out, cs)
 	}
@@ -424,6 +434,12 @@ func (h *Handlers) composeWatchRun(ctx context.Context, api *dockerAPI, project,
 	// first poll: one that fails would leave them out, and every restart a
 	// container ever had would then read as a restart loop.
 	haveBase := false
+	var since time.Time
+	composeWatches.mu.Lock()
+	if w := composeWatches.m[project]; w != nil && w.gen == gen {
+		since = w.since
+	}
+	composeWatches.mu.Unlock()
 	for {
 		if !first {
 			select {
@@ -470,7 +486,12 @@ func (h *Handlers) composeWatchRun(ctx context.Context, api *dockerAPI, project,
 			return
 		}
 		for i := range svcs {
-			if strings.HasPrefix(svcs[i].Health, "exited:") && composeWatchStoppedIn(project, svcs[i].Container, start) {
+			if !strings.HasPrefix(svcs[i].Health, "exited:") {
+				continue
+			}
+			// Ended before the Up began: an orphan, or a job of long ago.
+			old := !since.IsZero() && !svcs[i].finished.IsZero() && svcs[i].finished.Before(since)
+			if old || composeWatchStoppedIn(project, svcs[i].Container, start) {
 				svcs[i].Health = ""
 			}
 		}
@@ -825,6 +846,7 @@ func (h *Handlers) composeWatchRestore(ctx context.Context, api *dockerAPI, p co
 	}
 	// Whatever ran before ran: do not refuse on blank variables now.
 	shas := composeShasOf(p)
+	p.RanAt = time.Now()
 	out := composeExecute(ctx, api, p, "up", "", true, false)
 	if !out.OK {
 		msg := "Up failed after the restore"

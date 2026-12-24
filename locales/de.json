@@ -524,7 +524,7 @@
       "caPreview": "Hover-Vorschaukarten ein/aus",
       "caPacked": "Kompakte (variable Breite) Spalten ein/aus",
       "caHealth": "Die Lesezeichen-Ansicht mit einem Health-Filter öffnen: broken / duplicate / stale; refresh prüft neu",
-      "caSort": "Sortierung ändern: order / az / recent / custom",
+      "caSort": "Sortierung ändern: order / az / opened / added / opens / issues",
       "cnInbox": "Inbox öffnen (Shift + I)",
       "cnDigest": "Die letzte Wochenübersicht öffnen",
       "cnInboxTriage": "Inbox-Einträge einzeln triagieren",

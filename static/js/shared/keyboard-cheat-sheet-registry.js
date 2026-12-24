@@ -563,7 +563,6 @@
             titleFallback: 'Commands — appearance',
             rows: [
                 { keys: ':layout <preset>', cheatKey: 'caLayout', fallback: 'Switch layout — default / compact / cards / masonry / list / launcher' },
-                { keys: ':layoutversion <mode>', printOmit: true, cheatKey: 'caLayoutversion', fallback: 'Switch layout version — classic / modern / toggle (not the same as :layout presets)' },
                 { keys: ':theme <name>', cheatKey: 'caTheme', fallback: 'Switch colour theme' },
                 { keys: ':density <mode>', printOmit: true, cheatKey: 'caDensity', fallback: 'Change density — comfortable / compact / dense' },
                 { keys: ':columns <n>', cheatKey: 'caColumns', fallback: 'Set number of columns (1–8)' },
@@ -572,7 +571,7 @@
                 { keys: ':favicons fetch', printOmit: true, cheatKey: 'caFaviconsFetch', fallback: 'Re-download every bookmark icon across all pages (replaces existing icons)' },
                 { keys: ':preview on/off', printOmit: true, cheatKey: 'caPreview', fallback: 'Toggle hover preview cards' },
                 { keys: ':packed on/off', printOmit: true, cheatKey: 'caPacked', fallback: 'Toggle packed (variable-width) columns' },
-                { keys: ':sort <method>', printOmit: true, cheatKey: 'caSort', fallback: 'Sort focused category (shows category name) — order / az / recent' },
+                { keys: ':sort <method>', printOmit: true, cheatKey: 'caSort', fallback: 'Sort focused category (shows category name) — order / az / opened / added / opens / issues' },
                 { keys: ':dark / :title / :lang', printOmit: true, cheatKey: 'caDisplayToggles', fallback: 'Toggle dark mode, dashboard title visibility, or UI language' },
                 { keys: ':animations / :status / :opacity', printOmit: true, cheatKey: 'caDisplayMore', fallback: 'Toggle animations, status monitor, or background opacity' },
                 { keys: ':heat [on / off]', cheatKey: 'caHeat', fallback: 'Tint the rows by how often they were opened in the last 90 days; nothing is saved', printFallback: 'Usage heat on the rows' },

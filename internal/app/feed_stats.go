@@ -235,11 +235,116 @@ func (h *Handlers) recordFeedStats(change func(f *FeedStatsFile, now time.Time))
 	}
 }
 
+// moveFeedStats files the numbers of a watch under its new id, pairs of old and
+// new, once the watch itself has moved: they are kept per address. What a watch
+// that is gone left under the new id is added to them. The caller holds
+// feedWatchMu.
+func moveFeedStats(pairs [][2]string) {
+	if len(pairs) == 0 {
+		return
+	}
+	feedStatsMu.Lock()
+	defer feedStatsMu.Unlock()
+	file, err := readFeedStatsForWrite()
+	if err != nil {
+		logWarn(logComponentFeeds, "feed statistics could not be read, so they stayed under the old address: %v", err)
+		return
+	}
+	changed := false
+	for _, pair := range pairs {
+		feed := file.Feeds[pair[0]]
+		if feed == nil || pair[0] == pair[1] {
+			continue
+		}
+		if left := file.Feeds[pair[1]]; left != nil {
+			feed.add(left)
+		}
+		feed.GoneAt = 0
+		file.Feeds[pair[1]] = feed
+		delete(file.Feeds, pair[0])
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	if err := writeFeedStatsFile(file); err != nil {
+		logWarn(logComponentFeeds, "feed statistics could not be saved under the new address: %v", err)
+	}
+}
+
+// add counts another feed's numbers with this one's.
+func (feed *FeedStatsFeed) add(other *FeedStatsFeed) {
+	if feed.Days == nil {
+		feed.Days = map[string]*FeedStatsDay{}
+	}
+	for day, o := range other.Days {
+		if o == nil {
+			continue
+		}
+		d := feed.day(day)
+		d.Published += o.Published
+		d.Read += o.Read
+		d.ReadOf += o.ReadOf
+		d.OK += o.OK
+		d.Failed += o.Failed
+		d.MsSum += o.MsSum
+		d.MsCount += o.MsCount
+		for code, n := range o.Codes {
+			if d.Codes == nil {
+				d.Codes = map[string]int{}
+			}
+			d.Codes[code] += n
+		}
+		if d.Unread == nil {
+			d.Unread = o.Unread
+		}
+	}
+	for week, o := range other.Weeks {
+		if o == nil {
+			continue
+		}
+		if feed.Weeks == nil {
+			feed.Weeks = map[string]*FeedStatsWeek{}
+		}
+		w := feed.Weeks[week]
+		if w == nil {
+			w = &FeedStatsWeek{}
+			feed.Weeks[week] = w
+		}
+		w.Published += o.Published
+		w.Read += o.Read
+		w.ReadOf += o.ReadOf
+		w.OK += o.OK
+		w.Failed += o.Failed
+	}
+	for day := range other.Hours {
+		for hour, n := range other.Hours[day] {
+			feed.Hours[day][hour] += n
+		}
+	}
+}
+
+// seedReadOf gives the weeks from before ReadOf was kept a count to go on from:
+// the first one added to a week without would stand for all of it.
+func (f *FeedStatsFile) seedReadOf() {
+	if f.ReadOfSince != "" {
+		return
+	}
+	for _, feed := range f.Feeds {
+		for _, w := range feed.Weeks {
+			if w.ReadOf == 0 {
+				w.ReadOf = min(w.Read, w.Published)
+			}
+		}
+	}
+}
+
 // pruneFeedStats rolls daily rows older than keepDays into weekly ones, drops
 // weekly rows after two years, and forgets a stopped watch 90 days on.
 func pruneFeedStats(f *FeedStatsFile, now time.Time, keepDays int) {
 	cutoff := now.AddDate(0, 0, -keepDays).Format(feedStatsDayLayout)
 	weeksCutoff := now.Add(-feedStatsWeeksKeep).Format(feedStatsDayLayout)
+	f.seedReadOf()
 	for id, feed := range f.Feeds {
 		if feed.GoneAt > 0 && now.Sub(time.UnixMilli(feed.GoneAt)) >= feedStatsGoneKeep {
 			delete(f.Feeds, id)
@@ -340,6 +445,7 @@ func carryReadCounted(next *FeedWatch, onDisk FeedWatch) {
 func addFeedReads(f *FeedStatsFile, now time.Time, reads map[string][]string) {
 	today := now.Format(feedStatsDayLayout)
 	if f.ReadOfSince == "" {
+		f.seedReadOf()
 		f.ReadOfSince = today
 	}
 	for id, published := range reads {

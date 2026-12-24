@@ -414,7 +414,12 @@ func saveHealthCredential(id string, credential HealthCredential) error {
 		return err
 	}
 	file.Credentials[id] = sanitizeHealthCredential(credential)
-	return writeHealthCredentialFile(file)
+	if err := writeHealthCredentialFile(file); err != nil {
+		return err
+	}
+	// A tile read with the old key does not wait out its time.
+	mediaExpireCredential(id)
+	return nil
 }
 
 // deleteHealthCredential forgets one entry.
@@ -888,6 +893,25 @@ func credentialSessionKey(host string, session *CredentialSession) string {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(session.Password))
 	return fmt.Sprintf("%s|%s|%s|%x", host, session.LoginPath, session.User, h.Sum64())
+}
+
+// credentialSessionUnder is the session of a service behind a base path
+// (http://nas/qbittorrent): it signs in under that path as well.
+func credentialSessionUnder(server string, session *CredentialSession) *CredentialSession {
+	if session == nil {
+		return nil
+	}
+	base, err := url.Parse(server)
+	if err != nil {
+		return session
+	}
+	path := strings.TrimRight(base.Path, "/")
+	if path == "" || session.LoginPath == "" || strings.HasPrefix(session.LoginPath, path+"/") {
+		return session
+	}
+	under := *session
+	under.LoginPath = path + "/" + strings.TrimLeft(session.LoginPath, "/")
+	return &under
 }
 
 func cachedCredentialSession(key string) (string, bool) {

@@ -25294,7 +25294,9 @@ class DashboardConfig {
         const now = Date.now();
         const DAY = 86400000;
         const bucketDays = days <= 30 ? 1 : (days <= 90 ? 7 : 30);
-        const bucketCount = Math.max(1, Math.round(days / bucketDays));
+        // Rounded up: twelve blocks of 30 days are five short of a year. The
+        // oldest block then holds only the days the range still has.
+        const bucketCount = Math.max(1, Math.ceil(days / bucketDays));
         const buckets = new Array(bucketCount).fill(0);
         // Local calendar days, today included, as the opens chart counts them.
         // Blocks of 24 hours back from now put yesterday evening under today's
@@ -25303,6 +25305,9 @@ class DashboardConfig {
         const startDay = new Date(midnight(now));
         startDay.setDate(startDay.getDate() - (bucketCount * bucketDays - 1));
         const startAt = startDay.getTime();
+        const fromDay = new Date(midnight(now));
+        fromDay.setDate(fromDay.getDate() - (days - 1));
+        const fromAt = fromDay.getTime();
         const dayAt = (offset) => { const d = new Date(startAt); d.setDate(d.getDate() + offset); return d; };
 
         // One predicate for the bars and the headline figures beneath them, so a
@@ -25310,7 +25315,7 @@ class DashboardConfig {
         // from every bar.
         const inWindow = (b) => {
             const last = Number(b.lastOpened || 0);
-            return Number.isFinite(last) && last >= startAt;
+            return Number.isFinite(last) && last >= fromAt;
         };
 
         all.forEach((b) => {
@@ -25337,7 +25342,7 @@ class DashboardConfig {
         const dateFmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined,
             { day: 'numeric', month: 'short' });
         const dateLabels = buckets.map((_, i) => {
-            const start = dayAt(i * bucketDays);
+            const start = new Date(Math.max(dayAt(i * bucketDays).getTime(), fromAt));
             if (bucketDays === 1) return dateFmt.format(start);
             // A multi-day bucket is a span, so name both ends of it.
             return `${dateFmt.format(start)} – ${dateFmt.format(dayAt((i + 1) * bucketDays - 1))}`;

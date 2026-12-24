@@ -411,7 +411,7 @@ func quoteShort(v string) string {
 // Split from evaluateDrift so the decision stays a pure function of its inputs
 // and only this half touches state.
 func applyDriftResult(bm *Bookmark, result PingResult, at int64) {
-	if bm == nil || !bm.WatchDrift {
+	if bm == nil || !bm.WatchDrift || result.BodyCut {
 		return
 	}
 	outcome := evaluateDrift(*bm, result)

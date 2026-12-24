@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gorilla/mux"
 	"gopkg.in/yaml.v3"
@@ -331,19 +332,55 @@ func composeNoPermsFS(err error) bool {
 }
 
 func composeWriteInPlace(f composeFile, data []byte) error {
-	fh, err := os.OpenFile(f.Local, os.O_WRONLY|os.O_TRUNC, 0)
+	old, err := os.ReadFile(f.Local)
 	if err != nil {
 		return err
 	}
-	if _, err := fh.Write(data); err != nil {
-		_ = fh.Close()
+	fh, err := os.OpenFile(f.Local, os.O_WRONLY, 0)
+	if err != nil {
 		return err
 	}
-	if err := fh.Sync(); err != nil {
+	if err := composeOverwrite(fh, data); err != nil {
+		// A full disk: the old text goes back, it fitted before.
+		if back := composeOverwrite(fh, old); back != nil {
+			logWarn(logComponentMutate, "compose file %s could not be put back: %v", f.HostPath, back)
+		}
 		_ = fh.Close()
 		return err
 	}
 	return fh.Close()
+}
+
+// composeInPlace is what composeOverwrite needs of a file.
+type composeInPlace interface {
+	WriteAt(p []byte, off int64) (int, error)
+	Truncate(size int64) error
+	Sync() error
+}
+
+// composeOverwrite writes over the text and only then cuts what is left of a
+// longer one: emptied first, a write that fails would leave nothing.
+func composeOverwrite(fh composeInPlace, data []byte) error {
+	if _, err := fh.WriteAt(data, 0); err != nil {
+		return err
+	}
+	if err := fh.Truncate(int64(len(data))); err != nil {
+		return err
+	}
+	return fh.Sync()
+}
+
+// composeRefuseNotUTF8 refuses a file whose text does not survive the trip
+// through JSON: a byte that is no UTF-8 would come back as another one.
+func composeRefuseNotUTF8(w http.ResponseWriter, src []byte) bool {
+	if utf8.Valid(src) {
+		return false
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusConflict)
+	writeJSON(w, map[string]string{"reason": composeNotUTF8,
+		"message": "This file is not saved as UTF-8, so editing it here would change its special characters. Convert it to UTF-8 on the host first."})
+	return true
 }
 
 // composeWriteRefusal turns a write error into the reason a reader can act on.
@@ -414,6 +451,9 @@ func (h *Handlers) DockerComposeRawHandler(w http.ResponseWriter, r *http.Reques
 		writeDockerError(w, err)
 		return
 	}
+	if composeRefuseNotUTF8(w, src) {
+		return
+	}
 	writeJSON(w, map[string]string{"file": f.ID, "content": string(src), "sha256": composeSha(src)})
 }
 
@@ -467,6 +507,9 @@ func (h *Handlers) DockerComposeSaveHandler(w http.ResponseWriter, r *http.Reque
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
 		writeJSON(w, map[string]string{"reason": composeStale, "sha256": current})
+		return
+	}
+	if composeRefuseNotUTF8(w, old) {
 		return
 	}
 	content := []byte(body.Content)

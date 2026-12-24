@@ -55,7 +55,7 @@ func TestADiskThatLeftIsNoCurrentReading(t *testing.T) {
 	at := func(ago time.Duration, v float64) glancesSnap {
 		return glancesSnap{Coarse: []glancesPoint{{float64(now.Add(-ago).UnixMilli()), v}}}
 	}
-	got := glancesCurrentSnaps(map[string]glancesSnap{"cpu": at(0, 5), "fs:/": at(10*time.Minute, 40), "fs:/old": at(20*24*time.Hour, 99)})
+	got := glancesCurrentSnaps(map[string]glancesSnap{"cpu": at(0, 5), "fs:/": at(10*time.Minute, 40), "fs:/old": at(20*24*time.Hour, 99)}, 5*time.Second)
 	if _, ok := got["fs:/old"]; ok || len(got) != 2 {
 		t.Errorf("current: %v", got)
 	}

@@ -192,8 +192,10 @@
             grid.append(...blocks);
             root.appendChild(grid);
             const active = document.activeElement;
-            const keep = active && container.contains(active) && active.hasAttribute('data-glances-insights-range') ? '[data-glances-insights-range]' : '';
-            container.replaceChildren(root);
+            const own = ['data-glances-insights-range', 'data-glances-heat-select', 'data-glances-insights-csv'];
+            const attr = active && container.contains(active) && own.find((name) => active.hasAttribute(name));
+            const keep = attr ? `[${attr}]` : '';
+            window.DashboardGlancesTable.keepSortFocus(container, () => container.replaceChildren(root));
             if (keep) container.querySelector(keep)?.focus({ preventScroll: true });
         }
 
@@ -767,7 +769,6 @@
         label: 'Insights',
         labelKey: 'dashboard.glancesSectionInsights',
         order: 55,
-        plugin: 'quicklook',
         Section: GlancesInsights,
     });
 }());

@@ -34,6 +34,9 @@ type PingResult struct {
 	// redirecting to a domain root or another host is dead in every way that
 	// matters while still answering 200.
 	FinalURL string
+	// BodyCut: the page broke off halfway, so nothing can be said about what is
+	// not in it.
+	BodyCut bool
 	// Title and Fingerprint describe the page as it is now, for drift detection.
 	// Only filled when the bookmark asked to watch for drift, since both need
 	// the body read.
@@ -184,13 +187,19 @@ func (h *Handlers) pingURLExpecting(ctx context.Context, urlStr string, expect e
 		// keyword test and the drift baseline, so a bookmark using both does
 		// not pay twice.
 		if expect.wantsBody() {
-			body := readBoundedBody(resp)
-			if expect.WatchDrift {
+			body, cut := readBoundedBody(resp)
+			base.BodyCut = cut != nil
+			if expect.WatchDrift && cut == nil {
 				base.Title = extractHTMLTitle(body)
 				base.Fingerprint = contentFingerprint(body)
 			}
 			if text := strings.TrimSpace(expect.Text); text != "" {
-				found := strings.Contains(strings.ToLower(body), strings.ToLower(text))
+				found := pageHasText(body, text)
+				if !found && cut != nil {
+					// The rest of the page never came: whether it is in there
+					// is not known.
+					return down(classifyPingError(cut, nil))
+				}
 				if found == expect.TextAbsent {
 					if expect.TextAbsent {
 						return down(fmt.Sprintf("Page contains %q", expect.Text))
@@ -201,7 +210,7 @@ func (h *Handlers) pingURLExpecting(ctx context.Context, urlStr string, expect e
 			// Last, so an explicit expectation still wins: someone who spelled
 			// out what the page must contain has said what they mean by "up",
 			// and a heuristic must not overrule it.
-			if expect.SoftNotFound {
+			if expect.SoftNotFound && cut == nil {
 				title := base.Title
 				if title == "" {
 					title = extractHTMLTitle(body)

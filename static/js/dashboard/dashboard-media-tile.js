@@ -1096,7 +1096,9 @@
             (item.genres || []).join(', '),
             item.library,
             // A photo's date is when it was taken, not when it is due.
-            item.left || (Number(item.when) > 0 && !isPhoto(item) ? whenText(dash, widget, item.when, item.kind) : ''),
+            item.left || (Number(item.when) > 0 && !isPhoto(item)
+                // A machine's is when it was last heard from.
+                ? (item.kind === 'system' ? agoText(dash, widget, item.when) : whenText(dash, widget, item.when, item.kind)) : ''),
             Number(item.speed) > 0 ? speedText(dash, widget, item.speed) : '',
             Number(item.size) > 0 ? formatBytes(item.size) : '',
         ].filter(Boolean).join(' · ');

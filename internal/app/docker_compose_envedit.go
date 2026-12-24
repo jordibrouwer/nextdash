@@ -42,7 +42,7 @@ func (e *composeMergeError) message() string {
 // composeEnvSplitLine splits one env line the way the redactor did: the part
 // before the value, the value text, and the name.
 func composeEnvSplitLine(body string, line int) (prefix, rest, name string) {
-	if m := composeEnvLine.FindStringSubmatch(body); m != nil {
+	if m := composeEnvMatch(body); m != nil {
 		prefix = m[1] + m[2] + m[3]
 		return prefix, body[len(prefix):], m[2]
 	}

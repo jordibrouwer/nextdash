@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 )
@@ -462,7 +463,35 @@ func (fs *FileStore) rejoinWidgetsLocked(pageID int, widgets []Widget, order []s
 					order[at] = fresh
 				}
 			}
+			renameStackMember(widgets, widget.ID, fresh)
 		}
 	}
 	return widgets, order
+}
+
+// renameStackMember lets the stack a widget sits in follow its new id. The
+// config is copied: the maps are shared with whoever handed the widgets over.
+func renameStackMember(widgets []Widget, from, to string) {
+	for i := range widgets {
+		if widgets[i].Type != WidgetTypeStack {
+			continue
+		}
+		var members []any
+		switch list := widgets[i].Config["members"].(type) {
+		case []string:
+			for _, id := range list {
+				members = append(members, id)
+			}
+		case []any:
+			members = slices.Clone(list)
+		}
+		at := slices.Index(members, any(from))
+		if at < 0 {
+			continue
+		}
+		members[at] = to
+		config := maps.Clone(widgets[i].Config)
+		config["members"] = members
+		widgets[i].Config = config
+	}
 }

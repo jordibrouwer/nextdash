@@ -439,7 +439,10 @@
                 if (!host.childElementCount) host.replaceChildren(el('p', 'glances-note', this.view.failureText(null)));
                 return;
             }
-            if (!state.list.includes(key)) {
+            // The busiest are recorded without being on the list, and one taken off
+            // it keeps what it had: what is there is shown.
+            const listed = state.list.includes(key);
+            if (!listed && !(this.view.seriesNames || []).some((n) => n.startsWith(`${key}:`))) {
                 host.replaceChildren(this._trackPrompt(key, state));
                 return;
             }
@@ -474,11 +477,14 @@
             const note = el('p', 'glances-note', item.kind === 'container'
                 ? this.t('dashboard.glancesDrawerHistoryContainer', 'Recorded by nextDash every few seconds since you switched it on; a gap is a moment the container did not answer.')
                 : this.t('dashboard.glancesDrawerHistoryProcess', 'Every process with this name together, recorded since you switched it on.'));
-            const stop = el('button', 'config-btn glances-track-btn', this.t('dashboard.glancesTrackStop', 'Stop recording history'));
-            stop.type = 'button';
-            stop.setAttribute('data-glances-track', 'off');
-            stop.addEventListener('click', () => { void this._setTracked(key, false); });
-            Chart.keepFocus(host, () => host.replaceChildren(...figures, note, stop));
+            const track = el('button', 'config-btn glances-track-btn', listed
+                ? this.t('dashboard.glancesTrackStop', 'Stop recording history') : this.t('dashboard.glancesTrackStart', 'Record history'));
+            track.type = 'button';
+            track.setAttribute('data-glances-track', listed ? 'off' : 'on');
+            track.addEventListener('click', () => { void this._setTracked(key, !listed); });
+            // "Since you switched it on" is only true of what was switched on.
+            const under = [...(listed ? [note] : []), ...(state.denied ? [] : [track])];
+            Chart.keepFocus(host, () => host.replaceChildren(...figures, ...under));
         }
 
         /** Which things have their history recorded: Config's list, behind the write token. */

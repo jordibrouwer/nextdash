@@ -163,15 +163,13 @@ func refreshIconSets(ctx context.Context) error {
 		return err
 	}
 	var lastErr error
-	ok := 0
 	for _, src := range iconSetSources {
 		if err := refreshIconSetSource(ctx, dir, src); err != nil {
 			lastErr = err
-			continue
 		}
-		ok++
 	}
-	if ok > 0 {
+	// One that failed is tried again within the hour, not next week.
+	if lastErr == nil {
 		iconSets.state.FetchedAt = time.Now().UnixMilli()
 	}
 	if data, err := json.Marshal(iconSets.state); err == nil {

@@ -77,7 +77,6 @@
         label: 'History',
         labelKey: 'dashboard.glancesSectionHistory',
         order: 60,
-        plugin: 'quicklook',
         Section: GlancesHistory,
     });
 }());

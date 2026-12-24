@@ -128,7 +128,7 @@ func mcpNetToolsDefinitions() []map[string]any {
 					"port":             map[string]any{"type": "integer", "description": "tcp and tls only: the port, 1 to 65535. 0 follows the bookmark's address (tls: 443 for https)."},
 					"min_days_left":    map[string]any{"type": "integer", "description": "tls only: a valid certificate with fewer days left than this is a warning (and sends one expiry notice per mark). 1 to 120; 0 is the default of 14."},
 					"count":            map[string]any{"type": "integer", "description": "Ping only: packets per run, 1 to 10."},
-					"max_loss_pct":     map[string]any{"type": "integer", "description": "Ping only: loss in percent above which it counts as down, 0 to 100."},
+					"max_loss_pct":     map[string]any{"type": "integer", "description": "Ping only: loss in percent at or above which it counts as down, 1 to 100. The default is 50."},
 					"max_ms":           map[string]any{"type": "integer", "description": "A slower answer is reported as slow (it still counts as up). 0 turns that off."},
 					"record":           map[string]any{"type": "string", "description": "DNS only, required for a new dns check: A, AAAA, CNAME, MX, TXT, NS or CAA."},
 					"resolver":         map[string]any{"type": "string", "enum": []string{"", "1.1.1.1", "8.8.8.8"}, "description": "DNS only: the resolver to ask. Empty (default) is the server's own resolver; 1.1.1.1 and 8.8.8.8 are the only other choices, no other address is accepted."},
@@ -541,6 +541,10 @@ func (h *Handlers) mcpSetNetCheck(r *http.Request, args json.RawMessage) map[str
 		c.Count = *body.Count
 	}
 	if body.MaxLossPct != nil {
+		if *body.MaxLossPct < 1 {
+			// Stored as 0 it would silently mean the default of 50.
+			return map[string]any{"error": "max_loss_pct must be between 1 and 100; 1 counts any loss as down."}
+		}
 		c.MaxLossPct = *body.MaxLossPct
 	}
 	if body.MaxMs != nil {

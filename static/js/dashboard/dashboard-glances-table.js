@@ -87,13 +87,18 @@
         return table;
     }
 
-    // Buttons in a row, by the attribute that says which one it is.
-    const ROW_BUTTONS = ['data-glances-host-open', 'data-glances-ct-link'];
+    // What can hold the focus, by the attribute that says which one it is: a
+    // button in a row, a row that opens the side panel, a host's chip.
+    const ROW_BUTTONS = ['data-glances-host-open', 'data-glances-ct-link', 'data-glances-process', 'data-glances-container', 'data-glances-host-chip'];
 
     /** Keep the focus on a heading or a row's button across a redraw: they are rebuilt. */
     function keepSortFocus(container, redraw) {
         const active = document.activeElement;
         let selector = null;
+        const inTable = (el) => {
+            const table = el.closest('[data-glances-table]')?.getAttribute('data-glances-table');
+            return table ? `[data-glances-table="${CSS.escape(table)}"] ` : '';
+        };
         if (active && container.contains(active) && active.hasAttribute('data-glances-sort-col')) {
             const table = active.closest('[data-glances-table]')?.getAttribute('data-glances-table');
             if (table) {
@@ -101,7 +106,7 @@
             }
         }
         const attr = !selector && active && container.contains(active) && ROW_BUTTONS.find((name) => active.hasAttribute(name));
-        if (attr) selector = `[${attr}="${CSS.escape(active.getAttribute(attr))}"]`;
+        if (attr) selector = `${inTable(active)}[${attr}="${CSS.escape(active.getAttribute(attr))}"]`;
         redraw();
         if (selector) container.querySelector(selector)?.focus({ preventScroll: true });
     }

@@ -115,7 +115,7 @@ func (hs *glancesHost) readIncidentsLocked() {
 			// Still so after the restart, it opens again: known already.
 			// Unless it was held back and nobody was told.
 			if !stored[i].Quiet {
-				hs.notices.carry(stored[i].Kind+"\x00"+stored[i].Subject, time.Now())
+				hs.notices.carry(stored[i], time.Now())
 			}
 			stored[i].Quiet = false
 		}
@@ -233,6 +233,13 @@ func (hs *glancesHost) observe(now int64, observations []glancesObservation) []G
 			delete(hs.incidents.index, key)
 			w.open = false
 			changed = true
+			hs.notices.ended(key)
+		} else if !w.open && w.ok >= closeAfter {
+			// It was over by the time nextDash was back: the alert that was sent
+			// before the stop still gets its all-clear.
+			if in, ok := hs.notices.ended(key); ok {
+				events = append(events, GlancesIncidentEvent{Incident: in})
+			}
 		}
 	}
 	// A reading that is no longer made (Glances off, a disk hidden or gone, a

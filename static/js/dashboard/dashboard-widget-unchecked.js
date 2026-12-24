@@ -90,14 +90,14 @@
                 tone: stale.length ? 'warn' : null,
                 title: label(dash, 'dashboard.widgetUncheckedStaleAbout',
                     'Last checked more than {n} days ago.').replace('{n}', String(staleDays)),
-                onOpen: () => u.openHealthFiltered(dash, 'stale'),
+                // "Unchecked" there is never or long ago; "stale" is not opened.
+                onOpen: () => u.openHealthFiltered(dash, 'unchecked'),
             },
             {
                 value: off.length,
                 label: label(dash, 'dashboard.widgetUncheckedOff', 'not watched'),
                 title: label(dash, 'dashboard.widgetUncheckedOffAbout',
                     'Checking is switched off for these.'),
-                onOpen: () => u.openHealthFiltered(dash, 'unchecked'),
             },
             {
                 value: monitored,
@@ -150,11 +150,12 @@
                 bookmark?.name || bookmark?.url || '',
                 detail,
                 watched(bookmark) ? 'warn' : null,
-                () => u.openHealthFiltered(dash, last ? 'stale' : 'unchecked'),
+                // No list there holds what is not checked at all.
+                watched(bookmark) ? () => u.openHealthFiltered(dash, 'unchecked') : null,
                 { dash, labelKey: 'widgetActionOpenHealth', labelFallback: 'Open in Bookmarks' }));
         });
         u.appendOverflowRow(list, dash, candidates.length - maxRows,
-            () => u.openHealthFiltered(dash, 'unchecked'));
+            never.length + stale.length > maxRows ? () => u.openHealthFiltered(dash, 'unchecked') : null);
         panel.appendChild(list);
     }
 

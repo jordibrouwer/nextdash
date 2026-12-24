@@ -898,10 +898,17 @@ func (h *Handlers) glancesSampleHost(ctx context.Context, hs *glancesHost) {
 		}
 	}
 	sort.SliceStable(temps, func(i, j int) bool { return *temps[i].Value > *temps[j].Value })
-	for i, s := range temps {
-		if i >= glancesHottest {
+	// Two sensors can share a label (two drives of one make): the hottest one
+	// is kept, and the name takes one place, not two.
+	hottest := 0
+	for _, s := range temps {
+		if _, taken := readings["temp:"+s.Label]; taken {
+			continue
+		}
+		if hottest >= glancesHottest {
 			break
 		}
+		hottest++
 		put("temp:"+s.Label, s.Value)
 	}
 	// How full the fullest disks are, to see them fill: the trend is what a
@@ -1004,8 +1011,10 @@ func (h *Handlers) glancesQuickFallback(ctx context.Context, cfg GlancesConfig, 
 	_ = h.glancesAsk(ctx, cfg, "memswap", &swap)
 	if errCPU != nil && errMem != nil {
 		if errors.Is(errCPU, errGlancesNotFound) && errors.Is(errMem, errGlancesNotFound) {
-			// Plugins are off but the server answered: it is up, just silent.
-			return nil
+			// Plugins are off, or this is not Glances at all: a server that
+			// answers 404 to everything is not a host that is up.
+			var status json.RawMessage
+			return h.glancesAsk(ctx, cfg, "status", &status)
 		}
 		return errCPU
 	}

@@ -133,6 +133,8 @@
                 need('load');
                 need('mem');
                 need('memswap');
+                // Without quicklook the processor has a plugin of its own.
+                if (!this.has('quicklook')) need('cpu');
                 // The last minute behind the four big numbers, at the refresh Config sets: no range to pick.
                 this._history = `history?series=${SERIES.join(',')}&since=${Date.now() - FIGURES_WINDOW_MS}`;
                 list.add(this._history);
@@ -373,9 +375,9 @@
             const swap = G.usable(data.memswap) || {};
             const hist = G.usable(data[this._history]) || {};
             const series = hist.series || {};
-            const cpu = G.num(quick.cpu);
-            const ram = G.num(quick.mem);
-            const sw = G.num(quick.swap);
+            const cpu = G.num(quick.cpu) ?? G.num(G.usable(data.cpu)?.total);
+            const ram = G.num(quick.mem) ?? G.num(mem.percent);
+            const sw = G.num(quick.swap) ?? G.num(swap.percent);
             const min1 = G.num(load.min1);
             const cores = G.num(load.cpucore) || (Array.isArray(quick.percpu) ? quick.percpu.length : null);
             const used = (o) => (G.num(o.used) !== null && G.num(o.total) !== null
@@ -775,7 +777,6 @@
         label: 'Overview',
         labelKey: 'dashboard.glancesSectionOverview',
         order: 10,
-        plugin: 'quicklook',
         Section: GlancesOverview,
         /** The dot: cpu or ram at a line, or a temperature past its own. */
         badge(feed) {

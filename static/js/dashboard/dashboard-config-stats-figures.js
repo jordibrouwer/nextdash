@@ -106,13 +106,16 @@
         statsOpenLogSeries(bookmarks, days, now = Date.now()) {
             const range = Number(days) || 30;
             const bucketDays = range <= 30 ? 1 : (range <= 90 ? 7 : 30);
-            const bucketCount = Math.max(1, Math.round(range / bucketDays));
-            const windowDays = bucketCount * bucketDays;
+            const bucketCount = Math.max(1, Math.ceil(range / bucketDays));
             const start = new Date(dayStart(now));
-            start.setDate(start.getDate() - (windowDays - 1));
+            start.setDate(start.getDate() - (bucketCount * bucketDays - 1));
             const startAt = start.getTime();
-            const prevStart = new Date(startAt);
-            prevStart.setDate(prevStart.getDate() - windowDays);
+            // The oldest bucket can begin before the range does.
+            const from = new Date(dayStart(now));
+            from.setDate(from.getDate() - (range - 1));
+            const fromAt = from.getTime();
+            const prevStart = new Date(fromAt);
+            prevStart.setDate(prevStart.getDate() - range);
             const prevAt = prevStart.getTime();
 
             const buckets = new Array(bucketCount).fill(0);
@@ -123,7 +126,7 @@
                 openLogOf(b).forEach((ts) => {
                     if (ts > now) return;
                     if (!oldest || ts < oldest) oldest = ts;
-                    if (ts >= startAt) {
+                    if (ts >= fromAt) {
                         const idx = Math.min(bucketCount - 1, Math.floor(daysBetween(startAt, ts) / bucketDays));
                         buckets[idx] += 1;
                         total += 1;
@@ -135,7 +138,7 @@
             const dates = buckets.map((_, i) => {
                 const d = new Date(startAt);
                 d.setDate(d.getDate() + i * bucketDays);
-                return d.getTime();
+                return Math.max(d.getTime(), fromAt);
             });
             const span = oldest ? Math.floor((now - oldest) / DAY) : 0;
             return {
@@ -149,6 +152,14 @@
                 // opened, so a few stragglers can pose as a full period.
                 prevTotal: oldest && oldest < prevAt + DAY && daysBetween(prevAt, now) <= OPEN_LOG_DAYS ? prev : null,
             };
+        },
+
+        /** The last day of a bar: the day before the next one starts, as the oldest bar can be a short one. */
+        statsBucketEnd(series, i) {
+            const next = series.dates[i + 1];
+            const end = new Date(next || series.dates[i]);
+            end.setDate(end.getDate() + (next ? -1 : series.bucketDays - 1));
+            return end;
         },
 
         /** Opens by weekday (Monday first) and hour, in the reader's own time. */
@@ -445,10 +456,13 @@
         statsUsageWindow(usage, days, now = Date.now()) {
             const range = Number(days) || 30;
             const bucketDays = range <= 30 ? 1 : (range <= 90 ? 7 : 30);
-            const bucketCount = Math.max(1, Math.round(range / bucketDays));
+            const bucketCount = Math.max(1, Math.ceil(range / bucketDays));
             const start = new Date(dayStart(now));
             start.setDate(start.getDate() - (bucketCount * bucketDays - 1));
             const startAt = start.getTime();
+            const from = new Date(dayStart(now));
+            from.setDate(from.getDate() - (range - 1));
+            const fromAt = from.getTime();
             const sources = {};
             const methods = {};
             const finders = {};
@@ -459,7 +473,7 @@
             Object.entries(usage?.days || {}).forEach(([date, row]) => {
                 const [y, m, d] = date.split('-').map(Number);
                 const at = new Date(y, m - 1, d).getTime();
-                if (!(at >= startAt) || at > now) return;
+                if (!(at >= fromAt) || at > now) return;
                 add(sources, row?.sources);
                 add(methods, row?.methods);
                 add(finders, row?.finders);
@@ -474,7 +488,7 @@
                 dates: finderBuckets.map((_, i) => {
                     const at = new Date(startAt);
                     at.setDate(at.getDate() + i * bucketDays);
-                    return at.getTime();
+                    return Math.max(at.getTime(), fromAt);
                 }),
                 span: Number(usage?.since) > 0 ? Math.floor((now - Number(usage.since)) / DAY) : 0,
             };

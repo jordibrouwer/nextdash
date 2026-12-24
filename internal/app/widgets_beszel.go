@@ -349,9 +349,10 @@ func (h *Handlers) beszelSignInAgain(ctx context.Context, server string, credent
 	if err != nil {
 		return errMediaNotAllowed
 	}
-	key := credentialSessionKey(base.Host, credential.Session)
+	session := credentialSessionUnder(server, credential.Session)
+	key := credentialSessionKey(base.Host, session)
 	stale, _ := cachedCredentialSession(key)
-	if _, err := h.freshCredentialSession(ctx, base, credential.Session, key, stale); err != nil {
+	if _, err := h.freshCredentialSession(ctx, base, session, key, stale); err != nil {
 		return mediaSignInError(err)
 	}
 	return nil

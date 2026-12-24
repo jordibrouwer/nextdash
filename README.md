@@ -401,6 +401,7 @@ environment:
 | `NEXTDASH_COMPOSE_IMAGE` | `docker:29.7-cli` | The helper image that runs `docker compose` for a stack |
 | `NEXTDASH_COMPOSE_SOCKET` | *(derived)* | The Docker socket's path on the host, when nextDash cannot tell from its own mounts |
 | `NEXTDASH_COMPOSE_DOCKER_CONFIG` | *(unset)* | A folder with `config.json` mounted read-only into the helper, so a pull can use your registry logins |
+| `NEXTDASH_COMPOSE_HOME` | *(derived)* | The home folder on the host that `~` and `${HOME}` in a compose file stand for, when nextDash cannot tell from the running containers |
 | `NEXTDASH_DISABLE_PREFETCH` | off | `1` skips the icon prefetch at start-up |
 | `NEXTDASH_HEALTH_STARTUP_GRACE` | `15m` | How long after start-up a bookmark's first failed check is held back (a Go duration such as `15m`); `0` turns it off |
 | `NEXTDASH_DEMO` | off | `1` makes a public demo. **It empties `NEXTDASH_DATA_DIR` on every start and reset**; never set it on your own install. See `deploy/demo/docker-compose.yml` |

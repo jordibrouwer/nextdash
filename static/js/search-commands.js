@@ -2581,7 +2581,7 @@ class SearchCommandsComponent {
             dashboard,
             { id: categoryId }
         ) || 'order';
-        const validMethods = ['order', 'az', 'opened', 'added', 'opens'];
+        const validMethods = ['order', 'az', 'opened', 'added', 'opens', 'issues'];
 
         if (!method) {
             return validMethods.map((sortMethod) => ({
@@ -2599,7 +2599,10 @@ class SearchCommandsComponent {
 
         const matches = validMethods.filter((entry) => entry.startsWith(method));
         if (matches.length === 0) {
-            return [];
+            // The names it had before (recent, custom, …) still work.
+            const known = window.DashboardCategorySort?.normalizeSortMode?.(method) || 'order';
+            if (known === 'order' && !['custom', 'manual'].includes(method)) return [];
+            matches.push(known);
         }
 
         return matches.map((sortMethod) => ({

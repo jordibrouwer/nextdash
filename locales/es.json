@@ -524,7 +524,7 @@
       "caPreview": "Activar o desactivar las tarjetas de vista previa al pasar el ratón",
       "caPacked": "Activar o desactivar las columnas compactas (de ancho variable)",
       "caHealth": "Abrir la vista Marcadores en un filtro de salud: broken / duplicate / stale; refresh vuelve a analizar",
-      "caSort": "Cambiar el orden: order / az / recent / custom",
+      "caSort": "Cambiar el orden: order / az / opened / added / opens / issues",
       "cnInbox": "Abrir la bandeja de entrada (Shift + I)",
       "cnDigest": "Abrir el último resumen semanal",
       "cnInboxTriage": "Revisar los elementos de la bandeja uno a uno",

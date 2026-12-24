@@ -1797,7 +1797,7 @@ A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker`
 | `:unsorted` | The Bookmarks view on Unsorted, like `Shift + U` |
 | `:cloud` | The tag cloud, the window `/` opens |
 | `:save` · `:saved` · `:history` | Saved searches and search history (saved searches are kept in settings) |
-| `:sort order\|az\|recent` | Sort the focused category |
+| `:sort order\|az\|opened\|added\|opens\|issues` | Sort the focused category |
 | `:stale [days]` · `:duplicates` | Cleanup lists |
 | `:goto <url>` · `:goto config\|stats\|docker` | Go somewhere |
 | `:goto cat:<name>` · `:goto #<tag>` | Surprise me (**v1.36.0**): open a random bookmark from a category on this page, or with a tag on any page. Bookmarks that are down are skipped ([§9.2](#92-categories)) |
@@ -3488,6 +3488,7 @@ The paths come from the labels Docker put on the containers, so you name only th
 | `NEXTDASH_COMPOSE_IMAGE` | The helper image that runs `docker compose` (default `docker:29.7-cli`) |
 | `NEXTDASH_COMPOSE_SOCKET` | The Docker socket's path on the host, when nextDash cannot tell from its own mounts |
 | `NEXTDASH_COMPOSE_DOCKER_CONFIG` | A folder with `config.json`, mounted read-only into the helper, so a pull can use your registry logins |
+| `NEXTDASH_COMPOSE_HOME` | The home folder on the host that `~` and `${HOME}` in a compose file stand for, when nextDash cannot tell from the running containers. Without it, **Up** and **Update** of such a stack are refused |
 
 **The tabs.**
 
@@ -4441,9 +4442,9 @@ The top of the section is a bar with a button per host, **Add a host** and **Rem
 
 | Tab | What lives there | Scope |
 |---|---|---|
-| **Connection** | **Show Glances in the navigation** · the **Connection to Glances** switch (the same one as on the page) · **Name** · **Address** · login · **Test connection**, **Open the Glances page**, **Remove the login** | This host |
+| **Connection** | **Show Glances in the navigation** (all hosts) · the **Connection to Glances** switch (the same one as on the page) · **Name** · **Address** · login · **Test connection**, **Open the Glances page**, **Remove the login** | This host |
 | **Page** | **Refresh while the page is open** (1 s to 15 min) · **Overview shows** · **Yellow and red** per reading | All hosts |
-| | **Which disks count**: a prefix to remove from every mount point (`/rootfs`, when Glances runs in a container) and mounts to hide, one per line. Docker storage, squashfs, tmpfs and the like are always hidden | This host |
+| | **Which disks count**: a prefix to remove from every mount point (`/rootfs`, when Glances runs in a container) and mounts to hide, one per line. Docker storage, squashfs, tmpfs and the like are always hidden | All hosts |
 | **Recording** | **Record the busiest by itself** (off, 3 or 5) · **Collected data**: how many series, points and incidents are held and since when, **Download as CSV**, **Delete collected data** | This host |
 | **Notices** | One tick per kind of notice ([§16A.8](#16a8-notices)) | This host |
 | **Advanced** | **Same machine as the Containers view**, **Use Glances for the CPU, memory and network in the Containers view** ([§16A.6](#16a6-the-docker-host)) | This host |

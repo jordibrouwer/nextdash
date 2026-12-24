@@ -305,6 +305,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			for _, update := range updates {
+				from := next[i].URL
 				if len(update.Fields) > 0 {
 					merged, err := mergeBookmarkFields(next[i], update.Fields)
 					if err != nil {
@@ -321,7 +322,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 						justFeatured = i
 					}
 				}
-				from, was := next[i].URL, bookmarkContentFingerprint(next[i])
+				was := bookmarkContentFingerprint(next[i])
 				applyBookmarkPatch(&next[i], update)
 				// An edit like one sent as fields. A page's preview or icon that
 				// was looked up is not one, nor a tag the row already had.

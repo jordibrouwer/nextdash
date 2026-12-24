@@ -2969,6 +2969,7 @@ func (h *Handlers) resetLeftoverState() {
 	drop(&feedStatsMu, feedStatsFilePath())
 	drop(&usageStatsMu, usageStatsFilePath())
 	drop(&dockerUsageDaysMu, dockerUsageDaysFilePath())
+	forgetDockerUsage()
 	drop(&h.healthHistoryMu, healthHistoryFilePath())
 	drop(&h.healthTrendMu, healthTrendFilePath())
 	drop(&quietMu, notifyHeldFilePath(), notifyOpenFilePath())

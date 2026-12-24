@@ -859,6 +859,7 @@
             const res = await this.writeFetch(`/api/auto-backups?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this.notify(this.t('config.backupDeleteSuccess', 'Backup deleted.'), 'success');
+            delete this.dash._widgetBackups;
             await this.loadBackupData();
         } catch {
             this.notify(this.t('config.backupDeleteError', 'Could not delete the backup.'), 'error');
@@ -2781,6 +2782,7 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this.finishProgressOverlay(this.t('config.backupRunSuccess', 'Backup created.'));
             this.notify(this.t('config.backupRunSuccess', 'Backup created.'), 'success');
+            delete this.dash._widgetBackups;
             await this.loadBackupData();
         } catch {
             this.hideProgressOverlay();

@@ -521,7 +521,7 @@ func TestPlexRoutesServeTheTileAndItsPosters(t *testing.T) {
 	if image.Code != http.StatusOK || image.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("poster: %d %q", image.Code, image.Header().Get("Content-Type"))
 	}
-	if !fake.sawQuery("cmd=pms_image_proxy") || !fake.sawQuery("fallback=poster") {
+	if !fake.sawQuery("cmd=pms_image_proxy") || !fake.sawQuery("height=450") {
 		t.Errorf("calls: %v", fake.calls)
 	}
 	// Only what the answer named: another path on the server is a 404.

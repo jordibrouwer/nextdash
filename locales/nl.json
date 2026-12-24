@@ -540,7 +540,7 @@
       "caPreview": "Hover-voorbeeldkaarten aan/uit",
       "caPacked": "Compacte (variabele breedte) kolommen aan/uit",
       "caHealth": "De weergave Bookmarks openen op een Health-filter: broken / duplicate / stale; refresh scant opnieuw",
-      "caSort": "Wijzig sorteervolgorde: order / az / recent / custom",
+      "caSort": "Wijzig sorteervolgorde: order / az / opened / added / opens / issues",
       "cnInbox": "Inbox openen (Shift + I)",
       "cnDigest": "Het laatste weekoverzicht openen",
       "cnInboxTriage": "Inbox-items één voor één triëren",

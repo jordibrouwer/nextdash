@@ -625,7 +625,7 @@
       "caPreview": "Toggle hover preview cards",
       "caPacked": "Toggle packed (variable-width) columns",
       "caHealth": "Open the Bookmarks view on a health filter: broken / duplicate / stale; refresh re-scans",
-      "caSort": "Change sort order: order / az / recent / custom",
+      "caSort": "Change sort order: order / az / opened / added / opens / issues",
       "cnInbox": "Open Inbox (Shift + I)",
       "cnDigest": "Open the latest weekly digest",
       "cnInboxTriage": "Triage inbox items one by one",

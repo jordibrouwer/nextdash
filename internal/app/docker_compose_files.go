@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -32,6 +33,7 @@ const (
 	composeLabelConfig     = "com.docker.compose.project.config_files"
 	composeLabelWorkingDir = "com.docker.compose.project.working_dir"
 	composeLabelEnvFile    = "com.docker.compose.project.environment_file"
+	composeLabelOneoff     = "com.docker.compose.oneoff"
 
 	// composeFileMax is the largest file shown or saved.
 	composeFileMax = 1 << 20
@@ -52,6 +54,7 @@ const (
 	composeNotFile        = "compose-not-file"
 	composeNotYAML        = "compose-not-yaml"
 	composeTooLarge       = "compose-too-large"
+	composeNotUTF8        = "compose-not-utf8"
 	composeReadOnly       = "compose-read-only"
 	composeStale          = "compose-stale"
 	composeYAMLInvalid    = "compose-yaml"
@@ -95,6 +98,11 @@ type composeProject struct {
 	ShownFiles []string
 	// Profiles are the profiles of the running services, filled in just before a run.
 	Profiles []string
+	// Home is the home folder compose runs with, "" for the helper's own.
+	Home string
+	// RanAt is when the run began, so the watch after it can tell what stopped
+	// before.
+	RanAt time.Time
 }
 
 // filesShown is what the file list lists: the union on a mismatch, else ConfigFiles.
@@ -431,15 +439,44 @@ func composeEnvFilesIn(src []byte, workingDir string) []string {
 }
 
 func yamlMapGet(n *yaml.Node, key string) *yaml.Node {
-	if n == nil || n.Kind != yaml.MappingNode {
+	return yamlMapGetDeep(n, key, 0)
+}
+
+// yamlMapGetDeep reads through aliases and merge keys (<<: *base), the way
+// compose does; a key of the mapping itself wins. depth ends an alias in a circle.
+func yamlMapGetDeep(n *yaml.Node, key string, depth int) *yaml.Node {
+	n = yamlDeref(n)
+	if n == nil || n.Kind != yaml.MappingNode || depth > 10 {
 		return nil
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		if n.Content[i].Value == key {
-			return n.Content[i+1]
+			return yamlDeref(n.Content[i+1])
+		}
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value != "<<" {
+			continue
+		}
+		from := yamlDeref(n.Content[i+1])
+		merged := []*yaml.Node{from}
+		if from != nil && from.Kind == yaml.SequenceNode {
+			merged = from.Content
+		}
+		for _, m := range merged {
+			if v := yamlMapGetDeep(m, key, depth+1); v != nil {
+				return v
+			}
 		}
 	}
 	return nil
+}
+
+func yamlDeref(n *yaml.Node) *yaml.Node {
+	for i := 0; n != nil && n.Kind == yaml.AliasNode && i < 10; i++ {
+		n = n.Alias
+	}
+	return n
 }
 
 // composeFilesOf lists every file a project shows, with ids: c<i> for the config
