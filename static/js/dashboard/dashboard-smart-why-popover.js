@@ -5,6 +5,7 @@
     let popoverEl = null;
     let hideTimer = null;
     let repositionHandler = null;
+    let shownFor = null;
 
     function ensurePopover() {
         if (popoverEl) {
@@ -47,7 +48,7 @@
 
     function bindReposition(btn) {
         unbindReposition();
-        repositionHandler = () => positionPopover(btn);
+        repositionHandler = () => (btn.isConnected ? positionPopover(btn) : hideImmediate());
         window.addEventListener('scroll', repositionHandler, true);
         window.addEventListener('resize', repositionHandler);
     }
@@ -55,6 +56,7 @@
     function show(btn, text) {
         clearTimeout(hideTimer);
         const el = ensurePopover();
+        shownFor = btn;
         el.textContent = text;
         positionPopover(btn);
         bindReposition(btn);
@@ -91,5 +93,9 @@
     window.DashboardSmartWhyPopover = {
         attach,
         hide: hideImmediate,
+        /** Before `root` is redrawn: a row that is removed sends no mouseleave. */
+        hideIn(root) {
+            if (shownFor && root?.contains?.(shownFor)) hideImmediate();
+        },
     };
 })();

@@ -3,6 +3,7 @@ package app
 import (
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -40,18 +41,56 @@ type composeHomeUse struct{ service, source, target string }
 // composeHomeMark stands in for the home folder while values are filled in.
 const composeHomeMark = "\x00home"
 
+var composeEnvRef = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)`)
+
+// composeHomeEnv fills the .env values in with each other, as compose does:
+// APPDATA=${DOCKERDIR}/appdata after DOCKERDIR=${HOME}/docker is in the home
+// folder too. A value waits for the ones it names; what names itself or runs in
+// a circle is filled in with what there is.
+func composeHomeEnv(set map[string]string) map[string]string {
+	env := map[string]string{"HOME": composeHomeMark}
+	left := map[string]string{}
+	for name, v := range set {
+		if name != "HOME" {
+			left[name] = v
+		}
+	}
+	for len(left) > 0 {
+		ready := []string{}
+		for name, v := range left {
+			waits := false
+			for _, ref := range composeEnvRef.FindAllStringSubmatch(v, -1) {
+				_, open := left[ref[1]]
+				waits = waits || open && ref[1] != name
+			}
+			if !waits {
+				ready = append(ready, name)
+			}
+		}
+		if len(ready) == 0 {
+			for name := range left {
+				ready = append(ready, name)
+			}
+		}
+		filled := map[string]string{}
+		for _, name := range ready {
+			filled[name] = composeInterpolate(left[name], env)
+			delete(left, name)
+		}
+		for name, v := range filled {
+			env[name] = v
+		}
+	}
+	return env
+}
+
 // composeHomeUses are the values in the stack's compose files that start in the
 // home folder, with their variables filled in the way compose does. used is
 // also true for a ${HOME} in the middle of a value, which names no path.
 func composeHomeUses(p composeProject) (uses []composeHomeUse, used bool) {
 	files := composeFilesOf(p, composeMap())
 	set, _, _ := composeVarSources(p, files, nil)
-	home := map[string]string{"HOME": composeHomeMark}
-	env := map[string]string{}
-	for name, v := range set {
-		env[name] = composeInterpolate(v, home)
-	}
-	env["HOME"] = composeHomeMark
+	env := composeHomeEnv(set)
 
 	value := func(v, key, service, target string) {
 		v = strings.TrimSpace(composeInterpolate(v, env))
@@ -72,6 +111,9 @@ func composeHomeUses(p composeProject) (uses []composeHomeUse, used bool) {
 		}
 		if source != "" {
 			source = strings.TrimSuffix(path.Clean(source), "/")
+		}
+		if target == "" && key != "file" {
+			return // a build folder or an env file is in no mount
 		}
 		uses = append(uses, composeHomeUse{service: service, source: source, target: target})
 	}
@@ -177,11 +219,47 @@ func composeHomeOf(p composeProject) (home string, known bool) {
 	if len(sure) == 0 {
 		sure = likely
 	}
+	if len(sure) == 0 {
+		// Part of a stack that was taken down is back, and that part does not
+		// tell: what the whole ran with then is still on record.
+		if down, ok := composeDownRead(p.Name); ok && down.Home != "" {
+			return down.Home, true
+		}
+	}
 	if len(sure) != 1 {
 		return "", false
 	}
 	for at := range sure {
 		home = at
 	}
+	// The file was changed since its last Up, so a mount that ends alike may be
+	// from the path it had before: /mnt/data:/data, now ~/data:/data.
+	if !looksLikeHome(home) && composeChangedSinceUp(p) {
+		return "", false
+	}
 	return home, true
+}
+
+// looksLikeHome is true for /root and for a folder in /home, /Users or homes.
+func looksLikeHome(dir string) bool {
+	switch path.Base(path.Dir(dir)) {
+	case "home", "homes", "Users":
+		return true
+	}
+	return dir == "/root"
+}
+
+// composeChangedSinceUp: a file of the stack differs from what its last Up here
+// ran. A stack nextDash never started has nothing to compare with.
+func composeChangedSinceUp(p composeProject) bool {
+	applied := composeAppliedAll()[p.Name]
+	if len(applied) == 0 {
+		return false
+	}
+	for file, sha := range composeShasOf(p) {
+		if was := applied[file]; was != "" && was != sha {
+			return true
+		}
+	}
+	return false
 }

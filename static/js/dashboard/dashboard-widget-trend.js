@@ -129,6 +129,15 @@
                 line.setAttribute('stroke-linejoin', 'round');
                 line.setAttribute('stroke-linecap', 'round');
                 svg.appendChild(line);
+            } else if (run.length === 1) {
+                // A day on its own, between days the server was off.
+                const alone = document.createElementNS(SVG, 'circle');
+                const [cx, cy] = run[0].split(',');
+                alone.setAttribute('cx', cx);
+                alone.setAttribute('cy', cy);
+                alone.setAttribute('r', '1');
+                alone.setAttribute('fill', 'currentColor');
+                svg.appendChild(alone);
             }
             run = [];
         };

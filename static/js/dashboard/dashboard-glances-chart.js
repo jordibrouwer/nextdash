@@ -377,7 +377,8 @@
         if (def.bytes) return window.DashboardGlances.formatBytes(value);
         if (def.rate) return `${window.DashboardGlances.formatBytes(value)}/s`;
         if (def.unit === '°') return window.DashboardGlances.formatTemp(value);
-        if (def.unit) return `${Math.round(value)}${def.unit}`;
+        // An idle container lives below one: whole numbers made its axis 0, 0, 0.
+        if (def.unit) return `${value < 10 ? Number(value.toFixed(1)) : Math.round(value)}${def.unit}`;
         return value.toFixed(def.fixed ?? 1);
     }
 
@@ -581,8 +582,10 @@
                 if (earlier.length >= 2) ghostSeries.push({ name: `${s.name}:ghost`, ghost: true, ref: i, points: earlier.map((p) => ({ t: p.t + COMPARE_OFFSET[mode], v: p.v })) });
             });
         }
+        // A processor that never reaches 1% is drawn against 1%, not blown up.
+        const small = def.unit === '%' && ![...found, ...ghostSeries].some((s) => s.points.some((p) => p.v > 1));
         const drawn = found.length
-            ? draw({ series: [...found, ...ghostSeries], max: def.percent ? 100 : null, height, stacked: Boolean(def.stacked) })
+            ? draw({ series: [...found, ...ghostSeries], max: def.percent ? 100 : (small ? 1 : null), height, stacked: Boolean(def.stacked) })
             : null;
         if (!drawn) {
             figure.appendChild(el('p', 'glances-note glances-chart-empty', t('dashboard.glancesChartEmpty', 'Not enough data for this range yet.')));
@@ -591,7 +594,7 @@
         const plot = el('div', 'glances-chart-plot');
         plot.setAttribute('data-glances-plot', def.id);
         plot.appendChild(drawn.svg);
-        const top = def.percent ? 100 : (drawn.peak > 0 ? drawn.peak : 1);
+        const top = def.percent ? 100 : small ? 1 : (drawn.peak > 0 ? drawn.peak : 1);
         // What went past a red line in this window, as bands behind the lines.
         const kinds = ['down', ...(def.incidents || [])];
         const bands = el('div', 'glances-incident-layer');

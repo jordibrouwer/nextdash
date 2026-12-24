@@ -70,6 +70,9 @@ func monitorPushTag(n monitorNotification) string {
 	if n.CheckID != "" {
 		tag += "-" + n.CheckID
 	}
+	if noticeIsExpiry(n) {
+		tag += "-" + n.Event // "back online" does not answer it
+	}
 	return tag
 }
 

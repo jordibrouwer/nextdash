@@ -348,6 +348,9 @@
                     return;
                 }
                 // No answer is not "nothing watched": asked again in a while.
+                // One timer for the list, however many tiles waited for it:
+                // each repaints them all, so one per tile doubled every round.
+                if (failedLoads.has(watch)) return;
                 failedLoads.add(watch);
                 setTimeout(() => { failedLoads.delete(watch); repaintAll(dash); }, 15000);
             });

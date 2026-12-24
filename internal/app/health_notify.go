@@ -713,11 +713,19 @@ func formatOutageDuration(ms int64) string {
 // about: "Plex is back online" for its TCP check read as the site itself, which
 // may still be down.
 func monitorNotificationName(n monitorNotification) string {
+	if n.Check != "" && strings.Contains(n.Error, n.Check) {
+		n.Check = "" // the text beside it says so
+	}
+	return monitorNotificationLabel(n)
+}
+
+// monitorNotificationLabel is the same for where no error text stands beside it.
+func monitorNotificationLabel(n monitorNotification) string {
 	name := strings.TrimSpace(n.Name)
 	if name == "" {
 		name = n.URL
 	}
-	if n.Check != "" && !strings.Contains(n.Error, n.Check) {
+	if n.Check != "" {
 		name += " (" + n.Check + ")"
 	}
 	return name

@@ -49,7 +49,11 @@
     // The adds the page has already been reloaded for.
     let shownKey = '';
 
-    /** The page, and the links between containers and bookmarks, made current. */
+    /**
+     * The page, and the links between containers and bookmarks, made current.
+     * Throws when that did not work. Nobody asked for it, so it is quiet: a page
+     * the reader opens meanwhile goes first.
+     */
     async function refreshDashboard() {
         const d = dash();
         if (!d) return;
@@ -61,8 +65,9 @@
                 d.settings.discoveryIgnored = fresh?.discoveryIgnored || [];
             }
         } catch { /* the links catch up on the next load */ }
-        await d.data?.loadAllBookmarks?.();
-        await d.loadPageBookmarks?.(d.currentPageId, { forceFetch: true, skipInlineEditConfirm: true });
+        await d.data?.loadAllBookmarks?.({ rethrow: true });
+        const drawn = await d.loadPageBookmarks?.(d.currentPageId, { forceFetch: true, skipInlineEditConfirm: true, quiet: true });
+        if (drawn === false) throw new Error('page not refreshed');
         void d.data?.fetchAndStoreDataRevision?.();
     }
 

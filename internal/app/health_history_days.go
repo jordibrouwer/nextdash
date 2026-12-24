@@ -105,18 +105,17 @@ func trimDays(days []HealthDay, now time.Time) []HealthDay {
 
 // uptimeFromDays adds the days inside the window to a raw-sample tally.
 //
-// `rawFrom` is the oldest raw sample being counted: a day at or after it is
-// already represented check by check, and counting it twice would let a single
-// bad day weigh more the older the raw history gets. A day that straddles the
-// boundary is left to the raw samples for the same reason — half of it is
-// already counted, and the half that is not is worth less than the distortion.
+// A day holds only the checks the raw history no longer has (see
+// foldSamplesIntoDays), so a day the sample limit cuts through is in both and
+// the two add up. `rawFrom` is the oldest raw sample: when that is before the
+// window, every summarised check is too, and none counts.
 func uptimeFromDays(days []HealthDay, window time.Duration, rawFrom int64, now time.Time) (up, total int) {
 	cutoff := now.Add(-window).UnixMilli()
+	if rawFrom > 0 && rawFrom <= cutoff {
+		return 0, 0
+	}
 	for _, d := range days {
 		if d.N <= 0 || d.D < dayStartMs(cutoff) {
-			continue
-		}
-		if rawFrom > 0 && d.D >= dayStartMs(rawFrom) {
 			continue
 		}
 		total += d.N

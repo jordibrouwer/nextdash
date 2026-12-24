@@ -2368,17 +2368,19 @@ class DashboardHealth {
         let current = [];
         values.forEach((v, i) => {
             if (v === null) {
-                if (current.length > 1) segments.push(current);
+                if (current.length) segments.push(current);
                 current = [];
                 return;
             }
             current.push(`${(i * step).toFixed(1)},${yFor(v)}`);
         });
-        if (current.length > 1) segments.push(current);
+        if (current.length) segments.push(current);
         if (!segments.length) return '';
 
-        const paths = segments.map((pts) =>
-            `<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`
+        // A day on its own, between days the server was off, is a dot.
+        const paths = segments.map((pts) => pts.length === 1
+            ? `<circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="1" fill="currentColor"/>`
+            : `<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`
         ).join('');
 
         const lastIndex = values.reduce((acc, v, i) => (v === null ? acc : i), -1);

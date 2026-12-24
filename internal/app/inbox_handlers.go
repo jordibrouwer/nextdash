@@ -224,7 +224,17 @@ func (h *Handlers) healInboxImages(download func(string, bool) (string, error)) 
 		}
 		key := canonicalBookmarkURLKey(item.URL)
 		preview, ok := h.storedPreview(key)
-		if !ok || preview.ImageSource == "" {
+		if preview.ImageSource == "" && (!ok || !previewCacheEntryValid(preview)) {
+			// Not on record any more: the page itself says it.
+			if globalOutboundLimiter.saturated("global") {
+				return // the rest is for the next start
+			}
+			preview = h.fetchBookmarkPreview(context.Background(), item.URL, nil, false)
+			if preview.ImageSource != "" {
+				_ = h.mergePreviewCacheUpdates(map[string]BookmarkPreview{key: preview})
+			}
+		}
+		if preview.ImageSource == "" {
 			continue
 		}
 		if !previewMediaPresent(preview.Image) {

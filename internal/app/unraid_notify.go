@@ -94,8 +94,13 @@ func (w *unraidWatcher) observe(a *UnraidArrayView, p *UnraidParityView, n *Unra
 		first := !w.seenNotes
 		w.seenNotes = true
 		before := w.newestNote
+		w.newestNote = 0
 		for _, item := range n.Items {
-			w.newestNote = max(w.newestNote, item.At)
+			// One dated ahead of now (raised before the clock was set) would
+			// make every later alert an old one.
+			if item.At <= now.Add(5*time.Minute).UnixMilli() {
+				w.newestNote = max(w.newestNote, item.At)
+			}
 			if item.Importance != "alert" || w.alertIDs[item.ID] {
 				continue
 			}

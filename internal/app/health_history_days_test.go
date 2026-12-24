@@ -81,8 +81,9 @@ func TestFoldSamplesIntoDaysSkipsMaintenance(t *testing.T) {
 	}
 }
 
-// The window must not count a day twice: the raw samples for it are already
-// being counted check by check.
+// A summary holds only the checks the raw history dropped, so for a day the
+// sample limit cuts through the two add up. When the raw samples reach back past
+// the window, every summarised check is older still and none counts.
 func TestUptimeWithDaysDoesNotDoubleCount(t *testing.T) {
 	now := time.Now().UTC()
 	rawDay := dayStart(now.Add(-24 * time.Hour))
@@ -91,17 +92,20 @@ func TestUptimeWithDaysDoesNotDoubleCount(t *testing.T) {
 		{T: rawDay + 2000, Up: true},
 	}
 	days := []HealthDay{
-		// Same day as the raw samples: skipped.
+		// The rest of the raw samples' day, dropped by the limit.
 		{D: rawDay, N: 100, U: 0},
 		// Older, so it is the only thing standing in for that stretch.
 		{D: dayStart(now.Add(-10 * 24 * time.Hour)), N: 100, U: 50},
 	}
 	got := uptimeWithDays(samples, days, 30*24*time.Hour, now)
-	if got.Samples != 102 {
-		t.Fatalf("samples = %d, want 2 raw + 100 summarised", got.Samples)
+	if got.Samples != 202 {
+		t.Fatalf("samples = %d, want 2 raw + 200 summarised", got.Samples)
 	}
-	// 2 up raw + 50 up summarised, over 102.
-	if want := 52.0 / 102.0; got.Ratio < want-0.001 || got.Ratio > want+0.001 {
+	// 2 up raw + 50 up summarised, over 202.
+	if want := 52.0 / 202.0; got.Ratio < want-0.001 || got.Ratio > want+0.001 {
 		t.Fatalf("ratio = %f, want %f", got.Ratio, want)
+	}
+	if got := uptimeWithDays(samples, days, time.Hour, now); got.Samples != 0 {
+		t.Fatalf("the last hour counts %d checks from before it", got.Samples)
 	}
 }

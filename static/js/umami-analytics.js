@@ -157,7 +157,8 @@
             // The guard failing must not stop the event or break the app.
         }
         countDepth(String(name));
-        let safe = sanitizeProps(props);
+        // The snapshots round their own numbers; a second round moved them up.
+        let safe = RATE_EXEMPT.includes(name) ? props : sanitizeProps(props);
         if (isDemo) safe = { ...(safe && typeof safe === 'object' ? safe : {}), mode: 'demo' };
         if (umamiReady) {
             rawTrack(name, safe);

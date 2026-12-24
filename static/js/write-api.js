@@ -127,6 +127,10 @@
 
     global.nextDashPageRevs = {
         header: PAGE_REV_HEADER,
+        /** A save of this page is on its way: the revision held here is about to move. */
+        saving(pageId) {
+            return pageSaveQueue.has(Number(pageId));
+        },
         get(pageId) {
             return pageRevs.get(Number(pageId)) || '';
         },

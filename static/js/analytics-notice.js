@@ -213,7 +213,9 @@
             // the dashboard with nothing to show for it. Land on the setting
             // that was just changed instead, by reloading into its deep link.
             const target = `${window.location.pathname}${window.location.search}#config/behavior/privacy`;
-            window.location.replace(target);
+            // Only the hash differs, and that alone loads nothing.
+            window.history.replaceState(null, '', target);
+            window.location.reload();
         };
         if (typeof d.saveSettings === 'function') {
             Promise.resolve(d.saveSettings({ keys: ['analyticsOptIn', 'quickStart'] })).then(done).catch(done);

@@ -37,6 +37,8 @@
     const asked = new Set();
     // Hosts already sent to the online lookup, or waiting to be.
     const lookedUp = new Set();
+    // Asked, and the catalogue had nothing: only an online lookup can say more.
+    const unknownAsked = new Set();
     const listeners = new Set();
     let lookupRunning = false;
     let lookupOff = false;
@@ -333,7 +335,11 @@
             data = null;
         }
         if (!Array.isArray(data?.tags)) return null;
-        hosts.forEach((host) => asked.add(host));
+        const nothing = new Set(data.unknown || []);
+        hosts.forEach((host) => {
+            asked.add(host);
+            if (nothing.has(host)) unknownAsked.add(host); else unknownAsked.delete(host);
+        });
         const known = bySubject();
         let added = false;
         data.tags.forEach((entry) => {
@@ -359,7 +365,10 @@
 
     async function ensureHosts(urls, options = {}) {
         await load();
-        const hosts = [...new Set((urls || []).map(hostOf).filter((host) => host && !asked.has(host)))];
+        // A view that only asked the catalogue leaves the online half to do.
+        const online = !lookupOff && options.lookup !== false;
+        const open = (host) => !asked.has(host) || (online && unknownAsked.has(host) && !lookedUp.has(host));
+        const hosts = [...new Set((urls || []).map(hostOf).filter((host) => host && open(host)))];
         if (!hosts.length) return false;
         const data = await askSubset(hosts);
         if (!data) return false;
@@ -459,7 +468,10 @@
             fresh.forEach((host) => lookedUp.add(host));
             if (fresh.length) {
                 const data = await askLookup(fresh);
-                if (!data) return;
+                if (!data) {
+                    fresh.forEach((host) => lookedUp.delete(host));
+                    return;
+                }
                 if (data.enabled === false) return;
                 unresolved = data.unresolved || [];
                 if (data.pending) {
@@ -521,6 +533,7 @@
     function resetLookup() {
         lookupOff = false;
         asked.clear();
+        unknownAsked.clear();
     }
 
     /** The collection's sites the catalogue has nothing for. */

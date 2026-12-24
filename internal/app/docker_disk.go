@@ -157,11 +157,16 @@ func dockerSystemBind(src string) bool {
 }
 
 // dockerPrunableContainers: what "Remove stopped" removes -- exited, created
-// or dead, and neither hidden in Config nor nextDash's own. Docker's own
+// or dead, and neither hidden in Config nor nextDash's own, nor a half of an
+// update that was cut off (that waits for a choice in the bell). Docker's own
 // /containers/prune cannot leave the hidden ones be, so it is not used.
 func dockerPrunableContainers(list []dockerContainerSummary) []dockerContainerSummary {
 	hidden := dockerHiddenSet()
 	self := dockerSelfID()
+	halves := map[string]bool{}
+	for _, it := range dockerInterruptedFrom(list, func(string) bool { return false }) {
+		halves[it.OldID], halves[it.NewID] = true, true
+	}
 	out := []dockerContainerSummary{}
 	for _, c := range list {
 		switch c.State {
@@ -169,7 +174,7 @@ func dockerPrunableContainers(list []dockerContainerSummary) []dockerContainerSu
 		default:
 			continue
 		}
-		if hidden[c.name()] || isDockerSelf(c.ID, self) {
+		if hidden[c.name()] || isDockerSelf(c.ID, self) || halves[c.ID] {
 			continue
 		}
 		out = append(out, c)

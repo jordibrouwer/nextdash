@@ -221,6 +221,7 @@
      * how many of them are on screen.
      */
     function draw(body, widget, dash, items, { focusToggle = false } = {}) {
+        window.DashboardSmartWhyPopover?.hideIn?.(body);
         const rows = window.DashboardWidgetUtils?.rowLimit?.(widget, 5) || 5;
         const expanded = expandedIds().has(String(widget.id));
         const shown = expanded ? items : items.slice(0, rows);
@@ -271,6 +272,7 @@
 
     async function render(body, widget, dash) {
         const pageId = Number(dash?.currentPageId) || Number(dash?.pages?.[0]?.id) || 1;
+        window.DashboardSmartWhyPopover?.hideIn?.(body);
         say(body, 'dashboard-widget-waiting', label(dash, 'dashboard.widgetRssWaiting', 'Loading…'));
 
         const result = await load(dash, widget, pageId);

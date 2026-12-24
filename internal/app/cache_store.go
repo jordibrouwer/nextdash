@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"html"
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -71,6 +72,17 @@ bookmarked.
 */
 const previewCacheMaxEntries = 5000
 
+// previewLeftover is what outlives an expired preview: the words read from the
+// page, which stay until they are cleared, and where its picture came from,
+// which an inbox item needs when its copy is gone. None of it is served as a
+// preview.
+func previewLeftover(entry BookmarkPreview) BookmarkPreview {
+	return BookmarkPreview{
+		URL: entry.URL, Domain: entry.Domain, ImageSource: entry.ImageSource,
+		Keywords: entry.Keywords, KeywordsAt: entry.KeywordsAt, FetchedAt: entry.FetchedAt,
+	}
+}
+
 /*
 prunePreviewCacheLocked drops what the cache can no longer serve, and reports
 whether it took anything.
@@ -86,8 +98,15 @@ so the map on disk and the map in memory are trimmed in the same breath.
 func (h *Handlers) prunePreviewCacheLocked() bool {
 	removed := false
 	for key, entry := range h.previewCache.Cache {
-		if !previewCacheEntryValid(entry) {
+		if previewCacheEntryValid(entry) {
+			continue
+		}
+		rest := previewLeftover(entry)
+		if rest.KeywordsAt == 0 && rest.ImageSource == "" {
 			delete(h.previewCache.Cache, key)
+			removed = true
+		} else if !reflect.DeepEqual(rest, entry) {
+			h.previewCache.Cache[key] = rest
 			removed = true
 		}
 	}
@@ -215,6 +234,11 @@ func (h *Handlers) mergePreviewCacheUpdates(updates map[string]BookmarkPreview) 
 		// source, no file in the update: the stored file stands.
 		if stored, ok := h.previewCache.Cache[key]; ok {
 			keepPreviewMedia(&entry, stored)
+			// A page that could not be read this time says nothing about its
+			// words. Clearing them keeps the time of the fetch.
+			if entry.KeywordsAt == 0 && entry.Keywords == nil && entry.FetchedAt > stored.FetchedAt {
+				entry.Keywords, entry.KeywordsAt = stored.Keywords, stored.KeywordsAt
+			}
 		}
 		h.previewCache.Cache[key] = entry
 	}

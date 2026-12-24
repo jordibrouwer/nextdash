@@ -193,6 +193,10 @@
                         body: JSON.stringify({ pageId: item.pageId, url: item.url, occurrence: item.occurrence || 0, checks }),
                     });
                     if (!put.ok) throw new Error(String(put.status));
+                    // In the list held here too, for when reading it again fails.
+                    items.filter((i) => i.pageId === item.pageId && i.url === item.url
+                        && (i.occurrence || 0) === (item.occurrence || 0) && ids.has(i.checkId))
+                        .forEach((i) => { i.enabled = enabled; });
                 } catch {
                     failed = true;
                 }
@@ -227,7 +231,13 @@
             host.querySelectorAll('[data-net-ov-enabled]').forEach((box) => {
                 box.addEventListener('change', () => {
                     box.disabled = true;
-                    void this.setNetChecksEnabled([box.getAttribute('data-net-ov-enabled')], box.checked, container);
+                    const id = box.getAttribute('data-net-ov-enabled');
+                    void this.setNetChecksEnabled([id], box.checked, container).then(() => {
+                        // Still this box: the list could not be read again.
+                        if (!box.isConnected) return;
+                        box.disabled = false;
+                        box.checked = Boolean(ov.items.find((i) => i.checkId === id)?.enabled);
+                    });
                 });
             });
             host.querySelectorAll('[data-net-ov-bulk]').forEach((btn) => {
