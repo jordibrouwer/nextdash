@@ -68,7 +68,8 @@ test.describe('a custom web UI address', () => {
         await expect.poll(() => saved.length).toBe(1);
         expect(saved[0]).toEqual({ sonarr: 'https://sonarr.home.lan' });
 
-        // The drawer's own button now opens it.
+        // The drawer's own button now opens it, once the list has the new address.
+        await expect(drawer.locator('[data-docker-webui-tag]')).toBeVisible();
         const opened = [];
         await page.exposeFunction('__open', (u) => { opened.push(u); });
         await page.evaluate(() => { window.open = (u) => { window.__open(String(u)); return null; }; });

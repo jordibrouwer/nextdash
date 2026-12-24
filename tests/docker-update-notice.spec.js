@@ -102,7 +102,8 @@ test.describe('the image-update invitation', () => {
     await openBell(page);
     await row(page).getByRole('button', { name: 'Turn on (daily)' }).click();
     await expect(row(page)).toHaveCount(0);
-    expect(await page.evaluate(() => window.dashboardInstance.settings.dockerUpdateInterval)).toBe('24h');
-    expect(await page.evaluate(() => window.DiscoverabilityState.hasSeenSettingPromo('docker-update-offer-v1'))).toBe(true);
+    // The row is read, and gone, before the button does its work.
+    await expect.poll(() => page.evaluate(() => window.dashboardInstance.settings.dockerUpdateInterval)).toBe('24h');
+    await expect.poll(() => page.evaluate(() => window.DiscoverabilityState.hasSeenSettingPromo('docker-update-offer-v1'))).toBe(true);
   });
 });
