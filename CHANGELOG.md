@@ -159,16 +159,17 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## v1.38.0 — 24 December 2026
 
-The browser extension learns to search, Statistics gets new panels, and sixteen more rounds of code review fix some five hundred bugs. The ones that matter most: work that could be lost or land on the wrong bookmark, a stack that could start on empty folders, and alerts that were wrong or never came.
+The browser extension can now find your bookmarks, not only save them: from the toolbar button, from the address bar with `nd`, and from a sidebar in Firefox, typos included and also while your server is away. Statistics shows what you really use: what you open more or less than last month, favourites you forgot, which tags and keys you use, and what you save and never open again. Sixteen more rounds of code review fix some five hundred bugs. The ones that matter most: work that could be lost or land on the wrong bookmark, a stack that could start on empty folders, and alerts that were wrong or never came.
 
 ### Browser extension
 
-- **new — Search your bookmarks from the toolbar button.** Type in the popup and the results replace the save form; `Escape` brings the form back as it was. Arrow keys choose, `Enter` opens, and `Ctrl`/`Cmd` + `Enter` opens in a new tab. A typo is forgiven under *Did you mean*. `Alt + Shift + F` opens the popup.
-- **new — Search from the address bar.** Type `nd`, a space and a few letters for up to six suggestions. `Enter` opens the best match, or the dashboard when there is none. Without a server set it says to set up nextDash first.
-- **new — A sidebar in Firefox.** It searches too, and with an empty field shows your pages with their categories. It remembers what you opened and closed, and keeps up while it is open.
-- **new — Search works while the server is away.** The extension keeps a copy of your bookmarks in the browser, says when it was last updated, and only fetches it again after a change or an hour (`extension/search/index-store.js`).
-- **new — Light and dark mode.** Settings → Appearance follows the browser, or stays light or dark.
-- **new — Tips for the address bar and the sidebar.** A card in the popup shows both once; closed, it becomes a small strip.
+- **new — Search your bookmarks from the toolbar button.** The popup has a search field at the top, with the cursor already in it; `Alt + Shift + F` opens it from any page. It looks through names, addresses, tags, notes and descriptions with the same scoring as the dashboard, and shows the page and category of each result. The results take the place of the save form while you type, and `Escape` brings the form back with what you had filled in. Arrow keys choose, `Enter` opens in this tab, `Ctrl`/`Cmd` + `Enter` in a new one. What you open here counts as an open on your dashboard.
+- **new — Typos are forgiven.** With fewer than five real results, the extension also looks for names, sites and tags that are one or two letters off and lists them under *Did you mean*.
+- **new — Search from the address bar.** Type `nd`, a space and a few letters, and up to six bookmarks appear as suggestions with their page and category. Choose one, or press `Enter` to open the best match right away; with no match your dashboard opens. Before a server is set, the line says to set up nextDash first and `Enter` opens the settings.
+- **new — A sidebar in Firefox.** Your bookmarks next to the page you are reading. With an empty field it shows your pages with their categories and how many bookmarks each has, and Unsorted at the bottom; typing searches. It remembers per page what you opened and closed, and looks for changes every minute while it is visible. A click opens in this tab, `Ctrl`/`Cmd` + click or the middle button in a new one. Open it from the card or strip in the popup; it does not open by itself after installing.
+- **new — Search works while the server is away.** The extension keeps a copy of your bookmarks in the browser, so results never wait for the network. Offline it says when the copy was last updated, with a Retry button when there is no copy yet. It fetches the list again after a change on the server or after an hour, and drops the copy when you choose another server (`extension/search/index-store.js`).
+- **new — Light and dark mode.** The popup and the sidebar follow the browser, or stay light or dark: Settings → Appearance. The popup used to be dark only.
+- **new — Tips for the address bar and the sidebar.** Once a server is set, a card in the popup shows the other ways to search. Closed, it becomes a small strip at the bottom, in Firefox with a button for the sidebar.
 - **improved — The popup fits without scrollbars, in every language,** and the fields under More options are lined up.
 - **improved — The new texts are in all six languages,** and no English is left on screen once the language is known.
 - **improved — Firefox names the write token at install.** The permission screen says that the extension sends it to your server, if you entered one.
@@ -180,14 +181,15 @@ The browser extension learns to search, Statistics gets new panels, and sixteen 
 
 ### Statistics
 
-- **new — Opened more or less than last month.** Two lists compare the last 30 days with the 30 days before.
-- **new — Forgotten favourites.** Bookmarks you opened five times or more, but not in the last 30 days.
-- **new — Opens per tag,** beside the tags you save most.
-- **new — How you open bookmarks.** Where an open was made and with what: click, middle click, shortcut key and so on. Counted per day from this release on (`usage_stats.go`).
-- **new — Finder use** over time and per finder.
-- **new — What you save and keep using.** Per month, how much of what you saved was still opened after its first month.
-- **new — Health score, untagged and monitored over time,** and the response time of your monitors per day.
-- **new — Container memory per day,** with the highest reading.
+- **new — Opened more or less than last month.** On the Usage tab, two lists compare the last 30 days with the 30 days before and show which bookmarks rose or fell most, with the count before and now. A difference of one is left out, and the lists wait until there are two months to compare.
+- **new — Forgotten favourites.** Bookmarks you opened five times or more, but not in the last 30 days, with how often and how long ago. The panel stays away when there are none.
+- **new — Opens per tag.** Which subjects you really use, next to the existing list of tags you save most. A bookmark with two tags counts under both.
+- **new — How you open bookmarks.** Where an open was made (the dashboard, search, Config and so on) and with what: click, middle click, click with a key held, shortcut key. It follows the period of the opens chart and starts counting with this release. Only numbers per day are kept, no addresses or names (`usage-stats.json`).
+- **new — Finder use.** A chart of how often you used your finders over the chosen period, with the five you use most.
+- **new — What you save and keep using.** On the Collection tab, per month for the last twelve: how many bookmarks you saved, and how many of those you still opened 30 days or more after saving them.
+- **new — Health over time.** The Health tab shows the health score, the bookmarks without tags and the monitored ones as small charts over up to 90 days, each with the change since the first recorded day.
+- **new — Response time per day.** The average answer time of all your monitors together, day by day.
+- **new — Container memory per day.** On the Server tab, what all running containers use together, averaged per day for 90 days, with the highest reading and its day. It needs resource readings to be on.
 - **improved — Opens are kept for 400 days** instead of 180, so the one-year chart can fill.
 - **improved — Every day the server runs gets its health point,** also when nobody opens nextDash.
 - **fix — Days are your own calendar days.** The last-used chart, the activity and the daily points could be a day off, or an hour around a clock change, and a year counts all 365 days.
