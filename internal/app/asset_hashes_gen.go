@@ -124,7 +124,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/big-page.js":                                         "12dd0fc979ad",
 	"js/bookmark-form/bookmark-form-card.js":                 "7fc24ea4763e",
 	"js/bookmark-form/bookmark-form-place.js":                "b92f721e049c",
-	"js/bookmark-form/bookmark-form-preview.js":              "8767e9983b60",
+	"js/bookmark-form/bookmark-form-preview.js":              "90e64e6f21bc",
 	"js/bookmark-form/bookmark-form-title.js":                "d2791c779d30",
 	"js/bookmark-form/bookmark-preview-service.js":           "f5ccd3325355",
 	"js/bookmark-form/bookmark-url-utils.js":                 "dd26a4f85121",

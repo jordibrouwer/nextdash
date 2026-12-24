@@ -282,12 +282,10 @@ test('an edited address: the old watch goes with it and leaves nothing behind', 
     await typeUrl(page, `${site.base}/other`);
     await expect(summary(page)).toHaveText('2 feeds found');
     await expect(onSwitch(page)).not.toBeChecked();
-    // The server does not move a watch with its bookmark: the old one is dropped.
-    const dropped = page.waitForResponse((res) => res.url().includes('/api/feeds/unwatch') && res.ok());
+    // The server takes the watch along to the new address, where the row says it is off.
     await save(page);
     await expect(modal(page)).not.toHaveClass(/show/);
-    await dropped;
-    expect((await watches(request)).total).toBe(0);
+    await expect.poll(async () => (await watches(request)).total).toBe(0);
 
     // An orphan would come back the moment a bookmark has the old address again.
     const cats = await (await request.get(`/api/categories?page=${pid}`)).json();
@@ -295,6 +293,27 @@ test('an edited address: the old watch goes with it and leaves nothing behind', 
         data: [{ name: 'Again', url: site.url, category: cats[0]?.id || 'cat' }], headers,
     })).ok()).toBe(true);
     expect((await watches(request)).total).toBe(0);
+});
+
+test('an edited address: switched on there, only the feeds ticked are watched', async ({ page, request }) => {
+    site = await startStubSite();
+    await installWithBookmark(request, site);
+    await watchStub(request);
+    const before = Object.values((await watches(request)).watches)[0].feeds.map((f) => f.feedUrl);
+    await openDashboard(page);
+    await openEdit(page, 'Stub Blog');
+    await expect(summary(page)).toContainText('Watching');
+    await typeUrl(page, `${site.base}/other`);
+    await expect(summary(page)).toHaveText('2 feeds found');
+    await onSwitch(page).check();
+    const ticked = await watchRow(page).locator('.bookmark-form-watch-feed input:checked').count();
+    await save(page);
+    await expect(modal(page)).not.toHaveClass(/show/);
+    await expect.poll(async () => {
+        const now = Object.values((await watches(request)).watches);
+        return { bookmarks: now.length, feeds: now[0]?.feeds.length };
+    }).toEqual({ bookmarks: 1, feeds: ticked });
+    expect(before.length).toBeGreaterThan(0);
 });
 
 test('phone: the open row fits 375 px and its controls are 44 px tall', async ({ page, request }) => {

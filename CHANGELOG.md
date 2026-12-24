@@ -357,6 +357,7 @@ The browser extension can now find your bookmarks, not only save them: from the 
 - **fix — Titles and addresses in a feed read as text,** not as `&amp;`, and dates in European time zones are understood.
 - **fix — A feed without items can be watched,** and JSON feeds with numbered items work.
 - **fix — A title rule you are typing survives a repaint and a refused save.**
+- **fix — A new address follows the switch in the form.** With Watch feeds off for the new address, the feed of the old one stops as well; it stayed on without the form saying so.
 - **fix — A watch that could not be stopped says so,** and marking a site as read works before its news was counted.
 
 ### Backups, import and sharing
