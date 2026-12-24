@@ -207,7 +207,8 @@ var demoVarPlain = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 // exit code and leaves the container exited. d.mu is held.
 func (d *demoDocker) runHelper(c *demoContainer) {
 	job := d.jobs[c.ID]
-	c.State = "exited"
+	now := time.Now().Unix()
+	c.State, c.Started, c.Stopped, c.LogAt = "exited", now, now, now
 	fail := func(code int, lines ...string) {
 		c.ExitCode = code
 		c.Logs = append(c.Logs, lines...)
@@ -270,6 +271,18 @@ func (d *demoDocker) runHelper(c *demoContainer) {
 	switch call.Action {
 	case "config":
 	case "up":
+		// Counted before anything is made: a file of a thousand services made
+		// a thousand containers.
+		total := len(d.containers) - 1 // this helper is gone again after the run
+		for _, s := range chosen {
+			if d.stackMember(call.Project, s.Name) == nil {
+				total++
+			}
+		}
+		if total >= demoMaxContainers {
+			fail(1, demoContainersFull)
+			return
+		}
 		d.helperUp(c, call.Project, services, chosen, dry, removeOrphans)
 	case "down":
 		d.helperDown(c, call.Project)
@@ -283,7 +296,7 @@ func (d *demoDocker) runHelper(c *demoContainer) {
 		for _, s := range chosen {
 			if m := d.stackMember(call.Project, s.Name); m != nil {
 				c.Logs = append(c.Logs, fmt.Sprintf(" Container %s  Restarting", m.Name))
-				m.State, m.Created = "running", time.Now().Unix()
+				m.start(time.Now().Unix())
 				c.Logs = append(c.Logs, fmt.Sprintf(" Container %s  Started", m.Name))
 			}
 		}
@@ -410,7 +423,8 @@ func (d *demoDocker) helperUp(c *demoContainer, project string, all, chosen []de
 		case m.Image != s.Image:
 			say(" Container %s  Recreate", s.Name)
 			if !dry {
-				m.Image, m.Created, m.State = s.Image, now, "running"
+				m.Image, m.Created, m.LogAt = s.Image, now, now
+				m.start(now)
 				if img, ok := d.images[s.Image]; ok {
 					m.ImageID = img.ID
 				} else {
@@ -422,7 +436,7 @@ func (d *demoDocker) helperUp(c *demoContainer, project string, all, chosen []de
 		case m.State != "running":
 			say(" Container %s  Starting", s.Name)
 			if !dry {
-				m.State, m.Created = "running", now
+				m.start(now)
 			}
 			say(" Container %s  Started", s.Name)
 		default:
@@ -465,7 +479,8 @@ func (d *demoDocker) makeStackMember(project string, s demoComposeService, now i
 		base.Image = s.Image
 		base.Health = ""
 	}
-	base.State, base.Created = "running", now
+	base.Created, base.Stopped, base.LogAt = now, 0, now
+	base.start(now)
 	base.ID = demoID(fmt.Sprintf("%s-%d", s.Name, d.seq))
 	if img, ok := d.images[s.Image]; ok {
 		base.ImageID = img.ID
@@ -499,7 +514,7 @@ func (d *demoDocker) helperDown(c *demoContainer, project string) {
 	for _, id := range d.order {
 		if m := d.containers[id]; m != nil && m.Helper == nil && m.Project == project {
 			c.Logs = append(c.Logs, fmt.Sprintf(" Container %s  Stopping", m.Name))
-			m.State = "exited"
+			m.stop(time.Now().Unix())
 			c.Logs = append(c.Logs, fmt.Sprintf(" Container %s  Stopped", m.Name))
 		}
 	}

@@ -122,8 +122,9 @@ func ensureIconSetFile(ctx context.Context, set, file string) (string, error) {
 	// Not on the page's own context: a reload cancelled every queued fetch,
 	// each was stored as a miss, and those icons showed letters for an hour.
 	fetched, err := fetchIconSetFile(context.WithoutCancel(ctx), repo, path, file)
-	// Nor is a refusal by our own outbound limit: nobody was asked.
-	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errOutboundRateLimited) {
+	// Nor is a refusal by our own outbound limit, or by the demo: nobody was
+	// asked.
+	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errOutboundRateLimited) && !errors.Is(err, errDemoOutbound) {
 		iconSetMisses.Store(missKey, time.Now())
 	}
 	// A cached file older than a week is asked again, so a redrawn icon or

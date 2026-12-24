@@ -5188,6 +5188,9 @@ func (fs *FileStore) getSettingsShared() Settings {
 		clampBookmarkViewSettings(&settings)
 		clampInboxViewSettings(&settings)
 		clampNotesProcessing(&settings)
+		// Without a file the alert lines were 0 %: during a demo reset every
+		// container was reported as using too much.
+		normalizeDockerSettings(&settings)
 		// Only a missing file is a fresh install. Defaults for an unreadable
 		// one are an answer for now, not one to keep.
 		if os.IsNotExist(err) {

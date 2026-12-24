@@ -191,9 +191,9 @@ func TestDemoComposeUpRecreatesAServiceWhoseImageChanged(t *testing.T) {
 
 func TestDemoComposeRestartAndPullAndAServiceOnly(t *testing.T) {
 	d := newTestDemoDocker(t)
-	before := d.member("media", "radarr").Created
+	before := d.member("media", "radarr").Started
 	time.Sleep(1100 * time.Millisecond)
-	if exit, lines := runDemoHelper(t, d, "media", "", "restart", "radarr"); exit != 0 || d.member("media", "radarr").Created <= before || strings.Contains(strings.Join(lines, "\n"), "sonarr") {
+	if exit, lines := runDemoHelper(t, d, "media", "", "restart", "radarr"); exit != 0 || d.member("media", "radarr").Started <= before || strings.Contains(strings.Join(lines, "\n"), "sonarr") {
 		t.Fatalf("restart one: %d %v", exit, lines)
 	}
 	if exit, lines := runDemoHelper(t, d, "media", "", "pull", "ghost"); exit == 0 {

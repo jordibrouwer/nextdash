@@ -171,7 +171,11 @@ func composeWatchSet(project string, gen int, fn func(w *composeWatchState)) boo
 // directory the test is already removing ("directory not empty").
 var composeWatchGoroutines sync.WaitGroup
 
-func composeWatchResetForTest() {
+func composeWatchResetForTest() { composeWatchForgetAll() }
+
+// composeWatchForgetAll ends every watch and forgets the saves one could undo,
+// for a test and for the demo's reset. It returns once their goroutines have.
+func composeWatchForgetAll() {
 	composeWatches.mu.Lock()
 	for _, w := range composeWatches.m {
 		if w.cancel != nil {

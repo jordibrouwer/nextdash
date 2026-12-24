@@ -2802,6 +2802,10 @@ func (h *Handlers) SavePages(w http.ResponseWriter, r *http.Request) {
 		order[i] = page.ID
 	}
 
+	if !respondStorePersistError(w, demoCheckPages(order)) {
+		return
+	}
+
 	// Save the order
 	if !respondStorePersistError(w, h.store.SavePageOrder(order)) {
 		return

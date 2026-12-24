@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,15 +34,26 @@ Nothing here talks to a real daemon or to a registry.
 type demoContainer struct {
 	ID, Name, Image, ImageID, State, Health, Project string
 	Created                                          int64
-	Ports                                            []int
-	CPU                                              float64 // percent of one core
-	MemMB                                            int64
-	Logs                                             []string
+	// Started and Stopped are when it last did, 0 for never; LogAt is where
+	// its log ends, so a line has the same time in every read.
+	Started, Stopped, LogAt int64
+	Ports                   []int
+	CPU                     float64 // percent of one core
+	MemMB                   int64
+	Logs                    []string
 	// A compose helper (docker_demo_compose.go): its labels and the code it
 	// exited with, instead of a stack's. Nothing else sets these.
 	Helper   map[string]string
 	ExitCode int
 }
+
+// demoMaxContainers is how many the demo's Docker holds, helpers included.
+const (
+	demoMaxContainers  = 40
+	demoContainersFull = "the demo holds no more containers"
+	demoLogSpacing     = 7 * time.Minute
+	demoLogHeartbeat   = 8 * time.Second
+)
 
 type demoDocker struct {
 	mu         sync.Mutex
@@ -206,6 +218,11 @@ func (d *demoDocker) reset(now time.Time) {
 	for i := range list {
 		c := list[i]
 		c.ID = demoID(c.Name)
+		c.Started, c.LogAt = c.Created, now.Unix()
+		if c.State == "exited" {
+			c.Stopped = now.Add(-3 * time.Hour).Unix()
+			c.LogAt = c.Stopped
+		}
 		if img, ok := d.images[c.Image]; ok {
 			c.ImageID = img.ID
 		} else {
@@ -222,6 +239,17 @@ func (d *demoDocker) reset(now time.Time) {
 	d.writeStacks()
 }
 
+// seeded is each container as the demo starts it.
+func (d *demoDocker) seeded() []demoContainer {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := make([]demoContainer, 0, len(d.templates))
+	for _, c := range d.templates {
+		out = append(out, c)
+	}
+	return out
+}
+
 func (d *demoDocker) resolve(idOrName string) *demoContainer {
 	if c, ok := d.containers[idOrName]; ok {
 		return c
@@ -234,22 +262,49 @@ func (d *demoDocker) resolve(idOrName string) *demoContainer {
 	return nil
 }
 
+// start and stop are the two state changes, with the time each happened at.
+func (c *demoContainer) start(now int64) { c.State, c.Started = "running", now }
+
+func (c *demoContainer) stop(now int64) {
+	if c.State == "running" || c.State == "paused" {
+		c.State, c.Stopped = "exited", now
+	}
+}
+
+// demoDuration is a span in the words the daemon uses, which
+// dockerStartedFromStatus reads back.
+func demoDuration(span time.Duration) string {
+	switch {
+	case span < time.Second:
+		return "Less than a second"
+	case span < 2*time.Second:
+		return "1 second"
+	case span < time.Minute:
+		return fmt.Sprintf("%d seconds", int(span.Seconds()))
+	case span < 2*time.Minute:
+		return "About a minute"
+	case span < time.Hour:
+		return fmt.Sprintf("%d minutes", int(span.Minutes()))
+	case span < 2*time.Hour:
+		return "About an hour"
+	case span < 48*time.Hour:
+		return fmt.Sprintf("%d hours", int(span.Hours()))
+	}
+	return fmt.Sprintf("%d days", int(span.Hours()/24))
+}
+
 func (c *demoContainer) status(now time.Time) string {
 	switch c.State {
 	case "running":
-		up := now.Sub(time.Unix(c.Created, 0))
-		text := fmt.Sprintf("Up %d days", int(up.Hours()/24))
-		if up < 48*time.Hour {
-			text = fmt.Sprintf("Up %d hours", int(up.Hours()))
-		}
+		text := "Up " + demoDuration(now.Sub(time.Unix(c.Started, 0)))
 		if c.Health != "" {
 			text += " (" + c.Health + ")"
 		}
 		return text
 	case "paused":
-		return "Up (Paused)"
+		return "Up " + demoDuration(now.Sub(time.Unix(c.Started, 0))) + " (Paused)"
 	case "exited":
-		return "Exited (0) 3 hours ago"
+		return fmt.Sprintf("Exited (%d) %s ago", c.ExitCode, demoDuration(now.Sub(time.Unix(c.Stopped, 0))))
 	}
 	return "Created"
 }
@@ -436,7 +491,7 @@ func (d *demoDocker) serveInspect(w http.ResponseWriter, id string) {
 		"Created": time.Unix(c.Created, 0).UTC().Format(time.RFC3339Nano),
 		"State": map[string]any{
 			"Status": c.State, "Paused": c.State == "paused", "Running": c.State == "running" || c.State == "paused",
-			"StartedAt": time.Unix(c.Created, 0).UTC().Format(time.RFC3339Nano), "Health": health,
+			"StartedAt": demoStamp(c.Started), "FinishedAt": demoStamp(c.Stopped), "Health": health,
 		},
 		"Config": map[string]any{"Image": c.Image, "Env": []string{"TZ=America/New_York"}, "Labels": c.labels(), "Tty": false},
 		"HostConfig": map[string]any{
@@ -446,6 +501,15 @@ func (d *demoDocker) serveInspect(w http.ResponseWriter, id string) {
 		"Mounts":          []any{},
 		"NetworkSettings": map[string]any{"Networks": c.networks()},
 	})
+}
+
+// demoStamp is a moment as inspect writes it; the daemon has the zero time for
+// one that never came.
+func demoStamp(unix int64) string {
+	if unix == 0 {
+		return time.Time{}.Format(time.RFC3339Nano)
+	}
+	return time.Unix(unix, 0).UTC().Format(time.RFC3339Nano)
 }
 
 func (d *demoDocker) serveStats(w http.ResponseWriter, id string, now time.Time) {
@@ -491,13 +555,22 @@ func (d *demoDocker) serveAction(w http.ResponseWriter, r *http.Request, path st
 		return
 	}
 	switch rest[slash+1:] {
-	case "start", "restart", "unpause":
-		c.State = "running"
-		c.Created = time.Now().Unix()
+	case "start":
+		if c.State != "running" && c.State != "paused" {
+			c.start(time.Now().Unix())
+		}
+	case "restart":
+		c.start(time.Now().Unix())
+	case "unpause":
+		if c.State == "paused" {
+			c.State = "running"
+		}
 	case "stop", "kill":
-		c.State = "exited"
+		c.stop(time.Now().Unix())
 	case "pause":
-		c.State = "paused"
+		if c.State == "running" {
+			c.State = "paused"
+		}
 	case "rename":
 		if name := r.URL.Query().Get("name"); name != "" {
 			if d.nameTaken(name, c.ID) {
@@ -540,13 +613,14 @@ func (d *demoDocker) serveCreate(w http.ResponseWriter, r *http.Request, now tim
 		}
 	}
 	base.Name, base.State, base.Created = name, "created", now.Unix()
+	base.Started, base.Stopped, base.LogAt = 0, 0, now.Unix()
 	base.Image = body.Image
 	if img, ok := d.images[body.Image]; ok {
 		base.ImageID = img.ID
 	}
 	base.ID = demoID(fmt.Sprintf("%s-%d", name, d.seq))
-	if len(d.containers) >= 40 {
-		demoJSON(w, http.StatusConflict, map[string]string{"message": "the demo holds no more containers"})
+	if len(d.containers) >= demoMaxContainers {
+		demoJSON(w, http.StatusConflict, map[string]string{"message": demoContainersFull})
 		return
 	}
 	d.containers[base.ID] = &base
@@ -593,9 +667,22 @@ func (d *demoDocker) serveDF(w http.ResponseWriter) {
 	})
 }
 
+// demoLogSinceTime reads ?since=, a unix time with a fraction or none; the zero
+// time when it is missing.
+func demoLogSinceTime(value string) time.Time {
+	whole, fraction, _ := strings.Cut(value, ".")
+	seconds, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil || seconds == 0 {
+		return time.Time{}
+	}
+	nanos, _ := strconv.ParseInt((fraction + "000000000")[:9], 10, 64)
+	return time.Unix(seconds, nanos)
+}
+
 // serveLogs writes the container's lines in the daemon's framed format, with
-// timestamps when asked, and with follow holds the stream open, adding a line
-// now and then the way a live container does.
+// timestamps when asked, only those since a moment and the last few of them
+// when asked, and with follow holds the stream open until the container stops,
+// adding a line now and then the way a live container does.
 func (d *demoDocker) serveLogs(w http.ResponseWriter, r *http.Request, id string) {
 	d.mu.Lock()
 	c := d.resolve(id)
@@ -603,7 +690,12 @@ func (d *demoDocker) serveLogs(w http.ResponseWriter, r *http.Request, id string
 	if c != nil {
 		lines = append(lines, c.Logs...)
 	}
-	running := c != nil && c.State == "running"
+	running := c != nil && (c.State == "running" || c.State == "paused")
+	helper := false
+	var started, logAt int64
+	if c != nil {
+		id, started, logAt, helper = c.ID, c.Started, c.LogAt, c.Helper != nil
+	}
 	d.mu.Unlock()
 	if c == nil {
 		demoJSON(w, http.StatusNotFound, map[string]string{"message": "no such container"})
@@ -611,7 +703,19 @@ func (d *demoDocker) serveLogs(w http.ResponseWriter, r *http.Request, id string
 	}
 	w.WriteHeader(http.StatusOK)
 	stamps := r.URL.Query().Get("timestamps") == "1"
-	start := time.Now().Add(-time.Duration(len(lines)) * 7 * time.Minute)
+	first := 0
+	at := func(i int) time.Time { return time.Unix(logAt, 0).Add(-time.Duration(len(lines)-i) * demoLogSpacing) }
+	// A helper has run by the time its log is opened, where a real one has only
+	// begun: nextDash follows it from the end, and would read nothing.
+	if !helper {
+		since := demoLogSinceTime(r.URL.Query().Get("since"))
+		for first < len(lines) && at(first).Before(since) {
+			first++
+		}
+		if tail, err := strconv.Atoi(r.URL.Query().Get("tail")); err == nil && tail >= 0 {
+			first = max(first, len(lines)-tail)
+		}
+	}
 	write := func(at time.Time, line string) {
 		full := line + "\n"
 		if stamps {
@@ -623,8 +727,8 @@ func (d *demoDocker) serveLogs(w http.ResponseWriter, r *http.Request, id string
 		_, _ = w.Write(header)
 		_, _ = w.Write([]byte(full))
 	}
-	for i, line := range lines {
-		write(start.Add(time.Duration(i)*7*time.Minute), line)
+	for i := first; i < len(lines); i++ {
+		write(at(i), lines[i])
 	}
 	if r.URL.Query().Get("follow") != "1" || !running {
 		return
@@ -633,14 +737,31 @@ func (d *demoDocker) serveLogs(w http.ResponseWriter, r *http.Request, id string
 	if fl != nil {
 		fl.Flush()
 	}
-	ticker := time.NewTicker(8 * time.Second)
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	for i := 0; ; i++ {
+	last := time.Now()
+	for {
 		select {
 		case <-r.Context().Done():
 			return
-		case at := <-ticker.C:
-			write(at, fmt.Sprintf("[INF] heartbeat %d: all good", i+1))
+		case now := <-ticker.C:
+			// The stream ends with the run it follows: stopped, started again,
+			// removed, or put back by a reset.
+			d.mu.Lock()
+			live, there := d.containers[id]
+			state := ""
+			if there && live.Started == started {
+				state = live.State
+			}
+			d.mu.Unlock()
+			if state != "running" && state != "paused" {
+				return
+			}
+			if state == "paused" || now.Sub(last) < demoLogHeartbeat {
+				continue
+			}
+			last = now
+			write(now, fmt.Sprintf("[INF] heartbeat %d: all good", int(now.Sub(time.Unix(logAt, 0))/demoLogHeartbeat)))
 			if fl != nil {
 				fl.Flush()
 			}

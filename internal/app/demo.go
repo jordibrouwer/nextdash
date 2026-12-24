@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -104,14 +105,14 @@ func prepareDemoDataDir() error {
 	return os.WriteFile(filepath.Join(dir, demoMarkerFile), []byte("This directory is emptied by nextDash's demo mode.\n"), 0o644)
 }
 
-// emptyDemoDir removes everything in dir except the marker.
-func emptyDemoDir(dir string) error {
+// emptyDemoDir removes everything in dir except the marker and what keep names.
+func emptyDemoDir(dir string, keep ...string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
-		if entry.Name() == demoMarkerFile {
+		if entry.Name() == demoMarkerFile || slices.Contains(keep, entry.Name()) {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
@@ -194,6 +195,9 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	settings := h.store.GetSettings()
 	settings.UnraidServers = []UnraidServer{{ID: demoUnraidServerID, Name: "Tower", BaseURL: "http://tower.local", Enabled: true}}
 	settings.OnboardingCompleted = true
+	// The categories are seeded with their sort order: the first page to open
+	// would otherwise save it for every page.
+	settings.CategorySortModesMigrated = true
 	settings.DockerBookmarkLinks = demoTimelineLinks
 	settings.CurrentPage = 1
 	settings.QuickStart.Dismissed = true
@@ -243,9 +247,14 @@ func (h *Handlers) resetDemo() error {
 	if !ok {
 		return fmt.Errorf("the demo needs the file store")
 	}
+	// What lives in memory goes first: a watch still running would write into
+	// the fresh data, and the log names what the last visitors did.
+	composeWatchForgetAll()
+	serverLog.Clear()
 	if err := fs.emptyForDemo(); err != nil {
 		return err
 	}
+	h.resetDiscovery()
 	fs.initializeDefaultFiles()
 	// The starter links are gone again in a moment; their favicons are not
 	// worth fetching, and the demo fetches nothing from outside anyway.
@@ -264,6 +273,9 @@ func (h *Handlers) resetDemo() error {
 		cancel()
 	}
 	h.invalidateHealthReportCache()
+	// The seed names no log level and no channels, and an unset one leaves the
+	// running choice alone: back to the environment's first.
+	resetRuntimeLogSettings()
 	applyRuntimeSettings(h.store.GetSettings())
 	demo.lastWrite.Store(0)
 	demo.lastReset.Store(time.Now().UnixMilli())
@@ -275,7 +287,9 @@ func (h *Handlers) resetDemo() error {
 func (fs *FileStore) emptyForDemo() error {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
-	if err := emptyDemoDir(fs.dataDir); err != nil {
+	// The app icons stay: no visitor can change them, and after the start-up
+	// round nothing could fetch them again.
+	if err := emptyDemoDir(fs.dataDir, iconSetsDirName); err != nil {
 		return err
 	}
 	fs.readCache = newStoreReadCache()
@@ -325,5 +339,7 @@ func (h *Handlers) DemoStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"demo": false})
 		return
 	}
-	writeJSON(w, map[string]any{"demo": true, "resetAt": demoResetAt(), "lastReset": demo.lastReset.Load()})
+	writeJSON(w, map[string]any{"demo": true, "resetAt": demoResetAt(), "lastReset": demo.lastReset.Load(),
+		// The bar counts down on this clock: the visitor's may be off.
+		"now": time.Now().UnixMilli()})
 }

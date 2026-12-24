@@ -437,7 +437,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/shared/config-preview.js":                            "aae5afcd500e",
 	"js/shared/config-setting-promo.js":                      "31f938b0c063",
 	"js/shared/config-setting-promos.js":                     "f38e24251f62",
-	"js/shared/demo-lock.js":                                 "bdb3406f93dd",
+	"js/shared/demo-lock.js":                                 "215330258930",
 	"js/shared/destination-suggest.js":                       "cf8346f897a9",
 	"js/shared/duplicate-bookmark-prompt.js":                 "b92e210404ac",
 	"js/shared/escape-html.js":                               "02f8bbe16272",
