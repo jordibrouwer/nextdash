@@ -296,7 +296,7 @@
                     `, f('bmTourS7Alt', 'The collection trend, uptime bars and the slowest bookmark'));
                 })(),
                 body: `<p>${esc(f('bmTour2HealthBody1',
-                    'Shift+H on a row opens the charts for one bookmark: uptime, response time, status codes and outages.'))}</p>
+                    'l on a row opens the charts for one bookmark: uptime, response time, status codes and outages.'))}</p>
                     <p>${esc(f('bmTour2HealthBody2',
                     'h opens the whole collection: the score over time, what is wrong by kind, your monitors and certificates close to expiry. Every number is a filter.'))}</p>`,
             },
@@ -344,11 +344,11 @@
                         ${label(378, 40, f('bmTourS9Ten', 'Ten links,'), 'btv-title')}
                         ${label(378, 56, f('bmTourS9Two', 'two minutes'), 'btv-title')}
                         ${pill(378, 76, f('dashboard.healthReviewNoticeStart', 'Start'), { kind: 'active', w: 62, motion: anim('bump', 0.4) })}
-                        ${keycap(16, 124, 'f')}${label(42, 138, f('dashboard.healthFocus', 'Work through'))}
+                        ${keycap(16, 124, 'u')}${label(42, 138, f('dashboard.healthFocus', 'Work through'))}
                     `, f('bmTourS9Alt', 'Work through shows one bookmark at a time with its actions'));
                 })(),
                 body: `<p>${esc(f('bmTour2BacklogBody1',
-                    'Work through (f) shows one bookmark at a time with its actions: re-check, open, delete, snooze or skip.'))}</p>
+                    'Work through (u) shows one bookmark at a time with its actions: re-check, open, delete, snooze or skip.'))}</p>
                     <p>${esc(f('bmTour2BacklogBody2',
                     'x ticks rows, and the side panel then acts on all of them at once.'))}</p>
                     <p class="bookmarks-tutorial-closing">${esc(f('bmTour2Closing',

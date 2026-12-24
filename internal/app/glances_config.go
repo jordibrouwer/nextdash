@@ -604,7 +604,8 @@ func glancesAddHost(name string) (GlancesConfig, error) {
 	}
 	id := slug
 	for n := 2; ; n++ {
-		taken := false
+		// ?host=new asks for a new host, so no host can have that id.
+		taken := id == "new"
 		for _, r := range f.Hosts {
 			taken = taken || r.ID == id
 		}

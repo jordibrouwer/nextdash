@@ -770,6 +770,11 @@ class DashboardData {
         if (!d._bookmarksReady || d.isInlineEditActive?.()) {
             return false;
         }
+        // A row in the hand belongs to the list on screen. Before the revision
+        // is read, so the change is still new at the next focus.
+        if (window.__dragReorderState?.selected) {
+            return false;
+        }
         const heldData = d._serverDataRevision;
         const heldSettings = d._serverSettingsRevision;
         const changed = await this.syncDataRevision({ invalidateOnChange: true });
@@ -828,16 +833,20 @@ class DashboardData {
         d.renderCore?.refreshWidgets?.('trash');
         // A block in the hand belongs to the layout that is about to be redrawn.
         window.DashboardBlockMover?.finish?.(false);
-        await this.refreshPagesAndFinders();
-        if (d.activeView === 'inbox' && d.inbox?.isEnabled?.()) {
+        const pageId = await this.refreshPagesAndFinders();
+        const inInbox = d.activeView === 'inbox' && d.inbox?.isEnabled?.();
+        if (inInbox) {
             // With what changed: without it the list already held was drawn again.
             await d.inbox.loadAndRender({ refresh: true });
-            return true;
+            if (d.inbox.instance?._loadFailed) forgetRevision();
         }
         if (d.needsCrossPageBookmarks?.()) {
             await this.loadAllBookmarks();
         }
-        const loaded = await this.loadPageBookmarks(d.currentPageId, { forceFetch: true, animate: false, quiet: true });
+        // The page under the Inbox is read too, and drawn on the way back to it.
+        const loaded = await this.loadPageBookmarks(pageId, {
+            forceFetch: true, animate: false, quiet: true, skipRender: Boolean(inInbox),
+        });
         if (loaded === false) forgetRevision();
         return true;
     }
@@ -846,6 +855,11 @@ class DashboardData {
      * The page tabs and the finders after a change elsewhere: both are in the
      * revision, and only a full load read them. A page added, renamed or
      * deleted on another device never reached an open tab.
+     *
+     * Answers with the page to load: the one on screen, or the first one when
+     * that was deleted. The id changes with its lists, in loadPageBookmarks --
+     * set here, the deleted page's bookmarks stood under the first page, and
+     * the next save wrote them over it.
      */
     async refreshPagesAndFinders() {
         const d = this.dash;
@@ -858,16 +872,19 @@ class DashboardData {
         }
         // A page edit in Config that still has to be saved reads the list
         // itself, and keeps what it holds.
-        if (!Array.isArray(pages) || !pages.length || !Array.isArray(d.pages)) return;
+        if (!Array.isArray(pages) || !pages.length || !Array.isArray(d.pages)) return d.currentPageId;
         const config = d.config?.instance;
-        if ((config?._pagesSavesWaiting || 0) > 0 || config?._pagesUnsaved?.size) return;
-        if (JSON.stringify(pages) === JSON.stringify(d.pages)) return;
-        d.pages.splice(0, d.pages.length, ...pages);
-        if (!pages.some((p) => Number(p.id) === Number(d.currentPageId))) {
-            this.dropPendingPageSaves();
-            d.currentPageId = pages[0].id;
+        if ((config?._pagesSavesWaiting || 0) > 0 || config?._pagesUnsaved?.size) return d.currentPageId;
+        const known = (list) => list.some((p) => Number(p.id) === Number(d.currentPageId));
+        const isKept = Number(d.currentPageId) === Number(window.UnsortedPage?.PAGE_ID);
+        const gone = !known(pages) && !isKept;
+        if (JSON.stringify(pages) !== JSON.stringify(d.pages)) {
+            d.pages.splice(0, d.pages.length, ...pages);
+            d.renderPageNavigation?.();
         }
-        d.renderPageNavigation?.();
+        if (!gone) return d.currentPageId;
+        this.dropPendingPageSaves();
+        return pages[0].id;
     }
 
     _bookmarkUrlKey(url) {

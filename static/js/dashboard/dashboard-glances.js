@@ -199,6 +199,11 @@
             return `${value}°${unit ? (fahrenheit ? 'F' : 'C') : ''}`;
         }
 
+        /** An incident's highest reading: a temperature in the reader's unit, any other kind a percentage. */
+        static formatPeak(kind, peak) {
+            return kind === 'temp' ? DashboardGlances.formatTemp(peak) : `${Math.round(peak)}%`;
+        }
+
         /** formatTemp's number alone, for a sentence that writes its own degree sign. */
         static tempNumber(celsius) {
             const c = DashboardGlances.num(celsius);

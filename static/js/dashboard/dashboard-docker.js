@@ -609,7 +609,11 @@ class DashboardDocker {
                 return;
             }
             const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-            if (canTick && plain && !onControl && this.selected && (e.key === 'x' || e.key === ' ' || e.key === 'X')) {
+            // A filter or a search can hide the selected row; a key does
+            // nothing to a row that is out of sight.
+            const selectedShown = () => Boolean(this.selected) && (this.drawerOpen
+                || this.filteredSortedContainers().some((x) => x.name === this.selected));
+            if (canTick && plain && !onControl && (e.key === 'x' || e.key === ' ' || e.key === 'X') && selectedShown()) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (e.key === 'X') this.extendCheckedTo(this.selected);
@@ -635,7 +639,9 @@ class DashboardDocker {
                 e.stopImmediatePropagation();
                 if (isSearch) active.blur();
                 if (e.key === 'Enter') {
-                    if (this.selected) this.selectContainer(this.selected, { openDrawer: true });
+                    // From the search box Enter means what the search found.
+                    const name = selectedShown() ? this.selected : (isSearch && this.filteredSortedContainers()[0]?.name);
+                    if (name) this.selectContainer(name, { openDrawer: true });
                 } else {
                     this.moveRowSelection(e.key === 'ArrowDown' || e.key === 'j' ? 1 : -1);
                 }
@@ -676,7 +682,7 @@ class DashboardDocker {
             }
             if (!typing && !menuOrModalOpen && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
                 && (e.key === 'l' || e.key === 'm' || e.key === 'w' || e.key === 'y')) {
-                const c = this.selected ? this.containers.find((x) => x.name === this.selected) : null;
+                const c = selectedShown() ? this.containers.find((x) => x.name === this.selected) : null;
                 if (!c || this.tab !== 'containers') return;
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -708,10 +714,7 @@ class DashboardDocker {
                 void this.runBulkAction('remove');
                 return;
             }
-            // A filter or a search can hide the selected row; an action on
-            // something out of sight is not what the key was meant for.
-            if (plainKey && this.selected && !this.drawerOpen
-                && !this.filteredSortedContainers().some((x) => x.name === this.selected)) return;
+            if (plainKey && this.selected && !selectedShown()) return;
             if (plainKey && this.selected) {
                 const c = this.containers.find((x) => x.name === this.selected);
                 const action = this.resolveActionKey(actionKey, c);

@@ -448,6 +448,26 @@ class DragReorder {
         });
     }
 
+    /**
+     * A redraw during a drag: this instance hears no end of it. A mouse drag
+     * whose row is still on the page is ended by the next instance; any other
+     * ends here, or the page stays in its dragging state (no swipe, no long
+     * press) until another drag is finished.
+     */
+    abandonDrag() {
+        document.removeEventListener('dragover', this.preventDrop);
+        this.cancelTouchPress();
+        if (!this.selected || (!this.useCoarsePointerDrag && this.selected.isConnected)) return;
+        this.selected.classList.remove('is-draggable');
+        if (window.__dragReorderState?.selected === this.selected) {
+            window.__dragReorderState.selected = null;
+        }
+        this.selected = null;
+        this.dragStartMeta = null;
+        this.touchDragActive = false;
+        document.body.classList.remove('bookmark-dragging');
+    }
+
     // Public method to destroy the instance
     destroy() {
         if (!this.container) {
@@ -455,6 +475,7 @@ class DragReorder {
         }
         this.enablePageScroll();
         this.removeAllPlaceholders();
+        this.abandonDrag();
         this.container.classList.remove('reorder-container');
         
         // Remove classes and listeners from items

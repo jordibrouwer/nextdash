@@ -229,7 +229,7 @@
             const minutes = Math.max(1, Math.round(lasted / 60000));
             const length = minutes >= 120 ? `${Math.round(minutes / 60)} h` : `${minutes} min`;
             const where = [when(incident.start), ongoing ? this.t('dashboard.glancesInsOngoing', 'ongoing') : length,
-                incident.kind !== 'down' && incident.peak !== undefined ? `${this.t('dashboard.glancesInsPeak', 'Peak')} ${Math.round(incident.peak)}` : '']
+                incident.kind !== 'down' && incident.peak !== undefined ? `${this.t('dashboard.glancesInsPeak', 'Peak')} ${window.DashboardGlances.formatPeak(incident.kind, incident.peak)}` : '']
                 .filter(Boolean).join(' · ');
             this.item = { kind: 'incident', incident, name: key };
             L.moreLabel = this.t('dashboard.glancesMoreActions', 'More actions');

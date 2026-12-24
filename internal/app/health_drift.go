@@ -297,9 +297,17 @@ func contentDriftScore(stored, current string) float64 {
 // an article becomes a login wall, a parking page, or somebody else's site.
 const contentDriftThreshold = 0.75
 
+// contentDriftMinWords is the smallest baseline that can be compared. Only Latin
+// words are kept, so a Japanese or Russian page may come down to two brand
+// names, and swapping those says nothing about the page.
+const contentDriftMinWords = 8
+
 // contentDrifted reports whether a page has changed beyond recognition.
 func contentDrifted(stored, current string) bool {
 	if strings.TrimSpace(stored) == "" || strings.TrimSpace(current) == "" {
+		return false
+	}
+	if len(strings.Fields(stored)) < contentDriftMinWords {
 		return false
 	}
 	return contentDriftScore(stored, current) >= contentDriftThreshold

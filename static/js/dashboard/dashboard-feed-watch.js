@@ -230,11 +230,16 @@ class DashboardFeedWatch {
     }
 
     async unwatch(url) {
-        const res = await this._fetch()('/api/feeds/unwatch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ bookmarkUrl: url }),
-        });
+        let res;
+        try {
+            res = await this._fetch()('/api/feeds/unwatch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bookmarkUrl: url }),
+            });
+        } catch {
+            return false;
+        }
         if (res.ok) await this.load({ force: true });
         return res.ok;
     }
@@ -405,6 +410,14 @@ class DashboardFeedWatch {
             this._renderQueued = true;
             requestAnimationFrame(() => {
                 this._renderQueued = false;
+                // Not under a row being dragged: once it is let go.
+                if (window.__dragReorderState?.selected) {
+                    setTimeout(queueRender, 1000);
+                    return;
+                }
+                // Config → Watch feeds paints its own list; drawing the whole
+                // section again took the field being typed in away.
+                if (this.dash?.activeView === 'config' && this.dash.config?.instance?.section === 'feed-watch') return;
                 // Keeps the reader's place: a watch saved from the modal must
                 // not throw the page back to the top.
                 const rc = this.dash?.renderCore;

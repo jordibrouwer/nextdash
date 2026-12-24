@@ -325,6 +325,10 @@ func (h *Handlers) glancesDockerLinkFor(ctx context.Context, cfg GlancesConfig) 
 	}
 	glancesLinkCache.Unlock()
 	answer := h.glancesComputeDockerLink(ctx, cfg)
+	if ctx.Err() != nil {
+		// Cut off half way: that says nothing about the machine.
+		return answer
+	}
 	glancesLinkCache.Lock()
 	glancesLinkCache.byHost[cfg.ID] = glancesLinkEntry{key: key, at: time.Now(), answer: answer}
 	glancesLinkCache.Unlock()

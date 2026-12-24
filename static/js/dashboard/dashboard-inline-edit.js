@@ -3353,6 +3353,8 @@ class DashboardInlineEdit {
             // under the store's own lock, so a mid-move failure now leaves the
             // bookmark exactly where it started rather than nowhere.
             const category = await this.categoryOnPage(bookmarkState.category, targetPageId);
+            // Moved onto the page on screen: see holdPageAfterAdd.
+            await window.DashboardData?.flushBeforeAdd?.(d, targetPageId);
             const addRes = await dashFetch('/api/bookmarks/add', {
                 method: 'POST',
                 headers,
@@ -3380,6 +3382,7 @@ class DashboardInlineEdit {
                 } catch { /* non-JSON error body, keep the default message */ }
                 throw new Error(message);
             }
+            window.DashboardData?.holdPageAfterAdd?.(d, targetPageId);
 
             const deleteRes = await dashFetch('/api/bookmarks', {
                 method: 'DELETE',

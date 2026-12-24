@@ -47,10 +47,13 @@ class DashboardRecent {
 
 
     openBookmarksInNewTabs(bookmarks) {
-        (bookmarks || []).forEach((bookmark) => {
+        const opened = (bookmarks || []).filter((bookmark) => {
             const url = window.BookmarkUrlUtils?.safeHttpResourceUrl?.(bookmark?.url) || '';
             if (url) window.open(url, '_blank', 'noopener,noreferrer');
+            return Boolean(url);
         });
+        // After the tabs, which need the click: recording redraws collections.
+        opened.forEach((bookmark) => this.recordBookmarkOpened(bookmark));
     }
 
 

@@ -1390,6 +1390,12 @@ class DashboardRenderCore {
             d.config.render();
             return;
         }
+        // Containers and Glances draw themselves; a change to the bookmarks
+        // underneath is there when the reader goes back to them.
+        if ((d.activeView === 'docker' && d.docker?.isEnabled?.())
+            || (d.activeView === 'glances' && d.glances?.isEnabled?.())) {
+            return;
+        }
         // A view whose feature is switched off falls back to bookmarks rather
         // than rendering nothing.
         if (d.activeView !== 'bookmarks') {

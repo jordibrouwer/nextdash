@@ -326,6 +326,13 @@ class CustomSelect {
                 setTimeout(() => {
                     const focusableElements = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
                     const allFocusable = Array.from(document.querySelectorAll(focusableElements));
+                    if (e.shiftKey) {
+                        const before = allFocusable.filter((el) => !el.disabled && el.tabIndex >= 0
+                            && el.getClientRects().length > 0
+                            && (el.compareDocumentPosition(this.wrapper) & Node.DOCUMENT_POSITION_FOLLOWING));
+                        (before[before.length - 1] || this.trigger).focus();
+                        return;
+                    }
                     const selectIndex = allFocusable.indexOf(this.originalSelect);
                     if (selectIndex >= 0 && selectIndex < allFocusable.length - 1) {
                         allFocusable[selectIndex + 1].focus();

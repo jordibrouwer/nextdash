@@ -368,7 +368,7 @@
                     `, f('dockerTourS10Alt', 'The Disk tab: what images, build cache and volumes take up'));
                 })(),
                 body: `<p>${esc(f('dockerTour4DiskBody1',
-                    'Disk (d) shows what images, volumes and the build cache take up, and what nothing uses.'))}</p>
+                    'Disk (]) shows what images, volumes and the build cache take up, and what nothing uses.'))}</p>
                     <p>${esc(f('dockerTour4DiskBody2',
                     'Each tile clears its kind after asking. A volume holds data, so it goes one at a time, and only after you type delete.'))}</p>`,
             },

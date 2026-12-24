@@ -79,6 +79,8 @@ type TimelineEvent struct {
 	Causes     []TimelineCause `json:"causes,omitempty"`
 	// CauseOf names the outages this event is shown under.
 	CauseOf []string `json:"causeOf,omitempty"`
+	// idPart keeps two events of one moment apart (two disks of one host).
+	idPart string
 }
 
 // timelineLinks is what is known about which things belong together. Anything
@@ -96,6 +98,9 @@ type timelineLinks struct {
 func timelineEventID(e TimelineEvent) string {
 	h := fnv.New64a()
 	_, _ = fmt.Fprintf(h, "%s|%s|%s|%s|%s|%d", e.Source, e.Subject.Type, e.Subject.Name, e.Subject.Key, e.Kind, e.At)
+	if e.idPart != "" {
+		_, _ = fmt.Fprintf(h, "|%s", e.idPart)
+	}
 	return fmt.Sprintf("%016x", h.Sum64())
 }
 
@@ -276,7 +281,7 @@ func glancesTimelineEvents(hostID, hostName string, incidents []GlancesIncident)
 		out = append(out, finishTimelineEvent(TimelineEvent{
 			At: in.Start, End: in.End, Ongoing: in.End == 0, Source: timelineSourceGlances, Kind: in.Kind, Outage: true,
 			Subject: TimelineSubject{Type: "glances", Name: hostName, Key: hostID},
-			Detail:  detail, Link: "#glances",
+			Detail:  detail, Link: "#glances", idPart: in.Subject,
 		}))
 	}
 	return out
@@ -288,7 +293,7 @@ func unraidTimelineEvents(events []unraidEvent) []TimelineEvent {
 		out = append(out, finishTimelineEvent(TimelineEvent{
 			At: u.At, Source: timelineSourceUnraid, Kind: u.Event, Outage: true,
 			Subject: TimelineSubject{Type: "unraid", Name: "Unraid"},
-			Detail:  strings.TrimSpace(u.Title + notifyDetailSuffix(u.Detail)), Link: "#config/unraid",
+			Detail:  strings.TrimSpace(u.Title + notifyDetailSuffix(u.Detail)), Link: "#config/unraid", idPart: u.Title,
 		}))
 	}
 	return out

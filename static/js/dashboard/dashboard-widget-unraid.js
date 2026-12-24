@@ -284,8 +284,8 @@
 
     function durationText(sec) {
         const s = Number(sec) || 0;
-        if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} m`;
-        return `${Math.round(s / 60)} min`;
+        const m = Math.round(s / 60);
+        return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${m} min`;
     }
 
     /* ── Parity, shares, VMs, UPS, notifications ─────────────────────────── */

@@ -114,6 +114,9 @@
         }
 
         _redraw() {
+            // Every section draws in the same place; a late answer is not a
+            // reason to draw over the one that is open now.
+            if (this.view.sectionInstance !== this) return;
             this._shownAt = null;
             if (this._host && this._data) this.render(this._host, this._data);
         }
@@ -427,7 +430,7 @@
                 { key: 'length', label: ['dashboard.glancesInsLength', 'Lasted'], value: (r) => (r.live ? Date.now() - r.start : r.end - r.start),
                     cell: (r) => (r.live ? this.t('dashboard.glancesInsOngoing', 'ongoing') : this.duration(r.end - r.start)) },
                 { key: 'peak', label: ['dashboard.glancesInsPeak', 'Peak'], value: (r) => (r.kind === 'down' ? null : r.peak),
-                    cell: (r) => (r.kind === 'down' || r.peak === undefined ? '–' : String(Math.round(r.peak))) },
+                    cell: (r) => (r.kind === 'down' || r.peak === undefined ? '–' : window.DashboardGlances.formatPeak(r.kind, r.peak)) },
             ], rows, { key: 'start', dir: 'desc' }));
             return block;
         }

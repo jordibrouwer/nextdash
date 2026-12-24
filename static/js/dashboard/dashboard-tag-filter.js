@@ -439,6 +439,10 @@ class DashboardTagFilter {
         if (!refs.length) return;
         const headers = { 'Content-Type': 'application/json' };
 
+        // Back onto the page on screen: see DashboardData.holdPageAfterAdd.
+        for (const id of new Set(refs.map((ref) => Number(ref.pageId ?? sourcePageId)))) {
+            await window.DashboardData?.flushBeforeAdd?.(d, id);
+        }
         const outcomes = await Promise.allSettled(refs.map(async (ref) => {
             const bookmarkPayload = { ...ref.bookmark };
             const addRes = await dashFetch('/api/bookmarks/add', {
@@ -460,6 +464,7 @@ class DashboardTagFilter {
             if (!addRes.ok) {
                 throw new Error('add failed');
             }
+            window.DashboardData?.holdPageAfterAdd?.(d, Number(ref.pageId ?? sourcePageId));
             const deleteRes = await dashFetch('/api/bookmarks', {
                 method: 'DELETE',
                 headers,
@@ -526,6 +531,8 @@ class DashboardTagFilter {
         // leaves that bookmark exactly where it started. Promise.allSettled
         // rather than a loop so one failure doesn't block the rest — same
         // pattern as the inbox's bulk actions.
+        // Moved onto the page on screen: see DashboardData.holdPageAfterAdd.
+        await window.DashboardData?.flushBeforeAdd?.(d, targetId);
         const outcomes = await Promise.allSettled(sorted.map(async (ref) => {
             const bookmarkPayload = { ...ref.bookmark };
             // Category ids are per page: the source's id put every row under
@@ -549,6 +556,7 @@ class DashboardTagFilter {
             if (!addRes.ok) {
                 throw new Error('add failed');
             }
+            window.DashboardData?.holdPageAfterAdd?.(d, targetId);
             const deleteRes = await dashFetch('/api/bookmarks', {
                 method: 'DELETE',
                 headers,

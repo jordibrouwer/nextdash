@@ -2562,6 +2562,7 @@
             'bookmark.added': this.t('config.webhookEventBookmarkAdded', 'A bookmark is added'),
             'bookmark.updated': this.t('config.webhookEventBookmarkUpdated', 'A bookmark changes'),
             'bookmark.deleted': this.t('config.webhookEventBookmarkDeleted', 'A bookmark is removed'),
+            'bookmark.imported': this.t('config.webhookEventBookmarksImported', 'Bookmarks are imported'),
             'health.down': this.t('config.webhookEventHealthDown', 'A monitored bookmark goes down'),
             'health.up': this.t('config.webhookEventHealthUp', 'A monitored bookmark comes back'),
             'health.cert-expiring': this.t('config.webhookEventHealthCertExpiring',

@@ -211,7 +211,7 @@ func sanitizeHealthCredential(in HealthCredential) HealthCredential {
 	out := HealthCredential{
 		Label:         trimToLength(strings.TrimSpace(in.Label), healthCredentialMaxNameLen),
 		BasicUser:     trimToLength(strings.TrimSpace(in.BasicUser), healthCredentialMaxValueLen),
-		BasicPassword: trimToLength(in.BasicPassword, healthCredentialMaxValueLen),
+		BasicPassword: truncateRunes(in.BasicPassword, healthCredentialMaxValueLen),
 	}
 	out.Query = sanitizeCredentialQuery(in.Query)
 	out.Session = sanitizeCredentialSession(in.Session)
@@ -270,7 +270,7 @@ func sanitizeCredentialSession(in *CredentialSession) *CredentialSession {
 		UserField: trimToLength(strings.TrimSpace(in.UserField), healthCredentialMaxNameLen),
 		PassField: trimToLength(strings.TrimSpace(in.PassField), healthCredentialMaxNameLen),
 		User:      trimToLength(in.User, healthCredentialMaxValueLen),
-		Password:  trimToLength(in.Password, healthCredentialMaxValueLen),
+		Password:  truncateRunes(in.Password, healthCredentialMaxValueLen),
 		Referer:   in.Referer,
 	}
 	if strings.TrimSpace(in.Format) != "json" {
@@ -345,7 +345,8 @@ func sanitizeCredentialQuery(in map[string]string) map[string]string {
 		}
 		// A name with a & or an = in it would end this parameter and start
 		// another, which is the query-string form of a split request.
-		if strings.ContainsAny(name, "&=?#") || strings.ContainsAny(value, "&=?#") {
+		// A value is encoded when it is sent, so a key may end in ==.
+		if strings.ContainsAny(name, "&=?#") {
 			continue
 		}
 		out[trimToLength(name, healthCredentialMaxNameLen)] = trimToLength(value, healthCredentialMaxValueLen)

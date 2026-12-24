@@ -305,9 +305,13 @@
 
         async poll() {
             if (!this.overlay) return;
+            // Closed or answered while the question was out: the card is done.
+            const over = () => !this.overlay || this.busy;
             try {
-                this.update(await getDiscovery());
+                const info = await getDiscovery();
+                if (!over()) this.update(info);
             } catch {
+                if (over()) return;
                 this.pollTimer = setTimeout(() => this.poll(), POLL_MS);
             }
         }
