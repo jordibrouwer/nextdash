@@ -24,7 +24,6 @@ const SRC = path.join(ROOT, 'extension');
 export const GECKO_ID = 'bookmark-saver@nextdash.cc';
 // 140 is the ESR that knows data_collection_permissions.
 export const GECKO_MIN_VERSION = '140.0';
-export const GECKO_ANDROID_MIN_VERSION = '142.0';
 
 // Files in extension/ that are not part of the extension itself.
 const SKIP = new Set(['README.md', 'manifest.json', '.DS_Store']);
@@ -66,9 +65,6 @@ export function firefoxManifest(chromiumManifest, helperScripts) {
       // authenticationInfo is the write token, sent there if you entered one.
       data_collection_permissions: { required: ['authenticationInfo', 'browsingActivity'] },
     },
-    // Android learned data_collection_permissions in 142. Whether the add-on
-    // is offered there at all is chosen on addons.mozilla.org.
-    gecko_android: { strict_min_version: GECKO_ANDROID_MIN_VERSION },
   };
   return manifest;
 }
