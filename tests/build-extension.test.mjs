@@ -1,10 +1,11 @@
 /**
- * The extension build: one source tree, a Chromium and a Firefox package.
+ * The extension build: one source tree, a Chromium, a Firefox and a Safari
+ * package.
  *
  * Firefox runs background.js as a plain background script, without
  * importScripts, so its manifest has to list the helpers that call loads, in
- * the same order. The list is read from background.js; this test builds both
- * targets into a temporary folder and checks that the Firefox manifest carries
+ * the same order; Safari's does the same. The list is read from background.js;
+ * this test builds the targets into a temporary folder and checks that the Firefox manifest carries
  * exactly those files, that the Chromium one is the source manifest, and that
  * Firefox gets its gecko settings, and that neither asks for any site at
  * install time.
@@ -21,6 +22,7 @@ import {
   buildTarget,
   GECKO_ID,
   GECKO_MIN_VERSION,
+  SAFARI_MIN_VERSION,
 } from '../scripts/build-extension.mjs';
 
 const source = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
@@ -30,6 +32,7 @@ const out = mkdtempSync(join(tmpdir(), 'nextdash-extension-build-'));
 try {
   const chromium = buildTarget('chromium', out);
   const firefox = buildTarget('firefox', out);
+  const safari = buildTarget('safari', out);
 
   const builtChromium = JSON.parse(readFileSync(join(chromium.dir, 'manifest.json'), 'utf8'));
   assert.deepStrictEqual(builtChromium, source, 'the Chromium manifest is the source manifest');
@@ -37,7 +40,8 @@ try {
   const ff = JSON.parse(readFileSync(join(firefox.dir, 'manifest.json'), 'utf8'));
   assert.deepStrictEqual(ff.background, { scripts: [...helpers, 'background.js'] });
   assert.ok(helpers.includes('save-common.js') && helpers.includes('i18n.js'), `helpers read: ${helpers}`);
-  for (const manifest of [builtChromium, ff]) {
+  const sf = JSON.parse(readFileSync(join(safari.dir, 'manifest.json'), 'utf8'));
+  for (const manifest of [builtChromium, ff, sf]) {
     assert.strictEqual(manifest.host_permissions, undefined, 'no site is asked for at install');
     assert.deepStrictEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
     assert.ok(!manifest.permissions.includes('tabs'), 'no browsing-history warning');
@@ -62,7 +66,16 @@ try {
     assert.ok(!existsSync(join(chromium.dir, file)), `${file} stays out of the Chromium package`);
   }
 
-  for (const target of [chromium, firefox]) {
+  assert.deepStrictEqual(sf.background, { scripts: [...helpers, 'background.js'] });
+  assert.deepStrictEqual(sf.browser_specific_settings, { safari: { strict_min_version: SAFARI_MIN_VERSION } });
+  assert.deepStrictEqual(sf.commands, source.commands, 'the shortcuts carry over to Safari');
+  // Safari has neither; a leftover key is a warning in its settings.
+  assert.strictEqual(sf.omnibox, undefined);
+  assert.strictEqual(sf.sidebar_action, undefined);
+  assert.ok(!existsSync(join(safari.dir, 'sidebar.html')), 'no sidebar in the Safari package');
+  for (const icon of Object.values(sf.icons)) assert.ok(existsSync(join(safari.dir, icon)), `${icon} in the Safari package`);
+
+  for (const target of [chromium, firefox, safari]) {
     assert.ok(existsSync(target.zip), `${target.zip} written`);
     assert.ok(!existsSync(join(target.dir, 'README.md')), 'README stays out of the package');
     const listing = execFileSync('unzip', ['-Z1', target.zip], { encoding: 'utf8' }).split('\n');

@@ -3,6 +3,7 @@
   "scripts": {
     "sync:extension-bookmark-form": "./scripts/sync-extension-bookmark-form.sh",
     "build:extension": "node scripts/build-extension.mjs",
+    "build:extension-safari": "node scripts/build-safari-app.mjs",
     "lint:extension-firefox": "node scripts/build-extension.mjs firefox && npx --yes web-ext lint --source-dir dist/extension/firefox",
     "validate:json": "bash scripts/validate-json.sh",
     "lint": "eslint static/js static/status extension",

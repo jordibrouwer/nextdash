@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Build the browser extension for Chromium and Firefox from the one source
-// tree in extension/.
+// Build the browser extension for Chromium, Firefox and Safari from the one
+// source tree in extension/.
 //
-//   node scripts/build-extension.mjs [chromium|firefox|all] [--out DIR]
+//   node scripts/build-extension.mjs [chromium|firefox|safari|all] [--out DIR]
 //
 // extension/manifest.json stays the Chromium manifest, so extension/ can
-// still be loaded unpacked as it is. The Firefox manifest is derived from it
-// here. Each browser gets an unpacked folder and a zip under the output
+// still be loaded unpacked as it is. The Firefox and Safari manifests are
+// derived from it here. scripts/build-safari-app.mjs wraps the Safari folder in
+// the Mac app that Safari installs it from. Each browser gets an unpacked folder and a zip under the output
 // directory (dist/extension by default, not checked in). This script lives in
 // scripts/ and never reaches main: users get the Firefox build signed from
 // addons.mozilla.org, so only a release needs it.
@@ -25,9 +26,13 @@ export const GECKO_ID = 'bookmark-saver@nextdash.cc';
 // 140 is the ESR that knows data_collection_permissions.
 export const GECKO_MIN_VERSION = '140.0';
 
+// The first Safari where an extension can also ship outside the App Store,
+// signed with a Developer ID.
+export const SAFARI_MIN_VERSION = '18.4';
+
 // Files in extension/ that are not part of the extension itself.
 const SKIP = new Set(['README.md', 'CHANGELOG.md', 'manifest.json', '.DS_Store']);
-// Chromium gets no sidebar.
+// Chromium and Safari get no sidebar.
 const FIREFOX_ONLY = new Set(['sidebar.html', 'sidebar.js', 'sidebar.css']);
 
 /**
@@ -69,6 +74,20 @@ export function firefoxManifest(chromiumManifest, helperScripts) {
   return manifest;
 }
 
+export function safariManifest(chromiumManifest, helperScripts) {
+  const manifest = structuredClone(chromiumManifest);
+  manifest.background = { scripts: [...helperScripts, 'background.js'] };
+  // Safari has no address bar keyword; the code asks for chrome.omnibox first.
+  delete manifest.omnibox;
+  // The app around the extension takes its icon from the largest one here.
+  manifest.icons = { ...manifest.icons, 256: 'icons/icon256.png' };
+  manifest.browser_specific_settings = { safari: { strict_min_version: SAFARI_MIN_VERSION } };
+  return manifest;
+}
+
+const MANIFESTS = { firefox: firefoxManifest, safari: safariManifest };
+export const TARGETS = ['chromium', ...Object.keys(MANIFESTS)];
+
 function copyTree(from, to, skip) {
   fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
@@ -82,8 +101,9 @@ function copyTree(from, to, skip) {
 
 export function buildTarget(target, outDir) {
   const chromium = JSON.parse(fs.readFileSync(path.join(SRC, 'manifest.json'), 'utf8'));
-  const manifest = target === 'firefox'
-    ? firefoxManifest(chromium, backgroundHelperScripts(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8')))
+  const derive = MANIFESTS[target];
+  const manifest = derive
+    ? derive(chromium, backgroundHelperScripts(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8')))
     : chromium;
 
   const dir = path.join(outDir, target);
@@ -102,6 +122,11 @@ export function buildTarget(target, outDir) {
   return { dir, zip };
 }
 
+/** The bookmark-form copy must match static/ before it ships. */
+export function checkBookmarkFormCopy() {
+  execFileSync('sh', [path.join(ROOT, 'scripts', 'check-extension-bookmark-form.sh')], { stdio: 'inherit' });
+}
+
 function main(argv) {
   let target = 'all';
   let outDir = path.join(ROOT, 'dist', 'extension');
@@ -109,16 +134,15 @@ function main(argv) {
     if (argv[i] === '--out') outDir = path.resolve(argv[++i]);
     else target = argv[i];
   }
-  const targets = target === 'all' ? ['chromium', 'firefox'] : [target];
+  const targets = target === 'all' ? TARGETS : [target];
   for (const t of targets) {
-    if (t !== 'chromium' && t !== 'firefox') {
-      console.error(`unknown target "${t}" (chromium, firefox or all)`);
+    if (!TARGETS.includes(t)) {
+      console.error(`unknown target "${t}" (${TARGETS.join(', ')} or all)`);
       process.exit(2);
     }
   }
 
-  // The bookmark-form copy must match static/ before it ships.
-  execFileSync('sh', [path.join(ROOT, 'scripts', 'check-extension-bookmark-form.sh')], { stdio: 'inherit' });
+  checkBookmarkFormCopy();
 
   for (const t of targets) {
     const { dir, zip } = buildTarget(t, outDir);

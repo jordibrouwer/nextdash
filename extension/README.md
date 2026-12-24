@@ -1,6 +1,6 @@
 # nextDash Bookmark Saver Extension
 
-A browser extension that allows you to save bookmarks directly to your nextDash pages. It runs in Chromium-based browsers (Chrome, Edge, Brave, Vivaldi) and in Firefox 140 or later.
+A browser extension that allows you to save bookmarks directly to your nextDash pages. It runs in Chromium-based browsers (Chrome, Edge, Brave, Vivaldi), in Firefox 140 or later and in Safari 18.4 or later on a Mac.
 
 ## Features
 
@@ -26,7 +26,19 @@ A browser extension that allows you to save bookmarks directly to your nextDash 
 
 Build the Firefox version and load it as a temporary add-on: see [Trying the Firefox build](#trying-the-firefox-build). Firefox only keeps add-ons that Mozilla has signed, so a build of your own is gone after Firefox restarts.
 
-When you click **Save Settings** for the first time, the browser asks to let the extension reach your nextDash server. Allow it: without that access the popup cannot list your pages, and the shortcuts and context menu show **?** on the toolbar button. If you said no, click **Allow access** in the popup. You can also turn the access on in the extensions menu (puzzle icon) or under `about:addons` → nextDash Bookmark Saver → Permissions.
+### Safari
+
+Safari installs extensions from an app, so build the Mac app first: see [Building the Safari app](#building-the-safari-app).
+
+1. Move `nextDash.app` to your Applications folder and open it once.
+2. In Safari, open **Settings → Extensions** and turn on *nextDash Bookmark Saver*.
+3. Click the nextDash button in the toolbar and fill in the settings.
+
+Search is in the toolbar button. Safari has no address bar keyword and no sidebar for extensions, so `nd` and the sidebar are not there.
+
+### Access and shortcuts
+
+When you click **Save Settings** for the first time, the browser asks to let the extension reach your nextDash server. Allow it: without that access the popup cannot list your pages, and the shortcuts and context menu show **?** on the toolbar button. If you said no, click **Allow access** in the popup. You can also turn the access on in the extensions menu (puzzle icon) or under `about:addons` → nextDash Bookmark Saver → Permissions (Safari: **Settings → Extensions**).
 
 To change a shortcut, open `about:addons`, click the gear icon and choose **Manage Extension Shortcuts** (Chromium: `chrome://extensions/shortcuts`). Linux uses `Alt+Shift+Y` and `Alt+Shift+U`, because Firefox has Downloads on `Ctrl+Shift+Y` and `Ctrl+Shift+U` types a Unicode character in GTK and IBus. A browser that already had the extension keeps its old keys; change them there.
 
@@ -64,7 +76,7 @@ To modify the extension:
 - Edit `popup.js` for functionality
 - Code shared by the popup and the background script lives in `save-common.js`
 
-The code uses the `chrome.*` API, which Firefox supports as well, so both browsers run the same files. `manifest.json` is the Chromium manifest; the Firefox one is made from it by the build below.
+The code uses the `chrome.*` API, which Firefox and Safari support as well, so all browsers run the same files. `manifest.json` is the Chromium manifest; the Firefox and Safari ones are made from it by the build below.
 
 ### Shared bookmark-form modules
 
@@ -76,7 +88,7 @@ The code uses the `chrome.*` API, which Firefox supports as well, so both browse
 
 Make sure to reload the extension in `chrome://extensions/` after changes.
 
-### Building for Chromium and Firefox
+### Building for Chromium, Firefox and Safari
 
 The build script is on the `dev` branch (`scripts/` is not part of `main`).
 
@@ -88,13 +100,16 @@ This writes an unpacked folder and a zip for each browser to `dist/extension/` (
 
 - `dist/extension/chromium/` and `nextdash-chromium-<version>.zip`
 - `dist/extension/firefox/` and `nextdash-firefox-<version>.zip`
+- `dist/extension/safari/` and `nextdash-safari-<version>.zip`
 
-For one browser only: `node scripts/build-extension.mjs firefox` (or `chromium`).
+For one browser only: `node scripts/build-extension.mjs firefox` (or `chromium`, `safari`).
 
 The Firefox manifest differs from the Chromium one in two ways:
 
 - `background.scripts` instead of `service_worker`. The list is read from the `importScripts(...)` call in `background.js`, so add a new helper there and both builds pick it up.
 - `browser_specific_settings.gecko` with the add-on id `bookmark-saver@nextdash.cc`, `strict_min_version` 140 and `data_collection_permissions`. Firefox ties storage and updates to the id, so it must not change after the first signing.
+
+The Safari manifest also lists `background.scripts`, leaves out `omnibox` and sets `browser_specific_settings.safari.strict_min_version`.
 
 Check the Firefox build against Mozilla's rules (the same checks addons.mozilla.org runs on upload):
 
@@ -106,7 +121,21 @@ This fetches `web-ext` through `npx` on first use; it is not a project dependenc
 
 `npm run test:extension-build` checks the build output itself.
 
-Both builds list `http://*/*` and `https://*/*` as `optional_host_permissions`; the popup asks for the server's origin (`requestServerAccess` in `save-common.js`).
+All builds list `http://*/*` and `https://*/*` as `optional_host_permissions`; the popup asks for the server's origin (`requestServerAccess` in `save-common.js`).
+
+### Building the Safari app
+
+On a Mac with Xcode installed:
+
+```sh
+npm run build:extension-safari
+```
+
+This writes `dist/extension/nextDash.app`. Apple's packager makes the Xcode project again on every run (in `dist/extension/safari-xcode/`), so change `extension/` or the build scripts, never that project.
+
+The app is signed with the *Apple Development* certificate in your keychain; `NEXTDASH_SAFARI_IDENTITY` picks another one. That is for your own Mac. Without a certificate, turn on **Allow unsigned extensions** in Safari's developer settings, again after every restart of Safari. Giving the app to other people takes a paid Apple Developer membership: through the App Store, or signed with a Developer ID and notarized.
+
+To try a change without the app, use **Add Temporary Extension…** in Safari's developer settings and choose `dist/extension/safari/`. Safari removes it when it quits.
 
 ### Trying the Firefox build
 
@@ -134,4 +163,4 @@ The description, screenshots and other listing texts are not part of an update. 
 ## Requirements
 
 - nextDash server running and accessible
-- A Chromium-based browser, or Firefox 140 or later
+- A Chromium-based browser, Firefox 140 or later, or Safari 18.4 or later
