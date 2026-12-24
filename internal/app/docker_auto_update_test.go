@@ -134,6 +134,8 @@ func autoUpdateTestSetup(t *testing.T) (*fakeDocker, *Handlers, *dockerAPI, *[]s
 	}
 	watched := []string{}
 	dockerAutoUpdateWatcher = func(_ *Handlers, _ *dockerAPI, name string) { watched = append(watched, name) }
+	// A container event another test left behind would read as the user's own stop.
+	dockerNotifications = newContainerNotifier()
 	dockerAutoUpdateSleep = func(time.Duration) {}
 	t.Cleanup(func() {
 		dockerAutoUpdateWatcher = func(h *Handlers, api *dockerAPI, name string) { go h.watchAutoUpdate(api, name) }

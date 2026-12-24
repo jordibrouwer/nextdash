@@ -727,8 +727,9 @@ func TestAnUppercaseKeyIsNotMistakenForAPlaceholder(t *testing.T) {
 	}
 }
 
-// A name or value carrying & or = would end this parameter and start another --
-// the query-string form of the request splitting the header rule refuses.
+// A name carrying & or = would end this parameter and start another -- the
+// query-string form of the request splitting the header rule refuses. A value may
+// hold them, since a key can end in ==: it is encoded when it is sent.
 func TestQuerySanitisingRefusesParametersThatCouldSplitAnAddress(t *testing.T) {
 	out := sanitizeCredentialQuery(map[string]string{
 		"apikey":     "fine",
@@ -741,8 +742,14 @@ func TestQuerySanitisingRefusesParametersThatCouldSplitAnAddress(t *testing.T) {
 	if _, ok := out["apikey"]; !ok {
 		t.Error("a valid parameter was dropped")
 	}
-	if len(out) != 1 {
-		t.Errorf("kept %d parameters, want only the valid one: %v", len(out), out)
+	if len(out) != 2 {
+		t.Errorf("kept %d parameters, want apikey and badvalue: %v", len(out), out)
+	}
+	req := httptest.NewRequest("GET", "http://nas.local/api?mode=queue", nil)
+	applyCredentialQuery(req, HealthCredential{Query: out})
+	query := req.URL.Query()
+	if query.Has("injected") || query.Get("badvalue") != "a&injected=1" {
+		t.Errorf("the value split the address: %s", req.URL.RawQuery)
 	}
 }
 

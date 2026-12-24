@@ -69,6 +69,10 @@ func TestEveryDataFileHasABackupPolicy(t *testing.T) {
 			if base == "autoBackupDir()" {
 				continue
 			}
+			// A pattern to look files up with is not a file that is written.
+			if strings.Contains(name, "*") {
+				continue
+			}
 			// Pages are matched by pattern, not by name.
 			if _, ok := parseBookmarkPageIDFromFilename(name); ok {
 				continue
