@@ -72,7 +72,14 @@ function dockerHistoryData(now) {
     const history = Object.entries(events)
         .flatMap(([container, list]) => list.map((e) => ({ container, ...e })))
         .sort((a, b) => b.at - a.at);
-    return { events, updates, timeline, history };
+    // What all running containers used together, averaged per day for a month.
+    const usageDays = Array.from({ length: 30 }, (_, i) => {
+        const at = new Date(now - (29 - i) * DAY_MS);
+        const mem = Math.round((3.1 + 0.4 * Math.sin(i / 4) + (i % 7 === 5 ? 0.5 : 0)) * 1073741824);
+        const pad = (n) => String(n).padStart(2, '0');
+        return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, mem, memMax: Math.round(mem * 1.15), cpu: 20 + (i % 9) };
+    });
+    return { events, updates, timeline, history, usageDays };
 }
 
 module.exports = { dockerHistoryData };

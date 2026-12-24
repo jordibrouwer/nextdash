@@ -178,7 +178,7 @@ async function mockDocker(page, { control = true, socket = true, containers = nu
     if (path === '/history' && state.history) {
       const disk = state.disk || mockDisk();
       return json({ events: state.history.history, updates: [...state.history.updates].reverse(), disk: disk.totals || null,
-        diskAt: Date.now(), days: 30 });
+        diskAt: Date.now(), days: 30, usageDays: state.history.usageDays || [] });
     }
     if (path === '/binds/measure' && req.method() === 'POST') {
       if (!state.control) return json({ reason: 'docker-control-off' }, 403);

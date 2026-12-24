@@ -436,7 +436,7 @@ The [manual](MANUAL.md) explains everything.
 
 ## What nextDash talks to
 
-- **Browser extension:** load `extension/` as an unpacked extension. [Manual](MANUAL.md#22-browser-extension-and-capture)
+- **Browser extension:** saves the current tab and finds your bookmarks from the toolbar button, the address bar (`nd`) or a Firefox sidebar. Load `extension/` as an unpacked extension. [Manual](MANUAL.md#22-browser-extension-and-capture)
 - **Capture route:** `GET /add?url=…&title=…` saves to the inbox. [Manual](MANUAL.md#222-capture-without-the-extension)
 - **[`integrations/`](integrations/):** shell, Raycast, [Dropzone 5](https://github.com/jordibrouwer/dropzone-script-for-nextdash-on-macos), Ulauncher, Alfred, Apple Shortcuts.
 - **Bookmarklet and share sheet:** [manual](MANUAL.md#23-phones-tablets-and-the-installed-app).

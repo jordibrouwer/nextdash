@@ -2,6 +2,55 @@
   "_comment": "The New features carousel on Config → Overview, newest first. Moved out of dashboard-config.js, where the same English text also lived as fallbacks beside the locale files — 48 KB of the module, loaded to draw a panel most visits never reach. Keys are unchanged, so every translation still applies.",
   "features": [
     {
+      "titleKey": "config.overviewNewFeatureExtensionSearchTitle",
+      "titleFallback": "Find bookmarks from any tab",
+      "whatKey": "config.overviewNewFeatureExtensionSearchWhat",
+      "whatFallback": "The browser extension could save a link, but not find one.",
+      "howKey": "config.overviewNewFeatureExtensionSearchHow",
+      "howFallback": "Its popup has a search field, nd in the address bar suggests bookmarks, and Firefox gets a sidebar with your pages. Typos are forgiven, and it works while your server is away.",
+      "enableKey": "config.overviewNewFeatureExtensionSearchEnable",
+      "enableFallback": "Install or update the browser extension, then press Alt+Shift+F or type nd and a space in the address bar.",
+      "ctaKey": "config.overviewNewFeatureExtensionSearchCta",
+      "ctaFallback": "Read how it works →",
+      "go": {
+        "section": "help",
+        "helpTab": "inbox"
+      },
+      "since": "v1.38.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureStatsHowYouUseTitle",
+      "titleFallback": "See how your use changes",
+      "whatKey": "config.overviewNewFeatureStatsHowYouUseWhat",
+      "whatFallback": "Statistics showed what you open most, not what is changing.",
+      "howKey": "config.overviewNewFeatureStatsHowYouUseHow",
+      "howFallback": "The Usage tab shows what you open more or less than last month, favourites you have not opened for 30 days, opens per tag, and whether you use the mouse, a shortcut or search.",
+      "enableKey": "config.overviewNewFeatureStatsHowYouUseEnable",
+      "enableFallback": "Nothing to switch on. How you open bookmarks is counted from this release.",
+      "ctaKey": "config.overviewNewFeatureStatsHowYouUseCta",
+      "ctaFallback": "Open statistics →",
+      "go": {
+        "section": "stats"
+      },
+      "since": "v1.38.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureStatsKeepUsingTitle",
+      "titleFallback": "What you save and keep using",
+      "whatKey": "config.overviewNewFeatureStatsKeepUsingWhat",
+      "whatFallback": "You save a lot of links, and it was hard to tell which ones earned their place.",
+      "howKey": "config.overviewNewFeatureStatsKeepUsingHow",
+      "howFallback": "The Collection tab shows, for each of the last twelve months, how many bookmarks you saved and how many of those you still opened a month or more later.",
+      "enableKey": "config.overviewNewFeatureStatsKeepUsingEnable",
+      "enableFallback": "Nothing to switch on. Look under Statistics → Collection.",
+      "ctaKey": "config.overviewNewFeatureStatsKeepUsingCta",
+      "ctaFallback": "Open statistics →",
+      "go": {
+        "section": "stats"
+      },
+      "since": "v1.38.0"
+    },
+    {
       "titleKey": "config.overviewNewFeatureFeaturedTitle",
       "titleFallback": "Feature a bookmark",
       "whatKey": "config.overviewNewFeatureFeaturedWhat",

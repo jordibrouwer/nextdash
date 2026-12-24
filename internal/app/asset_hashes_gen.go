@@ -432,7 +432,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/shared/column-resize.js":                             "9b0ad06c6e68",
 	"js/shared/config-custom-themes.js":                      "505ee4249345",
 	"js/shared/config-favicon-prefetch.js":                   "d126f75c5934",
-	"js/shared/config-help-tips.js":                          "cf5e9576f47d",
+	"js/shared/config-help-tips.js":                          "2b028b97d45b",
 	"js/shared/config-language.js":                           "40a707e72403",
 	"js/shared/config-preview.js":                            "aae5afcd500e",
 	"js/shared/config-setting-promo.js":                      "31f938b0c063",

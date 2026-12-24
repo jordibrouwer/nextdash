@@ -210,6 +210,8 @@ function tidyDemoData(dir, patch) {
     // The demo seed is New York in Fahrenheit; Leiden and the fixture's figures are Celsius,
     // and the Glances page writes its temperatures in the weather's unit.
     settings.weatherUnit = 'celsius';
+    // The plain greeting: the lively one says Merry Christmas on a seed made that day.
+    settings.greetingMode = 'classic';
     // No session tips: a toast would sit over the corner of whatever is shot.
     settings.enableSessionTips = false;
     // ... and has been through the tours, so no tour or card is waiting in the corner.

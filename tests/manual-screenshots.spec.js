@@ -1425,8 +1425,10 @@ test.describe('unraid config', () => {
     });
 });
 
-for (const [tab, name] of [['Usage', '18-usage.jpg'], ['Health', '18-health.jpg']]) {
+// Tall enough for the panels below the figures: a window of 900 stops at the first two.
+for (const [tab, name, height] of /** @type {const} */ ([['Usage', '18-usage.jpg', 2900], ['Health', '18-health.jpg', 1500]])) {
     test(`full 18 ${tab.toLowerCase()}`, async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height });
         await prepare(page);
         await openConfig(page, 'stats');
         await subtab(page, tab).click();
@@ -1617,7 +1619,7 @@ test('16 appearance layout spacing', async ({ page }) => {
     // The panel that holds the three spacing settings, with a card for each choice.
     const panel = page.locator('#config-appearance-body .config-panel', { has: page.locator('[data-behavior-field="categorySpacing"]') }).first();
     await panel.waitFor();
-    await page.setViewportSize({ width: 1440, height: 1500 });
+    await page.setViewportSize({ width: 1440, height: 1700 });
     await panel.scrollIntoViewIfNeeded();
     await page.mouse.move(5, 1490);
     await page.waitForTimeout(800);
@@ -1635,6 +1637,7 @@ test('16 appearance action bar', async ({ page }) => {
 });
 
 test('full 18 server', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1700 });
     await prepare(page);
     await openConfig(page, 'stats');
     await subtab(page, 'Server').click();
