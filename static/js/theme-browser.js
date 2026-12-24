@@ -1159,7 +1159,8 @@
                 const visible = families.filter((f) => matches(f, state, t));
                 const family = visible[Math.floor(Math.random() * visible.length)];
                 if (!family) return;
-                const halves = Object.values(family.variants);
+                const all = Object.values(family.variants);
+                const halves = state.segment === 'favorites' ? all.filter((v) => state.favorites.includes(v.id)) : all;
                 // Under Light or Dark that half, as the cards show.
                 const wanted = (state.segment === 'light' || state.segment === 'dark') && family.variants[state.segment];
                 const pick = wanted || halves[Math.floor(Math.random() * halves.length)];

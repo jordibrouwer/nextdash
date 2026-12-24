@@ -193,6 +193,19 @@ func (h *Handlers) dueMonitorTargetsWithHistory(now time.Time, history map[strin
 	dueKeys := map[string]bool{}
 	dueIndex := map[string]int{}
 
+	// One address on two pages is checked once for both, as often as the more
+	// frequent of the two asks for: the first page's daily check was all the
+	// other page's five minutes got.
+	shortest := map[string]int{}
+	for _, bm := range h.store.GetAllBookmarks() {
+		if key := canonicalBookmarkURLKey(bm.URL); bm.Monitor && key != "" {
+			minutes := clampMonitorIntervalMinutes(bm.MonitorIntervalMinutes)
+			if have, ok := shortest[key]; !ok || minutes < have {
+				shortest[key] = minutes
+			}
+		}
+	}
+
 	for _, page := range h.store.GetPages() {
 		for _, bm := range h.store.GetBookmarksByPage(page.ID) {
 			// Every checked bookmark keeps its host alive, not only the monitored
@@ -258,7 +271,11 @@ func (h *Handlers) dueMonitorTargetsWithHistory(now time.Time, history map[strin
 			seen[key] = true
 			primaryRule[key] = rule
 
-			interval := time.Duration(clampMonitorIntervalMinutes(bm.MonitorIntervalMinutes)) * time.Minute
+			minutes, ok := shortest[key]
+			if !ok {
+				minutes = clampMonitorIntervalMinutes(bm.MonitorIntervalMinutes)
+			}
+			interval := time.Duration(minutes) * time.Minute
 			samples := history[key]
 			if len(samples) > 0 {
 				last := time.UnixMilli(samples[len(samples)-1].T)
@@ -796,7 +813,7 @@ func (h *Handlers) mirrorMonitorResultsToBookmarks(updates map[string]HealthScan
 				}
 				setBookmarkCheckResult(&current[i], update.LastScanned, update.Error)
 				if result.CertHost != "" {
-					current[i].CertHost = result.CertHost
+					current[i].CertHost, current[i].CertPort = result.CertHost, result.CertPort
 				}
 				applyDriftResult(&current[i], result, update.LastScanned)
 			}

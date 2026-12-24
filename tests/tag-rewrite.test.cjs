@@ -27,6 +27,25 @@ async function run(from, to, answer, failPages = []) {
 const row = (pageId, extra = {}) => ({ pageId, url: 'https://a.example/', tags: ['lab'], ...extra });
 
 (async () => {
+    // The colour goes along with a rename, from wherever it is asked, and back
+    // with its undo -- which turns nothing down.
+    {
+        const patches = [];
+        globalThis.nextDashFetch = async (url, options) => {
+            if (url !== '/api/tags/rewrite') patches.push(options.headers['X-NextDash-Undo']);
+            return { ok: true, json: async () => ({ to: 'dev', changed: [row(1)] }) };
+        };
+        let undo = null;
+        const dash = { settings: { tagColors: { lab: 'red' } }, saves: 0, saveSettings: async () => { dash.saves += 1; },
+            showNotification: (m, type, options) => { undo = options.undoCallback || undo; } };
+        await window.TagRewrite.rewrite(dash, 'lab', 'dev');
+        assert.deepEqual(dash.settings.tagColors, { dev: 'red' });
+        await undo();
+        assert.deepEqual(dash.settings.tagColors, { lab: 'red' });
+        assert.equal(dash.saves, 2);
+        assert.deepEqual(patches, ['1']);
+    }
+
     // The caller follows the name the server stored, not the one typed.
     let r = await run('lab', 'home lab', { to: 'home-lab', changed: [row(1)] });
     assert.deepEqual(r.done, [

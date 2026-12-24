@@ -22,10 +22,48 @@
         if (!updates.length) return;
         const res = await fetcher()('/api/bookmarks', {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            // An undo: the tag it takes off is not one the reader turned down.
+            headers: { 'Content-Type': 'application/json', 'X-NextDash-Undo': '1' },
             body: JSON.stringify({ page: Number(pageId), updates }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    /**
+     * The colour belongs to the tag: it follows a rename (a merge keeps the
+     * colour of the tag it merged into), goes with a delete, and comes back
+     * with the undo.
+     */
+    function colorMover(dash, from, saveSettings) {
+        const was = String(from || '').trim().toLowerCase();
+        // The colours both tags had before a change that moved one.
+        let before = null;
+        return async ({ to, undone }) => {
+            const settings = dash?.settings;
+            const save = saveSettings || (() => dash.saveSettings?.());
+            const now = String(to || '').trim().toLowerCase();
+            const colors = settings?.tagColors;
+            if (undone) {
+                if (!before) return;
+                const back = { ...(colors || {}) };
+                // A colour chosen for the new tag since is the reader's own.
+                if (now && back[now] === before.moved) {
+                    if (before.now) back[now] = before.now; else delete back[now];
+                }
+                back[was] = before.was;
+                settings.tagColors = back;
+                await save();
+            } else if (colors && was !== now && Object.prototype.hasOwnProperty.call(colors, was)) {
+                const moved = { ...colors };
+                const color = moved[was];
+                delete moved[was];
+                before = { was: color, now: now ? moved[now] : undefined };
+                if (now && !moved[now]) moved[now] = color;
+                before.moved = now ? moved[now] : undefined;
+                settings.tagColors = moved;
+                await save();
+            }
+        };
     }
 
     /**
@@ -34,9 +72,11 @@
      * the caller can reload whatever it shows. Its `to` is the name as the
      * server stored it ("home lab" becomes "home-lab"), null when removed.
      */
-    async function rewrite(dash, from, to, { onDone = null } = {}) {
+    async function rewrite(dash, from, to, { onDone = null, saveSettings = null } = {}) {
+        const colors = colorMover(dash, from, saveSettings);
         const notify = (message, type, options = {}) => dash?.showNotification?.(message, type, { duration: 3500, ...options });
         const done = async (detail) => {
+            try { await colors(detail); } catch { /* saving reports its own failure */ }
             try { await onDone?.(detail); } catch { /* the caller's reload reports its own failures */ }
         };
         try {

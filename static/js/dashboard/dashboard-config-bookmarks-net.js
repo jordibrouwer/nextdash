@@ -234,7 +234,7 @@
                 const shared = this.dash.healthCredentials;
                 const creds = shared && Object.keys(shared).length ? shared : (this._bmNetCreds || null);
                 const credOptions = [['', b.credentialId ? t('nettools.credBookmark', "The bookmark's own credential") : t('nettools.credNone', 'None')]]
-                    .concat(Object.entries(creds || {}).sort((x, y) => String(x[1]).localeCompare(String(y[1]))))
+                    .concat(this.bmNetCredentialNames(creds, d.credentialId).sort((x, y) => String(x[1]).localeCompare(String(y[1]))))
                     .map(([id, label]) => `<option value="${esc(id)}"${d.credentialId === id ? ' selected' : ''}>${esc(label)}</option>`).join('');
                 params = `${field('endpoint', t('nettools.fieldPath', 'Path'), input('endpoint', d.endpoint, 'text', `spellcheck="false" maxlength="200" placeholder="${esc(t('nettools.fieldPathPlaceholder', "The bookmark's own address"))}"`),
                     t('nettools.fieldJsonUrlHint', 'A path on the same host that answers with JSON, such as /api/health. Empty requests the bookmark address.'))}
@@ -561,6 +561,21 @@
             if (st.editing) st.editing.serverError = message;
             else st.error = message;
             return false;
+        },
+
+        /**
+         * What the picker offers, as Health's does (renderCredentialOptions):
+         * the one chosen always, also when it is gone, and no sign-in that is
+         * only a widget's session, which a check never sends.
+         */
+        bmNetCredentialNames(creds, selected) {
+            const list = { ...(creds || {}) };
+            if (creds && selected && !(selected in list)) list[selected] = selected;
+            const details = this.dash.healthCredentialDetails || {};
+            return Object.entries(list).filter(([id]) => {
+                const d = details[id];
+                return id === selected || !d?.session || d.basic || (d.headers || []).length || (d.query || []).length;
+            });
         },
 
         /**

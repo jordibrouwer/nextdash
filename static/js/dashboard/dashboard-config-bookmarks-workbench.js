@@ -678,6 +678,11 @@
             ${tabs.includes('tests') ? pane('tests', this.renderBmTestsPane?.(b) || '') : ''}`;
     },
 
+    /** Where a tab's open sections are kept; what Tests kept before was its own drawing. */
+    bmAccStoreKey(group) {
+        return `nextdash.bm.acc.${group === 'tests' ? 'tests2' : group}`;
+    },
+
     /**
      * One section of a tab's accordion, in the Health tab's markup: its head
      * says its answer, and which sections are open is remembered per tab.
@@ -686,13 +691,13 @@
         const esc = (v) => this.dash.escapeHtml(v);
         let stored = null;
         try {
-            stored = JSON.parse(global.localStorage?.getItem(`nextdash.bm.acc.${group}`) || 'null');
+            stored = JSON.parse(global.localStorage?.getItem(this.bmAccStoreKey(group)) || 'null');
         } catch {
             stored = null;
         }
         const open = forceOpen || (Array.isArray(stored) ? stored.includes(name) : openByDefault);
         // labelHtml: the label is markup the caller escaped itself (a status dot in the head).
-        return `<details class="config-bm-acc" data-bm-acc="${name}" data-bm-acc-group="${group}"${open ? ' open' : ''}>
+        return `<details class="config-bm-acc" data-bm-acc="${name}" data-bm-acc-group="${group}"${open ? ' data-bm-acc-drawn open' : ''}>
                 <summary><span>${labelHtml ? label : esc(label)}</span><span class="config-bm-acc-answer">${esc(answer)}</span></summary>
                 <div class="lvs-drawer-section-body">${body}</div>
             </details>`;
@@ -1373,10 +1378,15 @@
         panel.addEventListener('toggle', (e) => {
             const acc = e.target.closest?.('[data-bm-acc-group]');
             if (!acc || acc !== e.target) return;
+            // One drawn open reports a toggle as well, which is nobody's choice.
+            if (acc.hasAttribute('data-bm-acc-drawn')) {
+                acc.removeAttribute('data-bm-acc-drawn');
+                if (acc.open) return;
+            }
             const group = acc.getAttribute('data-bm-acc-group');
             const open = [...panel.querySelectorAll(`[data-bm-acc-group="${group}"][open]`)].map((d) => d.getAttribute('data-bm-acc'));
             try {
-                global.localStorage?.setItem(`nextdash.bm.acc.${group}`, JSON.stringify(open));
+                global.localStorage?.setItem(this.bmAccStoreKey(group), JSON.stringify(open));
             } catch {
                 // Private window: the choice lasts until the next bookmark.
             }

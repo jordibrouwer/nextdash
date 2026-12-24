@@ -302,8 +302,14 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 						justFeatured = i
 					}
 				}
-				from := next[i].URL
+				from, was := next[i].URL, bookmarkContentFingerprint(next[i])
 				applyBookmarkPatch(&next[i], update)
+				// An edit like one sent as fields. A page's preview or icon that
+				// was looked up is not one, nor a tag the row already had.
+				if (len(update.AddTags) > 0 || len(update.RemoveTags) > 0 || update.Name != nil || update.Note != nil || update.SetURL != nil) &&
+					bookmarkContentFingerprint(next[i]) != was {
+					next[i].UpdatedAt = now
+				}
 				if update.Carry && next[i].URL != from {
 					carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
 				}

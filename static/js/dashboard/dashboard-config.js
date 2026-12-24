@@ -1403,6 +1403,7 @@ class DashboardConfig {
                 }
                 if (stored.section !== this.section) {
                     this.section = stored.section;
+                    this.dropFilterWithoutBar();
                     this.renderWhenSectionLoaded();
                 } else if (stored.subTab) {
                     this.render();
@@ -1425,6 +1426,7 @@ class DashboardConfig {
             if (!this.standalone) this.saveLastConfigLocation();
             if (!DashboardConfig.subTabFromHash(hash)) this.resetExpiredTab(section);
             this.section = section;
+            this.dropFilterWithoutBar();
             this.renderWhenSectionLoaded();
         } else if (tabChanged || pageChanged) {
             this.render();
@@ -1461,12 +1463,14 @@ class DashboardConfig {
         if (d.activeView === DashboardConfig.VIEW) {
             if (targetSection !== this.section) {
                 this.section = targetSection;
+                this.dropFilterWithoutBar();
                 if (targetSection === 'structure') this.forgetCategoryLists();
                 // Config is already open, but the section's own file may not be:
                 // drawn before it lands, render() threw and left the old body
                 // under the new heading.
                 const ok = await this.ensureSection(targetSection);
                 if (!ok || this.section !== targetSection) return ok;
+                if (!this.isActiveView()) return false;
                 this.render();
                 this.restoreConfigHash();
             } else if (section && this.tabDiffersFromHash()) {
@@ -1484,6 +1488,7 @@ class DashboardConfig {
         this.clearListKeyboardSelection();
         this.clearBookmarkKeyboardSelection();
         this.section = targetSection;
+        this.dropFilterWithoutBar();
         // Which widget sections the reader folded or opened lasts one visit to
         // Config and is never stored. Cleared on the way in rather than out:
         // a repaint still in flight as the view closes reads the old panel
@@ -1512,7 +1517,7 @@ class DashboardConfig {
         d.pageNav?.setActiveConfigTab?.();
         d.pageNav?.updateDocumentTitle?.();
         d.pageNav?.updatePageTitle?.();
-        await this.loadAndRender();
+        if ((await this.loadAndRender()) === false) return false;
         this.restoreConfigHash();
         return true;
     }
@@ -1558,7 +1563,7 @@ class DashboardConfig {
         d.setActiveView(DashboardConfig.LIBRARY_VIEW);
         window.nextdashTrack?.('view:library');
         d.pageNav?.setActiveConfigTab?.();
-        await this.loadAndRender();
+        if ((await this.loadAndRender()) === false) return false;
         this.restoreConfigHash();
         return true;
     }
@@ -1617,6 +1622,12 @@ class DashboardConfig {
                 focused.blur();
             }
             void pendingSave.finally(() => {
+                // Gone on to another view while the save was out: the grid
+                // must not be drawn over it.
+                if (!this.isActiveView()) {
+                    d._leavingConfig = false;
+                    return;
+                }
                 finishRestore();
             });
             return true;
@@ -1635,10 +1646,25 @@ class DashboardConfig {
         }
         // Started when config opened, so this is normally already resolved.
         await this.ensureSection(this.section);
+        // The reader may have gone on to another view while the files were on
+        // their way; Config drawn then lies over it, deaf to its own keys.
+        if (!this.isActiveView()) return false;
         // Phase 1 has no async data of its own yet; kept async so later phases can
         // fetch settings/stats here without touching the shell wiring.
         this.render();
         this.preloadRemainingSections();
+        return true;
+    }
+
+    /**
+     * "Only changed" and the settings filter have a bar only where the band
+     * draws one; carried into Containers they hid settings with no way to turn
+     * them off there.
+     */
+    dropFilterWithoutBar() {
+        if (this._changedFilterContext()) return;
+        this.changedOnly = false;
+        this.settingsFilter = '';
     }
 
     setupEscapeShortcut() {
@@ -5059,8 +5085,14 @@ class DashboardConfig {
         }
         if (id === 'backups' || id === 'import') {
             // Whatever tab was last open there (Reset, Trash) is the wrong one.
+            const already = this.section === 'data-backups';
             this.dbTab = 'backups';
-            this.selectSection('data-backups', 'keyboard');
+            if (already) {
+                this.render();
+                this.restoreConfigHash();
+            } else {
+                this.selectSection('data-backups', 'keyboard');
+            }
             if (!(await this.ensureSection('data-backups'))) return;
         }
     }
@@ -6951,9 +6983,8 @@ class DashboardConfig {
         // Not awaited with the rest: the overview must not wait on a request to
         // another website, however cached the server keeps it. The stream draws
         // as "loading" and fills itself in.
-        if (this._newsStream === undefined) {
-            void this.loadNewsStream();
-        }
+        // Asked every time: within half an hour it answers with what it has.
+        void this.loadNewsStream();
         // Also not awaited: a slow Docker daemon must not hold the page up.
         // The panel appears when the list lands.
         void this.loadOverviewContainers();
@@ -7282,13 +7313,7 @@ class DashboardConfig {
         this.resetExpiredTab(section);
         this.section = section;
         if (section === 'structure') this.forgetCategoryLists();
-        // "Only changed" and the settings filter have a bar only where the
-        // band draws one; carried into Containers they hid settings with no
-        // way to turn them off there.
-        if (!this._changedFilterContext()) {
-            this.changedOnly = false;
-            this.settingsFilter = '';
-        }
+        this.dropFilterWithoutBar();
         this._trackAction('section', { section, via });
         // The bookmark list's renderers arrive on demand. Waiting for them is
         // better than drawing a placeholder and repainting over it: the second
@@ -7296,7 +7321,7 @@ class DashboardConfig {
         // Normally they are here already — the fetch starts when config opens.
         if (section === 'bookmarks' && typeof this.renderBookmarksList !== 'function') {
             void this.ensureBookmarkRenderers().then(() => {
-                if (this.section !== 'bookmarks') return;
+                if (this.section !== 'bookmarks' || !this.isActiveView()) return;
                 this.render();
                 this.restoreConfigHash();
             });
@@ -7305,7 +7330,7 @@ class DashboardConfig {
         const mod = DashboardConfig.SECTION_MODULES[section];
         if (mod && !mod.ready()) {
             void this.ensureSection(section).then(() => {
-                if (this.section !== section) return;
+                if (this.section !== section || !this.isActiveView()) return;
                 this.render();
                 this.restoreConfigHash();
             });
@@ -7396,8 +7421,7 @@ class DashboardConfig {
         this._trackAction('tile-open', { view, ...(filter ? { filter } : {}) });
         if (view === 'health') {
             const health = DashboardConfig.isHealthFilterKey(filter) ? filter : '';
-            history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}#bookmarks${health ? `?health=${health}` : ''}`);
-            return this.openLibraryView();
+            return this.openLibraryAt(`#bookmarks${health ? `?health=${health}` : ''}`);
         }
         if (view === 'inbox' && d.inbox?.openInboxView) {
             return d.inbox.openInboxView();
@@ -7412,6 +7436,26 @@ class DashboardConfig {
     }
 
     /**
+     * The Bookmarks view at an address of its own. A step in the history, as
+     * from the header, so Back returns to the view this was asked from; and
+     * the old address again when the reader chose to stay there.
+     */
+    async openLibraryAt(hash) {
+        const before = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        const next = `${window.location.pathname}${window.location.search}${hash}`;
+        const open = this.dash.activeView === DashboardConfig.LIBRARY_VIEW;
+        if (open || !window.DashboardHistory?.pushLocation?.(next)) {
+            history.replaceState(history.state, '', next);
+        }
+        const from = this.dash.activeView;
+        const opened = await this.openLibraryView();
+        if (opened === false && this.dash.activeView === from) {
+            history.replaceState(history.state, '', before);
+        }
+        return opened;
+    }
+
+    /**
      * One bookmark's health, from outside the Bookmarks view (the grid's "Show
      * in Health"): the view with nothing filtered away, the row under the
      * cursor and its panel open on Health.
@@ -7423,8 +7467,7 @@ class DashboardConfig {
      * the row, as when the Containers view hands a web UI's bookmark over.
      */
     async openLibraryOnBookmark(pageId, url, { tab = 'health', focusRow = false } = {}) {
-        history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}#bookmarks`);
-        await this.openLibraryView();
+        if ((await this.openLibraryAt('#bookmarks')) === false) return false;
         const wanted = String(url || '').trim();
         const b = (this.dash.allBookmarks || []).find((x) => Number(x.pageId) === Number(pageId)
             && String(x.url || '').trim() === wanted);
@@ -8535,6 +8578,9 @@ class DashboardConfig {
             await this._colorsSavePromise;
         }
         await this.loadColorsData();
+        // Nor for a tab nobody is on any more.
+        const left = () => ask !== this._appearanceTabAsk || !this.isActiveView() || this.section !== 'appearance';
+        if (left()) return;
         // Leaving the editor for General while a custom theme is selected should
         // apply that theme first — otherwise harmonisation and other appearance
         // controls still target settings.theme (the old choice).
@@ -8545,7 +8591,7 @@ class DashboardConfig {
             this.clearThemePreview();
             await this.applyThemeChoice(this._themeSelected);
         }
-        if (ask !== this._appearanceTabAsk) return;
+        if (left()) return;
         this.appearanceTab = tab;
         this.restoreConfigHash();
         // Leaving the tab drops any unsaved preview so the dashboard
@@ -16395,38 +16441,9 @@ class DashboardConfig {
      * uses too; what stays here is what the tags tab redraws afterwards.
      */
     async rewriteTag(from, to) {
-        const was = String(from || '').trim().toLowerCase();
-        // As the server stored it: "home lab" becomes "home-lab".
-        let now = '';
-        // The colours both tags had before a change that moved one, for its undo.
-        let before = null;
         await window.TagRewrite.rewrite(this.dash, from, to, {
-            onDone: async ({ to: stored, undone } = {}) => {
-                now = String(stored || '').trim().toLowerCase();
-                // The colour belongs to the tag: it follows a rename (a merge
-                // keeps the colour of the tag it merged into) and goes with a delete.
-                const colors = this.dash.settings.tagColors;
-                if (undone) {
-                    if (before) {
-                        const back = { ...(colors || {}) };
-                        // A colour chosen for the new tag since is the reader's own.
-                        if (now && back[now] === before.moved) {
-                            if (before.now) back[now] = before.now; else delete back[now];
-                        }
-                        back[was] = before.was;
-                        this.dash.settings.tagColors = back;
-                        await this.saveSettingsWithFeedback();
-                    }
-                } else if (colors && Object.prototype.hasOwnProperty.call(colors, was)) {
-                    const moved = { ...colors };
-                    const color = moved[was];
-                    delete moved[was];
-                    before = { was: color, now: now ? moved[now] : undefined };
-                    if (now && !moved[now]) moved[now] = color;
-                    before.moved = now ? moved[now] : undefined;
-                    this.dash.settings.tagColors = moved;
-                    await this.saveSettingsWithFeedback();
-                }
+            saveSettings: () => this.saveSettingsWithFeedback(),
+            onDone: async () => {
                 this._tagList = null;
                 await this.loadTagsManager();
                 await this.refreshBookmarksAfterWrite({ silent: true });
@@ -23860,7 +23877,9 @@ class DashboardConfig {
         this.syncTagSuggestionCount();
         this.notify(this.t('config.tagSuggestionDismissed', 'Suggestion turned down.'), 'success', {
             undoCallback: async () => {
-                await this.setBehavior('dismissedTagSuggestions', before);
+                // Only this one: others may have been turned down since.
+                await this.setBehavior('dismissedTagSuggestions',
+                    (this.dash.settings?.dismissedTagSuggestions || []).filter((key) => !fresh.includes(key)));
                 this.renderTagSuggestionsSafe();
                 this.syncTagSuggestionCount();
             },
@@ -23903,7 +23922,8 @@ class DashboardConfig {
         this.syncTagSuggestionCount();
         this.notify(this.t('config.tagSuggestionsRestored', 'Turned-down suggestions are back.'), 'success', {
             undoCallback: async () => {
-                await this.setBehavior('dismissedTagSuggestions', before);
+                await this.setBehavior('dismissedTagSuggestions',
+                    [...new Set([...before, ...(this.dash.settings?.dismissedTagSuggestions || [])])]);
                 this.renderTagSuggestionsSafe();
                 this.syncTagSuggestionCount();
             },

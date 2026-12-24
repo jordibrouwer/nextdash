@@ -45,6 +45,11 @@ func httpsUpgradeTarget(bm Bookmark) string {
 	if port := u.Port(); port != "" && port != "80" {
 		return ""
 	}
+	// Checked at another address, or ended on another port than https has: that
+	// says nothing about this address with an s in it.
+	if strings.TrimSpace(bm.CheckURL) != "" || bm.CertPort != "" {
+		return ""
+	}
 	certHost := strings.ToLower(strings.TrimSpace(bm.CertHost))
 	if certHost == "" || !sameSiteHost(u.Hostname(), certHost) {
 		return ""
@@ -95,12 +100,42 @@ func addressOnPage(rows []Bookmark, index int, url string) bool {
 // carryMovedAddresses takes everything filed under a bookmark's old address to
 // the new one: uptime, watched feeds, status page rows and settings.
 func (h *Handlers) carryMovedAddresses(done []httpsUpgradeDone) {
-	history := map[string]string{}
+	history, back := map[string]string{}, map[string]*movedHistory{}
+	arrived := map[string]int{}
 	for _, d := range done {
-		history[canonicalBookmarkURLKey(d.From)] = canonicalBookmarkURLKey(d.To)
+		from, to := canonicalBookmarkURLKey(d.From), canonicalBookmarkURLKey(d.To)
+		arrived[to]++
+		if own := h.movedHistoryOf(d); own != nil {
+			back[to] = own
+			continue
+		}
+		history[from] = to
 	}
-	h.copyHealthHistory(history)
-	h.carryAddressReferences(done)
+	rows := map[string]int{}
+	for _, bm := range h.store.GetAllBookmarks() {
+		rows[canonicalBookmarkURLKey(bm.URL)]++
+	}
+	left := h.copyHealthHistory(history, back, func(key string) bool { return rows[key] > arrived[key] })
+	h.carryAddressReferences(done, left)
+}
+
+// movedHistory is the uptime an address had when its bookmark moved onto one
+// that another bookmark was checked at already. The two are not one record:
+// merged, the site that was always up read as down half the time. So it stays
+// behind, and an Undo puts it back.
+type movedHistory struct {
+	samples []HealthSample
+	days    []HealthDay
+}
+
+// movedHistoryOf is what the move that d undoes left behind, if anything.
+func (h *Handlers) movedHistoryOf(d httpsUpgradeDone) *movedHistory {
+	movedReferencesMu.Lock()
+	defer movedReferencesMu.Unlock()
+	if refs := h.movedReferences[movedReferencesKey(d.To, d.From)]; refs != nil {
+		return refs.history
+	}
+	return nil
 }
 
 /*
@@ -119,6 +154,7 @@ type movedReferences struct {
 	watches             []movedWatch
 	seen                bool
 	services            []string
+	history             *movedHistory
 }
 
 type movedWatch struct {
@@ -337,7 +373,8 @@ func (h *Handlers) carrySettingsAddresses(done []httpsUpgradeDone, gone map[stri
 // carryAddressReferences points what is filed under a converted bookmark's old
 // address at the new one. While another bookmark still has the old address,
 // it stays there.
-func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
+// history is the uptime that stayed behind, by old key (copyHealthHistory).
+func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone, history map[string]*movedHistory) {
 	if len(done) == 0 {
 		return
 	}
@@ -385,6 +422,11 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone) {
 	}
 	if err := h.carrySettingsAddresses(done, gone, all, refsFor); err != nil {
 		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the new address: %v", err)
+	}
+	for _, d := range done {
+		if own := history[canonicalBookmarkURLKey(d.From)]; own != nil {
+			refsFor(d.From, d.To).history = own
+		}
 	}
 	h.rememberMoved(done, moved)
 }
@@ -484,24 +526,25 @@ func carryStatusPageMonitors(moved map[string]string, only []string, refsFor fun
 
 // copyHealthHistory files the samples and day summaries of one address under
 // another as well, merged by time with whatever is already there. A copy, not a
-// move: an Undo finds the old address's history where it was.
-func (h *Handlers) copyHealthHistory(pairs map[string]string) {
-	if len(pairs) == 0 {
-		return
+// move: an Undo finds the old address's history where it was. An address that
+// inUse says another bookmark has, and that has a record of its own, keeps that
+// one; the history it did not get is returned by its old key. back is put under
+// its key as it is.
+func (h *Handlers) copyHealthHistory(pairs map[string]string, back map[string]*movedHistory, inUse func(key string) bool) map[string]*movedHistory {
+	left := map[string]*movedHistory{}
+	if len(pairs) == 0 && len(back) == 0 {
+		return left
 	}
 	h.healthHistoryMu.Lock()
 	defer h.healthHistoryMu.Unlock()
 	history, err := readHealthHistoryForWrite()
 	if err != nil {
 		logWarn(logComponentHealth, "the uptime history could not be carried to the https address (%v)", err)
-		return
+		return left
 	}
 	changed := false
-	for from, to := range pairs {
-		if from == "" || to == "" || from == to {
-			continue
-		}
-		if samples := history.Samples[from]; len(samples) > 0 {
+	file := func(to string, samples []HealthSample, days []HealthDay) {
+		if len(samples) > 0 {
 			seen := map[int64]bool{}
 			merged := make([]HealthSample, 0, len(samples)+len(history.Samples[to]))
 			for _, s := range append(append([]HealthSample(nil), history.Samples[to]...), samples...) {
@@ -515,7 +558,7 @@ func (h *Handlers) copyHealthHistory(pairs map[string]string) {
 			history.Samples[to] = merged
 			changed = true
 		}
-		if days := history.Days[from]; len(days) > 0 {
+		if len(days) > 0 {
 			if history.Days == nil {
 				history.Days = map[string][]HealthDay{}
 			}
@@ -533,12 +576,29 @@ func (h *Handlers) copyHealthHistory(pairs map[string]string) {
 			changed = true
 		}
 	}
+	for from, to := range pairs {
+		if from == "" || to == "" || from == to {
+			continue
+		}
+		if inUse(to) && len(history.Samples[to])+len(history.Days[to]) > 0 {
+			left[from] = &movedHistory{
+				samples: append([]HealthSample(nil), history.Samples[from]...),
+				days:    append([]HealthDay(nil), history.Days[from]...),
+			}
+			continue
+		}
+		file(to, history.Samples[from], history.Days[from])
+	}
+	for to, own := range back {
+		file(to, own.samples, own.days)
+	}
 	if !changed {
-		return
+		return left
 	}
 	if err := writeHealthHistoryFile(history); err != nil {
 		logWarn(logComponentHealth, "the uptime history could not be carried to the https address (%v)", err)
 	}
+	return left
 }
 
 // HTTPSUpgrade converts http bookmarks to https (POST /api/bookmarks/https-upgrade),

@@ -1243,6 +1243,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				// would render a control that governs nothing.
 				NotifyMuted: bm.Monitor && bm.NotifyMuted,
 				CertHost:    bm.CertHost,
+				CertPort:    bm.CertPort,
 				Domain:      bookmarkDomain(bm),
 				// Not gated on Monitor, unlike the block above: these say how to
 				// reach the service rather than what to expect back, and every
@@ -2146,9 +2147,6 @@ func sanitizeDismissedTagSuggestions(raw []string) []string {
 	clean := make([]string, 0, len(raw))
 	seen := map[string]struct{}{}
 	for _, entry := range raw {
-		if len(clean) >= dismissedTagSuggestionsMax {
-			break
-		}
 		parts := strings.SplitN(strings.ToLower(strings.TrimSpace(entry)), "|", 2)
 		if len(parts) != 2 {
 			continue
@@ -2170,6 +2168,10 @@ func sanitizeDismissedTagSuggestions(raw []string) []string {
 		}
 		seen[key] = struct{}{}
 		clean = append(clean, key)
+	}
+	// The oldest give way: the one just turned down is last.
+	if len(clean) > dismissedTagSuggestionsMax {
+		clean = clean[len(clean)-dismissedTagSuggestionsMax:]
 	}
 	return clean
 }
@@ -6139,7 +6141,7 @@ func (h *Handlers) runHealthRetest(ctx context.Context, includeFlagged bool, act
 				setBookmarkCheckResult(&current[i], update.lastChecked, update.lastError)
 				result := driftResults[key]
 				if result.CertHost != "" {
-					current[i].CertHost = result.CertHost
+					current[i].CertHost, current[i].CertPort = result.CertHost, result.CertPort
 				}
 				applyDriftResult(&current[i], result, update.lastChecked)
 			}
@@ -6640,7 +6642,7 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 			bookmark.DriftSince = 0
 			bookmark.DriftReason = ""
 			if verified.CertHost != "" {
-				bookmark.CertHost = verified.CertHost
+				bookmark.CertHost, bookmark.CertPort = verified.CertHost, verified.CertPort
 			}
 			applyDriftResult(bookmark, verified, bookmark.LastChecked)
 		}

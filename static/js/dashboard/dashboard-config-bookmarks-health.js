@@ -124,6 +124,7 @@
                 let u;
                 try { u = new URL(String(issue.url || '')); } catch { return false; }
                 if (u.protocol !== 'http:' || (u.port && u.port !== '80')) return false;
+                if (issue.checkUrl || issue.certPort) return false;
                 const cert = strip(issue.certHost);
                 if (!cert || cert !== strip(u.hostname)) return false;
                 const key = `${issue.pageId}\u0000${issue.url}`;

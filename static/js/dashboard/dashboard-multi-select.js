@@ -981,7 +981,7 @@ class DashboardMultiSelect {
             try {
                 const res = await api('/api/bookmarks', {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-NextDash-Undo': '1' },
                     body: JSON.stringify({ page, updates }),
                 });
                 if (!res.ok) failed = true;

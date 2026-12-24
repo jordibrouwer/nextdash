@@ -101,7 +101,7 @@ func (h *Handlers) CheckBookmarkHealthURL(w http.ResponseWriter, r *http.Request
 				}
 				setBookmarkCheckResult(&current[i], lastChecked, errMsg)
 				if result.CertHost != "" {
-					current[i].CertHost = result.CertHost
+					current[i].CertHost, current[i].CertPort = result.CertHost, result.CertPort
 				}
 				applyDriftResult(&current[i], result, lastChecked)
 			}

@@ -47,6 +47,18 @@ func (h *Handlers) refuseRemovedTags(w http.ResponseWriter, r *http.Request, bef
 			previous[key] = normalizeTags(bm.Tags)
 		}
 	}
+	// An older page can hold one address twice, and which row was which is not
+	// known: the tags of the one read as taken off the other.
+	for _, list := range [][]Bookmark{before, after} {
+		seen := make(map[string]bool, len(list))
+		for _, bm := range list {
+			key := canonicalBookmarkURLKey(bm.URL)
+			if seen[key] {
+				delete(previous, key)
+			}
+			seen[key] = true
+		}
+	}
 	var refused []string
 	wanted := map[string]bool{}
 	for _, bm := range after {

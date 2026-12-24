@@ -77,13 +77,17 @@ func bookmarkContentFingerprint(bm Bookmark) string {
 	}
 	return strings.Join([]string{
 		strings.TrimSpace(bm.Name),
-		canonicalBookmarkURLKey(bm.URL),
+		// As written, not the canonical key: that one drops what follows the #,
+		// and an app routed by it is another address (page_rev.go let an older
+		// tab put the old one back).
+		strings.TrimSpace(bm.URL),
 		normalizeShortcut(bm.Shortcut),
 		strings.TrimSpace(bm.Category),
 		strings.Join(normalizeTags(bm.Tags), ","),
 		strconv.FormatBool(bm.Pinned),
 		strconv.FormatBool(bm.CheckStatus),
 		icon,
+		bm.IconMode,
 		strings.TrimSpace(bm.Note),
 	}, "\x01")
 }

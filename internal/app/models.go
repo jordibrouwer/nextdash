@@ -226,6 +226,8 @@ type Bookmark struct {
 	// are stored per host, not per bookmark (health_cert.go), so the report needs
 	// this to look one up under the right key instead of guessing from URL.
 	CertHost string `json:"certHost,omitempty"`
+	// CertPort is the port that was on, when it is not 443 (health_https_upgrade.go).
+	CertPort string `json:"certPort,omitempty"`
 }
 
 /*
@@ -7650,6 +7652,8 @@ type HealthIssue struct {
 	// post-redirect host a check actually saw, which can differ from this
 	// bookmark's own URL. Empty until a check has recorded one.
 	CertHost string `json:"certHost,omitempty"`
+	// CertPort is the port that was on, when it is not 443 (health_https_upgrade.go).
+	CertPort string `json:"certPort,omitempty"`
 	// Domain is the registrable domain of this bookmark's own address, the key
 	// into the report's domains map. Empty for addresses and private names.
 	Domain string `json:"domain,omitempty"`

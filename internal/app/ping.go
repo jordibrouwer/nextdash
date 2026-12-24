@@ -27,6 +27,8 @@ type PingResult struct {
 	// of the host, not of the bookmark: ten bookmarks on one domain share one
 	// certificate and must not warn ten times.
 	CertHost string
+	// CertPort is the port it was served on, when that is not 443.
+	CertPort string
 	// FinalURL is where the request ended up after redirects. The check follows
 	// them already, so this costs nothing — and a bookmark that quietly started
 	// redirecting to a domain root or another host is dead in every way that
@@ -151,10 +153,10 @@ func (h *Handlers) pingURLExpecting(ctx context.Context, urlStr string, expect e
 	if err == nil && resp != nil {
 		defer drainAndCloseResponse(resp)
 		code := resp.StatusCode
-		certExpiry, certHost := leafCertExpiry(resp)
+		certExpiry, certHost, certPort := leafCertExpiry(resp)
 		base := PingResult{
 			PingMs: elapsed, HTTPStatus: code,
-			CertExpiry: certExpiry, CertHost: certHost,
+			CertExpiry: certExpiry, CertHost: certHost, CertPort: certPort,
 			FinalURL: withoutCredentialQuery(finalRequestURL(resp), expect.Credential),
 		}
 		down := func(detail string) PingResult {
@@ -241,21 +243,24 @@ func (h *Handlers) pingURLExpecting(ctx context.Context, urlStr string, expect e
 // Returns zeroes for plain HTTP and for any response whose TLS state is missing
 // — an absent expiry means "nothing to say", never "expires at the epoch", so
 // callers can treat 0 as unknown without a second flag.
-func leafCertExpiry(resp *http.Response) (int64, string) {
+func leafCertExpiry(resp *http.Response) (int64, string, string) {
 	if resp == nil || resp.TLS == nil || len(resp.TLS.PeerCertificates) == 0 {
-		return 0, ""
+		return 0, "", ""
 	}
 	// PeerCertificates[0] is the leaf by definition of the TLS handshake; the
 	// rest of the chain expires later or the handshake would have failed.
 	leaf := resp.TLS.PeerCertificates[0]
 	if leaf == nil || leaf.NotAfter.IsZero() {
-		return 0, ""
+		return 0, "", ""
 	}
-	host := ""
+	host, port := "", ""
 	if resp.Request != nil && resp.Request.URL != nil {
-		host = resp.Request.URL.Hostname()
+		host, port = resp.Request.URL.Hostname(), resp.Request.URL.Port()
+		if port == "443" {
+			port = ""
+		}
 	}
-	return leaf.NotAfter.UnixMilli(), host
+	return leaf.NotAfter.UnixMilli(), host, port
 }
 
 // finalRequestURL is where a completed response actually came from, after any

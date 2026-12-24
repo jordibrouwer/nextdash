@@ -159,6 +159,9 @@ func carryServerOwnedBookmarkFields(next []Bookmark, stored []Bookmark) {
 		if next[i].CertHost == "" {
 			next[i].CertHost = previous.CertHost
 		}
+		if next[i].CertHost == previous.CertHost {
+			next[i].CertPort = previous.CertPort
+		}
 		// Drift and archive bookkeeping is written by the checks alone. A tab
 		// loaded before a check sent the rows without it, and the finding, its
 		// baseline and the archive's dates were stored empty: the next check
