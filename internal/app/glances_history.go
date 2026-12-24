@@ -122,6 +122,14 @@ func glancesTier(age int64) string {
 	return "long"
 }
 
+// glancesFineFallsShort says a full fine ring starts later than was asked and
+// the coarse one does not: at a reading every 2 seconds it holds six minutes,
+// not the fifteen glancesTier counts on.
+func glancesFineFallsShort(fine, coarse []glancesPoint, since int64) bool {
+	return len(fine) >= glancesFineKeep && int64(fine[0][0]) > since &&
+		len(coarse) > 0 && coarse[0][0] < fine[0][0]
+}
+
 // glancesHistoryVersion is the layout of glances-history.json. 1: series of
 // fine, coarse and long points on the shared clock grid. A change that older
 // files cannot be read as raises it, with a conversion here.
@@ -271,7 +279,10 @@ func (hs *glancesHost) wipe() {
 	hs.rings.series = map[string]*glancesRing{}
 	hs.rings.Unlock()
 	hs.incidentsReset()
-	for _, path := range []string{hs.historyPath(), hs.incidentsPath()} {
+	hs.forecast.Lock()
+	defer hs.forecast.Unlock()
+	hs.forecast.sent = nil
+	for _, path := range []string{hs.historyPath(), hs.incidentsPath(), hs.forecastPath()} {
 		_ = os.Remove(path)
 	}
 }
@@ -336,6 +347,9 @@ func (hs *glancesHost) queryWindow(names []string, since, until int64, step time
 		switch tier {
 		case "fine":
 			source = ring.Fine
+			if glancesFineFallsShort(ring.Fine, ring.Coarse, since) {
+				source = ring.Coarse
+			}
 		case "coarse":
 			source = ring.Coarse
 		}

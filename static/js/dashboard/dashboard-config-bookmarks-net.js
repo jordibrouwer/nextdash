@@ -571,7 +571,7 @@
         bmNetCredentialNames(creds, selected) {
             const list = { ...(creds || {}) };
             if (creds && selected && !(selected in list)) list[selected] = selected;
-            const details = this.dash.healthCredentialDetails || {};
+            const details = this.dash.healthCredentialDetails || this._bmNetCredDetails || {};
             return Object.entries(list).filter(([id]) => {
                 const d = details[id];
                 return id === selected || !d?.session || d.basic || (d.headers || []).length || (d.query || []).length;
@@ -595,6 +595,7 @@
                 const res = await global.fetch('/api/health/credentials', { cache: 'no-store' });
                 const body = res.ok ? await res.json() : null;
                 this._bmNetCreds = body?.credentials && typeof body.credentials === 'object' ? body.credentials : {};
+                this._bmNetCredDetails = body?.details || {};
             } catch {
                 this._bmNetCreds = {};
             }

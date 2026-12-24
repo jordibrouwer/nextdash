@@ -826,7 +826,7 @@ type Settings struct {
 	CategorySpreads             map[string]map[string]bool `json:"categorySpreads,omitempty"`         // Per-page switch for uncategorized/smart collections, which have no stored category
 	LauncherIconSize            string                     `json:"launcherIconSize"`                  // Launcher tile icon size: small, normal, large
 	CalendarUrl                 string                     `json:"calendarUrl"`                       // URL for calendar link in date popover (empty = hidden)
-	CalendarIcsUrl              string                     `json:"calendarIcsUrl"`                    // ICS feed address the Calendar widget reads (empty = widget shows nothing)
+	CalendarIcsUrl              string                     `json:"calendarIcsUrl,omitempty"`          // ICS feed address the Calendar widget reads (empty = widget shows nothing)
 	BackgroundOpacity           float64                    `json:"backgroundOpacity"`                 // Background opacity (0.0-1.0)
 	FontWeight                  string                     `json:"fontWeight"`                        // Font weight: normal, 600, bold
 	FontPreset                  string                     `json:"fontPreset"`                        // UI font preset: source-code-pro, jetbrains-mono, etc.

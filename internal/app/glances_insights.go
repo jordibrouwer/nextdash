@@ -59,6 +59,9 @@ func (s glancesSnap) window(since, until int64, now time.Time) ([]glancesPoint, 
 	switch glancesTier(now.UnixMilli() - since) {
 	case "fine":
 		source, spacing = s.Fine, glancesSampleEvery
+		if glancesFineFallsShort(s.Fine, s.Coarse, since) {
+			source, spacing = s.Coarse, glancesSampleEvery*glancesCoarseEvery
+		}
 	case "coarse":
 		source, spacing = s.Coarse, glancesSampleEvery*glancesCoarseEvery
 	}

@@ -799,7 +799,8 @@ class DashboardData {
             .join('\0');
     }
 
-    // Field set mirrors the Go side's bookmarkContentFingerprint
+    // Field set mirrors the Go side's bookmarkContentFingerprint and
+    // bookmarkSettingsFingerprint
     // (activity_bookmark.go) — kept in sync by hand, since a field one side
     // treats as content and the other omits would let a real change through
     // undetected. Encoding (case-folding, tag sort order) differs from Go's
@@ -807,14 +808,21 @@ class DashboardData {
     _bookmarkStaleFingerprint(bookmark) {
         const name = String(bookmark?.name ?? '').trim();
         const shortcut = String(bookmark?.shortcut ?? '').trim().toUpperCase();
-        const url = this._bookmarkUrlKey(bookmark?.url);
+        // As written: the key drops what follows the #, which is part of the
+        // address of an app routed by it.
+        const url = String(bookmark?.url ?? '').trim();
         const category = String(bookmark?.category ?? '').trim();
         const tags = this._bookmarkTagsKey(bookmark?.tags);
         const pinned = bookmark?.pinned ? '1' : '0';
         const checkStatus = bookmark?.checkStatus ? '1' : '0';
         const icon = String(bookmark?.icon ?? '').trim();
         const note = String(bookmark?.note ?? '').trim();
-        return [name, url, shortcut, category, tags, pinned, checkStatus, icon, note].join('\x01');
+        // What the server leaves out when empty reads the same as false, 0 or ''.
+        const settings = ['iconMode', 'monitor', 'monitorIntervalMinutes', 'expectText', 'expectTextAbsent',
+            'expectStatus', 'checkUrl', 'credentialId', 'allowInsecureTls', 'watchDrift', 'notifyMuted',
+            'featured', 'pinnedUntil'].map((key) => String(bookmark?.[key] || ''));
+        const ignored = bookmark?.healthIgnored?.length ? JSON.stringify(bookmark.healthIgnored) : '';
+        return [name, url, shortcut, category, tags, pinned, checkStatus, icon, note, ...settings, ignored].join('\x01');
     }
 
     isPageBookmarksStale(pageId, bookmarks) {

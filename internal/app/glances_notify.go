@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -78,6 +79,18 @@ type glancesNoticeMemory struct {
 	sync.Mutex
 	lastOpen map[string]time.Time
 	muted    map[string]bool
+	// carried are the incidents that were open when nextDash stopped, with when
+	// they were read back.
+	carried map[string]time.Time
+}
+
+func (m *glancesNoticeMemory) carry(key string, now time.Time) {
+	m.Lock()
+	defer m.Unlock()
+	if m.carried == nil {
+		m.carried = map[string]time.Time{}
+	}
+	m.carried[key] = now
 }
 
 // allow says whether this event is announced. An opening within the cooldown
@@ -91,6 +104,15 @@ func (m *glancesNoticeMemory) allow(ev GlancesIncidentEvent, now time.Time) bool
 	}
 	switch {
 	case ev.Opened:
+		// Announced before the restart, and still going on: not news. Not muted
+		// either, so its end is told and nothing falls due.
+		if at, ok := m.carried[key]; ok {
+			delete(m.carried, key)
+			if now.Sub(at) < glancesNoticeCooldown {
+				m.lastOpen[key] = now
+				return false
+			}
+		}
 		if last, ok := m.lastOpen[key]; ok && now.Sub(last) < glancesNoticeCooldown {
 			m.muted[key] = true
 			return false
@@ -278,7 +300,14 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	hs.forecast.last = now
 	if hs.forecast.sent == nil {
 		hs.forecast.sent = map[string]bool{}
+		if err := readStateFile(hs.forecastPath(), logComponentWidgets, &hs.forecast.sent); err != nil {
+			logWarn(logComponentWidgets, "Glances: which disks were announced could not be read: %v", err)
+		}
+		if hs.forecast.sent == nil {
+			hs.forecast.sent = map[string]bool{}
+		}
 	}
+	changed := false
 	host := glancesNoticeHost(cfg)
 	var out []monitorNotification
 	forecasts := glancesComputeForecast(glancesCurrentSnaps(hs.snapshot()), now)
@@ -290,6 +319,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 	for mount := range hs.forecast.sent {
 		if !listed[mount] {
 			delete(hs.forecast.sent, mount)
+			changed = true
 		}
 	}
 	for _, f := range forecasts {
@@ -299,6 +329,7 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 		switch {
 		case near && !hs.forecast.sent[f.Mount]:
 			hs.forecast.sent[f.Mount] = true
+			changed = true
 			out = append(out, monitorNotification{
 				Event: "down", Status: "warning", Source: noticeSourceGlances, Host: cfg.ID, At: now.UnixMilli(),
 				Name:  host + " " + f.Mount + " forecast",
@@ -307,11 +338,20 @@ func (hs *glancesHost) forecastNotices(cfg GlancesConfig, now time.Time) []monit
 			})
 		case clear && hs.forecast.sent[f.Mount]:
 			delete(hs.forecast.sent, f.Mount)
+			changed = true
 			out = append(out, monitorNotification{
 				Event: "up", Status: "online", Source: noticeSourceGlances, Host: cfg.ID, At: now.UnixMilli(),
 				Name:  host + " " + f.Mount + " forecast",
 				Title: fmt.Sprintf("%s: %s is no longer filling up", host, f.Mount),
 			})
+		}
+	}
+	// Kept over a restart, or each one announced every disk again.
+	if changed && !hs.removed.Load() {
+		if data, err := json.Marshal(hs.forecast.sent); err == nil {
+			if err := writeFileAtomic(hs.forecastPath(), data, 0644); err != nil {
+				logWarn(logComponentWidgets, "Glances: which disks were announced could not be saved: %v", err)
+			}
 		}
 	}
 	return out

@@ -164,6 +164,7 @@
 
         async refresh() {
             let next = null;
+            const asked = Host.id;
             try {
                 const res = await fetch(Host.url('/api/glances/status'), { cache: 'no-store' });
                 if (res.ok) next = await res.json();
@@ -171,6 +172,8 @@
                 next = null;
             }
             if (!next || typeof next !== 'object') return false;
+            // The answer of the host that was left meanwhile is not this one's.
+            if (asked !== Host.id) return false;
             const was = `${this.configured}|${this.level}|${this.paused}`;
             this.state = { ...this.state, ...next };
             // A host that no longer exists is not the one being looked at.

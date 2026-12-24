@@ -163,6 +163,7 @@ func glancesHostFile(base, id string) string {
 
 func (hs *glancesHost) historyPath() string   { return glancesHostFile("glances-history", hs.id) }
 func (hs *glancesHost) incidentsPath() string { return glancesHostFile("glances-incidents", hs.id) }
+func (hs *glancesHost) forecastPath() string  { return glancesHostFile("glances-forecast", hs.id) }
 
 // wakeSampler ends this host's wait for the next beat.
 func (hs *glancesHost) wakeSampler() {

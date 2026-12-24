@@ -378,9 +378,11 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone, history map[s
 	if len(done) == 0 {
 		return
 	}
-	for _, d := range done {
+	undone := map[int]bool{}
+	for i, d := range done {
 		if refs := h.takeMoved(d); refs != nil {
 			h.giveBackMoved(d, refs)
+			undone[i] = true
 		}
 	}
 	moved := map[string]*movedReferences{}
@@ -423,10 +425,15 @@ func (h *Handlers) carryAddressReferences(done []httpsUpgradeDone, history map[s
 	if err := h.carrySettingsAddresses(done, gone, all, refsFor); err != nil {
 		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the new address: %v", err)
 	}
-	for _, d := range done {
-		if own := history[canonicalBookmarkURLKey(d.From)]; own != nil {
-			refsFor(d.From, d.To).history = own
+	for i, d := range done {
+		// What an undo leaves behind is no history to give back: remembered,
+		// the same move made again was taken for an undo, and the address went
+		// without every check since. So each move that is none is remembered,
+		// also with nothing taken along, for its undo to be known by.
+		if undone[i] {
+			continue
 		}
+		refsFor(d.From, d.To).history = history[canonicalBookmarkURLKey(d.From)]
 	}
 	h.rememberMoved(done, moved)
 }

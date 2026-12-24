@@ -30,7 +30,7 @@
 
     /** Tone by the lines Config → Glances sets (80 and 90 until the page has told them). */
     function tone(dash, kind, value) {
-        const limits = dash?.glancesStatus?.thresholds || {};
+        const limits = dash?.glancesStatus?.state?.thresholds || {};
         const warn = Number.isFinite(limits[`${kind}Warn`]) ? limits[`${kind}Warn`] : 80;
         const bad = Number.isFinite(limits[`${kind}Bad`]) ? limits[`${kind}Bad`] : 90;
         if (value >= bad) return 'bad';

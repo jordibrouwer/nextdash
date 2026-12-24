@@ -1243,8 +1243,10 @@
         this._themeSelected = id;
         this.syncCustomThemeIds();
         this.repaintAppearanceBody();
-        await this.saveColorsData();
-        this.notify(this.t('config.themeImported', 'Theme imported.'), 'success');
+        // Not saved has said so itself.
+        if (await this.saveColorsData()) {
+            this.notify(this.t('config.themeImported', 'Theme imported.'), 'success');
+        }
     },
 
     /**
@@ -1278,8 +1280,10 @@
                 this._themeSelected = newId;
                 this.syncCustomThemeIds();
                 this.repaintAppearanceBody();
-                await this.saveColorsData();
-                this.notify(this.t('config.themeImported', 'Theme imported.'), 'success');
+                // Not saved has said so itself.
+                if (await this.saveColorsData()) {
+                    this.notify(this.t('config.themeImported', 'Theme imported.'), 'success');
+                }
             } catch {
                 this.notify(this.t('config.themeImportError',
                     'That file is not a nextDash theme.'), 'error');

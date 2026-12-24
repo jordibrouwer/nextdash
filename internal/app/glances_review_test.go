@@ -684,6 +684,8 @@ func TestGlancesIncidentEventsOpenOnceAndCloseOnce(t *testing.T) {
 func TestGlancesNoticesArePerKindAndOffByDefault(t *testing.T) {
 	h := quietHandlers(t, "")
 	t.Setenv("NEXTDASH_DATA_DIR", t.TempDir())
+	// The host another test left behind may have announced this already.
+	glancesForgetHost(glancesMainID)
 	if got := normalizeGlancesNotify([]string{"CPU", "cpu", "bogus", " disk "}); len(got) != 2 || got[0] != "cpu" || got[1] != "disk" {
 		t.Errorf("normalized: %v", got)
 	}

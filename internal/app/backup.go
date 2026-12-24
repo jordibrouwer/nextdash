@@ -203,6 +203,7 @@ var dataFiles = map[string]dataFilePolicy{
 	"glances.json":           dataReplace,
 	"glances-history.json":   dataKeep,
 	"glances-incidents.json": dataKeep,
+	"glances-forecast.json":  dataNever, // which filling disks were announced from here
 	"unraid-events.json":     dataKeep,
 	"docker-updates.json":    dataKeep,
 	"docker-hosts.json":      dataKeep, // the remote hosts; an older archive has none and must not wipe them. Certificates are in docker-secrets.json
@@ -247,6 +248,9 @@ var dataFiles = map[string]dataFilePolicy{
 // (glances_host.go): of this install, like the first one's.
 var glancesHostFileRe = regexp.MustCompile(`^glances-(history|incidents)-[a-z0-9-]+\.json$`)
 
+// glancesHostForecastFileRe is such a host's glances-forecast.json.
+var glancesHostForecastFileRe = regexp.MustCompile(`^glances-forecast-[a-z0-9-]+\.json$`)
+
 // dockerHostUpdatesFileRe is a remote Docker host's check results: what that
 // host's images were at the last look, of this install and no use after a restore.
 var dockerHostUpdatesFileRe = regexp.MustCompile(`^docker-updates-d_[0-9a-f]{12}\.json$`)
@@ -255,6 +259,9 @@ func dataFilePolicyOf(relPath string) (dataFilePolicy, bool) {
 	policy, ok := dataFiles[relPath]
 	if !ok && glancesHostFileRe.MatchString(relPath) {
 		return dataKeep, true
+	}
+	if !ok && glancesHostForecastFileRe.MatchString(relPath) {
+		return dataNever, true
 	}
 	if !ok && dockerHostUpdatesFileRe.MatchString(relPath) {
 		return dataNever, true

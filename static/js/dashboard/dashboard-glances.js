@@ -638,6 +638,7 @@
             this._paintRecord = paint;
             select.addEventListener('change', async () => {
                 const seconds = Number(select.value);
+                const host = window.DashboardGlancesHost.id;
                 select.disabled = true;
                 try {
                     const res = await window.nextDashFetch(window.DashboardGlancesHost.url('/api/glances/config'), {
@@ -647,7 +648,7 @@
                     });
                     if (!res.ok) throw new Error(String(res.status));
                     await this.dash.glancesStatus?.refresh?.({ force: true });
-                    if (this.dash.glancesStatus) this.dash.glancesStatus.state.recordEvery = seconds;
+                    if (this.dash.glancesStatus && host === window.DashboardGlancesHost.id) this.dash.glancesStatus.state.recordEvery = seconds;
                 } catch {
                     this.dash.showNotification?.(this.t('dashboard.glancesRecordFailed', 'Could not change how often the host is recorded'), 'error');
                 } finally {
@@ -696,6 +697,7 @@
             paint();
             select.addEventListener('change', async () => {
                 const days = Number(select.value);
+                const host = window.DashboardGlancesHost.id;
                 select.disabled = true;
                 try {
                     const res = await window.nextDashFetch(window.DashboardGlancesHost.url('/api/glances/config'), {
@@ -704,7 +706,7 @@
                         body: JSON.stringify({ retentionDays: days }),
                     });
                     if (!res.ok) throw new Error(String(res.status));
-                    if (this.dash.glancesStatus) this.dash.glancesStatus.state.retentionDays = days;
+                    if (this.dash.glancesStatus && host === window.DashboardGlancesHost.id) this.dash.glancesStatus.state.retentionDays = days;
                     window.DashboardGlancesChart?.setKeep?.(days);
                     await this.dash.glancesStatus?.refresh?.({ force: true });
                 } catch {
@@ -744,6 +746,7 @@
             this._paintConnection = paint;
             input.addEventListener('change', async () => {
                 const on = input.checked;
+                const host = window.DashboardGlancesHost.id;
                 input.disabled = true;
                 try {
                     const res = await window.nextDashFetch(window.DashboardGlancesHost.url('/api/glances/config'), {
@@ -753,7 +756,7 @@
                     });
                     if (!res.ok) throw new Error(String(res.status));
                     await this.dash.glancesStatus?.refresh?.({ force: true });
-                    if (this.dash.glancesStatus) this.dash.glancesStatus.state.paused = !on;
+                    if (this.dash.glancesStatus && host === window.DashboardGlancesHost.id) this.dash.glancesStatus.state.paused = !on;
                     this._last = new Map(this._last || []);
                     void this.refresh({ force: true });
                 } catch {

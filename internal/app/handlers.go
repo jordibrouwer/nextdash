@@ -1846,18 +1846,19 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	shortcut := normalizeShortcut(request.Bookmark.Shortcut)
 	if shortcut != "" {
 		others := h.store.GetAllBookmarks()
-		if request.AllowDuplicate && newKey != "" {
+		if movedKey := canonicalBookmarkURLKey(request.MovedFrom); request.AllowDuplicate && movedKey != "" {
 			// A move from the dashboard is this add followed by a delete of the
 			// source row, which still holds the shortcut: it is not a conflict
-			// with itself. Under its old address too, when the same edit
-			// changed the URL.
-			movedKey := canonicalBookmarkURLKey(request.MovedFrom)
+			// with itself. Only that row: a second copy kept on purpose is no
+			// move, and both holding the shortcut had every later save of
+			// either page refused.
 			kept := others[:0:0]
 			for _, bm := range others {
-				key := canonicalBookmarkURLKey(bm.URL)
-				if key != newKey && (movedKey == "" || key != movedKey) {
-					kept = append(kept, bm)
+				if canonicalBookmarkURLKey(bm.URL) == movedKey &&
+					(request.MovedFromPage <= 0 || bm.PageID == request.MovedFromPage) {
+					continue
 				}
+				kept = append(kept, bm)
 			}
 			others = kept
 		}
@@ -2764,6 +2765,10 @@ func (h *Handlers) SavePages(w http.ResponseWriter, r *http.Request) {
 	// Saved, it came back as an empty page with default categories, and the
 	// real one in the trash answered 409 on Restore. A deleted page is left
 	// out; a new page has no trash entry and is saved as before.
+	// Held through the writes, as a delete holds it: one landing in between
+	// was undone by the page being written again, empty.
+	h.pageDeleteMu.Lock()
+	defer h.pageDeleteMu.Unlock()
 	deleted := h.trashedPageIDs()
 	kept := pages[:0]
 	for _, page := range pages {

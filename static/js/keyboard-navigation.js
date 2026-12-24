@@ -799,6 +799,11 @@ class KeyboardNavigation {
         if (e.ctrlKey || e.altKey || e.metaKey) {
             return false;
         }
+        // The second key of g p: the jump to the first pinned row, not the pin
+        // of the row in hand.
+        if (this._gPressed && !e.shiftKey && (e.key === 'p' || e.key === 'P')) {
+            return false;
+        }
         const inHand = () => Boolean(this._resolveActionPopoverRow() && this.getSelectedBookmark());
         if (!e.shiftKey && this._runTitleLetter(e)) {
             return true;
@@ -808,6 +813,14 @@ class KeyboardNavigation {
             return false;
         }
         const letter = this._rowLetterFor(e);
+        // On a block's title the cursor is still parked on a row, but the reader
+        // has left it: the row's other letters wait until focus is back there.
+        if (letter && this.currentIndex >= 0 && document.activeElement?.closest?.('.category-title')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            e.stopPropagation();
+            return true;
+        }
         // On a widget's row the row letters belong to no one: the cursor is on
         // the grid, so they are not a search either. Swallowed, the cursor stays.
         if (letter && this.currentIndex >= 0 && this._isWidgetElement(this.navigableElements[this.currentIndex])) {
@@ -1855,7 +1868,8 @@ class KeyboardNavigation {
             // x toggles the row under the cursor; X takes the whole category.
             case 'x':
             case 'X':
-                if (!this._cursorOnBookmarkRow() || !this.dashboard?.multiSelect) {
+                if (!this._cursorOnBookmarkRow() || !this.dashboard?.multiSelect
+                    || document.activeElement?.closest?.('.category-title')) {
                     break;
                 }
                 e.preventDefault();
@@ -1879,6 +1893,12 @@ class KeyboardNavigation {
                 break;
 
             case 'Delete':
+                // On a block's title the key is the block's, as with Enter
+                // above. Both ran: the row the cursor was parked on got its own
+                // question on top, and Enter answered that one.
+                if (document.activeElement?.closest?.('.category-title')) {
+                    break;
+                }
                 if (this.dashboard?.multiSelect?.isActive()) {
                     e.preventDefault();
                     void this.dashboard.multiSelect.deleteSelected();
@@ -2650,7 +2670,9 @@ class KeyboardNavigation {
             ? (dash.bookmarks || [])[bookmarkIndex]
             : null;
         if (!bookmark) {
-            const url = (openLink && openLink.href) || row.dataset.bookmarkUrl || '';
+            // The stored address first: href is the browser's spelling of it
+            // (a slash added, a host in lower case) and matched nothing.
+            const url = row.dataset.bookmarkUrl || (openLink && openLink.href) || '';
             if (url) {
                 // The same URL may appear more than once, so prefer the copy whose
                 // name matches the row being acted on — matching on URL alone
@@ -3001,7 +3023,17 @@ class KeyboardNavigation {
             // By address: a row is a div with no href, so null matched null and
             // the cursor jumped to the first row of the page.
             const url = row.getAttribute('data-bookmark-url');
-            const again = url ? this.navigableElements.findIndex((el) => el.getAttribute?.('data-bookmark-url') === url) : -1;
+            // The moved row itself when it is still drawn, else its copy in the
+            // category it went to. A collection higher up can show the same
+            // bookmark, and from there the next press moved nothing.
+            const sameUrl = (el) => Boolean(url) && el.getAttribute?.('data-bookmark-url') === url
+                && !el.closest?.('[data-smart-collection="true"]');
+            let again = this.navigableElements.indexOf(row);
+            if (again < 0) {
+                again = this.navigableElements.findIndex((el) => sameUrl(el)
+                    && el.closest('.bookmarks-list')?.getAttribute('data-category-id') === categoryId);
+            }
+            if (again < 0) again = this.navigableElements.findIndex(sameUrl);
             if (again >= 0) {
                 this.currentIndex = again;
                 this.highlightCurrentElement({ keyboardNav: true });

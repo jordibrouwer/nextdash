@@ -109,6 +109,8 @@ func (hs *glancesHost) readIncidentsLocked() {
 	for i := range stored {
 		if stored[i].End == 0 {
 			stored[i].End = max(stored[i].Start, stored[i].Seen)
+			// Still so after the restart, it opens again: known already.
+			hs.notices.carry(stored[i].Kind+"\x00"+stored[i].Subject, time.Now())
 		}
 	}
 	for key, i := range hs.incidents.index {
@@ -231,7 +233,13 @@ func (hs *glancesHost) observe(now int64, observations []glancesObservation) []G
 	// last seen.
 	lost := lostAfter.Milliseconds()
 	for key, w := range hs.incidents.watch {
-		if now-w.lastSeen <= lost {
+		limit := lost
+		if w.kind == "disk" || w.kind == "temp" {
+			// Read once a minute whatever the pace (glancesSlowReads): three of
+			// those, or one read that failed ended it and it was announced twice.
+			limit = max(limit, 3*glancesSlowEvery().Milliseconds())
+		}
+		if now-w.lastSeen <= limit {
 			continue
 		}
 		if w.open {

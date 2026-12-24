@@ -1460,6 +1460,7 @@ class DashboardConfig {
         const targetSection = this.resolveConfigOpenTarget(section);
         // From the Bookmarks view: the same instance, but Config's own shell.
         this.standalone = false;
+        this.stopLeaving();
         if (d.activeView === DashboardConfig.VIEW) {
             if (targetSection !== this.section) {
                 this.section = targetSection;
@@ -1547,6 +1548,7 @@ class DashboardConfig {
         d.inbox?.clearKeyboardSelection?.();
         this.clearListKeyboardSelection();
         this.clearBookmarkKeyboardSelection();
+        this.stopLeaving();
         this.standalone = true;
         this.section = 'bookmarks';
         this.bmTab = 'list';
@@ -1579,6 +1581,13 @@ class DashboardConfig {
         }
     }
 
+    /** Opened again while a save still held up the way out: this is where the reader stays. */
+    stopLeaving() {
+        if (!this._leaving) return;
+        this._leaving = null;
+        this.dash._leavingConfig = false;
+    }
+
     closeConfigView() {
         this.closeWorkbenchOverlays?.();
         window.ModeStrip?.set?.(null);
@@ -1586,6 +1595,7 @@ class DashboardConfig {
         if (!this.isActiveView()) {
             return false;
         }
+        this.forgetTagList();
         // Every way out remembers where you were, not just Shift+H and Shift+I.
         // The five-minute expiry in loadLastConfigLocation is what keeps that
         // from turning into a tab that greets you forever. The Bookmarks view
@@ -1613,6 +1623,8 @@ class DashboardConfig {
             // Search reads this flag; without it they were dropped for as long
             // as the save took, which under load was most of a query.
             d._leavingConfig = true;
+            const leaving = {};
+            this._leaving = leaving;
             // And the control that was just changed must let go of focus: a
             // focused checkbox still in the page is a text target as far as
             // the key handlers are concerned, and swallowed them regardless.
@@ -1623,7 +1635,10 @@ class DashboardConfig {
             }
             void pendingSave.finally(() => {
                 // Gone on to another view while the save was out: the grid
-                // must not be drawn over it.
+                // must not be drawn over it. Config or the Bookmarks view opened
+                // again is this same instance, hence the token.
+                if (this._leaving !== leaving) return;
+                this._leaving = null;
                 if (!this.isActiveView()) {
                     d._leavingConfig = false;
                     return;
@@ -2314,6 +2329,7 @@ class DashboardConfig {
         }
 
         this[ctx.prop] = tab;
+        if (ctx.section === 'bookmarks' && tab === 'tags') this.forgetTagList();
         this.restoreConfigHash();
 
         const container = document.getElementById('dashboard-layout');
@@ -7449,7 +7465,10 @@ class DashboardConfig {
         }
         const from = this.dash.activeView;
         const opened = await this.openLibraryView();
-        if (opened === false && this.dash.activeView === from) {
+        // Only over the address written here: a page picked while the view was
+        // loading has written its own.
+        const now = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (opened === false && this.dash.activeView === from && now === next) {
             history.replaceState(history.state, '', before);
         }
         return opened;
@@ -9148,6 +9167,12 @@ class DashboardConfig {
             this._lookStudio.ui?.refresh?.();
             return true;
         }
+        // The order of the own themes travels as a list: the server keeps them
+        // in a map, which it writes sorted.
+        const whole = () => JSON.stringify({ ...this._colorsData, customOrder: Object.keys(this._colorsData?.custom || {}) });
+        // The studio swaps the colours while it compares: what it saves is what
+        // there is now, not when its turn comes.
+        const held = this._lookStudio ? whole() : null;
         const run = async () => {
             if (!this._colorsData || this._colorsData._unloaded) {
                 this.notify(this.t('config.themeSaveError', 'Could not save the theme.'), 'error');
@@ -9157,9 +9182,7 @@ class DashboardConfig {
                 const res = await this.writeFetch('/api/colors', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    // The order of the own themes travels as a list: the server
-                    // keeps them in a map, which it writes sorted.
-                    body: JSON.stringify({ ...this._colorsData, customOrder: Object.keys(this._colorsData?.custom || {}) }),
+                    body: held ?? whole(),
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 this.syncCustomThemeIds();
@@ -9201,7 +9224,10 @@ class DashboardConfig {
                 return false;
             }
         };
-        const promise = run();
+        // After the one before it: each sends the whole document, and an older
+        // one landing last took the newer edit away.
+        const before = this._colorsSavePromise;
+        const promise = before ? before.then(run) : run();
         this._colorsSavePromise = promise;
         try {
             return await promise;
@@ -12583,6 +12609,9 @@ class DashboardConfig {
         container.querySelectorAll(`[data-${prefix}-field]`).forEach((el) => {
             const field = el.getAttribute(`data-${prefix}-field`);
             const type = el.getAttribute(`data-${prefix}-type`);
+            // The collection editor's own fields share the attribute and save
+            // themselves; as settings they left a stray "name" in the file.
+            if (!type) return;
             const special = el.getAttribute(`data-${prefix}-special`) || '';
             const numericSelect = el.hasAttribute(`data-${prefix}-numeric`);
             // What has been handed to a save; see captureControlPanelFocus.
@@ -15174,7 +15203,7 @@ class DashboardConfig {
          * Tab starting from the top of the page: the exact hazard the comment
          * above says this function exists to prevent.
          */
-        const ATTRS = ['data-behavior-field', 'data-appearance-toggle',
+        const ATTRS = ['data-behavior-field', 'data-collection-field', 'data-appearance-toggle',
             'data-appearance-select', 'data-appearance-text', 'data-appearance-range'];
         const active = document.activeElement;
         const attr = ATTRS.find((name) => active?.getAttribute?.(name));
@@ -15184,7 +15213,7 @@ class DashboardConfig {
         const selectionEnd = active.selectionEnd;
         // Text typed here that no `change` has handed over yet: a save of the
         // field before it repaints the panel while this one is being filled in.
-        const typed = attr === 'data-behavior-field'
+        const typed = (attr === 'data-behavior-field' || attr === 'data-collection-field')
             && active.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])')
             && active.value !== active.defaultValue && active.value !== active._committedValue
             ? active.value : null;
@@ -15247,8 +15276,9 @@ class DashboardConfig {
             if (body) {
                 body.innerHTML = this.renderBehaviorBody();
                 this.bindControlPanels(container, 'behavior');
-                // The body was replaced, so the key panel's handlers went with it.
-                this.bindWebSearchPanel(container);
+                // The body was replaced, so the handlers of its buttons and of the
+                // key panel went with it.
+                this.bindBehaviorActions(body);
                 this.labelSettingsControls();
                 restoreFocus();
             }
@@ -15328,7 +15358,11 @@ class DashboardConfig {
         }
         if (this.section === 'structure' && this.ptTab === 'collections') {
             const body = document.getElementById('config-pt-body');
-            if (body) { body.innerHTML = this.renderCollections(); this.bindCollections(container); }
+            if (body) {
+                body.innerHTML = this.renderCollections();
+                this.bindCollections(container);
+                restoreFocus();
+            }
         }
     }
 
@@ -15529,7 +15563,9 @@ class DashboardConfig {
         // sort, add and delete handlers still repaint through here.
         if (this.section === 'finders') { this.repaintFindersBody(); return; }
         const body = document.getElementById('config-pt-body');
-        if (!body) { this.render(); return; }
+        // Config left meanwhile (an Undo pressed on the dashboard, a slow save):
+        // drawn now it lay over the grid.
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         body.innerHTML = this.renderPtTab();
         this.syncSubTabStrip('data-pt-tab', this.ptTab);
         // The Bookmarks view's pages-and-categories modal holds these editors
@@ -15718,7 +15754,7 @@ class DashboardConfig {
     /** Redraw the finders list without refetching it. */
     repaintFindersBody() {
         const body = document.getElementById('config-finders-body');
-        if (!body) { this.render(); return; }
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         body.innerHTML = this.renderFinders();
         const container = document.getElementById('dashboard-layout');
         if (!container) return;
@@ -16014,6 +16050,11 @@ class DashboardConfig {
             const body = await res.json().catch(() => null);
             this._findersBase = sent;
             if (body?.rev) this.rememberFindersRead([...sent.values()], null, body.rev);
+            // This tab's own search reads the dashboard's list: a new finder was
+            // unknown there and a deleted one still worked, till a reload.
+            // Copies, since search keeps its counts in the rows it is given.
+            this.dash.finders = [...sent.values()].map((f) => ({ ...f }));
+            this.dash.updateSearchComponent?.();
             this.dash.configSync?.publishConfigSync?.('structure');
             return true;
         } catch {
@@ -16292,6 +16333,9 @@ class DashboardConfig {
             return `<p class="config-view-loading">${esc(this.t('config.backupLoading', 'Loading…'))}</p>`;
         }
         if (this._tagList.length === 0) {
+            if (this._tagList._failed) {
+                return `<p class="config-panel-empty">${esc(this.t('config.tagsLoadFailed', 'The tags could not be loaded. Open this tab again to retry.'))}</p>`;
+            }
             return `<p class="config-panel-empty">${esc(this.t('config.tagsEmpty', 'No tags yet. Add tags to bookmarks to manage them here.'))}</p>`;
         }
         const visible = this.visibleTags();
@@ -16339,11 +16383,22 @@ class DashboardConfig {
         `;
     }
 
+    /**
+     * Read again at the next look. What is there stays on screen until then:
+     * tags change in many places, and read once per page load the list missed
+     * every one of them.
+     */
+    forgetTagList() {
+        if (this._tagList) this._tagList._loaded = false;
+    }
+
     async loadTagsManager() {
-        if (this._tagList != null && this._tagList._loaded) return;
+        const shown = this._tagList;
+        if (shown?._loaded) return;
         try {
-            const res = await fetch('/api/bookmarks?all=true');
-            const bookmarks = res && res.ok ? await res.json() : [];
+            const res = await fetch('/api/bookmarks?all=true', { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const bookmarks = await res.json();
             const counts = new Map();
             (Array.isArray(bookmarks) ? bookmarks : []).forEach((bm) => {
                 (Array.isArray(bm.tags) ? bm.tags : []).forEach((raw) => {
@@ -16355,8 +16410,12 @@ class DashboardConfig {
                 .map(([tag, count]) => ({ tag, count }))
                 .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { sensitivity: 'base' }));
             this._tagList._loaded = true;
+            // Nothing new: the filter being typed in keeps its focus.
+            if (shown && !shown._failed && JSON.stringify(shown) === JSON.stringify(this._tagList)) return;
         } catch {
-            this._tagList = [];
+            // Loaded all the same, or drawing it would ask again without end.
+            this._tagList = shown || [];
+            this._tagList._failed = true;
             this._tagList._loaded = true;
         }
         // The repaint re-binds the tags controls against the markup it just
@@ -17253,7 +17312,21 @@ class DashboardConfig {
         return Math.max(maxId, window.DashboardTrash?.highestPageIdInSettings?.(this.dash.settings) || 0);
     }
 
-    async addPage() {
+    /**
+     * One new page at a time: each takes the id after the highest, and two
+     * clicks working that out together made two rows of one page.
+     */
+    inPageLine(make) {
+        const next = (this._pageLine || Promise.resolve()).then(make);
+        this._pageLine = next.catch(() => {});
+        return next;
+    }
+
+    addPage() {
+        return this.inPageLine(() => this.addPageNow());
+    }
+
+    async addPageNow() {
         const maxId = await this.highestPageId();
         // Read after: highestPageId brings the list up to date.
         const pages = this.dash.pages || (this.dash.pages = []);
@@ -17696,7 +17769,10 @@ class DashboardConfig {
                 'Copy the bookmarks too? Choosing no gives you the same categories, empty.'),
             { confirmLabel: this.t('config.pageDuplicateWith', 'With bookmarks') }
         ) === true;
+        await this.inPageLine(() => this.duplicatePageNow(source, pageId, withBookmarks));
+    }
 
+    async duplicatePageNow(source, pageId, withBookmarks) {
         const maxId = await this.highestPageId();
         // Read after: highestPageId brings the list up to date.
         const pages = this.dash.pages || (this.dash.pages = []);
@@ -17860,11 +17936,19 @@ class DashboardConfig {
             window.DashboardWidgetTimer?.park?.(timers);
             this.dash.pages = (this.dash.pages || []).filter((p) => Number(p.id) !== Number(id));
             this.dash.pageNav?.renderPageNavigation?.();
+            let left = null;
             // The page on screen: it stayed there, every edit on it a 404,
             // until a reload. Go to the first page left.
             if (Number(id) === Number(this.dash.currentPageId)) {
-                void this.dash.pageNav?.requestPageNavigation?.(this.dash.pages[0]?.id ?? 1);
+                left = this.dash.pageNav?.requestPageNavigation?.(this.dash.pages[0]?.id ?? 1);
             }
+            // Its bookmarks were still found by search and listed in collections.
+            // Not before the page is left: the read finds the page on screen
+            // changed and loads that one again, which is gone.
+            void Promise.resolve(left).then(() => {
+                if (this.dash.allBookmarks?.length) return this.dash.data?.loadAllBookmarks?.();
+                return null;
+            });
 
             // The server puts the whole page in the trash -- bookmarks,
             // categories and widgets -- and the undo restores that entry. It
@@ -22321,6 +22405,7 @@ class DashboardConfig {
         }
         this.bindSubTabStrip(container, 'data-bm-tab', (tab) => {
             if (tab === this.bmTab) return;
+            if (tab === 'tags') this.forgetTagList();
             // Tags is a row list with a cursor of its own; leaving it must not
             // leave that cursor pointing at a row nobody can see.
             this.clearListKeyboardSelection();
@@ -22393,7 +22478,7 @@ class DashboardConfig {
 
     repaintBookmarkTagsBody() {
         const body = document.getElementById('config-bm-body');
-        if (!body) { this.render(); return; }
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         body.innerHTML = this.renderBmTab();
         this.syncSubTabStrip('data-bm-tab', this.bmTab);
         const container = document.getElementById('dashboard-layout');

@@ -255,7 +255,8 @@ func TestAddBookmarkMoveWithAShortcutDoesNotConflictWithItself(t *testing.T) {
 		2: {{Name: "Other", URL: "https://o.example/"}},
 	})
 	rec, _ := rowsReq(t, h.AddBookmark, http.MethodPost, map[string]any{
-		"page": 2, "allowDuplicate": true, "bookmark": map[string]any{"name": "W", "url": "https://w.example/", "shortcut": "w"},
+		"page": 2, "allowDuplicate": true, "movedFrom": "https://w.example/", "movedFromPage": 1,
+		"bookmark": map[string]any{"name": "W", "url": "https://w.example/", "shortcut": "w"},
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d %s: the source row of a move is not a shortcut conflict", rec.Code, rec.Body.String())
