@@ -19,7 +19,7 @@ async function openHealthTab(page, name) {
 
 test.describe('bookmark panel: the Health tab', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => { try { localStorage.removeItem('nextdash.bm.healthAcc'); } catch {} });
+    await page.addInitScript(() => { try { localStorage.removeItem('nextdash.bm.healthOpen'); } catch {} });
   });
 
   test('a broken bookmark: ring, state and reasons on top, Why open below', async ({ page }) => {

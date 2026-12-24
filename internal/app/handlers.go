@@ -122,6 +122,10 @@ type Handlers struct {
 	// install holds (PUT /api/net/checks, a bookmark's return from the trash), so
 	// the ceiling and the check IDs are settled one writer at a time.
 	netChecksMu sync.Mutex
+	// mcpNetChecksMu is held by an assistant's check tools from reading a
+	// bookmark's list to storing it whole, so two calls at once do not undo each
+	// other. Always taken before netChecksMu, which the store step takes itself.
+	mcpNetChecksMu sync.Mutex
 	// netRunner runs one network check for the monitor loop; nil means
 	// runNetCheck. A seam for tests that must not touch the network.
 	netRunner        func(ctx context.Context, bm Bookmark, c NetCheck) NetResult

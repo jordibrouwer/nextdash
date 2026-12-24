@@ -1085,8 +1085,6 @@
                 return Promise.resolve();
             }
             window.AppModal.hide();
-        } else if (document.getElementById('app-modal')?.classList.contains('show')) {
-            window.AppModal.hide();
         }
 
         if (!force) {
@@ -1110,6 +1108,12 @@
                 onAbort?.();
                 return Promise.resolve();
             }
+        }
+
+        // Not before the checks above: opening by itself, it closed the dialog the
+        // reader had just opened.
+        if (document.getElementById('app-modal')?.classList.contains('show')) {
+            window.AppModal.hide();
         }
 
         // Only claim a new session once we're actually past every early-return guard above —

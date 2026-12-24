@@ -530,7 +530,9 @@ class DashboardHealthFocus {
 
         // Only repaint if this is still the card on screen: a fetch that lands
         // after two more j presses must not redraw someone else's decision.
-        if (render && this.active && this.settledKey(this.currentIssue() || {}) === key) {
+        // One that was fetched ahead counts too: the reader may be on it by now,
+        // looking at "Fetching the preview…".
+        if (this.active && this.settledKey(this.currentIssue() || {}) === key) {
             this.render();
         }
     }
@@ -550,7 +552,7 @@ class DashboardHealthFocus {
         const issue = (this.health.report?.issues || [])
             .find((row) => this.health.issueKey(row) === nextKey);
         if (!issue) return;
-        if (this.previewResolved(issue) || this._previewPending.has(nextKey)) return;
+        if (this.previewResolved(issue) || this._previewPending.has(this.settledKey(issue))) return;
         void this.fetchPreview(issue, { render: false });
     }
 
@@ -1198,7 +1200,7 @@ class DashboardHealthFocus {
     /** The page's own line and picture, compact; a fetch or a save when there is none. */
     renderPreviewCompact(issue) {
         const preview = this.previewFor(issue);
-        const pending = this._previewPending.has(this.health.issueKey(issue));
+        const pending = this._previewPending.has(this.settledKey(issue));
         const asked = this.previewResolved(issue);
         if (preview) {
             const image = window.BookmarkUrlUtils?.safeHttpResourceUrl?.(preview.image) || '';

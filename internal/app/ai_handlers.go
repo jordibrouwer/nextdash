@@ -481,7 +481,12 @@ func (h *Handlers) AIApplyAllHandler(w http.ResponseWriter, r *http.Request) {
 			skippedDestructive = append(skippedDestructive, id)
 			continue
 		}
-		prop, _, _ := h.aiApplyProposal(r, id)
+		prop, _, refused := h.aiApplyProposal(r, id)
+		// Refused before it was tried: say why on this answer. The stored
+		// proposal stays as it was, so Apply is still there.
+		if refused != "" && (prop.Status == "pending" || prop.Status == "failed") {
+			prop.Status, prop.Error = "failed", refused
+		}
 		if prop.ID != "" {
 			results = append(results, prop)
 		}

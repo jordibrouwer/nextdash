@@ -1859,6 +1859,7 @@ type Store interface {
 	TrashLimits() (days, maxItems int)
 	RestorePage(snapshot TrashedPage) error
 	AddTrashedBookmarks(entries []TrashedBookmark) error
+	ReturnTrashItem(item TrashedBookmark) error
 	TakeTrashItem(id string) (TrashedBookmark, error)
 	DeleteTrashItem(id string) error
 	EmptyTrash() (int, error)
@@ -4604,11 +4605,11 @@ func (fs *FileStore) SavePage(page Page) error {
 	if existing.Bookmarks == nil {
 		existing.Bookmarks = []Bookmark{}
 	}
-	if len(existing.Categories) == 0 && !bookmarksReferenceCategories(existing.Bookmarks) {
-		existing.Categories = getDefaultNewPageCategories()
-	}
-	// A page that is new carries the widgets that are on every page.
+	// A page that is new starts with a category and carries the widgets that are
+	// on every page. Not one that was saved before: a page whose last category
+	// was deleted got it back when any tab was renamed.
 	if os.IsNotExist(err) {
+		existing.Categories = getDefaultNewPageCategories()
 		fs.mirrorEverywhereIntoNewPage(&existing)
 	}
 

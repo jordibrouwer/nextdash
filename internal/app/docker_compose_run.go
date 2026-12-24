@@ -800,7 +800,7 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 	} else if out.OK && action == "down" {
 		h.composeWatchEnd(p.Name)
 	} else if paused != nil {
-		if action == "restart" {
+		if action == "restart" && out.OK {
 			// Compose starts what it restarts, also what was stopped.
 			for _, m := range members {
 				composeWatchStopped(m.name(), false)
@@ -809,7 +809,10 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 		h.composeWatchBegin(api, p, paused.Service, paused.AfterRestore, true)
 	}
 	if !out.OK && action == "down" && composeAllGone(api, p.Name) {
-		// Cut off or not, it took the containers away.
+		// Cut off or not, it took the containers away: over, like a Down that
+		// answered well, its problem notice included.
+		h.composeWatchEnd(p.Name)
+		composeAppliedStore(p.Name, nil)
 		composeDownStore(p.Name, &p)
 	}
 	if out.OK {

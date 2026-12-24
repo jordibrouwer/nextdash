@@ -141,13 +141,6 @@ const AppNotification = {
             existing.total += Math.max(1, Number(count) || 1);
             clearTimeout(existing.timer);
             existing.timer = setTimeout(() => this._flushGrouped(key), windowDuration);
-            if (this._busy) {
-                const host = document.getElementById('app-notification');
-                const messageEl = this._messageEl(host);
-                if (messageEl) {
-                    messageEl.textContent = buildMessage(existing.total);
-                }
-            }
             return;
         }
         const bucket = {
@@ -213,6 +206,7 @@ const AppNotification = {
 
     _showNow(message, type, options) {
         this._busy = true;
+        this._clearGap();
         const host = this.ensureHost();
         const messageEl = this._messageEl(host);
         const actionEl = this._actionEl(host);
@@ -273,9 +267,17 @@ const AppNotification = {
         }
     },
 
+    // The next toast waiting out the gap; a message that takes the slot first
+    // takes its place, or it was drawn over a quarter of a second later.
+    _clearGap() {
+        clearTimeout(this._gapTimer);
+        this._gapTimer = null;
+    },
+
     // Called when the current notification's timer fires (auto-advance through queue).
     // Does NOT clear the queue — only explicit hide() does that.
     _advance() {
+        this._clearGap();
         if (this._timeout) {
             clearTimeout(this._timeout);
             this._timeout = null;
@@ -298,7 +300,7 @@ const AppNotification = {
         const next = this._queue.shift();
         if (next) {
             // Keep _busy = true during the gap so new show() calls queue correctly
-            setTimeout(() => this._showNow(next.message, next.type, next.options), this._GAP_MS);
+            this._gapTimer = setTimeout(() => this._showNow(next.message, next.type, next.options), this._GAP_MS);
         } else {
             this._busy = false;
         }

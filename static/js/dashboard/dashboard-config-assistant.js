@@ -329,6 +329,8 @@
             if (!testState) return;
             testState.textContent = '…';
             try {
+                // The field just left is being saved; the server tests what it has.
+                await this._settingsSavePromise;
                 const res = await this.writeFetch('/api/ai/test', { method: 'POST' });
                 const body = await res.json().catch(() => ({}));
                 testState.textContent = body.ok

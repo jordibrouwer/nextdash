@@ -398,7 +398,7 @@
 
             // Gone already: a --rm container goes by itself once it stops, and
             // Docker says so with a 404, or that the removal is under way.
-            const gone = action === 'remove' && res && !res.ok && (res.status === 404
+            const gone = action === 'remove' && res && !res.ok && ((res.status === 404 && body?.reason !== 'unknown-host')
                 || /removal of container .* is already in progress/i.test(String(body?.message || '')));
             if ((!res || !res.ok) && !gone) {
                 // The overlay holds the reason; a notice as well would say it twice.

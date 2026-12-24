@@ -479,6 +479,8 @@ func (h *Handlers) mcpSetNetCheck(r *http.Request, args json.RawMessage) map[str
 	if e := mcpNetDecode(args, &body); e != nil {
 		return e
 	}
+	h.mcpNetChecksMu.Lock()
+	defer h.mcpNetChecksMu.Unlock()
 	bm, page, refused := h.mcpResolveBookmark(body.URL, body.Page)
 	if refused != nil {
 		return refused
@@ -610,6 +612,8 @@ func (h *Handlers) mcpDeleteNetCheck(r *http.Request, args json.RawMessage) map[
 	if body.CheckID == "" {
 		return map[string]any{"error": "check_id is required."}
 	}
+	h.mcpNetChecksMu.Lock()
+	defer h.mcpNetChecksMu.Unlock()
 	bm, page, refused := h.mcpResolveBookmark(body.URL, body.Page)
 	if refused != nil {
 		return refused

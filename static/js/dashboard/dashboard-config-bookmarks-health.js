@@ -504,7 +504,7 @@
         bmHealthAccOpen(name, troubled) {
             let stored = null;
             try {
-                stored = JSON.parse(global.localStorage?.getItem('nextdash.bm.healthAcc') || 'null');
+                stored = JSON.parse(global.localStorage?.getItem('nextdash.bm.healthOpen') || 'null');
             } catch {
                 stored = null;
             }
@@ -657,11 +657,18 @@
             const healthBody = expect?.closest('.lvs-drawer-section-body');
             if (healthBody) health.bindExpectPanel(healthBody, issue, health.issueKey(issue));
             // The accordion remembers what the reader opens, across bookmarks.
-            panel.querySelectorAll('[data-bm-acc]').forEach((details) => {
+            // This tab's only: a section opened on Details was kept as a choice
+            // here, and Why no longer opened by itself.
+            panel.querySelectorAll('[data-bm-section="health"] [data-bm-acc]').forEach((details) => {
+                // One drawn open reports a toggle as well, which is nobody's choice.
+                let drawn = details.open;
                 details.addEventListener('toggle', () => {
-                    const open = [...panel.querySelectorAll('[data-bm-acc][open]')].map((d) => d.getAttribute('data-bm-acc'));
+                    const byDrawing = drawn && details.open;
+                    drawn = false;
+                    if (byDrawing) return;
+                    const open = [...panel.querySelectorAll('[data-bm-section="health"] [data-bm-acc][open]')].map((d) => d.getAttribute('data-bm-acc'));
                     try {
-                        global.localStorage?.setItem('nextdash.bm.healthAcc', JSON.stringify(open));
+                        global.localStorage?.setItem('nextdash.bm.healthOpen', JSON.stringify(open));
                     } catch {
                         // Private window: the choice lasts until the next bookmark.
                     }

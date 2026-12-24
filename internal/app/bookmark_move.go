@@ -307,6 +307,11 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	to := normalizeTags([]string{req.To})
+	// Empty removes the tag; a name that is not allowed must not.
+	if strings.TrimSpace(req.To) != "" && len(to) == 0 {
+		http.Error(w, "Invalid tag name", http.StatusBadRequest)
+		return
+	}
 
 	// A new name loses its spaces; renaming into a tag that exists keeps it.
 	all := h.store.GetAllBookmarks()

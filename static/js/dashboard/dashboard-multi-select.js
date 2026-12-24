@@ -937,7 +937,8 @@ class DashboardMultiSelect {
         const pageId = Number(d.currentPageId);
         const snapshot = refs.map((ref, i) => ({ ref, pageId, url: ref.bookmark.url, tags: previous[i] }));
         d.showGroupedNotification?.(
-            'multi-select-tags',
+            // Adding one tag and removing another are not one sum.
+            `multi-select-tags:${mode}:${tag}`,
             changed,
             (n) => (mode === 'remove'
                 ? this.t('dashboard.multiSelectTagsRemoved', 'Removed “{tag}” from {count} bookmark(s)')
@@ -1157,7 +1158,7 @@ class DashboardMultiSelect {
         }
         void d.data?.fetchAndStoreDataRevision?.();
         d.showGroupedNotification?.(
-            'multi-select-pin',
+            `multi-select-pin:${pinned ? 'on' : 'off'}`,
             refs.length,
             (n) => (pinned
                 ? this.t('dashboard.multiSelectPinned', 'Pinned {count} bookmark(s)')

@@ -74,10 +74,18 @@ func (fs *FileStore) trashLimitsLocked() trashLimits {
 		return trashLimitsFor(fs.readCache.settings)
 	}
 	var stored Settings
-	if data, err := os.ReadFile(fs.settingsFile); err == nil {
-		_ = json.Unmarshal(data, &stored)
+	data, err := os.ReadFile(fs.settingsFile)
+	if err == nil {
+		err = json.Unmarshal(data, &stored)
 	}
-	return trashLimitsFor(stored)
+	switch {
+	case err == nil || os.IsNotExist(err):
+		return trashLimitsFor(stored)
+	case fs.lastGoodSettingsOK:
+		return trashLimitsFor(fs.lastGoodSettings)
+	}
+	// What was set cannot be read, and may have been "for ever": drop nothing.
+	return trashLimits{days: trashNoLimit, maxItems: trashNoLimit}
 }
 
 // TrashLimits is what the trash holds on to, for whoever has to say so.
@@ -368,6 +376,21 @@ func (fs *FileStore) AddTrashedBookmarks(entries []TrashedBookmark) error {
 	return fs.saveTrashDataLocked(trash)
 }
 
+// ReturnTrashItem puts back an item that was taken for a restore that did not
+// happen. Nothing is pruned: the item may just have passed its days, and adding
+// it like a new one dropped it.
+func (fs *FileStore) ReturnTrashItem(item TrashedBookmark) error {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+
+	trash, err := fs.readTrashDataForWriteLocked()
+	if err != nil {
+		return err
+	}
+	trash.Items = append(trash.Items, item)
+	return fs.saveTrashDataLocked(trash)
+}
+
 // TakeTrashItem removes an item from the trash and returns it, so the caller can
 // write it back onto its page.
 //
@@ -427,6 +450,12 @@ func (fs *FileStore) PruneTrash() (int, error) {
 	fs.mutex.Lock()
 	defer fs.mutex.Unlock()
 
+	// Writes refuse a damaged file, so it is set aside here: left in place, no
+	// page could be deleted again and no bookmark reached the trash.
+	var whole TrashData
+	if err := readStateFile(fs.trashFile(), logComponentStore, &whole); err != nil {
+		return 0, err
+	}
 	trash, err := fs.readTrashDataForWriteLocked()
 	if err != nil {
 		return 0, err

@@ -369,7 +369,7 @@ way it was asked for) and returned follows it; the trend and a log's lines are
 oldest first, so they keep their newest. Any other shape gives up and is cut as
 text.
 */
-var aiFitRowLists = []string{"bookmarks", "containers", "issues", "items", "days"}
+var aiFitRowLists = []string{"bookmarks", "containers", "issues", "items", "checks", "days"}
 
 func aiFitPayload(payload map[string]any, max int) (string, bool) {
 	work := make(map[string]any, len(payload)+1)

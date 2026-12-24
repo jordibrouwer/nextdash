@@ -222,7 +222,7 @@ func (h *Handlers) RestoreTrashItem(w http.ResponseWriter, r *http.Request) {
 
 	if restoreErr != nil {
 		// Put it back so a failed restore is not a second deletion.
-		_ = h.store.AddTrashedBookmarks([]TrashedBookmark{item})
+		_ = h.store.ReturnTrashItem(item)
 		if errors.Is(restoreErr, ErrBookmarkNotFound) {
 			http.Error(w, "Original page no longer exists", http.StatusConflict)
 			return
@@ -261,7 +261,7 @@ func (h *Handlers) restoreTrashedPage(w http.ResponseWriter, r *http.Request, it
 	if snapshot == nil {
 		// A page entry with no payload cannot be restored and would otherwise be
 		// silently consumed. Put it back and say so.
-		_ = h.store.AddTrashedBookmarks([]TrashedBookmark{item})
+		_ = h.store.ReturnTrashItem(item)
 		http.Error(w, "Trash entry is missing its page data", http.StatusUnprocessableEntity)
 		return
 	}
@@ -290,7 +290,7 @@ func (h *Handlers) restoreTrashedPage(w http.ResponseWriter, r *http.Request, it
 	}
 
 	if err := h.store.RestorePage(restored); err != nil {
-		_ = h.store.AddTrashedBookmarks([]TrashedBookmark{item})
+		_ = h.store.ReturnTrashItem(item)
 		if errors.Is(err, ErrPageExists) {
 			http.Error(w, "A page with that id already exists", http.StatusConflict)
 			return
@@ -320,7 +320,7 @@ func (h *Handlers) restoreTrashedPage(w http.ResponseWriter, r *http.Request, it
 func (h *Handlers) restoreTrashedCategory(w http.ResponseWriter, r *http.Request, item TrashedBookmark) {
 	snapshot := item.TrashedCategory
 	if snapshot == nil {
-		_ = h.store.AddTrashedBookmarks([]TrashedBookmark{item})
+		_ = h.store.ReturnTrashItem(item)
 		http.Error(w, "Trash entry is missing its category data", http.StatusUnprocessableEntity)
 		return
 	}
@@ -335,7 +335,7 @@ func (h *Handlers) restoreTrashedCategory(w http.ResponseWriter, r *http.Request
 		}
 	}
 	if !pageExists {
-		_ = h.store.AddTrashedBookmarks([]TrashedBookmark{item})
+		_ = h.store.ReturnTrashItem(item)
 		http.Error(w, "Original page no longer exists", http.StatusConflict)
 		return
 	}
@@ -364,7 +364,7 @@ func (h *Handlers) restoreTrashedCategory(w http.ResponseWriter, r *http.Request
 		return restored, true
 	})
 	if err != nil {
-		_ = h.store.AddTrashedBookmarks([]TrashedBookmark{item})
+		_ = h.store.ReturnTrashItem(item)
 		respondStorePersistError(w, err)
 		return
 	}

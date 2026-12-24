@@ -112,6 +112,8 @@
                     ? t('nettools.answerDown', 'down {duration}').replace('{duration}', health.formatDuration(Date.now() - since))
                     : M.stateLabel(state, t);
             }
+            // Refused or not run: there are no days to tell.
+            if (state === 'paused') return M.stateLabel(state, t);
             // A certificate is read in days, not milliseconds.
             if (check.type === 'tls') return M.tlsDaysText(last.secondary, t);
             const ms = last.ok && Number(last.ms) > 0 ? `${Math.round(last.ms)} ms` : '';
