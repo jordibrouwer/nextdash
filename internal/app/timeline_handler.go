@@ -108,7 +108,8 @@ func buildTimeline(in timelineInputs, p timelineParams, now time.Time) timelineR
 	}
 	var kept []TimelineEvent
 	for _, e := range all {
-		if e.At < from {
+		// An outage that began earlier and reaches into the period belongs to it.
+		if e.At < from && !(e.Outage && (e.Ongoing || e.End >= from)) {
 			continue
 		}
 		if p.Before > 0 && (e.At > p.Before || (e.At == p.Before && e.ID >= p.BeforeID)) {

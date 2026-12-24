@@ -1907,7 +1907,7 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// reminder that came back unsent would be pushed a second time.
 	request.Bookmark.RemindSentAt = 0
 	if request.AllowDuplicate {
-		request.Bookmark.Checks = checksOfMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page)
+		request.Bookmark.Checks = checksForNewHost(checksOfMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page), request.MovedFrom, request.Bookmark.URL)
 		if src, ok := storedMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page); ok {
 			request.Bookmark.RemindAt, request.Bookmark.RemindSentAt = src.RemindAt, src.RemindSentAt
 		}
@@ -2567,6 +2567,7 @@ func (h *Handlers) DeleteBookmark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	request.Bookmark.PageID = request.Page
 	logBookmarkDelete(request.Bookmark, r)
 	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
@@ -2865,6 +2866,7 @@ func (h *Handlers) DeletePage(w http.ResponseWriter, r *http.Request) {
 	widgets, blockOrder := h.store.GetPageBlocks(pageID)
 	// Named here so a delete that fails below can take its entry back out.
 	trashID := generateTrashID()
+	pageBookmarks := h.store.GetBookmarksByPage(pageID)
 	if err := h.store.AddTrashedBookmarks([]TrashedBookmark{{
 		ID:       trashID,
 		Kind:     TrashKindPage,
@@ -2874,7 +2876,7 @@ func (h *Handlers) DeletePage(w http.ResponseWriter, r *http.Request) {
 		TrashedPage: &TrashedPage{
 			Page:       deleted,
 			Categories: h.store.GetCategoriesByPage(pageID),
-			Bookmarks:  h.store.GetBookmarksByPage(pageID),
+			Bookmarks:  pageBookmarks,
 			Widgets:    widgets,
 			BlockOrder: blockOrder,
 			OrderIndex: orderIndex,
@@ -2892,6 +2894,7 @@ func (h *Handlers) DeletePage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Error deleting page", http.StatusInternalServerError)
 		return
 	}
+	logPageDelete(deleted, len(pageBookmarks), r)
 
 	// One locked read and write: an unreadable pages.json is an error here,
 	// not an empty order saved over every other tab's place.

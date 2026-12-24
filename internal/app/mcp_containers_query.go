@@ -277,15 +277,20 @@ func (h *Handlers) mcpContainerRow(c dockerViewContainer, idx *mcpContainerIndex
 
 func (h *Handlers) mcpQueryContainers(r *http.Request, args json.RawMessage) map[string]any {
 	var a mcpContainerQueryArgs
-	if len(args) > 0 {
-		if err := json.Unmarshal(args, &a); err != nil {
-			return map[string]any{"error": "Could not read the arguments: " + err.Error()}
-		}
+	if bad := mcpArgs(args, &a); bad != nil {
+		return bad
 	}
 	a.Sort = strings.ToLower(strings.TrimSpace(a.Sort))
 	a.Order = strings.ToLower(strings.TrimSpace(a.Order))
 	a.GroupBy = strings.ToLower(strings.TrimSpace(a.GroupBy))
 	a.State = strings.ToLower(strings.TrimSpace(a.State))
+	if a.State == "stopped" {
+		a.State = "exited" // Docker's word for it
+	}
+	states := []string{"running", "exited", "paused", "restarting", "created", "dead", "removing"}
+	if a.State != "" && !mcpOneOf(a.State, states...) {
+		return mcpRefuseValue("state", a.State, states)
+	}
 	sorts := []string{"name", "cpu", "memory", "uptime", "restarts"}
 	if a.Sort != "" && !mcpOneOf(a.Sort, sorts...) {
 		return mcpRefuseValue("sort", a.Sort, sorts)

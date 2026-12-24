@@ -172,7 +172,7 @@ func TestTagLookupPrivateNames(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	for _, host := range []string{"nas.lan", "printer.local", "x.home.arpa", "box.tailnet-1.ts.net", "10.0.0.2", "100.64.3.4", "localhost", "router"} {
-		if !tagLookupPrivate(ctx, host) {
+		if private, err := tagLookupPrivate(ctx, host); !private || err != nil {
 			t.Errorf("%s: want private", host)
 		}
 	}

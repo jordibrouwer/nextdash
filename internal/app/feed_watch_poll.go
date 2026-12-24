@@ -92,7 +92,7 @@ func (h *Handlers) baselineWatchOpts(ctx context.Context, w FeedWatch, seedNews 
 	if res.Err != nil || res.Status < 200 || res.Status >= 300 {
 		return w, errFeedWatchNotAFeed
 	}
-	title, items, err := parseFeedItems(res.Body, res.Final)
+	title, items, err := parseWatchedFeed(res.Body, res.Final)
 	if err != nil {
 		return w, errFeedWatchNotAFeed
 	}
@@ -174,7 +174,7 @@ func (h *Handlers) pollWatch(ctx context.Context, w FeedWatch, now time.Time) (F
 		logFeedFailure(w.FeedURL, w.Failures, "it did not answer usefully")
 		return w, nil
 	}
-	_, items, err := parseFeedItems(res.Body, res.Final)
+	_, items, err := parseWatchedFeed(res.Body, res.Final)
 	if err != nil {
 		w.Failures++
 		w.LastError, w.LastStatus = "not-a-feed", res.Status

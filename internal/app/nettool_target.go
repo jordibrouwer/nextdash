@@ -31,12 +31,12 @@ func netCheckTarget(bm Bookmark, c NetCheck, s Settings) (netTarget, error) {
 	host := ""
 	var origin string
 	if u, err := url.Parse(strings.TrimSpace(bm.URL)); err == nil {
-		host = strings.ToLower(u.Hostname())
+		host = asciiHost(strings.ToLower(u.Hostname()))
 		if u.Scheme != "" && u.Host != "" {
 			origin = u.Scheme + "://" + u.Host
 		}
 	}
-	if custom := strings.ToLower(strings.TrimSpace(c.Host)); custom != "" {
+	if custom := asciiHost(strings.ToLower(strings.TrimSpace(c.Host))); custom != "" {
 		if !s.NetToolsAllowCustomHost {
 			return netTarget{}, errNetCustomHostOff
 		}

@@ -236,7 +236,7 @@ test('the actions are always in the same order', async ({ page }) => {
     // Pages sits after recents: both open a panel you came for, and the sheet
     // that lists every key stays last.
     // The edit-mode pencil and the theme studio come last: they sort after the others, so they never push one into the fold.
-    expect(keys).toBe('+ > : ! / * , . ? ⇧M ⇧A');
+    expect(keys).toBe('+ > : ! / * ⇧P . ? ⇧E ⇧A');
 });
 
 /*

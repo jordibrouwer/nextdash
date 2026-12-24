@@ -2,12 +2,14 @@ package app
 
 import (
 	"encoding/json"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,7 +33,7 @@ var dockerRefreshChoices = map[int]bool{2: true, 5: true, 10: true, 30: true}
 var dockerLogLineChoices = map[int]bool{100: true, 200: true, 500: true, 1000: true}
 
 const (
-	dockerMaxHidden        = 100
+	dockerMaxHidden        = 1000
 	dockerMaxHiddenNameLen = 128
 )
 
@@ -160,7 +162,9 @@ func dockerBookmarkLinkName(key string) (host, name string, ok bool) {
 // "<hostId>::<name>" for a container on another one.
 func normalizeDockerBookmarkLinks(in map[string]string) map[string]string {
 	out := map[string]string{}
-	for rawName, rawLink := range in {
+	// In a fixed order, so the cap below always keeps the same ones.
+	for _, rawName := range slices.Sorted(maps.Keys(in)) {
+		rawLink := in[rawName]
 		host, name, keyOK := dockerBookmarkLinkName(rawName)
 		link := strings.TrimSpace(rawLink)
 		if !keyOK || len(name) > dockerMaxHiddenNameLen || link == "" || len(link) > dockerMaxWebUILen {
@@ -191,7 +195,9 @@ func normalizeDockerBookmarkLinks(in map[string]string) map[string]string {
 // container name.
 func normalizeDockerContainerIcons(in map[string]string) map[string]string {
 	out := map[string]string{}
-	for rawName, rawIcon := range in {
+	// In a fixed order, so the cap below always keeps the same ones.
+	for _, rawName := range slices.Sorted(maps.Keys(in)) {
+		rawIcon := in[rawName]
 		name := strings.TrimPrefix(strings.TrimSpace(rawName), "/")
 		icon := strings.TrimSpace(rawIcon)
 		if name == "" || len(name) > dockerMaxHiddenNameLen {
@@ -222,7 +228,9 @@ const dockerIconLetter = "letter"
 // for the host the dashboard was opened on, so it is allowed where a host goes.
 func normalizeDockerWebUIs(in map[string]string) map[string]string {
 	out := map[string]string{}
-	for rawName, rawURL := range in {
+	// In a fixed order, so the cap below always keeps the same ones.
+	for _, rawName := range slices.Sorted(maps.Keys(in)) {
+		rawURL := in[rawName]
 		name := strings.TrimPrefix(strings.TrimSpace(rawName), "/")
 		link := strings.TrimSpace(rawURL)
 		if name == "" || len(name) > dockerMaxHiddenNameLen || link == "" || len(link) > dockerMaxWebUILen {

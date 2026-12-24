@@ -111,7 +111,7 @@ func TestFeedItemIDFallbacks(t *testing.T) {
 	if got := feedItemID(feedSourceEntry{Links: []feedSourceLink{{Text: "https://e.com/x"}}}); got != "https://e.com/x" {
 		t.Fatalf("link third, got %q", got)
 	}
-	if got := feedItemID(feedSourceEntry{Titles: []string{"t"}, Published: "p"}); len(got) != 16 {
+	if got := feedItemID(feedSourceEntry{Titles: []feedTitle{{Text: "t"}}, Published: "p"}); len(got) != 16 {
 		t.Fatalf("hash fallback should be 16 chars, got %q", got)
 	}
 }

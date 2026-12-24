@@ -125,6 +125,16 @@ func matchesAge(tsMs int64, word, field string, now time.Time) bool {
 	return now.Sub(time.UnixMilli(tsMs)) <= span
 }
 
+// unknownAge is the word of an age filter that says nothing. The panel lets a
+// half-typed one filter nothing; a tool that answers once has to refuse it.
+func (f searchFilter) unknownAge() (string, bool) {
+	if f.key == "host" || f.value == "never" || ageRangePattern.MatchString(f.value) {
+		return "", false
+	}
+	_, known := ageWordSpans[f.value]
+	return f.value, !known
+}
+
 func (f searchFilter) matches(bm Bookmark, now time.Time) bool {
 	switch f.key {
 	case "host":

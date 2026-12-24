@@ -392,7 +392,7 @@
                 return;
             }
 
-            if (!e.ctrlKey && !e.altKey && !e.metaKey && /^[a-z0-9-]$/i.test(e.key)) {
+            if (!e.ctrlKey && !e.altKey && !e.metaKey && /^[\p{L}\p{N}_.+#-]$/u.test(e.key)) {
                 swallow();
                 this.setQuery(`${this._query || ''}${e.key}`);
                 return;

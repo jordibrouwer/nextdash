@@ -89,10 +89,13 @@ else
   # full matrix must have passed on this code, on this commit or on an earlier
   # one that differs from it in tests/ alone.
   ci_ran_everything() {
-    local id
+    local id names
     for id in $(gh run list --workflow ci.yml --branch dev --commit "$1" --status success \
       --json databaseId --jq '.[].databaseId'); do
-      if gh run view "$id" --json jobs --jq '.jobs[].name' | grep -Eq '^e2e \(1/([2-9]|[1-9][0-9]+)\)$'; then
+      # Read whole before it is searched: grep -q in a pipe stops at the first
+      # hit, gh then fails on the closed pipe, and pipefail calls that a no.
+      names="$(gh run view "$id" --json jobs --jq '.jobs[].name')" || continue
+      if grep -Eq '^e2e \(1/([2-9]|[1-9][0-9]+)\)$' <<<"$names"; then
         return 0
       fi
     done

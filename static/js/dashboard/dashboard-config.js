@@ -917,7 +917,11 @@ class DashboardConfig {
             const target = DashboardConfig.appearancePanelFromHash(hash);
             this._pendingAppearancePanel = target ? { ...target, tab } : null;
         }
-        if (this[prop] === tab) return false;
+        // A link into Help says which text to show: a search still standing in the
+        // field would show its hits instead.
+        const searched = section === 'help' && Boolean(this.helpQuery);
+        if (searched) this.helpQuery = '';
+        if (this[prop] === tab) return searched;
         this[prop] = tab;
         return true;
     }
@@ -5448,7 +5452,8 @@ class DashboardConfig {
         }
         if (entry.subTab) {
             const prop = DashboardConfig.SUB_TAB_STATE[entry.section];
-            if (prop && this[prop] !== entry.subTab) {
+            const searched = entry.section === 'help' && Boolean(this.helpQuery);
+            if (prop && (this[prop] !== entry.subTab || searched)) {
                 if (this.inSection('appearance')) {
                     await this.switchAppearanceTab(entry.subTab);
                 } else if (entry.section === 'help') {
@@ -7080,12 +7085,18 @@ class DashboardConfig {
         if (!this.inSection('about') || this.aboutTab !== 'news') return;
         const body = document.getElementById('config-view-body');
         if (!body) return;
+        // As repaintOverview: the filter chip keeps the keyboard, and the intro
+        // goes back in the band.
+        const active = body.contains(document.activeElement) ? document.activeElement : null;
+        const heldFilter = active?.getAttribute?.('data-news-filter');
         body.innerHTML = this.renderAbout();
         const container = document.getElementById('dashboard-layout');
         if (container) {
+            this._fillShellHeadFromSection(container);
             this.bindTileActions(container);
             this.bindOverviewActions(container);
         }
+        if (heldFilter != null) body.querySelector(`[data-news-filter="${CSS.escape(heldFilter)}"]`)?.focus({ preventScroll: true });
     }
 
     repaintOverview() {
@@ -26981,7 +26992,10 @@ class DashboardConfig {
         body.querySelectorAll('[data-help-section-jump]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 this.helpQuery = '';
-                void this.openConfigView(btn.getAttribute('data-help-section-jump'));
+                const section = btn.getAttribute('data-help-section-jump');
+                // What Help finds of About is on its Project tab.
+                if (section === 'about') this.aboutTab = 'project';
+                void this.openConfigView(section);
             });
         });
         body.querySelectorAll('[data-help-tab-jump]').forEach((btn) => {

@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -183,32 +184,37 @@ tagLookupPrivate says whether a host must never be sent out.
 Names first, because they need no lookup: no dot, the suffixes home networks
 use, and tailnet names (*.ts.net resolves publicly to a 100.64/10 address).
 Then the address itself, for an IP literal or a name that resolves only to
-private space -- isPublicHost already knows those.
+private space -- isPublicHost already knows those. A lookup that failed is an
+error: a DNS server that does not answer says nothing about where the site is.
 */
-func tagLookupPrivate(ctx context.Context, host string) bool {
+func tagLookupPrivate(ctx context.Context, host string) (bool, error) {
 	if !strings.Contains(host, ".") {
-		return true
+		return true, nil
 	}
 	for _, suffix := range []string{".lan", ".local", ".localdomain", ".home.arpa", ".internal", ".intranet", ".corp", ".home", ".ts.net", ".localhost", ".test", ".invalid", ".example"} {
 		if strings.HasSuffix(host, suffix) {
-			return true
+			return true, nil
 		}
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
-		return !tagLookupPublicAddr(addr)
+		return !tagLookupPublicAddr(addr), nil
 	}
 	ips, err := tagLookupResolve(ctx, host)
+	var dnsErr *net.DNSError
+	if err != nil && !(errors.As(err, &dnsErr) && dnsErr.IsNotFound) {
+		return false, err
+	}
 	if err != nil || len(ips) == 0 {
 		// A name that does not resolve is nobody's website.
-		return true
+		return true, nil
 	}
 	for _, ip := range ips {
 		addr, ok := netip.AddrFromSlice(ip.IP)
 		if !ok || !tagLookupPublicAddr(addr.Unmap()) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 var tagLookupCGNAT = netip.MustParsePrefix("100.64.0.0/10")
@@ -477,15 +483,10 @@ func (h *Handlers) TagLookup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
 	now := time.Now()
 	catalogue := loadTagCatalogue()
 	results := map[string]tagLookupEntry{}
 	var ask []string
-	// Hosts that stay home -- the LAN, a tailnet, no dot -- named so the
-	// browser can say "not looked up" rather than "nothing found".
-	skipped := []string{}
 	seen := map[string]bool{}
 	for _, raw := range body.Hosts {
 		host := normalizeCatalogueHost(raw)
@@ -502,14 +503,17 @@ func (h *Handlers) TagLookup(w http.ResponseWriter, r *http.Request) {
 		if len(ask) >= tagLookupMaxBatch {
 			continue
 		}
-		if tagLookupPrivate(ctx, host) {
-			skipped = append(skipped, host)
-			continue
-		}
 		ask = append(ask, host)
 	}
+	// Hosts that stay home -- the LAN, a tailnet, no dot -- named so the
+	// browser can say "not looked up" rather than "nothing found". And those the
+	// DNS server gave no answer about, which are asked again next time.
+	ask, skipped, unresolved := tagLookupSortHosts(r.Context(), ask)
 	pending := 0
 	if len(ask) > 0 {
+		// Its own time: looking the hosts up must not use up the question's.
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
 		found, err := globalTagLookupCache.ask(ctx, ask, now)
 		if err != nil {
 			pending = len(ask)
@@ -522,5 +526,40 @@ func (h *Handlers) TagLookup(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	json.NewEncoder(w).Encode(map[string]any{"enabled": true, "results": results, "pending": pending, "skipped": skipped})
+	json.NewEncoder(w).Encode(map[string]any{"enabled": true, "results": results, "pending": pending, "skipped": skipped, "unresolved": unresolved})
+}
+
+// tagLookupHostTimeout is how long one host's DNS lookup may take.
+var tagLookupHostTimeout = 3 * time.Second
+
+// tagLookupSortHosts looks the hosts up side by side: one after the other, a few
+// names whose DNS server is silent used up the time of the whole batch.
+func tagLookupSortHosts(ctx context.Context, hosts []string) (ask, skipped, unresolved []string) {
+	ask, skipped, unresolved = []string{}, []string{}, []string{}
+	private, failed := make([]bool, len(hosts)), make([]error, len(hosts))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 16)
+	for i, host := range hosts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			hostCtx, cancel := context.WithTimeout(ctx, tagLookupHostTimeout)
+			defer cancel()
+			private[i], failed[i] = tagLookupPrivate(hostCtx, host)
+		}()
+	}
+	wg.Wait()
+	for i, host := range hosts {
+		switch {
+		case failed[i] != nil:
+			unresolved = append(unresolved, host)
+		case private[i]:
+			skipped = append(skipped, host)
+		default:
+			ask = append(ask, host)
+		}
+	}
+	return ask, skipped, unresolved
 }

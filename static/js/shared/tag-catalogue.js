@@ -206,9 +206,14 @@
                 if (!data) break;
                 const results = data.results || {};
                 const home = new Set(data.skipped || []);
+                const silent = new Set(data.unresolved || []);
                 batch.forEach((host) => {
                     if (home.has(host)) {
                         say(t('config.tagLookupLocalLine', '· {host}: on your own network, not looked up').replace('{host}', host), false);
+                        return;
+                    }
+                    if (silent.has(host)) {
+                        say(t('config.tagLookupUnresolvedLine', '· {host}: no answer from DNS, not looked up').replace('{host}', host), false);
                         return;
                     }
                     const tags = results[host]?.tags || [];

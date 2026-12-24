@@ -1218,7 +1218,8 @@
             if (heldAt) wrap.appendChild(textBlock('p', 'media-stale', agoText(dash, widget, heldAt)));
         };
         const items = Array.isArray(result.items) ? result.items : [];
-        entityState.set(widget.id, { pageId, controls: result.controls === true, result, at: heldAt || Date.now(),
+        entityState.set(widget.id, { pageId, controls: result.controls === true, result, // A stale answer is as old as the last good one, not as this fetch.
+            at: heldAt || (result.stale && Number(result.fetchedAt)) || Date.now(),
             redraw: () => render(body, widget, dash, service, { quiet: true }) });
         if (result.error && !items.length) {
             sayIn(body, 'dashboard-widget-empty', errorText(dash, widget, result.error));

@@ -186,11 +186,13 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 	}
 	moved := make([]map[string]any, 0, len(req.Items))
 	skipped := make([]bookmarkMoveSkip, 0)
+	var changes []bookmarkChange
 	now := time.Now().UnixMilli()
 
 	moves, err := h.store.MutateBookmarkPagesRevs(ids, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
 		moved = moved[:0]
 		skipped = skipped[:0]
+		changes = changes[:0]
 		changed := make(map[int][]Bookmark)
 		target := pages[req.ToPage]
 		for _, item := range req.Items {
@@ -222,6 +224,10 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 				pages[item.PageID] = source
 				target = source
 				changed[item.PageID] = source
+				if row.Category != before {
+					row.PageID = req.ToPage
+					changes = append(changes, bookmarkChange{row, []string{"category"}})
+				}
 				moved = append(moved, map[string]any{"fromPage": item.PageID, "url": row.URL, "category": before})
 				continue
 			}
@@ -245,6 +251,11 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 			changed[item.PageID] = source
 			target = append(target, row)
 			changed[req.ToPage] = target
+			fields := []string{"page"}
+			if row.Category != before {
+				fields = append(fields, "category")
+			}
+			changes = append(changes, bookmarkChange{row, fields})
 			moved = append(moved, map[string]any{"fromPage": item.PageID, "url": row.URL, "category": before})
 		}
 		pages[req.ToPage] = target
@@ -258,6 +269,7 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(moved) > 0 {
 		h.invalidateHealthReportCache()
+		logBookmarkChanges(changes, r)
 	}
 	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
@@ -330,9 +342,11 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	changedRows := make([]map[string]any, 0)
+	var changes []bookmarkChange
 	now := time.Now().UnixMilli()
 	err := h.store.MutateBookmarkPages(pageIDs, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
 		changedRows = changedRows[:0]
+		changes = changes[:0]
 		out := make(map[int][]Bookmark)
 		for id, list := range pages {
 			touched := false
@@ -364,6 +378,9 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 				list[i].Tags = normalizeTags(next)
 				list[i].UpdatedAt = now
 				touched = true
+				row := list[i]
+				row.PageID = id
+				changes = append(changes, bookmarkChange{row, []string{"tags"}})
 			}
 			if touched {
 				out[id] = list
@@ -374,6 +391,7 @@ func (h *Handlers) RewriteTag(w http.ResponseWriter, r *http.Request) {
 	if !respondStorePersistError(w, err) {
 		return
 	}
+	logBookmarkChanges(changes, r)
 	w.Header().Set("Content-Type", "application/json")
 	stored := ""
 	if len(to) > 0 {

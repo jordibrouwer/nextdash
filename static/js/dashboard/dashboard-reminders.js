@@ -86,8 +86,15 @@ class DashboardReminders {
         let at = named[text] || 0;
         const rel = /^(\d{1,3})\s*(h|d|w)$/.exec(text);
         if (!at && rel) {
-            const unit = { h: 3600000, d: 86400000, w: 604800000 }[rel[2]];
-            at = now.getTime() + Number(rel[1]) * unit;
+            const n = Number(rel[1]);
+            if (rel[2] === 'h') {
+                at = now.getTime() + n * 3600000;
+            } else {
+                // The same time of day, over a clock change too.
+                const date = new Date(now.getTime());
+                date.setDate(date.getDate() + n * (rel[2] === 'w' ? 7 : 1));
+                at = date.getTime();
+            }
         }
         const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
         if (!at && iso) {

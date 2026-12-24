@@ -18,6 +18,18 @@
  * (refresh title, refresh favicon, archive) that live in the ⋯ menu.
  */
 class DashboardConfigContextMenu {
+    /**
+     * Which entry's chip is this key, or -1: chipIndex of the dashboard's menu,
+     * whose script may not be here yet. A sign such as # is typed with Shift on
+     * one keyboard and without it on another, so it is taken as it comes.
+     */
+    static chipIndex(actions, e) {
+        const keys = actions.map((action) => action.key || '');
+        const upper = e.key.toUpperCase();
+        if (upper === e.key.toLowerCase()) return keys.indexOf(e.key);
+        return keys.indexOf(e.shiftKey ? `Shift+${upper}` : upper);
+    }
+
     constructor(config) {
         this.config = config;
         this._cleanup = null;
@@ -214,7 +226,8 @@ class DashboardConfigContextMenu {
         pop.appendChild(nameHint);
 
         const items = [];
-        this.actionsFor(bookmark).forEach((action) => {
+        const actions = this.actionsFor(bookmark);
+        actions.forEach((action) => {
             if (action.danger || action.divider) {
                 const divider = document.createElement('div');
                 divider.className = 'move-popover-divider';
@@ -304,6 +317,13 @@ class DashboardConfigContextMenu {
             } else if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 items[index].click();
+            } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                // The letter on a chip runs its entry, as on the dashboard's
+                // menu. Any other is swallowed: it reached the list underneath.
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (e.repeat) return;
+                items[DashboardConfigContextMenu.chipIndex(actions, e)]?.click();
             }
         };
         // The mouseup of the very right-click that opened this menu still has to

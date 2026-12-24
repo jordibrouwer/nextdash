@@ -38,6 +38,19 @@
     }
 
     /** A colour as rgba at this alpha, whatever form the theme wrote it in. */
+    /**
+     * The points of a line with nothing on either side: a line needs two, so one
+     * measurement between two gaps was not drawn at all. null when there are none.
+     */
+    function lonelyPoints(u, seriesIdx) {
+        const values = u.data[seriesIdx];
+        const alone = [];
+        for (let i = 0; i < values.length; i += 1) {
+            if (values[i] != null && values[i - 1] == null && values[i + 1] == null) alone.push(i);
+        }
+        return alone.length ? alone : null;
+    }
+
     function withAlpha(color, alpha) {
         const probe = document.createElement('span');
         probe.style.color = color;
@@ -223,7 +236,8 @@
                         // and draws no line between them.
                         points: s.points
                             ? { show: true, size: 7, width: 0, fill: color, stroke: color }
-                            : { show: false },
+                            : { show: false, size: 5, width: 0, fill: color, stroke: color,
+                                filter: s.bars ? undefined : lonelyPoints },
                     };
                 })],
                 hooks: {

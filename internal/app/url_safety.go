@@ -25,7 +25,8 @@ func isPublicHostCtx(ctx context.Context, host string) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	host = strings.TrimSpace(strings.ToLower(host))
+	// ASCII, as net/http dials it: the addresses are pinned under this name.
+	host = asciiHost(strings.TrimSpace(strings.ToLower(host)))
 	if host == "" || host == "localhost" {
 		return false
 	}

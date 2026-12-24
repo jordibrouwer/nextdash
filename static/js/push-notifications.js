@@ -298,7 +298,16 @@
         if (!isSupported() || permission() !== 'granted') return false;
         const registration = await navigator.serviceWorker.getRegistration(SW_URL);
         if (!registration) return false;
-        return Boolean(await registration.pushManager.getSubscription());
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) return false;
+        // Made for another server key (a restored backup, a new data folder), it
+        // receives nothing, and saying "on" left no way to switch it on again.
+        try {
+            const { publicKey } = await fetchPublicKey();
+            return !publicKey || applicationKeyMatches(subscription, publicKey);
+        } catch {
+            return true; // The key is not to be had now; the subscription is there.
+        }
     }
 
     /**

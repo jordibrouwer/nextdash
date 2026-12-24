@@ -415,6 +415,7 @@
                 toggle.addEventListener('pointerdown', (ev) => {
                     ev.stopPropagation();
                     state.width = state.width === 2 ? 1 : 2;
+                    state.widthChosen = true;
                     showLanding();
                 });
                 state.landing.appendChild(toggle);
@@ -524,7 +525,9 @@
         // handle hangs in the gutter between columns, where a jiggle would
         // otherwise land the block on the seam.
         if (state.press && Math.hypot(e.clientX - state.press.x, e.clientY - state.press.y) < 6) {
-            finish(false);
+            // A width picked while holding it is kept, at the place it had.
+            state.order = state.startOrder;
+            finish(Boolean(state.widthChosen));
             return;
         }
         const g = state.grid.getBoundingClientRect();
@@ -618,6 +621,7 @@
             // The seam reading stays as it was: only crossing into or out of
             // a seam band changes the width again, not the next pointer move.
             state.width = state.width === 2 ? 1 : 2;
+            state.widthChosen = true;
             showLanding();
         }
     }

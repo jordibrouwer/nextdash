@@ -408,10 +408,8 @@ func mcpRefuseValue(name, got string, allowed []string) map[string]any {
 
 func (h *Handlers) mcpQueryBookmarks(r *http.Request, args json.RawMessage) map[string]any {
 	var a mcpQueryArgs
-	if len(args) > 0 {
-		if err := json.Unmarshal(args, &a); err != nil {
-			return map[string]any{"error": "Could not read the arguments: " + err.Error()}
-		}
+	if bad := mcpArgs(args, &a); bad != nil {
+		return bad
 	}
 	a.Status = strings.ToLower(strings.TrimSpace(a.Status))
 	a.Flag = strings.ToLower(strings.TrimSpace(a.Flag))
@@ -472,6 +470,16 @@ func (h *Handlers) mcpQueryBookmarks(r *http.Request, args json.RawMessage) map[
 	pageWant := strings.ToLower(strings.TrimSpace(fmt.Sprint(firstNonNil(a.Page, ""))))
 	if f, ok := a.Page.(float64); ok {
 		pageWant = strconv.Itoa(int(f))
+	}
+	if pageWant != "" {
+		names, found := []string{}, false
+		for _, page := range h.store.GetPages() {
+			names = append(names, page.Name)
+			found = found || strconv.Itoa(page.ID) == pageWant || strings.ToLower(strings.TrimSpace(page.Name)) == pageWant
+		}
+		if !found && pageWant != strconv.Itoa(unsortedPageID) && pageWant != strings.ToLower(strings.TrimSpace(d.pageNames[unsortedPageID])) {
+			return mcpRefuseValue("page", fmt.Sprint(a.Page), names)
+		}
 	}
 	catWant := strings.ToLower(strings.TrimSpace(a.Category))
 	words := strings.Fields(strings.ToLower(strings.TrimSpace(a.Query)))
@@ -739,7 +747,9 @@ func (h *Handlers) mcpGetStats(r *http.Request, args json.RawMessage) map[string
 	var body struct {
 		TrendDays int `json:"trend_days"`
 	}
-	_ = json.Unmarshal(args, &body)
+	if bad := mcpArgs(args, &body); bad != nil {
+		return bad
+	}
 	days := clampLimit(body.TrendDays, mcpTrendDefaultDays, mcpTrendMaxDays)
 
 	settings := h.store.GetSettings()

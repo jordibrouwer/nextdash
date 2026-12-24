@@ -144,7 +144,7 @@ func extractFeedsFromHTML(htmlBody string) []feedLink {
 			return out
 		}
 		tagStart := start + linkIdx
-		tagEnd := strings.Index(lower[tagStart:], ">")
+		tagEnd := tagEndIndex(lower[tagStart:])
 		if tagEnd < 0 {
 			return out
 		}
@@ -168,7 +168,8 @@ func extractFeedsFromHTML(htmlBody string) []feedLink {
 		default:
 			continue
 		}
-		href := extractAttributeValue(tag, "href")
+		// Unescaped: a feed at /?feed=rss2&amp;cat=3 is written that way in the page.
+		href := htmlpkg.UnescapeString(extractAttributeValue(tag, "href"))
 		if href == "" || seen[href] {
 			continue
 		}
@@ -187,6 +188,26 @@ func extractFeedsFromHTML(htmlBody string) []feedLink {
 func jsonFeedLooksLikeAFeed(tag string) bool {
 	hay := asciiLower(htmlpkg.UnescapeString(extractAttributeValue(tag, "title") + " " + extractAttributeValue(tag, "href")))
 	return strings.Contains(hay, "feed")
+}
+
+// tagEndIndex is where the tag that s starts with closes: the first > outside
+// quotes, for a title like "News > Local". A quote that never closes falls back
+// to the first > there is.
+func tagEndIndex(s string) int {
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		switch ch := s[i]; {
+		case quote != 0:
+			if ch == quote {
+				quote = 0
+			}
+		case (ch == '"' || ch == '\'') && s[i-1] == '=':
+			quote = ch
+		case ch == '>':
+			return i
+		}
+	}
+	return strings.IndexByte(s, '>')
 }
 
 // extractAttributeValue reads one attribute out of a tag, quoted either way.
@@ -234,7 +255,13 @@ func parseFeedTime(raw string) int64 {
 		time.RFC1123,
 		time.RFC3339,
 		"2006-01-02T15:04:05Z0700",
+		// No zone, or no seconds: read as UTC, which is at most hours off where
+		// "no date" put the entry last.
+		"2006-01-02T15:04:05",
+		"2006-01-02T15:04Z07:00",
+		"2006-01-02T15:04",
 		"2006-01-02 15:04:05",
+		"2006-01-02 15:04",
 		"2006-01-02",
 		"Mon, _2 Jan 2006 15:04:05 -07:00",
 	}
@@ -257,6 +284,9 @@ var feedZoneOffsets = map[string]string{
 	"CST": "-0600", "CDT": "-0500",
 	"MST": "-0700", "MDT": "-0600",
 	"PST": "-0800", "PDT": "-0700",
+	"CET": "+0100", "CEST": "+0200", "BST": "+0100",
+	"EET": "+0200", "EEST": "+0300",
+	"Z": "+0000",
 }
 
 // pollFeed asks one feed whether anything is new, and returns the updated state.

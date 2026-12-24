@@ -729,22 +729,13 @@ func (s *serverLogSink) Clear() {
 	file.size = 0
 }
 
-// Fill the ring from the tail of the previous run's file, so the viewer is not
-// blank after a restart.
-func (s *serverLogSink) seedFromDisk() {
-	path := ServerLogPath()
+// logFileTail is the last lines of one log file, nil when it cannot be read.
+func logFileTail(path string, capacity int) []string {
 	f, err := os.Open(path)
 	if err != nil {
-		return
+		return nil
 	}
 	defer f.Close()
-
-	// Only the tail can survive in the ring, so keep just that many lines —
-	// read under the current mode's capacity, which count mode can raise above
-	// the default.
-	s.mu.Lock()
-	capacity := s.capacityLocked()
-	s.mu.Unlock()
 	tail := make([]string, 0, capacity)
 	// One line over the cap is cut, not fatal: a Scanner stops at the first
 	// such line, and one huge panic dump in the file then seeded nothing on
@@ -759,9 +750,9 @@ func (s *serverLogSink) seedFromDisk() {
 		}
 		if err != nil {
 			if err != io.EOF {
-				return
+				return nil
 			}
-			break
+			return tail
 		}
 		if isPrefix {
 			continue
@@ -771,6 +762,29 @@ func (s *serverLogSink) seedFromDisk() {
 		if len(tail) > capacity {
 			tail = tail[1:]
 		}
+	}
+}
+
+// Fill the ring from the tail of the previous run's file, so the viewer is not
+// blank after a restart.
+func (s *serverLogSink) seedFromDisk() {
+	// Only the tail can survive in the ring, so keep just that many lines —
+	// read under the current mode's capacity, which count mode can raise above
+	// the default.
+	s.mu.Lock()
+	capacity := s.capacityLocked()
+	s.mu.Unlock()
+	tail := logFileTail(ServerLogPath(), capacity)
+	// Just rotated: what came before is in the file next to it.
+	for n := 1; n <= serverLogBackupCount && len(tail) < capacity; n++ {
+		older := logFileTail(ServerLogPath()+"."+strconv.Itoa(n), capacity-len(tail))
+		if len(older) == 0 {
+			break
+		}
+		tail = append(older, tail...)
+	}
+	if len(tail) == 0 {
+		return
 	}
 
 	s.mu.Lock()
