@@ -63,7 +63,8 @@ export function firefoxManifest(chromiumManifest, helperScripts) {
       strict_min_version: GECKO_MIN_VERSION,
       // The URL and title of what you save go to the nextDash server you set.
       // Mozilla counts any transfer out of the browser, also to your own server.
-      data_collection_permissions: { required: ['browsingActivity'] },
+      // authenticationInfo is the write token, sent there if you entered one.
+      data_collection_permissions: { required: ['authenticationInfo', 'browsingActivity'] },
     },
     // Android learned data_collection_permissions in 142. Whether the add-on
     // is offered there at all is chosen on addons.mozilla.org.
