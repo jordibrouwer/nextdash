@@ -1393,7 +1393,9 @@ class DashboardRenderCore {
         // Containers and Glances draw themselves; a change to the bookmarks
         // underneath is there when the reader goes back to them.
         if ((d.activeView === 'docker' && d.docker?.isEnabled?.())
-            || (d.activeView === 'glances' && d.glances?.isEnabled?.())) {
+            || (d.activeView === 'glances' && (d.glances?.isEnabled?.()
+                // Its "not set up yet" page is a page too.
+                || document.getElementById('dashboard-layout')?.classList.contains('glances-layout')))) {
             return;
         }
         // A view whose feature is switched off falls back to bookmarks rather

@@ -772,7 +772,7 @@ class DashboardData {
         }
         // A row in the hand belongs to the list on screen. Before the revision
         // is read, so the change is still new at the next focus.
-        if (window.__dragReorderState?.selected) {
+        if (window.__dragReorderState?.selected?.isConnected) {
             return false;
         }
         const heldData = d._serverDataRevision;
@@ -833,21 +833,27 @@ class DashboardData {
         d.renderCore?.refreshWidgets?.('trash');
         // A block in the hand belongs to the layout that is about to be redrawn.
         window.DashboardBlockMover?.finish?.(false);
-        const pageId = await this.refreshPagesAndFinders();
-        const inInbox = d.activeView === 'inbox' && d.inbox?.isEnabled?.();
-        if (inInbox) {
+        const moved = await this.refreshPagesAndFinders();
+        const inInbox = () => d.activeView === 'inbox' && Boolean(d.inbox?.isEnabled?.());
+        let inboxFailed = false;
+        if (inInbox()) {
             // With what changed: without it the list already held was drawn again.
             await d.inbox.loadAndRender({ refresh: true });
-            if (d.inbox.instance?._loadFailed) forgetRevision();
+            inboxFailed = Boolean(d.inbox.instance?._loadFailed);
         }
         if (d.needsCrossPageBookmarks?.()) {
             await this.loadAllBookmarks();
         }
+        // Which page, and whether the Inbox is on screen, is asked now: the
+        // reader may have gone to another page while the lists were read.
+        const pageId = moved && Number(d.currentPageId) === moved.from ? moved.to : d.currentPageId;
         // The page under the Inbox is read too, and drawn on the way back to it.
         const loaded = await this.loadPageBookmarks(pageId, {
-            forceFetch: true, animate: false, quiet: true, skipRender: Boolean(inInbox),
+            forceFetch: true, animate: false, quiet: true, skipRender: inInbox,
         });
         if (loaded === false) forgetRevision();
+        // The page load took the revision over, the missed Inbox with it.
+        if (inboxFailed) d._serverDataRevision = heldData;
         return true;
     }
 
@@ -856,8 +862,8 @@ class DashboardData {
      * revision, and only a full load read them. A page added, renamed or
      * deleted on another device never reached an open tab.
      *
-     * Answers with the page to load: the one on screen, or the first one when
-     * that was deleted. The id changes with its lists, in loadPageBookmarks --
+     * Answers with `{from, to}` when the page on screen was deleted: the page to
+     * go to is the first one. The id changes with its lists, in loadPageBookmarks --
      * set here, the deleted page's bookmarks stood under the first page, and
      * the next save wrote them over it.
      */
@@ -872,9 +878,9 @@ class DashboardData {
         }
         // A page edit in Config that still has to be saved reads the list
         // itself, and keeps what it holds.
-        if (!Array.isArray(pages) || !pages.length || !Array.isArray(d.pages)) return d.currentPageId;
+        if (!Array.isArray(pages) || !pages.length || !Array.isArray(d.pages)) return null;
         const config = d.config?.instance;
-        if ((config?._pagesSavesWaiting || 0) > 0 || config?._pagesUnsaved?.size) return d.currentPageId;
+        if ((config?._pagesSavesWaiting || 0) > 0 || config?._pagesUnsaved?.size) return null;
         const known = (list) => list.some((p) => Number(p.id) === Number(d.currentPageId));
         const isKept = Number(d.currentPageId) === Number(window.UnsortedPage?.PAGE_ID);
         const gone = !known(pages) && !isKept;
@@ -882,9 +888,9 @@ class DashboardData {
             d.pages.splice(0, d.pages.length, ...pages);
             d.renderPageNavigation?.();
         }
-        if (!gone) return d.currentPageId;
+        if (!gone) return null;
         this.dropPendingPageSaves();
-        return pages[0].id;
+        return { from: Number(d.currentPageId), to: Number(pages[0].id) };
     }
 
     _bookmarkUrlKey(url) {
@@ -1365,6 +1371,7 @@ class DashboardData {
         const {
             rethrow = false,
             skipInlineEditConfirm = false,
+            // True, or a function asked at the moment of drawing.
             skipRender = false,
             animate = false,
             forceFetch = false,
@@ -1493,7 +1500,9 @@ class DashboardData {
                 return false;
             }
 
-            this._applyLoadedPageData(targetPageId, bookmarks, categories, { skipRender, animate, blocks });
+            this._applyLoadedPageData(targetPageId, bookmarks, categories, {
+                skipRender: typeof skipRender === 'function' ? skipRender() : skipRender, animate, blocks,
+            });
             return true;
         } catch (error) {
             if (!this.isCurrentPageBookmarksLoad(loadId)) {
@@ -1578,7 +1587,12 @@ class DashboardData {
             this.invalidateStalePageCaches();
 
             const currentPageId = Number(d.currentPageId);
-            if (Number.isFinite(currentPageId)
+            // A page deleted on another device is about to be left; asking for
+            // it again only brings a 404.
+            const deleted = Array.isArray(d.pages) && d.pages.length > 0
+                && currentPageId !== Number(window.UnsortedPage?.PAGE_ID)
+                && !d.pages.some((page) => Number(page.id) === currentPageId);
+            if (Number.isFinite(currentPageId) && !deleted
                 && this.isPageBookmarksStale(currentPageId, d.bookmarks)
                 && !d._pageBookmarksHealInFlight) {
                 await this.loadPageBookmarks(currentPageId, {

@@ -71,7 +71,7 @@ else
   head_sha="$(git rev-parse "$RELEASE_REF")"
   ci_run="$(gh run list --workflow ci.yml --branch dev --commit "$head_sha" --limit 1 \
     --json status,conclusion,url --jq '.[0] | "\(.status)|\(.conclusion)|\(.url)"')"
-  if [[ -z "$ci_run" ]]; then
+  if [[ -z "$ci_run" || "$ci_run" == "null|null|null" ]]; then
     echo "No CI run found for ${head_sha:0:8} on dev." >&2
     exit 1
   fi
@@ -84,7 +84,34 @@ else
     echo "CI did not pass for ${head_sha:0:8} (${ci_conclusion}): ${ci_url}" >&2
     exit 1
   fi
-  echo "CI passed for ${head_sha:0:8}."
+  # Green is not always the whole suite: a push that only touches tests/ runs
+  # the specs it changed, and a hand-started run only the ones it names. The
+  # full matrix must have passed on this code, on this commit or on an earlier
+  # one that differs from it in tests/ alone.
+  ci_ran_everything() {
+    local id
+    for id in $(gh run list --workflow ci.yml --branch dev --commit "$1" --status success \
+      --json databaseId --jq '.[].databaseId'); do
+      if gh run view "$id" --json jobs --jq '.jobs[].name' | grep -Eq '^e2e \(1/([2-9]|[1-9][0-9]+)\)$'; then
+        return 0
+      fi
+    done
+    return 1
+  }
+  full_sha=""
+  for sha in $(git rev-list --first-parent -n 30 "$head_sha"); do
+    git diff --quiet "$sha" "$head_sha" -- . ':(exclude)tests' || break
+    if ci_ran_everything "$sha"; then
+      full_sha="$sha"
+      break
+    fi
+  done
+  if [[ -z "$full_sha" ]]; then
+    echo "The full e2e suite has not passed on this code. Start it with:" >&2
+    echo "  gh workflow run ci.yml --ref dev" >&2
+    exit 1
+  fi
+  echo "CI passed for ${head_sha:0:8} (full suite on ${full_sha:0:8})."
 fi
 
 # The same vulnerability checks docker-publish.yml runs, but here, before
@@ -230,6 +257,21 @@ is_kept() {
   return 1
 }
 
+# Before main gets its commit: found out afterwards, a used tag left main with a
+# release under the wrong name. Only this same release, resumed after a failed
+# push, may find its tag there already.
+release_subject="Release ${TAG} (dev $(git rev-parse --short "$RELEASE_REF"))"
+if git show-ref --tags --verify --quiet "refs/tags/${TAG}"; then
+  if [[ "$(tag_commit "$TAG")" != "$(git rev-parse main)" \
+    || "$(git log -1 --format=%s "$TAG")" != "$release_subject" ]]; then
+    echo "Tag ${TAG} already exists on another commit. Use a new version." >&2
+    exit 1
+  fi
+elif [[ -n "$(git ls-remote origin "refs/tags/${TAG}")" ]]; then
+  echo "Tag ${TAG} already exists on origin. Use a new version." >&2
+  exit 1
+fi
+
 # main gets one commit per release: the tree of RELEASE_REF with the dev-only
 # paths pruned, on top of main's own history. dev is not merged in, so the
 # tests, docs and site/ commits never become part of main's history. The tree
@@ -294,7 +336,7 @@ for f in "${KEEP_FILES[@]}"; do
 done
 
 if ! git diff --cached --quiet; then
-  git commit -m "Release ${TAG} (dev $(git rev-parse --short "$RELEASE_REF"))"
+  git commit -m "$release_subject"
 fi
 
 ensure_release_tag "$TAG"

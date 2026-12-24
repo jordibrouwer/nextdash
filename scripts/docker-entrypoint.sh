@@ -15,6 +15,10 @@ if [ "$(id -u)" = "0" ]; then
         chown -R nextdash:nextdash "$data_dir" 2>/dev/null || true
     fi
     backup_dir="${NEXTDASH_AUTO_BACKUP_DIR:-}"
+    # A folder inside a mount that is not there yet: the app user may not make it.
+    case "$backup_dir" in
+        /*) mkdir -p "$backup_dir" 2>/dev/null || true ;;
+    esac
     if [ -n "$backup_dir" ] && [ -d "$backup_dir" ]; then
         chown nextdash:nextdash "$backup_dir" 2>/dev/null || true
     fi

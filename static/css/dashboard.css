@@ -1142,6 +1142,8 @@ body[data-show-theme-studio-button="false"] .header-shortcuts #theme-studio-butt
     display: none;
 }
 
+.page-swipe-hint[hidden] { display: none !important; }
+
 .page-nav-inbox-host {
     display: flex;
     align-items: center;
@@ -9611,6 +9613,9 @@ body[data-header-buttons="plain"] .header-zone-divider {
     text-align: left;
     cursor: pointer;
 }
+
+/* The filter hides rows; display above would win from the attribute. */
+.page-switcher-item[hidden] { display: none; }
 
 .page-switcher-item:hover,
 .page-switcher-item:focus-visible {

@@ -696,3 +696,6 @@
         max-width: none;
     }
 }
+
+/* The filter hides rows with the attribute; the grids above would draw them anyway. */
+#config-appearance-body :is(.config-field, .config-field-row, .config-chips)[hidden] { display: none !important; }

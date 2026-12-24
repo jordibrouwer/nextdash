@@ -411,7 +411,7 @@ class DashboardFeedWatch {
             requestAnimationFrame(() => {
                 this._renderQueued = false;
                 // Not under a row being dragged: once it is let go.
-                if (window.__dragReorderState?.selected) {
+                if (window.__dragReorderState?.selected?.isConnected) {
                     setTimeout(queueRender, 1000);
                     return;
                 }

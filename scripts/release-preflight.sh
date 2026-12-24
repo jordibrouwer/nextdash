@@ -38,7 +38,9 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
 fi
 
 echo "Preflight 2/2: building ${IMAGE} and scanning it with Trivy..."
-docker build --pull -q -t "$IMAGE" . >/dev/null
+# The last stage anew, as docker-publish.yml does: a cached "apk add" kept a
+# package that is fixed by now.
+docker build --pull --no-cache-filter runtime -q -t "$IMAGE" . >/dev/null
 status=0
 # .trivyignore holds accepted findings, each with a reason and an expiry; the
 # publish workflow reads the same file.

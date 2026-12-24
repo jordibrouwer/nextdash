@@ -485,7 +485,9 @@ func (h *Handlers) GetBookmarkHealth(w http.ResponseWriter, r *http.Request) {
 	// full report is a row per bookmark and grows with the collection; only the
 	// health view draws that.
 	if r.URL.Query().Get("view") == "facts" {
-		json.NewEncoder(w).Encode(buildHealthFactsReport(report))
+		facts := buildHealthFactsReport(report)
+		facts.AllCertificates = h.hostCertificates()
+		json.NewEncoder(w).Encode(facts)
 		return
 	}
 	json.NewEncoder(w).Encode(report)
@@ -3257,6 +3259,8 @@ func (h *Handlers) SaveSettings(w http.ResponseWriter, r *http.Request) {
 	if !respondStorePersistError(w, h.store.SaveSettings(settings)) {
 		return
 	}
+	// Read back: the store clamps numbers of its own on the way in and out.
+	settings = h.store.GetSettings()
 	applyRuntimeSettings(settings)
 	w.Header().Set("Content-Type", "application/json")
 	response := map[string]any{"status": "success"}

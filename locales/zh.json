@@ -4193,7 +4193,7 @@
     "keyboardTour3Body1": "输入 {question} 和某个查找器的简称，再输入你的问题。这一行的其余部分会交给那个网站，结果在新标签页中打开。",
     "keyboardTour3Body2": "你在 配置 → 查找器 中自己选择网站。",
     "keyboardTour4Title": "另外三个单键",
-    "keyboardTour4Alt": "三个键：斜杠对应标签云，星号对应最近的书签，感叹号对应速查表",
+    "keyboardTour4Alt": "三个键：斜杠对应标签云，星号对应最近的书签，问号对应速查表",
     "keyboardTour4Body1": "{slash} 打开标签云，{star} 列出你最近打开的书签，{bang} 在速查表里显示所有按键。",
     "keyboardTour4Body2": "这个导览随时一条命令就能找回：输入 :tour keyboard。",
     "keyboardTourSceneBookmark": "书签 · Mail",

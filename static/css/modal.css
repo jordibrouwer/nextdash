@@ -323,6 +323,10 @@ body.no-animations .wn-skeleton-line {
     flex: 1 1 auto;
 }
 
+.wn-update-check-header[hidden],
+.wn-update-check-meta[hidden],
+.wn-foot .wn-update-check-status[hidden] { display: none; }
+
 .wn-update-check-dismiss {
     padding: var(--space-hairline, 0.15rem) var(--space-2, 0.45rem);
     border: none;

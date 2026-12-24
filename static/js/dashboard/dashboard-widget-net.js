@@ -91,7 +91,8 @@
         if (state === 'paused') return t(dash, 'nettools.statePaused', 'Not measured');
         const s = row.state || {};
         if (state === 'down') return Tile.say(dash, widget, 'down');
-        if (row.type === 'tls' && Number.isFinite(s.secondary)) return Tile.say(dash, widget, 'days', { n: s.secondary });
+        // Nought days is left out of the answer.
+        if (row.type === 'tls') return Tile.say(dash, widget, 'days', { n: Number(s.secondary) || 0 });
         if (row.type === 'json' && s.detail) return s.detail;
         if (row.type === 'dns') return s.detail || 'ok';
         return s.ms > 0 ? `${s.ms} ms` : (s.detail || 'ok');

@@ -4193,7 +4193,7 @@
     "keyboardTour3Body1": "Tippe {question} und den Kurznamen eines Finders, dann deine Frage. Der Rest der Zeile geht an diese Seite, und die Ergebnisse öffnen sich in einem neuen Tab.",
     "keyboardTour3Body2": "Die Seiten wählst du selbst in Config → Finder.",
     "keyboardTour4Title": "Drei weitere einzelne Tasten",
-    "keyboardTour4Alt": "Drei Tasten: Schrägstrich für die Tag-Wolke, Stern für zuletzt geöffnete Lesezeichen, Ausrufezeichen für den Spickzettel",
+    "keyboardTour4Alt": "Drei Tasten: Schrägstrich für die Tag-Wolke, Stern für zuletzt geöffnete Lesezeichen, Fragezeichen für den Spickzettel",
     "keyboardTour4Body1": "{slash} öffnet die Tag-Wolke, {star} listet die Lesezeichen auf, die du zuletzt geöffnet hast, und {bang} zeigt alle Tasten in einem Spickzettel.",
     "keyboardTour4Body2": "Die Tour ist immer nur einen Befehl entfernt: tippe :tour keyboard.",
     "keyboardTourSceneBookmark": "Lesezeichen · Mail",

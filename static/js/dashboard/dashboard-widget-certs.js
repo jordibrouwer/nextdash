@@ -30,7 +30,8 @@
         // read too, for a dashboard that has one open.
         // HealthFacts keeps what the badge's own request already carried, so an
         // ordinary dashboard load costs this tile nothing.
-        const certs = window.HealthFacts?.certificates
+        const certs = window.HealthFacts?.allCertificates
+            || window.HealthFacts?.certificates
             || dash.healthReport?.certificates
             || dash.health?.report?.certificates
             || null;
@@ -47,6 +48,9 @@
             expiry: Number(cert?.expiresAt) || 0,
         })).filter((entry) => entry.expiry > 0);
     }
+
+    /** Whether the Certificates filter in the Bookmarks view lists this host. */
+    const warned = (entry) => Boolean(window.HealthFacts?.certificates?.[entry.host]);
 
     /**
      * The second group, when the widget was asked for it: the domains that run
@@ -151,9 +155,7 @@
             window.DashboardWidgetUtils?.bindRowAction(row, dash, {
                 labelKey: 'widgetActionOpenHealth',
                 labelFallback: 'Open in Bookmarks',
-                run: () => {
-                    window.DashboardWidgetUtils?.openHealthFiltered(dash, 'certificates');
-                },
+                run: () => window.DashboardWidgetUtils?.openHealthFor(dash, 'certificates', entry.host, warned(entry)),
             });
             list.appendChild(row);
         });
@@ -161,7 +163,8 @@
         // What did not fit is stated rather than dropped: five rows out of
         // twelve otherwise looks exactly like five out of five.
         window.DashboardWidgetUtils?.appendOverflowRow(
-            list, dash, expiring.length - rows, () => { window.DashboardWidgetUtils?.openHealthFiltered(dash, 'certificates'); });
+            list, dash, expiring.length - rows,
+            () => window.DashboardWidgetUtils?.openHealthFor(dash, 'certificates', '', warned(expiring[rows])));
         wrap.appendChild(list);
         appendDomains(wrap, dash, config, withinDays, rows);
     }

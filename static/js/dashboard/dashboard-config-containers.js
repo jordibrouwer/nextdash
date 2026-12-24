@@ -776,6 +776,7 @@
     async openContainersSetupHelp() {
         this.helpQuery = '';
         this.helpTab = 'containers';
+        this.helpQuery = '';
         await this.openConfigView('help');
         window.location.hash = 'config/help/containers/containers-setup';
         // After the body is in the DOM, or there is nothing to scroll to.

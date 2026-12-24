@@ -204,10 +204,27 @@ const AppNotification = {
         this._showNow(message, type, options);
     },
 
+    /**
+     * Into the modal dialog on screen, if there is one: a dialog is drawn above
+     * everything outside it, and nothing outside it can be clicked. Back to the
+     * page when that dialog closes.
+     */
+    _mountHost(host) {
+        if (!host || !document.body) return;
+        const dialog = [...document.querySelectorAll('dialog:modal')].pop();
+        const parent = dialog || document.body;
+        if (host.parentElement === parent) return;
+        parent.appendChild(host);
+        dialog?.addEventListener('close', () => {
+            if (host.parentElement === dialog) document.body.appendChild(host);
+        }, { once: true });
+    },
+
     _showNow(message, type, options) {
         this._busy = true;
         this._clearGap();
         const host = this.ensureHost();
+        this._mountHost(host);
         const messageEl = this._messageEl(host);
         const actionEl = this._actionEl(host);
         if (!host || !messageEl) { this._busy = false; return; }

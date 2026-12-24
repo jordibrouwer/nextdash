@@ -1198,6 +1198,12 @@
         const result = await load(dash, widget, pageId, service);
         // No answer: what is on screen stays, with its age, rather than a blank "unreachable".
         if (!result && showingHeld) return;
+        const last = entityState.get(widget.id);
+        if (!result && last?.result && last.pageId === pageId && body.querySelector('.media-panel')) {
+            paint(body, widget, dash, service, { ...last.result, stale: false, controls: false },
+                { pageId, activeTab, focused, heldAt: last.at });
+            return;
+        }
         if (!result) {
             sayIn(body, 'dashboard-widget-empty', errorText(dash, widget, 'unreachable'));
             return;
@@ -1212,7 +1218,7 @@
             if (heldAt) wrap.appendChild(textBlock('p', 'media-stale', agoText(dash, widget, heldAt)));
         };
         const items = Array.isArray(result.items) ? result.items : [];
-        entityState.set(widget.id, { pageId, controls: result.controls === true, result,
+        entityState.set(widget.id, { pageId, controls: result.controls === true, result, at: heldAt || Date.now(),
             redraw: () => render(body, widget, dash, service, { quiet: true }) });
         if (result.error && !items.length) {
             sayIn(body, 'dashboard-widget-empty', errorText(dash, widget, result.error));

@@ -35,15 +35,6 @@
                 this.restoreConfigHash();
                 return;
             }
-            const chip = e.target.closest('[data-news-filter]');
-            if (chip) {
-                const next = window.DashboardNewsStream?.SOURCES?.includes(chip.getAttribute('data-news-filter'))
-                    ? chip.getAttribute('data-news-filter')
-                    : 'all';
-                this.newsFilter = this.newsFilter === next ? 'all' : next;
-                this.render();
-                return;
-            }
             if (e.target.closest('[data-about-action="copy-diagnostics"]')) {
                 void this.copyDiagnostics();
                 return;
@@ -61,8 +52,7 @@
                 void this.copyErrorReport();
                 return;
             }
-            const go = e.target.closest('[data-overview-go]');
-            if (go) this.handleOverviewGo(go);
+            // The news filters and the "Open …" buttons: bindOverviewActions.
         });
     },
 

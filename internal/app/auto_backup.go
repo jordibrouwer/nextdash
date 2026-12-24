@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -192,7 +193,20 @@ func autoBackupStatePath() string {
 	return filepath.Join(autoBackupDir(), ".last-run.json")
 }
 
+// autoBackupUnwritten is the last outcome that could not be written: a backup
+// folder that cannot be used cannot hold the note saying so either.
+var autoBackupUnwritten struct {
+	sync.Mutex
+	state autoBackupRunState
+}
+
 func readAutoBackupRunState() autoBackupRunState {
+	autoBackupUnwritten.Lock()
+	unwritten := autoBackupUnwritten.state
+	autoBackupUnwritten.Unlock()
+	if unwritten.At != "" {
+		return unwritten
+	}
 	var state autoBackupRunState
 	data, err := os.ReadFile(autoBackupStatePath())
 	if err != nil {
@@ -214,10 +228,15 @@ func recordAutoBackupRun(runErr error) {
 	if err != nil {
 		return
 	}
-	if err := os.MkdirAll(autoBackupDir(), 0755); err != nil {
-		return
+	err = os.MkdirAll(autoBackupDir(), 0755)
+	if err == nil {
+		err = writeFileAtomic(autoBackupStatePath(), data, 0644)
 	}
-	if err := writeFileAtomic(autoBackupStatePath(), data, 0644); err != nil {
+	autoBackupUnwritten.Lock()
+	defer autoBackupUnwritten.Unlock()
+	autoBackupUnwritten.state = autoBackupRunState{}
+	if err != nil {
+		autoBackupUnwritten.state = state
 		logWarn(logComponentBackup, "the backup ran but its run time could not be recorded (%v); the next one may come early", err)
 	}
 }

@@ -4177,7 +4177,7 @@
     "keyboardTour3Body1": "Escribe {question} y el nombre corto de un buscador, y luego tu pregunta. El resto de la línea va a ese sitio, y los resultados se abren en una pestaña nueva.",
     "keyboardTour3Body2": "Tú eliges los sitios en Config → Buscadores.",
     "keyboardTour4Title": "Tres teclas sueltas más",
-    "keyboardTour4Alt": "Tres teclas: barra para la nube de etiquetas, asterisco para los marcadores recientes, signo de exclamación para la chuleta",
+    "keyboardTour4Alt": "Tres teclas: barra para la nube de etiquetas, asterisco para los marcadores recientes, signo de interrogación para la chuleta",
     "keyboardTour4Body1": "{slash} abre la nube de etiquetas, {star} lista los marcadores que abriste hace poco y {bang} muestra todas las teclas en una chuleta.",
     "keyboardTour4Body2": "El recorrido siempre está a un comando: escribe :tour keyboard.",
     "keyboardTourSceneBookmark": "marcador · Mail",

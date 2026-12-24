@@ -538,7 +538,7 @@ type Settings struct {
 	SkipFastPing                  bool     `json:"skipFastPing"`
 	StatusOfflineRetries          int      `json:"statusOfflineRetries"`                    // Failed pings per check before marking offline (1-10)
 	StatusOfflineRetryDelayMs     int      `json:"statusOfflineRetryDelayMs"`               // Delay between retry pings in ms (100-3000)
-	StatusRecheckIntervalMinutes  int      `json:"statusRecheckIntervalMinutes"`            // Background re-check interval in minutes (1-60)
+	StatusRecheckIntervalMinutes  int      `json:"statusRecheckIntervalMinutes"`            // Background re-check interval in minutes (1-1440)
 	GlobalShortcuts               bool     `json:"globalShortcuts"`                         // Use shortcuts from all pages
 	HyprMode                      bool     `json:"hyprMode"`                                // Launcher mode for PWA usage
 	LockLayout                    bool     `json:"lockLayout"`                              // Disable drag-and-drop reordering of bookmarks and categories
@@ -596,7 +596,8 @@ type Settings struct {
 	// LinkPreviewParts names the rows the card may draw, from the set in
 	// normalizeLinkPreviewParts. Absent means all of them; someone who writes
 	// no notes never needs the note row.
-	LinkPreviewParts []string `json:"linkPreviewParts,omitempty"`
+	// No omitempty: an empty list is a choice, and left out it read as "all".
+	LinkPreviewParts []string `json:"linkPreviewParts"`
 	// LinkPreviewPartsUpgraded marks that the rows added after the checklist
 	// shipped have been put back into a stored list. One-way: it is set once
 	// and then the reader's own choice stands.
@@ -5426,7 +5427,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["statusOfflineRetryDelayMs"]; !ok || settings.StatusOfflineRetryDelayMs < 100 || settings.StatusOfflineRetryDelayMs > 3000 {
 			settings.StatusOfflineRetryDelayMs = 450
 		}
-		if _, ok := rawSettings["statusRecheckIntervalMinutes"]; !ok || settings.StatusRecheckIntervalMinutes < 1 || settings.StatusRecheckIntervalMinutes > 60 {
+		if _, ok := rawSettings["statusRecheckIntervalMinutes"]; !ok || settings.StatusRecheckIntervalMinutes < 1 || settings.StatusRecheckIntervalMinutes > 1440 {
 			settings.StatusRecheckIntervalMinutes = 5
 		}
 		if _, ok := rawSettings["showShortcuts"]; !ok {

@@ -386,10 +386,14 @@ What was watched is a user's, so nothing is known of it and hideWatched has no
 effect without one.
 */
 func (h *Handlers) jellyfinRecentWithoutUser(ctx context.Context, spec jellyfinSpec, credential HealthCredential, library JellyfinLibrary) ([]jellyfinRawItem, error) {
+	types := "Movie,Episode"
+	if library.CollectionType == "homevideos" {
+		types += ",Video" // a home video is neither a film nor an episode
+	}
 	query := url.Values{
 		"parentId":         {library.ID},
 		"recursive":        {"true"},
-		"includeItemTypes": {"Movie,Episode"},
+		"includeItemTypes": {types},
 		"sortBy":           {"DateCreated"},
 		"sortOrder":        {"Descending"},
 		// Room for several episodes of the same series before the cut.

@@ -2099,10 +2099,8 @@ class SearchCommandsComponent {
 
     _openTabsAction(bookmarks) {
         return () => {
-            (bookmarks || []).forEach((b) => {
-                const url = String(b?.url || '').trim();
-                if (url) window.open(url, '_blank');
-            });
+            // The dashboard's own way: only web addresses, and each one counts as opened.
+            window.dashboardInstance?.openBookmarksInNewTabs(bookmarks);
             return { refresh: false };
         };
     }

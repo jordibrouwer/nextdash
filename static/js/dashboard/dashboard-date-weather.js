@@ -680,8 +680,11 @@ class DashboardDateWeather {
         const settingsSnapshot = { ...d.settings };
         const key = d.weatherService.getCacheKey?.(settingsSnapshot);
         // One request that failed (a laptop waking up before its network) does
-        // not make the weather on screen wrong. Other settings do.
-        const keep = () => Boolean(d.weatherData) && key !== undefined && this._weatherKey === key;
+        // not make the weather on screen wrong. Other settings do, and so does
+        // missing three rounds in a row.
+        const keepFor = 3 * Number(d.settings.weatherRefreshMinutes || 30) * 60_000;
+        const keep = () => Boolean(d.weatherData) && key !== undefined && this._weatherKey === key
+            && Date.now() - this._weatherAt < keepFor;
         try {
             const data = await d.weatherService.fetchWeather(settingsSnapshot, {
                 useCache: !forceRefresh
@@ -692,6 +695,7 @@ class DashboardDateWeather {
                 d.weatherData = data;
                 d.weatherLastError = fetchError;
                 this._weatherKey = key;
+                this._weatherAt = Date.now();
             }
         } catch (error) {
             if (seq !== this._weatherSeq) return;

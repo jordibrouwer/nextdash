@@ -227,17 +227,19 @@
         var services = 0;
         var working = 0;
         var unknown = 0;
+        var maintenance = 0;
         (snap.groups || []).forEach(function (g) {
             (g.services || []).forEach(function (svc) {
                 services += 1;
                 if (svc.state === 'operational') working += 1;
                 else if (stateOf(svc) === 'unknown') unknown += 1;
+                else if (stateOf(svc) === 'maintenance') maintenance += 1;
             });
         });
         // Nothing known to be wrong is not the same as everything working.
-        var unsure = !problems && (!services || unknown > 0);
+        var unsure = !problems && (!services || unknown > 0 || maintenance > 0);
         var cls = snap.anyDown ? 'down' : problems ? 'warn' : unsure ? 'unk' : 'ok';
-        var text = unsure ? (working ? fmt(str('working'), { n: working, total: services }) : str('unknown'))
+        var text = unsure ? (working || maintenance ? fmt(str('working'), { n: working, total: services }) : str('unknown'))
             : problems === 0 ? str('allWorking') : problems === 1 ? str('oneProblem') : fmt(str('manyProblems'), { n: problems });
         var total = el('div', 'sp-total ' + cls);
         total.setAttribute('data-status-overall', '');

@@ -4193,7 +4193,7 @@
     "keyboardTour3Body1": "Typ {question} en de korte naam van een zoeker, en dan je vraag. De rest van de regel gaat naar die site, en de resultaten openen in een nieuw tabblad.",
     "keyboardTour3Body2": "Je kiest de sites zelf in Config → Zoekers.",
     "keyboardTour4Title": "Nog drie losse toetsen",
-    "keyboardTour4Alt": "Drie toetsen: slash voor de tagwolk, ster voor recente bookmarks, uitroepteken voor het sneltoetsenoverzicht",
+    "keyboardTour4Alt": "Drie toetsen: slash voor de tagwolk, ster voor recente bookmarks, vraagteken voor het sneltoetsenoverzicht",
     "keyboardTour4Body1": "{slash} opent de tagwolk, {star} toont de bookmarks die je onlangs opende, en {bang} laat elke toets zien in een sneltoetsenoverzicht.",
     "keyboardTour4Body2": "De rondleiding is altijd één commando weg: typ :tour keyboard.",
     "keyboardTourSceneBookmark": "bookmark · Mail",

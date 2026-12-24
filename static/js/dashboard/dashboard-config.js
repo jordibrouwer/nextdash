@@ -1027,11 +1027,6 @@ class DashboardConfig {
             return `bookmarks${page}${this.bookmarksFilterQuery()}`;
         }
         if (!section || section === 'overview') return 'config';
-        if (section === 'bookmarks') {
-            const page = this.bmPageFilter ? `/${encodeURIComponent(this.bmPageFilter)}` : '';
-            const query = this.bookmarksFilterQuery();
-            if (page || query) return `config/bookmarks${page}${query}`;
-        }
         // Keep the sub-tab in the URL so the address bar is a link you can
         // actually hand to someone.
         const prop = DashboardConfig.SUB_TAB_STATE[section];
@@ -2406,6 +2401,7 @@ class DashboardConfig {
                     this.render();
                     break;
                 }
+                this.clearHelpSearch();
                 body.innerHTML = this.renderHelpBody();
                 this.bindHelpActions(body);
                 break;
@@ -3066,6 +3062,7 @@ class DashboardConfig {
             // and the Ko-fi block's own links — so the same wiring runs here.
             this.bindHelpActions(container);
             this.bindAboutTabs(container);
+            this.bindOverviewActions(container);
         }
         window.ConfigSettingPromo?.scheduleForSection?.(this.section, { config: this });
         this.bindFormKeyboard(container);
@@ -5150,7 +5147,7 @@ class DashboardConfig {
      */
     settingsJumpValueText(field) {
         if (!field) return '';
-        const value = this.dash?.settings?.[field];
+        const value = this.shownSettingValue(field, this.dash?.settings?.[field]);
         if (value === undefined || value === null || value === '') return '';
         if (typeof value === 'boolean') {
             return value ? this.t('config.on', 'On') : this.t('config.off', 'Off');
@@ -5456,6 +5453,7 @@ class DashboardConfig {
                     await this.switchAppearanceTab(entry.subTab);
                 } else if (entry.section === 'help') {
                     this.helpTab = entry.subTab;
+                    this.helpQuery = '';
                     this.render();
                     this.restoreConfigHash();
                 } else {
@@ -7209,6 +7207,7 @@ class DashboardConfig {
             }
             if (target.helpTab && target.section === 'help') {
                 this.helpTab = target.helpTab;
+                this.helpQuery = '';
             }
             // Same rule as Help: set the tab before the section renders, since
             // the strip reads the field rather than being told.
@@ -7439,6 +7438,7 @@ class DashboardConfig {
             const health = DashboardConfig.isHealthFilterKey(filter) ? filter : '';
             return this.openLibraryAt(`#bookmarks${health ? `?health=${health}` : ''}`);
         }
+        if (view === 'bookmarks') return this.openLibraryAt('#bookmarks');
         if (view === 'inbox' && d.inbox?.openInboxView) {
             return d.inbox.openInboxView();
         }
@@ -8579,6 +8579,7 @@ class DashboardConfig {
 
     /** Wait for any in-flight settings write before swapping appearance tabs. */
     async switchAppearanceTab(tab) {
+        tab = DashboardConfig.APPEARANCE_TAB_ALIASES[tab] || tab;
         // Every way here is a tab the reader chose -- the strip, Find settings,
         // a tile, a link to a panel -- so a promo's ensureSubTab must not pull
         // them back to Theme & type half a second later. Only the strip's click
@@ -10193,6 +10194,14 @@ class DashboardConfig {
     }
 
     /** A value as the changed-settings list prints it: On/Off, text, or a dash when empty. */
+    /** Stored as "leave out", shown as "include": the label says the opposite of the field. */
+    static SHOWN_INVERTED = ['backupExcludeSecrets', 'backupExcludeArchives'];
+
+    /** A setting's value as its label reads it. */
+    shownSettingValue(field, value) {
+        return DashboardConfig.SHOWN_INVERTED.includes(field) ? value !== true : value;
+    }
+
     changedValueText(value) {
         if (value === undefined || value === null || value === '') return '—';
         if (typeof value === 'boolean') return value ? this.t('config.on', 'On') : this.t('config.off', 'Off');
@@ -10215,8 +10224,8 @@ class DashboardConfig {
             entry,
             // An absent number is the zero it was stored as (isFieldDefault says
             // the same), so it is printed as one rather than as a dash.
-            now: this.changedValueText(typeof this.fieldMeta(entry.field)?.def === 'number' ? Number(s[entry.field] ?? 0) : s[entry.field]),
-            was: this.changedValueText(this.fieldMeta(entry.field)?.def),
+            now: this.changedValueText(typeof this.fieldMeta(entry.field)?.def === 'number' ? Number(s[entry.field] ?? 0) : this.shownSettingValue(entry.field, s[entry.field])),
+            was: this.changedValueText(this.shownSettingValue(entry.field, this.fieldMeta(entry.field)?.def)),
         })).sort((a, b) => `${a.entry.subtitle} ${a.entry.title}`.localeCompare(`${b.entry.subtitle} ${b.entry.title}`));
         this._changedList = entries;
         const body = entries.length
@@ -12658,8 +12667,19 @@ class DashboardConfig {
                 });
             } else if (type === 'number' || numericSelect) {
                 el.addEventListener('change', () => {
-                    this.repaintControlArt(container, prefix, field, Number(el.value));
-                    return this.setBehavior(field, Number(el.value), special);
+                    let value = Number(el.value);
+                    if (type === 'number') {
+                        // The server takes whole numbers here. One it refused
+                        // stayed in the settings and went along with every
+                        // later save, which then failed too.
+                        value = Math.round(value) || 0;
+                        if (el.min !== '') value = Math.max(Number(el.min), value);
+                        if (el.max !== '') value = Math.min(Number(el.max), value);
+                        el.value = String(value);
+                        el._committedValue = el.value;
+                    }
+                    this.repaintControlArt(container, prefix, field, value);
+                    return this.setBehavior(field, value, special);
                 });
                 // A number field is typed into, not chosen: waiting for the
                 // change event to redraw means the drawing lags a whole field
@@ -15214,6 +15234,9 @@ class DashboardConfig {
         const attr = ATTRS.find((name) => active?.getAttribute?.(name));
         const field = attr ? active.getAttribute(attr) : '';
         if (!field) return () => {};
+        // Every chip or card of one setting carries its name; the value says which.
+        const valueAttr = attr.replace(/-field$/, '-value');
+        const picked = valueAttr !== attr ? active.getAttribute(valueAttr) : null;
         const selectionStart = active.selectionStart;
         const selectionEnd = active.selectionEnd;
         // Text typed here that no `change` has handed over yet: a save of the
@@ -15228,7 +15251,9 @@ class DashboardConfig {
             // Matched on the attribute it was found under: the same name can
             // exist under two prefixes, and returning focus to the other one
             // would move the reader to a different control.
-            const next = document.querySelector(`[${attr}="${CSS.escape(field)}"]`);
+            const same = `[${attr}="${CSS.escape(field)}"]`;
+            const next = (picked !== null && document.querySelector(`${same}[${valueAttr}="${CSS.escape(picked)}"]`))
+                || document.querySelector(same);
             if (!next) return;
             next._replaced = false;
             if (typed !== null && next.value !== typed) {
@@ -25613,7 +25638,8 @@ class DashboardConfig {
     /** The panels of one search source, as rendered markup. */
     renderHelpSourceBody(source) {
         if (source.kind === 'section') {
-            return source.id === 'about' ? this.renderAbout() : '';
+            // Not the tab last open there: News marks itself read when drawn.
+            return source.id === 'about' ? this.renderAboutProject() : '';
         }
         return this.renderHelpBodyFor(source.id);
     }
@@ -25659,7 +25685,7 @@ class DashboardConfig {
         }
 
         return hits.map((hit) => `
-            <div class="config-help-result">
+            <div class="config-help-result"${hit.source.kind === 'section' ? '' : ` data-help-source="${esc(hit.source.id)}"`}>
                 <button type="button" class="config-help-result-tab"
                         ${hit.source.kind === 'section'
                             ? `data-help-section-jump="${esc(hit.source.id)}"`
@@ -25999,7 +26025,9 @@ class DashboardConfig {
             go: { section: 'monitoring', monitoringTab: 'checks' },
         },
         'config.helpNotificationsTitle': {
-            isOn: (s) => s.monitorNotifyEnabled === true,
+            isOn: (s) => Boolean(s.monitorNotifyUrl)
+                || (s.monitorNotifyPreset === 'pushover' && Boolean(s.monitorNotifyPushoverToken && s.monitorNotifyPushoverUserKey))
+                || (s.pushNotifyEnabled === true && s.pushNotifyMonitor === true),
             go: { section: 'monitoring', monitoringTab: 'notifications' },
         },
         'config.helpStatsPrivacyTitle': {
@@ -26422,14 +26450,22 @@ class DashboardConfig {
      * one asks for one. A line someone has to edit before it works is a line
      * most people never use.
      */
-    renderCapturePanel() {
-        const esc = (v) => this.dash.escapeHtml(v);
-        const origin = window.location.origin;
+    /** The bookmarklet, with the token typed in the field when there is one. */
+    captureBookmarklet() {
         const token = String(this._captureToken || '').trim();
-        const suffix = token ? `&token=${encodeURIComponent(token)}` : '';
-        const bookmarklet = `javascript:(function(){window.open('${origin}/add?url='`
+        // Twice, because the browser decodes a javascript: address once before
+        // it runs it; and the quote by hand, as it would end the string.
+        const suffix = token
+            ? `&token=${encodeURIComponent(encodeURIComponent(token).replace(/'/g, '%27'))}` : '';
+        return `javascript:(function(){window.open('${window.location.origin}/add?url='`
             + `+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)`
             + `+'${suffix}','_blank');})();`;
+    }
+
+    renderCapturePanel() {
+        const esc = (v) => this.dash.escapeHtml(v);
+        const token = String(this._captureToken || '').trim();
+        const bookmarklet = this.captureBookmarklet();
 
         return `
             <div class="config-panel">
@@ -26899,9 +26935,11 @@ class DashboardConfig {
      * paste into a chat window and lands on the panel rather than on the tab it
      * happens to live in this month.
      */
-    async copyHelpPanelLink(panelId) {
+    async copyHelpPanelLink(panelId, sourceTab = '') {
         if (!panelId) return;
-        const url = `${window.location.origin}${window.location.pathname}#config/help/${this.helpTab}/${panelId}`;
+        // A search result comes from another tab than the one behind the search.
+        const tab = sourceTab || this.helpTab;
+        const url = `${window.location.origin}${window.location.pathname}#config/help/${tab}/${panelId}`;
         try {
             await navigator.clipboard.writeText(url);
             this.notify(this.t('config.helpLinkCopied', 'Link to this topic copied.'), 'success');
@@ -26909,7 +26947,7 @@ class DashboardConfig {
             // Clipboard access is refused outside a secure context, which is
             // every plain-http install — so the address goes in the bar instead,
             // where it can be copied by hand.
-            window.location.hash = `config/help/${this.helpTab}/${panelId}`;
+            window.location.hash = `config/help/${tab}/${panelId}`;
             this.notify(this.t('config.helpLinkInAddressBar', 'The link is in the address bar.'), 'info');
         }
     }
@@ -26960,10 +26998,12 @@ class DashboardConfig {
 
     bindHelpActions(container) {
         this.bindTipsFilter(container);
+        this.bindCapturePanel?.(container);
         // The state lines carry the same data-overview-go the Overview cards
         // use, but that handler is bound to the overview body and returns early
         // anywhere else — so the button would render and do nothing.
-        container.querySelectorAll('[data-overview-go]').forEach((btn) => {
+        // About answers them on its body (bindOverviewActions), so not twice.
+        if (this.section !== 'about') container.querySelectorAll('[data-overview-go]').forEach((btn) => {
             if (btn.dataset.helpGoBound === '1') return;
             btn.dataset.helpGoBound = '1';
             btn.addEventListener('click', () => this.handleOverviewGo(btn));
@@ -26981,7 +27021,8 @@ class DashboardConfig {
         container.querySelectorAll('[data-help-panel-link]').forEach((btn) => {
             if (btn.dataset.helpLinkBound === '1') return;
             btn.dataset.helpLinkBound = '1';
-            btn.addEventListener('click', () => this.copyHelpPanelLink(btn.getAttribute('data-help-panel-link')));
+            btn.addEventListener('click', () => this.copyHelpPanelLink(btn.getAttribute('data-help-panel-link'),
+                btn.closest('[data-help-source]')?.getAttribute('data-help-source')));
         });
         // "Continues in": the hash carries the destination, so arriving by the
         // link and arriving by the button land in exactly the same place.

@@ -26,6 +26,41 @@ const releases = new Set(
         .map((entry) => entry.tag),
 );
 
+// The sections and tabs Config really has, read from its own lists.
+const configSource = fs.readFileSync(path.join(root, 'static', 'js', 'dashboard', 'dashboard-config.js'), 'utf8');
+const list = (name) => {
+    const match = configSource.match(new RegExp(`static ${name} = \\[([\\s\\S]*?)\\];`));
+    if (!match) throw new Error(`${name} not found in dashboard-config.js`);
+    return [...match[1].replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+};
+const SECTIONS = list('SECTIONS');
+const TABS = {
+    appearanceTab: ['appearance', list('APPEARANCE_TABS')],
+    // Status moved to Monitoring; the tab setter sends the reader on.
+    behaviorTab: ['behavior', [...list('BEHAVIOR_TABS'), 'status']],
+    monitoringTab: ['monitoring', list('MONITORING_TABS')],
+    dbTab: ['data-backups', list('DB_TABS')],
+    ptTab: ['structure', list('PT_TABS')],
+    bmTab: ['bookmarks', list('BM_TABS')],
+    helpTab: ['help', list('HELP_TABS')],
+    aboutTab: ['about', list('ABOUT_TABS')],
+    logsTab: ['logs', list('LOGS_TABS')],
+};
+const GO_KEYS = ['section', 'view', 'filter', 'closeConfig', 'openBookmarkForm', 'editMode', 'digest', ...Object.keys(TABS)];
+const VIEWS = ['bookmarks', 'health', 'inbox', 'docker', 'config'];
+
+const goProblems = (go) => {
+    const problems = [];
+    if (go.section !== undefined && !SECTIONS.includes(go.section)) problems.push(`go.section ${go.section} does not exist`);
+    if (go.view !== undefined && !VIEWS.includes(go.view)) problems.push(`go.view ${go.view} does not exist`);
+    for (const [key, value] of Object.entries(go)) {
+        if (!GO_KEYS.includes(key)) problems.push(`go.${key} is not read by handleOverviewGo`);
+        const tabs = TABS[key];
+        if (tabs && (go.section !== tabs[0] || !tabs[1].includes(value))) problems.push(`go.${key} ${value} is not a tab of ${go.section}`);
+    }
+    return problems;
+};
+
 const KEYS = ['titleKey', 'whatKey', 'howKey', 'enableKey', 'ctaKey'];
 const FALLBACKS = ['titleFallback', 'whatFallback', 'howFallback', 'enableFallback', 'ctaFallback'];
 
@@ -53,6 +88,8 @@ const undated = [];
     }
     if (!feature.go || typeof feature.go !== 'object') {
         problems.push('go is missing — the button would lead nowhere');
+    } else {
+        problems.push(...goProblems(feature.go));
     }
     if (feature.since === undefined) {
         undated.push(name);

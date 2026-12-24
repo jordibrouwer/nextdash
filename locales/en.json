@@ -4289,7 +4289,7 @@
     "keyboardTour3Body1": "Type {question} and the short name of a finder, then your question. The rest of the line goes to that site, and the results open in a new tab.",
     "keyboardTour3Body2": "You choose the sites yourself in Config → Finders.",
     "keyboardTour4Title": "Three more single keys",
-    "keyboardTour4Alt": "Three keys: slash for the tag cloud, star for recent bookmarks, exclamation mark for the cheat sheet",
+    "keyboardTour4Alt": "Three keys: slash for the tag cloud, star for recent bookmarks, question mark for the cheat sheet",
     "keyboardTour4Body1": "{slash} opens the tag cloud, {star} lists the bookmarks you opened recently, and {bang} shows every key in a cheat sheet.",
     "keyboardTour4Body2": "The tour is always one command away: type :tour keyboard.",
     "keyboardTourSceneBookmark": "bookmark · Mail",

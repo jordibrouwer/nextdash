@@ -4193,7 +4193,7 @@
     "keyboardTour3Body1": "Tapez {question} et le nom court d’un finder, puis votre question. Le reste de la ligne part vers ce site, et les résultats s’ouvrent dans un nouvel onglet.",
     "keyboardTour3Body2": "Vous choisissez vous-même les sites dans Config → Finders.",
     "keyboardTour4Title": "Trois autres touches simples",
-    "keyboardTour4Alt": "Trois touches : la barre oblique pour le nuage de tags, l’étoile pour les favoris récents, le point d’exclamation pour l’aide-mémoire",
+    "keyboardTour4Alt": "Trois touches : la barre oblique pour le nuage de tags, l’étoile pour les favoris récents, le point d’interrogation pour l’aide-mémoire",
     "keyboardTour4Body1": "{slash} ouvre le nuage de tags, {star} liste les favoris ouverts récemment, et {bang} montre chaque touche dans un aide-mémoire.",
     "keyboardTour4Body2": "La visite est toujours à une commande : tapez :tour keyboard.",
     "keyboardTourSceneBookmark": "favori · Mail",

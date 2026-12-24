@@ -17,7 +17,7 @@
         { key: 'brokenCount', show: 'broken', labelKey: 'dashboard.widgetHealthBroken', fallback: 'broken', filter: 'broken', tone: 'bad' },
         { key: 'monitorDownCount', show: 'down', labelKey: 'dashboard.widgetHealthDown', fallback: 'down now', filter: 'monitored', tone: 'bad' },
         { key: 'contentCount', show: 'content', labelKey: 'dashboard.widgetHealthContent', fallback: 'content', filter: 'content', tone: 'warn' },
-        { key: 'healthyCount', show: 'healthy', labelKey: 'dashboard.widgetHealthHealthy', fallback: 'healthy', filter: 'all', tone: 'good' },
+        { key: 'healthyCount', show: 'healthy', labelKey: 'dashboard.widgetHealthHealthy', fallback: 'healthy', filter: 'healthy', tone: 'good' },
     ];
 
     function label(dash, key, fallback) {

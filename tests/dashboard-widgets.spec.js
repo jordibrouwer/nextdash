@@ -359,7 +359,7 @@ test.describe('the health widget', () => {
         expect(widget.broken).toBe(view.broken);
         expect(widget.content).toBe(view.content);
         expect(widget.monitored).toBe(view.down);
-        expect(widget.all).toBe(view.healthy);
+        expect(widget.healthy).toBe(view.healthy);
     });
 
     test('every figure is a way into the rows behind it', async ({ page }) => {

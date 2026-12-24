@@ -507,7 +507,7 @@ test.describe('bug hunt 4: widget settings say what the tile does', () => {
         await page.goto('/');
         await expect(page.locator('.dashboard-widget-health-row')).toHaveCount(2, { timeout: 15_000 });
         const filters = await page.locator('.dashboard-widget-health-row').evaluateAll((rows) => rows.map((r) => r.dataset.healthFilter));
-        expect(filters).toEqual(['monitored', 'all']);
+        expect(filters).toEqual(['monitored', 'healthy']);
     });
 });
 

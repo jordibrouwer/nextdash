@@ -308,6 +308,8 @@
                 if (parent) {
                     wrap.replaceChildren();
                     draw(wrap, dash, widget, items, result);
+                    // The strip was drawn again, with the tab that had the keyboard.
+                    wrap.querySelector('.js-tab[aria-selected="true"]')?.focus({ preventScroll: true });
                 }
             };
             const current = bodyTopics.includes(picked.get(widget.id)) ? picked.get(widget.id) : bodyTopics[0];

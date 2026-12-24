@@ -2096,6 +2096,8 @@
     background: color-mix(in srgb, var(--note-tone) 11%, transparent);
 }
 
+.docker-compose-note[hidden] { display: none; }
+
 .docker-compose-note[data-tone="warn"] { --note-tone: var(--accent-warning); }
 .docker-compose-note[data-tone="bad"] { --note-tone: var(--accent-error); }
 

@@ -457,6 +457,9 @@ class DragReorder {
     abandonDrag() {
         document.removeEventListener('dragover', this.preventDrop);
         this.cancelTouchPress();
+        // Held by an earlier instance, and its row went in this redraw.
+        const held = window.__dragReorderState?.selected;
+        if (!this.selected && held && !held.isConnected) this.selected = held;
         if (!this.selected || (!this.useCoarsePointerDrag && this.selected.isConnected)) return;
         this.selected.classList.remove('is-draggable');
         if (window.__dragReorderState?.selected === this.selected) {

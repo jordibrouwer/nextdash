@@ -620,8 +620,11 @@
                     input.value = input.value.trim();
                     return input.value;
                 });
-                state.titleDraft = { id: r.id, find, replace };
-                if (await update(r, { titleFind: find, titleReplace: replace })) state.titleDraft = null;
+                const draft = { id: r.id, find, replace };
+                state.titleDraft = draft;
+                // What was typed on while it was saving is a newer draft.
+                const saved = await update(r, { titleFind: find, titleReplace: replace });
+                if (saved && state.titleDraft === draft) state.titleDraft = null;
                 return;
             }
             if (target.closest('[data-fwl-edit]')) { await picker()?.open({ bookmark: r.bookmark }); paint(); return; }

@@ -16,34 +16,45 @@
 
     Object.assign(global.DashboardConfig.prototype, {
 
-    /** Rebuild the bookmarklet when the token field changes, and copy on request. */
+    /** Rewrite the bookmarklet when the token field changes, and copy on request. */
     bindCapturePanel(container) {
         const tokenInput = container.querySelector('[data-capture-token]');
-        tokenInput?.addEventListener('input', () => {
+        if (!tokenInput || tokenInput.dataset.captureBound) return;
+        tokenInput.dataset.captureBound = '1';
+        const panel = tokenInput.closest('.config-panel') || container;
+        const output = panel.querySelector('[data-capture-bookmarklet]');
+        tokenInput.addEventListener('input', () => {
             this._captureToken = tokenInput.value;
-            const body = document.getElementById('config-view-body');
-            if (body) {
-                body.innerHTML = this.renderSection();
-                this.bindHelp?.(body);
-                // Focus returns to the field being typed in, which the repaint
-                // replaced under the cursor.
-                document.querySelector('[data-capture-token]')?.focus();
-            }
+            const bookmarklet = this.captureBookmarklet();
+            if (output) output.value = bookmarklet;
+            panel.querySelector('[data-capture-drag]')?.setAttribute('href', bookmarklet);
         });
-        container.querySelector('[data-capture-copy]')?.addEventListener('click', () => {
-            const text = container.querySelector('[data-capture-bookmarklet]')?.value || '';
+        panel.querySelector('[data-capture-copy]')?.addEventListener('click', () => {
+            const text = output?.value || '';
             if (!text) return;
-            void navigator.clipboard?.writeText(text)
+            // Inside the promise: over plain http there is no clipboard at all.
+            void Promise.resolve().then(() => navigator.clipboard.writeText(text))
                 .then(() => this.notify(this.t('config.helpCaptureCopied', 'Bookmarklet copied'), 'success'))
                 .catch(() => this.notify(this.t('config.copyFailed', 'Could not copy'), 'error'));
         });
     },
 
+    /** The search is over: the query, its field and the dimmed strip go together. */
+    clearHelpSearch() {
+        this.helpQuery = '';
+        const field = document.getElementById('config-help-search');
+        if (field) field.value = '';
+        document.querySelector('.config-subtabs.is-muted')?.classList.remove('is-muted');
+    },
+
     bindHelp(container) {
-        this.bindCapturePanel(container);
         this.bindHelpTabStrip(container);
         this.bindHelpSearch(container);
         this.bindHelpActions(container);
+        if (String(this.helpQuery || '').trim()) {
+            this.bindHelpResultJumps(container);
+            container.querySelector('.config-subtabs')?.classList.add('is-muted');
+        }
     },
 
     /** The help search field, and the tab buttons on each result. */
@@ -202,7 +213,8 @@
                            value="${esc(this.helpQuery || '')}">
                 </div>
             </div>
-            <div id="config-help-body" role="tabpanel" tabindex="0">${this.renderHelpBody()}</div>
+            <div id="config-help-body" role="tabpanel" tabindex="0">${
+                String(this.helpQuery || '').trim() ? this.renderHelpSearchResults() : this.renderHelpBody()}</div>
         `;
     },
 
@@ -224,14 +236,12 @@
     },
 
     switchHelpTab(tab) {
-        if (tab === this.helpTab) return;
+        if (tab === this.helpTab && !String(this.helpQuery || '').trim()) return;
         this.helpTab = tab;
         // Switching tabs by hand means the reader has stopped searching;
         // leaving the query on would show results instead of the tab
         // they just clicked.
-        this.helpQuery = '';
-        const field = document.getElementById('config-help-search');
-        if (field) field.value = '';
+        this.clearHelpSearch();
         this.restoreConfigHash();
         const body = document.getElementById('config-help-body');
         if (!body) { this.render(); return; }

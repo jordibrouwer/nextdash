@@ -88,6 +88,18 @@
         return !!opened;
     }
 
+    /**
+     * The rows behind one host or domain. The widget has a window of its own,
+     * wider than the lead the filter warns at: a name outside that is searched
+     * for instead, or the filter would open a list without it.
+     */
+    function openHealthFor(dash, filter, name, listed) {
+        if (listed || !dash?.config?.openLibraryAt) return openHealthFiltered(dash, filter);
+        const opened = dash.config.openLibraryAt(name ? `#bookmarks?q=${encodeURIComponent(name)}` : '#bookmarks');
+        opened?.catch?.(() => {});
+        return true;
+    }
+
     /*
      * Open a config section on one of its tabs.
      *
@@ -456,7 +468,7 @@
     }
 
     window.DashboardWidgetUtils = {
-        appendOverflowRow, rowLimit, label, openHealthFiltered, openConfigTab, authFetch,
+        appendOverflowRow, rowLimit, label, openHealthFiltered, openHealthFor, openConfigTab, authFetch,
         bindRowAction,
         panel, statGrid, meter, headline, footnote, rowList, row, say, asOf, refreshMs,
         daysSince, bytes, host, bookmarksOf, onPage, isBroken, usageLimits, usageTone, DAY_MS,
