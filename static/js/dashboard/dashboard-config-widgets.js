@@ -1720,7 +1720,7 @@
             } else if (event.key === 'End' && event.ctrlKey) {
                 event.preventDefault();
                 choose(shown[shown.length - 1]);
-            } else if (event.key === 'Enter') {
+            } else if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
                 event.preventDefault();
                 if (shown.includes(active)) add(active.getAttribute('data-widget-option'));
             } else if (event.key === 'Escape' && search.value) {
@@ -5002,7 +5002,7 @@
      * The toast is gone with it. A row appearing under the pointer, named and
      * focused, says it better than a message elsewhere saying it happened.
      */
-    async addWidget(type, { pageId } = {}) {
+    async addWidget(type, { pageId, onSaved } = {}) {
         // The picker may name a page other than the one the list shows (or
         // any page at all, on the all-pages view): move the list there first,
         // so the widget is saved to, and revealed on, the page that was named.
@@ -5034,6 +5034,7 @@
             return payload;
         });
         if (!saved) return false;
+        onSaved?.();
         // The type is one of WIDGET_TYPES; the title and config never go out.
         window.nextdashTrack?.('widget:add', { type });
         // The reader moved the list on meanwhile: the last row is not the new one.

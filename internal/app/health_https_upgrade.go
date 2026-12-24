@@ -203,7 +203,8 @@ func (h *Handlers) takeMoved(d httpsUpgradeDone) *movedReferences {
 
 // giveBackMoved puts what a move took along back under the address it is
 // undone to: d.From is the address it had meanwhile.
-func (h *Handlers) giveBackMoved(d httpsUpgradeDone, refs *movedReferences) {
+// giveBackMoved reports whether it changed the settings.
+func (h *Handlers) giveBackMoved(d httpsUpgradeDone, refs *movedReferences) bool {
 	from, to := canonicalBookmarkURLKey(d.From), canonicalBookmarkURLKey(d.To)
 	if len(refs.watches) > 0 && from != to {
 		if err := giveBackWatches(from, to, refs); err != nil {
@@ -216,7 +217,7 @@ func (h *Handlers) giveBackMoved(d httpsUpgradeDone, refs *movedReferences) {
 		}
 	}
 	if !refs.added && !refs.hidden && len(refs.links) == 0 {
-		return
+		return false
 	}
 	target := strings.TrimSpace(d.To)
 	back := func(list []string, own bool) []string {
@@ -252,7 +253,9 @@ func (h *Handlers) giveBackMoved(d httpsUpgradeDone, refs *movedReferences) {
 	})
 	if err != nil {
 		logWarn(logComponentHealth, "Quick launch and the container links could not be given back to the old address: %v", err)
+		return false
 	}
+	return true
 }
 
 func giveBackWatches(from, to string, refs *movedReferences) error {

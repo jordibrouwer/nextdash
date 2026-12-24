@@ -833,6 +833,9 @@ func (h *Handlers) DockerComposeRunHandler(w http.ResponseWriter, r *http.Reques
 		paused = composeWatchPause(p.Name)
 	}
 	p.RanAt = time.Now()
+	if action == "down" {
+		p.Home, _ = composeHomeOf(p) // its containers tell, and they go
+	}
 	out := composeExecute(ctx, api, p, action, service, r.URL.Query().Get("allowUnset") == "1" || r.URL.Query().Get("allow-unset") == "1", removeOrphans)
 	if out.OK && (action == "up" || action == "update") {
 		h.composeWatchStart(api, p, service)

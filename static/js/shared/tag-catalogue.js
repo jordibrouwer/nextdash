@@ -270,7 +270,7 @@
         }
         lookupOff = false;
         // DNS did not answer for these: not looked up, so asked again later.
-        (data.unresolved || []).forEach((host) => lookedUp.delete(host));
+        (data.unresolved || []).forEach((host) => { lookedUp.delete(host); asked.delete(host); });
         if (mergeLookups(data.results)) changed();
         return data;
     }
@@ -376,7 +376,12 @@
                 ? global.ProgressOverlay.begin(overlayTitle(), fresh.join(', '))
                 : () => {};
             try {
-                await askLookup(fresh);
+                const answer = await askLookup(fresh);
+                if (!answer || answer.pending) {
+                    // No answer, or not yet: these may be asked about again.
+                    fresh.filter((host) => !answer?.results?.[host])
+                        .forEach((host) => { lookedUp.delete(host); asked.delete(host); });
+                }
             } finally {
                 end();
             }

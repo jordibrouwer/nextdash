@@ -51,7 +51,9 @@ type NetscapeBookmark struct {
 	Private bool
 }
 
-// netscapeTimeToMillis converts the format's Unix seconds to milliseconds.
+// netscapeTimeToMillis converts the format's Unix seconds to milliseconds. Some
+// exporters write milliseconds or microseconds there; those are recognised by
+// their size (as seconds they are past the year 5000).
 //
 // Empty and unparseable values give 0, which every caller reads as "unknown" —
 // filling in "now" instead would date a fifteen-year-old bookmark to today and
@@ -60,6 +62,9 @@ func netscapeTimeToMillis(raw string) int64 {
 	secs, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 	if err != nil || secs <= 0 {
 		return 0
+	}
+	for secs > 1e11 {
+		secs /= 1000
 	}
 	return secs * 1000
 }
@@ -185,6 +190,17 @@ func ParseNetscapeBookmarks(r io.Reader) ([]NetscapeBookmark, error) {
 				// link, so keep walking with the folder unchanged.
 				walk(c, folder)
 
+			case isElement(c, "li"):
+				// Pocket's export is a plain <ul> of links.
+				for d := c.FirstChild; d != nil; d = d.NextSibling {
+					if isElement(d, "a") {
+						if bm := netscapeBookmarkFrom(d, folder); bm != nil {
+							out = append(out, *bm)
+						}
+					}
+				}
+				walk(c, folder)
+
 			default:
 				walk(c, folder)
 			}
@@ -214,12 +230,16 @@ func netscapeBookmarkFrom(a *html.Node, folder string) *NetscapeBookmark {
 		name = href
 	}
 
+	added := nodeAttr(a, "add_date")
+	if added == "" {
+		added = nodeAttr(a, "time_added") // Pocket
+	}
 	return &NetscapeBookmark{
 		Name:      name,
 		URL:       href,
 		Folder:    folder,
 		Tags:      netscapeTags(nodeAttr(a, "tags")),
-		CreatedAt: netscapeTimeToMillis(nodeAttr(a, "add_date")),
+		CreatedAt: netscapeTimeToMillis(added),
 		UpdatedAt: netscapeTimeToMillis(nodeAttr(a, "last_modified")),
 		ToRead:    nodeAttr(a, "toread") == "1",
 		Private:   nodeAttr(a, "private") == "1",

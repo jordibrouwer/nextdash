@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -417,8 +418,7 @@ func saveHealthCredential(id string, credential HealthCredential) error {
 	if err := writeHealthCredentialFile(file); err != nil {
 		return err
 	}
-	// A tile read with the old key does not wait out its time.
-	mediaExpireCredential(id)
+	healthCredentialChanged(id)
 	return nil
 }
 
@@ -435,7 +435,21 @@ func deleteHealthCredential(id string) error {
 		return err
 	}
 	delete(file.Credentials, id)
-	return writeHealthCredentialFile(file)
+	if err := writeHealthCredentialFile(file); err != nil {
+		return err
+	}
+	healthCredentialChanged(id)
+	return nil
+}
+
+// healthCredentialEpoch counts the changes to the stored credentials, for a
+// cached answer that was read with one of them.
+var healthCredentialEpoch atomic.Int64
+
+// healthCredentialChanged: a tile read with the old key does not wait out its time.
+func healthCredentialChanged(id string) {
+	healthCredentialEpoch.Add(1)
+	mediaExpireCredential(id)
 }
 
 /*

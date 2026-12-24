@@ -1507,6 +1507,10 @@ func (h *Handlers) CustomWidgetHandler(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	cacheKey := strconv.Itoa(pageID) + ":" + widgetID
 	fingerprint := customWidgetFingerprint(spec, h.temperatureSuffix())
+	if spec.CredentialID != "" {
+		// An answer read with a key that was changed since is not this one's.
+		fingerprint += "@" + strconv.FormatInt(healthCredentialEpoch.Load(), 10)
+	}
 	/*
 	 * refresh=1 is the one parameter here that costs a request at somebody
 	 * else's service, with this install's stored credential on it -- it skips

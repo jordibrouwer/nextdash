@@ -157,6 +157,7 @@ type composeDownRecord struct {
 	ConfigFiles []string `json:"configFiles"`
 	EnvFiles    []string `json:"envFiles,omitempty"`
 	Profiles    []string `json:"profiles,omitempty"`
+	Home        string   `json:"home,omitempty"`
 }
 
 const composeDownFile = "compose-down.json"
@@ -190,7 +191,7 @@ func composeDownRead(name string) (composeProject, bool) {
 		return composeProject{}, false
 	}
 	return composeProject{Name: name, WorkingDir: rec.WorkingDir, ConfigFiles: rec.ConfigFiles,
-		EnvFiles: rec.EnvFiles, Profiles: rec.Profiles}, true
+		EnvFiles: rec.EnvFiles, Profiles: rec.Profiles, Home: rec.Home}, true
 }
 
 // composeDownNames is the stacks nextDash took down that have no containers now.
@@ -229,7 +230,7 @@ func composeDownStore(name string, p *composeProject) {
 		}
 		delete(all, name)
 	} else {
-		all[name] = composeDownRecord{WorkingDir: p.WorkingDir, ConfigFiles: p.ConfigFiles, EnvFiles: p.EnvFiles, Profiles: p.Profiles}
+		all[name] = composeDownRecord{WorkingDir: p.WorkingDir, ConfigFiles: p.ConfigFiles, EnvFiles: p.EnvFiles, Profiles: p.Profiles, Home: p.Home}
 	}
 	if err := writeIndentJSONFile(composeDownPath(), all); err != nil {
 		logWarn(logComponentMutate, "compose down state could not be written: %v", err)
@@ -503,6 +504,8 @@ func (h *Handlers) DockerComposeLogStreamHandler(w http.ResponseWriter, r *http.
 		writeDockerError(w, errDockerNotFound)
 		return
 	}
+	r, endStreams := withDockerLogStreams(r)
+	defer endStreams()
 	list, err := api.listContainers(r.Context())
 	if err != nil {
 		writeDockerError(w, err)

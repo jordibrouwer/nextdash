@@ -1770,7 +1770,7 @@ class DashboardUiHelpers {
                 e.preventDefault();
                 e.stopPropagation();
                 close();
-            } else if (e.key === 'Enter') {
+            } else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 e.stopPropagation();
                 submit();

@@ -37,6 +37,8 @@ type unraidWatcher struct {
 	parityAwaiting time.Time
 	diskErrors     map[string]int64
 	alertIDs       map[string]bool
+	// newestNote is the time of the newest notification of the look before.
+	newestNote int64
 }
 
 func newUnraidWatcher() *unraidWatcher {
@@ -91,12 +93,16 @@ func (w *unraidWatcher) observe(a *UnraidArrayView, p *UnraidParityView, n *Unra
 	if n != nil {
 		first := !w.seenNotes
 		w.seenNotes = true
+		before := w.newestNote
 		for _, item := range n.Items {
+			w.newestNote = max(w.newestNote, item.At)
 			if item.Importance != "alert" || w.alertIDs[item.ID] {
 				continue
 			}
 			w.alertIDs[item.ID] = true
-			if !first {
+			// The list is a page of the newest. An old alert that slides onto it
+			// when another is archived did not just happen.
+			if !first && (item.At <= 0 || item.At >= before) {
 				out = append(out, unraidNotice("unraid-alert", item.Subject, "", now))
 			}
 		}

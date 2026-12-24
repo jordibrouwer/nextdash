@@ -1802,7 +1802,7 @@
                     e.preventDefault();
                     if (options.length) at = (at + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
                     paint();
-                } else if (e.key === 'Enter') {
+                } else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     const typed = input.value.trim().toLowerCase();
                     const exact = all().find(({ tag }) => tag === typed);

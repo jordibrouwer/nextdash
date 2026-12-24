@@ -11,6 +11,12 @@
 (function () {
     'use strict';
 
+    /** Never a rounded-up 100% when something failed. */
+    function uptimeText(ratio) {
+        const pct = ratio * 100;
+        return `${(ratio < 1 && pct >= 99.95 ? 99.9 : pct).toFixed(1)}%`;
+    }
+
     function label(dash, key, fallback) {
         const value = dash?.language?.t?.(key);
         return value && value !== key ? value : fallback;
@@ -247,7 +253,7 @@
                 tone: downNow > 0 ? 'bad' : undefined,
             },
             {
-                value: average === null ? '—' : `${(average * 100).toFixed(1)}%`,
+                value: average === null ? '—' : uptimeText(average),
                 label: label(dash, 'dashboard.widgetUptimeAverageLabel', '7-day average'),
             },
         ]);
@@ -276,7 +282,7 @@
             if (row.down) {
                 detail.textContent = label(dash, 'dashboard.widgetUptimeDown', 'down');
             } else if (Number(window7d?.samples) > 0) {
-                detail.textContent = `${(Number(window7d.ratio) * 100).toFixed(1)}%`;
+                detail.textContent = uptimeText(Number(window7d.ratio));
             } else {
                 // "No data" and "0% up" are different answers, and the samples
                 // count is what tells them apart.

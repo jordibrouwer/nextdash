@@ -62,10 +62,18 @@ func parseMemInfo(data []byte) (MemoryMetrics, error) {
 		return MemoryMetrics{}, errMalformedMemInfo
 	}
 
+	available, known := fields["MemAvailable"]
+	if !known {
+		// Some hosts (LXC, old kernels) leave it out: what free used to count.
+		available = fields["MemFree"] + fields["Buffers"] + fields["Cached"]
+		if available > total {
+			available = total
+		}
+	}
 	out := MemoryMetrics{
 		MetricStatus:   MetricStatus{Available: true},
 		TotalBytes:     total,
-		AvailableBytes: fields["MemAvailable"],
+		AvailableBytes: available,
 		FreeBytes:      fields["MemFree"],
 		CacheBytes:     fields["Buffers"] + fields["Cached"],
 	}

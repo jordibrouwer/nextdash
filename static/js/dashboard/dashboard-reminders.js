@@ -323,7 +323,7 @@ class DashboardReminders {
         };
         menu.querySelector('[data-remind-set]')?.addEventListener('click', setFromField);
         input?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') { e.preventDefault(); setFromField(); }
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); setFromField(); }
             if (e.key !== 'Escape') e.stopPropagation();
         });
 

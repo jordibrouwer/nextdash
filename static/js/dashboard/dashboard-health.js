@@ -565,7 +565,7 @@ class DashboardHealth {
 
         panel.addEventListener('keydown', (e) => {
             e.stopPropagation();
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 void this.saveExpectations(issue, panel);
             } else if (e.key === 'Escape') {
@@ -2274,7 +2274,18 @@ class DashboardHealth {
 
     /** Recorded days, oldest first. Empty until the first report was recorded. */
     trendPoints() {
-        return Array.isArray(this.report?.trend) ? this.report.trend : [];
+        const recorded = Array.isArray(this.report?.trend) ? this.report.trend : [];
+        // A day the server was off has no point. It counts as a day without a
+        // reading, which breaks the line.
+        const day = 86400000;
+        const points = [];
+        recorded.forEach((p, i) => {
+            const before = Number(recorded[i - 1]?.t);
+            const missed = Math.min(400, Math.round((Number(p?.t) - before) / day) - 1);
+            for (let n = 1; n <= missed; n += 1) points.push({ t: before + n * day });
+            points.push(p);
+        });
+        return points;
     }
 
     /**

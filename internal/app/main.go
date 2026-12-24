@@ -585,6 +585,7 @@ func Run(files assetFS) {
 	// Shutdown waits for handlers but never cancels their requests: end the
 	// live streams, or an open dashboard tab holds every restart for 15 seconds.
 	srv.RegisterOnShutdown(handlers.live.Close)
+	srv.RegisterOnShutdown(endDockerLogStreams)
 
 	// Weekly automatic local backups (keeps the latest few, respects the setting).
 	schedulerStop := make(chan struct{})

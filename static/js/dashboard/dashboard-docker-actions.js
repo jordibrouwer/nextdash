@@ -512,6 +512,8 @@
                 'compose-no-labels': ['dockerComposeNoLabelsRun', 'Docker recorded no compose file for this stack, so compose cannot run it.'],
                 'compose-too-large': ['dockerComposeTooLargeSave', 'The file is over 1 MiB, which is more than nextDash saves.'],
                 'compose-backup-failed': ['dockerComposeBackupFailed', 'The backup could not be written, so the file was not changed.'],
+                'compose-home-unknown': ['dockerComposeHomeUnknown', 'The compose files use ~ or ${HOME}, and nextDash cannot tell which folder that is on the host. Set NEXTDASH_COMPOSE_HOME to the home folder of the user who owns the stack, or write the full path in the file.'],
+                'compose-not-utf8': ['dockerComposeNotUtf8', 'This file is not UTF-8 text, so nextDash leaves it as it is. Convert it to UTF-8 to edit it here.'],
                 'compose-stale': ['dockerComposeStale', 'The file changed on disk since it was opened.'],
                 'pinned-by-id': ['dockerPinnedById', 'This container was made from an image id, not a name, so there is nothing to update it to.'],
             };

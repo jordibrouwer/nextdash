@@ -768,7 +768,7 @@
                 if (hint) hint.hidden = true;
             });
             input.addEventListener('keydown', (e) => {
-                if (e.key !== 'Enter') return;
+                if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
                 if (matches()) finish(true);
                 else if (hint) hint.hidden = false;

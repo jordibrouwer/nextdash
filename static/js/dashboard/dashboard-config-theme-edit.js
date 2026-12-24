@@ -196,7 +196,7 @@
                     event.preventDefault();
                     event.stopPropagation();
                     close();
-                } else if (event.key === 'Enter' && event.target.matches('[data-save-theme-name]')) {
+                } else if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.target.matches('[data-save-theme-name]')) {
                     event.preventDefault();
                     submit.click();
                 }

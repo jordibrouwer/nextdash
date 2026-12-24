@@ -831,7 +831,7 @@
         };
         root.querySelector('[data-glances-host-new-ok]').addEventListener('click', () => { void createHost(); });
         newName.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') { event.preventDefault(); void createHost(); }
+            if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void createHost(); }
             if (event.key === 'Escape') { event.stopPropagation(); newRow.hidden = true; }
         });
         removeBtn.addEventListener('click', async () => {

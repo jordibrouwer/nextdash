@@ -437,6 +437,7 @@ func NewHandlers(store Store, files assetFS) *Handlers {
 	// Existing inbox items predate icon storage; fetch their favicons once so the
 	// inbox shows real site icons like the health view, not just link glyphs.
 	h.backfillInboxIconsAsync()
+	h.healInboxImagesAsync()
 	return h
 }
 
@@ -5022,6 +5023,12 @@ func (h *Handlers) fetchBookmarkPreview(ctx context.Context, rawURL string, cach
 	}
 	bodySample, _ := io.ReadAll(io.LimitReader(resp.Body, previewBodySample))
 
+	if pageIsWindows1252(headBytes, resp.Header.Get("Content-Type")) {
+		headBytes = []byte(windows1252ToUTF8(string(headBytes)))
+		overRead = []byte(windows1252ToUTF8(string(overRead)))
+		bodySample = []byte(windows1252ToUTF8(string(bodySample)))
+	}
+
 	htmlBody := string(headBytes)
 	preview.Title = h.extractTitleFromHTML(htmlBody)
 	if preview.Title == "" {
@@ -6686,7 +6693,8 @@ func (h *Handlers) AutoHealApply(w http.ResponseWriter, r *http.Request) {
 	// outside MutateBookmarkAt because that holds the store write lock.
 	verified := PingResult{}
 	if updatedURL != "" && updatedURL != strings.TrimSpace(sourceBookmark.URL) {
-		verified = h.pingURLExpecting(r.Context(), updatedURL, expectationFor(sourceBookmark).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings())))
+		// A reader who leaves the page meanwhile says nothing about the site.
+		verified = h.pingURLExpecting(context.WithoutCancel(r.Context()), updatedURL, expectationFor(sourceBookmark).withSoftNotFound(softNotFoundEnabled(h.store.GetSettings())))
 	}
 
 	// Read before the store lock is taken: text reads the settings, which wait

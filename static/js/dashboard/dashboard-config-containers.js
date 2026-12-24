@@ -807,7 +807,7 @@
         };
         panel.querySelector('[data-docker-hide-add]')?.addEventListener('click', add);
         input?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 add();
             }

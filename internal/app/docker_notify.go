@@ -554,6 +554,12 @@ func (h *Handlers) publishDockerChange(ev dockerEvent) {
 // reconnecting with a growing pause when the daemon goes away.
 func (h *Handlers) StartDockerNotifier(stop <-chan struct{}) {
 	goBackground("container events", func() {
+		// What came in since the last tick is not lost with the process.
+		defer func() {
+			if err := dockerTimelines.flush(); err != nil {
+				logWarn(logComponentMutate, "the container timeline could not be saved: %v", err)
+			}
+		}()
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go func() {

@@ -38,12 +38,12 @@ func TestNetTrend7dUsesDaysBeforeRawSamples(t *testing.T) {
 	days := []HealthDay{
 		{D: day(6), N: 10, U: 10, P: 80, PN: 10, X: 200},
 		{D: day(5), N: 10, U: 9, P: 90, PN: 9},
-		{D: day(0), N: 4, U: 4, P: 70, PN: 4}, // the raw day: dropped part is not drawn twice
+		{D: day(0), N: 4, U: 4, P: 70, PN: 4}, // the raw day: the part before its samples
 	}
 	samples := []HealthSample{{T: now.Add(-time.Hour).UnixMilli(), Up: true, PingMs: 60}}
 	pts := netTrendPoints(samples, days, "7d", now)
-	if len(pts) != 3 {
-		t.Fatalf("points = %d (%+v), want 2 days + 1 raw bucket", len(pts), pts)
+	if len(pts) != 4 {
+		t.Fatalf("points = %d (%+v), want 2 days, the start of the raw day and 1 raw bucket", len(pts), pts)
 	}
 	if pts[0].X != 200 || pts[0].W != 24*3600*1000 {
 		t.Errorf("day point = %+v, want the stored peak and a day width", pts[0])
@@ -54,8 +54,11 @@ func TestNetTrend7dUsesDaysBeforeRawSamples(t *testing.T) {
 	if pts[1].F != 1 {
 		t.Errorf("failures = %d, want N-U = 1", pts[1].F)
 	}
-	if pts[2].W != 2*3600*1000 || pts[2].A != 60 {
-		t.Errorf("raw bucket = %+v", pts[2])
+	if pts[2].A != 70 || pts[2].T+pts[2].W != pts[3].T {
+		t.Errorf("start of the raw day = %+v, want it to end where the samples begin", pts[2])
+	}
+	if pts[3].W != 2*3600*1000 || pts[3].A != 60 {
+		t.Errorf("raw bucket = %+v", pts[3])
 	}
 }
 

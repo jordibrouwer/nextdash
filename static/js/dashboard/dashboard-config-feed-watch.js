@@ -509,7 +509,7 @@
             search?.addEventListener('input', (e) => { query = e.target.value; render(); });
             root.querySelector('[data-fwm-only]')?.addEventListener('change', (e) => { onlyFeeds = e.target.checked; render(); });
             search?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') { e.preventDefault(); listEl.querySelector('[data-fwm-choose]')?.click(); }
+                if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); listEl.querySelector('[data-fwm-choose]')?.click(); }
             });
             listEl.addEventListener('click', (e) => {
                 const btn = e.target.closest('[data-fwm-choose]');
@@ -666,6 +666,7 @@
             const input = event.target.closest?.('[data-fwd-word-input]');
             if (!input) return;
             if (event.key !== 'Enter' && event.key !== ',') return;
+            if (event.isComposing || event.keyCode === 229) return;
             event.preventDefault();
             const id = input.closest('[data-fwm-detail]')?.getAttribute('data-fwm-detail');
             const r = id ? rowById(id) : null;

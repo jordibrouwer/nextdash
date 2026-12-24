@@ -42,7 +42,9 @@ func (h *Handlers) carryEditedAddresses(w http.ResponseWriter, edits []addressEd
 		}
 		d := httpsUpgradeDone{PageID: e.toPage, From: e.from, To: e.to}
 		if refs := h.takeMoved(d); refs != nil {
-			h.giveBackMoved(d, refs)
+			if h.giveBackMoved(d, refs) {
+				w.Header().Set(movedAddressesHeader, "1")
+			}
 			continue
 		}
 		done = append(done, d)

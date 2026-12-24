@@ -160,11 +160,18 @@
             viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false',
         });
         if (stacked) {
-            solid.forEach((s, i) => {
-                const upper = times.map((t, k) => `${x(t)},${y(cumulative[k][i])}`);
-                const lower = times.map((t, k) => `${x(t)},${y(i > 0 ? cumulative[k][i - 1] : 0)}`).reverse();
-                svg.appendChild(svgEl('polygon', { class: `glances-chart-layer glances-chart-layer--${i}`, points: [...upper, ...lower].join(' ') }));
+            // Each unbroken stretch is its own area: nothing is drawn over a gap.
+            const limit = gapLimit(times.map((t) => ({ t })));
+            const stretches = [];
+            times.forEach((t, k) => {
+                if (k === 0 || t - times[k - 1] > limit) stretches.push([]);
+                stretches[stretches.length - 1].push(k);
             });
+            solid.forEach((s, i) => stretches.filter((ks) => ks.length > 1).forEach((ks) => {
+                const upper = ks.map((k) => `${x(times[k])},${y(cumulative[k][i])}`);
+                const lower = ks.map((k) => `${x(times[k])},${y(i > 0 ? cumulative[k][i - 1] : 0)}`).reverse();
+                svg.appendChild(svgEl('polygon', { class: `glances-chart-layer glances-chart-layer--${i}`, points: [...upper, ...lower].join(' ') }));
+            }));
             return { svg, peak, from, to };
         }
         drawn.forEach((s, i) => {
@@ -704,15 +711,15 @@
     }
 
     /**
-     * Redraw a container's graphs without dropping the focus: the range buttons
+     * Redraw a container's graphs without dropping the focus: their controls
      * are rebuilt every beat, and a keyboard user on one would lose their place.
      */
     function keepFocus(container, build) {
         const active = document.activeElement;
         let selector = null;
-        if (active && container.contains(active) && active.hasAttribute('data-glances-range-select')) {
-            selector = `[data-glances-range-select="${CSS.escape(active.getAttribute('data-glances-range-select'))}"]`;
-        }
+        const attr = active && container.contains(active)
+            && ['data-glances-range-select', 'data-glances-compare', 'data-glances-snapshot'].find((name) => active.hasAttribute(name));
+        if (attr) selector = `[${attr}="${CSS.escape(active.getAttribute(attr))}"]`;
         build();
         if (selector) container.querySelector(selector)?.focus({ preventScroll: true });
     }

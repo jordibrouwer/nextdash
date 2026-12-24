@@ -55,8 +55,9 @@
         unnoted: (b) => !hasNote(b),
         pinned: (b) => b?.pinned === true,
         unpinned: (b) => b?.pinned !== true,
-        checked: (b) => b?.checkStatus === true,
-        unchecked: (b) => b?.checkStatus !== true,
+        // A monitored link is checked too, on its own clock.
+        checked: (b) => b?.checkStatus === true || b?.monitor === true,
+        unchecked: (b) => b?.checkStatus !== true && b?.monitor !== true,
         // Never opened is opens *and* a timestamp: an import can carry a count
         // with no date, and a restored bookmark the other way round. An
         // example link is left out: it is not the reader's to have neglected.

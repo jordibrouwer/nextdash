@@ -85,12 +85,13 @@
         if (!found) return null;
         const page = (dash?.pages || []).find((entry) => String(entry.id) === String(found.pageId));
         const pageLabel = dash?.pageNav?.pageLabel?.(found.pageId) || page?.name || String(found.pageId);
-        let categoryLabel = found.category;
-        if (found.category && String(dash?.currentPageId) === String(found.pageId)) {
-            const hit = (dash?.categories || []).find(
-                (entry) => String(entry.id) === String(found.category));
-            if (hit?.name) categoryLabel = hit.name;
-        }
+        // Another page's names come from its cached copy; without one there is no
+        // name to show, and the id is not one.
+        const categories = String(dash?.currentPageId) === String(found.pageId)
+            ? dash?.categories
+            : dash?.data?.getCachedPageData?.(found.pageId)?.categories;
+        const categoryLabel = (found.category && (categories || []).find(
+            (entry) => String(entry.id) === String(found.category))?.name) || '';
         return { ...found, pageLabel, categoryLabel };
     }
 

@@ -24,8 +24,9 @@
 
     async function load(dash) {
         if (dash._widgetBackups && Date.now() - (dash._widgetBackupsAt || 0) < KEEP_MS) return dash._widgetBackups;
-        // A failed read is tried again on a later repaint, not on every one of them.
-        if (Date.now() - (dash._widgetBackupsFailedAt || 0) < RETRY_MS) return null;
+        // A failed read is tried again on a later repaint, not on every one of
+        // them; what was read before stays until then.
+        if (Date.now() - (dash._widgetBackupsFailedAt || 0) < RETRY_MS) return dash._widgetBackups || null;
         try {
             const res = await U().authFetch('/api/auto-backups');
             if (!res.ok && res.status !== 401 && res.status !== 403) throw new Error(String(res.status));
@@ -38,7 +39,7 @@
             return dash._widgetBackups;
         } catch (_error) {
             dash._widgetBackupsFailedAt = Date.now();
-            return null;
+            return dash._widgetBackups || null;
         }
     }
 

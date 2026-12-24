@@ -1489,7 +1489,7 @@
             e.stopPropagation();
             // The suggestion dropdown already used this key.
             if (e.defaultPrevented) return;
-            if (e.key === 'Enter' && el.tagName === 'INPUT') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && el.tagName === 'INPUT') {
                 e.preventDefault();
                 el.blur();
             }
@@ -1839,7 +1839,7 @@
             if (!el) return;
             e.stopPropagation();
             if (e.defaultPrevented) return;
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 void this.applyWorkbenchBulk();
             }

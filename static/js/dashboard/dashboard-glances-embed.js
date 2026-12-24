@@ -78,7 +78,7 @@
         host.replaceChildren(head, body);
 
         const DEFS = [
-            { id: 'embed-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], percent: true, suffixes: ['cpu'], bytes: false },
+            { id: 'embed-cpu', label: ['dashboard.glancesChartCpu', 'Processor'], unit: '%', suffixes: ['cpu'], bytes: false },
             { id: 'embed-mem', label: ['dashboard.glancesChartMem', 'Memory'], bytes: true, suffixes: ['mem'] },
             { id: 'embed-net', label: ['dashboard.glancesChartNetwork', 'Network'], rate: true, suffixes: ['rx', 'tx'] },
         ];
@@ -114,6 +114,7 @@
                         name: (n) => n.slice(key.length + 1).replace('rx', '↓').replace('tx', '↑'),
                     };
                     if (def.bytes) view.bytes = true;
+                    if (def.unit) view.unit = def.unit; // 100% is one core: no fixed top
                     return Chart.panel(shim, view, answer, { height: 50, onRange: () => { void refresh(); } });
                 });
                 Chart.keepFocus(body, () => body.replaceChildren(...figures));

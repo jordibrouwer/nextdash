@@ -2841,7 +2841,7 @@ class SearchComponent {
 
         if (key === 'status') {
             if (!SearchComponent.STATUS_FILTER_VALUES.has(wanted)) return true;
-            const hasStatus = bookmark.checkStatus === true;
+            const hasStatus = bookmark.checkStatus === true || bookmark.monitor === true;
             const isPinned = bookmark.pinned === true;
             const isBroken = Boolean(String(bookmark.lastError || '').trim())
                 && !window.bookmarkErrorIgnored?.(bookmark);

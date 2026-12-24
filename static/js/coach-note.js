@@ -215,6 +215,8 @@
             };
             save.addEventListener('click', submit);
             field.addEventListener('keydown', (event) => {
+                // Enter and Escape belong to the input method while it is composing.
+                if (event.isComposing || event.keyCode === 229) return;
                 if (event.key === 'Enter') { event.preventDefault(); submit(); }
             });
             row.append(skip, save);

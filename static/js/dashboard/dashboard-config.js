@@ -5308,7 +5308,7 @@ class DashboardConfig {
                 this.syncSettingsJumpResults(entries);
                 return;
             }
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 const entry = entries[this._settingsJumpSelected];
                 if (entry) {
                     e.preventDefault();
@@ -6611,7 +6611,11 @@ class DashboardConfig {
         // Tiles on the page in view that could not read what they show. Only
         // the page that has been drawn knows, so this is a floor, not a count.
         const widgetsFailing = (window.WidgetState?.snapshot?.() || [])
-            .filter((w) => w.state === 'error').length;
+            .filter((w) => w.state === 'error'
+                // One that is gone, or on a page that is, does not fail.
+                && (w.pageId == null || (d.pages || []).some((p) => String(p.id) === String(w.pageId)))
+                && (String(w.pageId) !== String(d.currentPageId) || !Array.isArray(d.widgets)
+                    || d.widgets.some((live) => String(live?.id) === w.widgetId))).length;
         const backupFailed = String(this._overviewBackups?.lastRunError || '').trim() !== '' ? 1 : 0;
 
         return [

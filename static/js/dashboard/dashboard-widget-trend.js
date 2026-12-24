@@ -230,7 +230,12 @@
 
         // Trend: the direction since the start of the window, the line under it,
         // and the sentence that says it in words.
-        const values = points.map(healthyPercent);
+        // A day without a point is a break in the line.
+        const byDay = new Map(points.map((p) => [Math.floor(Number(p?.t) / DAY), p]));
+        const from = Math.floor(Number(points[0]?.t) / DAY);
+        const values = spanned > 0
+            ? Array.from({ length: spanDays }, (_, i) => healthyPercent(byDay.get(from + i)))
+            : points.map(healthyPercent);
         const known = values.filter((v) => v !== null);
         if (known.length >= 2) {
             const delta = known[known.length - 1] - known[0];

@@ -21,6 +21,8 @@
     // Watch lists that have answered once: before that, an empty list means
     // "not asked yet", not "nothing watched".
     const ready = new WeakSet();
+    // Watch lists that could not be read just now.
+    const failedLoads = new WeakSet();
     // The unread items for the headlines layout, kept until the counts change.
     const headlines = { sig: '', items: null, asking: '', retry: 0 };
     // Items opened from this tile. The server is told, but a fetch that crossed
@@ -200,6 +202,9 @@
                 }
                 headlines.sig = sig;
                 headlines.items = items;
+                // The server knows it is read: unread again later is the reader's doing.
+                const open = new Set(items.filter((item) => item.unread !== false).map((item) => `${item.bookmarkKey}|${item.id}`));
+                readHere.forEach((key) => { if (!open.has(key)) readHere.delete(key); });
                 repaintAll(dash);
             });
         }
@@ -270,7 +275,11 @@
                     }
                     window.openUrl(item.link, dash.settings);
                     readHere.add(`${item.bookmarkKey}|${item.id}`);
-                    void watch.markItems(item.bookmarkUrl, item.feedUrl, [item.id], true);
+                    void watch.markItems(item.bookmarkUrl, item.feedUrl, [item.id], true).then((saved) => {
+                        if (saved) return;
+                        readHere.delete(`${item.bookmarkKey}|${item.id}`);
+                        repaintAll(dash);
+                    });
                 },
             });
             list.appendChild(row);
@@ -331,9 +340,16 @@
             waiting.className = 'dashboard-widget-waiting';
             waiting.textContent = label(dash, 'dashboard.widgetFeedNewsWaiting', 'Loading…');
             wrap.appendChild(waiting);
-            void watch.load().then(() => {
-                ready.add(watch);
-                repaintAll(dash);
+            if (failedLoads.has(watch)) return;
+            void watch.load().then((read) => {
+                if (read) {
+                    ready.add(watch);
+                    repaintAll(dash);
+                    return;
+                }
+                // No answer is not "nothing watched": asked again in a while.
+                failedLoads.add(watch);
+                setTimeout(() => { failedLoads.delete(watch); repaintAll(dash); }, 15000);
             });
             return;
         }

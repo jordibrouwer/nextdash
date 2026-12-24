@@ -221,6 +221,8 @@
         };
         input.addEventListener('keydown', (e) => {
             e.stopPropagation();
+            // Enter and Escape belong to the input method while it is composing.
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter') { e.preventDefault(); finish(true); }
             else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
         });

@@ -708,7 +708,7 @@
                 if (!n) return;
                 picker.active = (picker.active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
                 paintPickerList();
-            } else if (e.key === 'Enter') {
+            } else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 const item = pickerItems()[picker.active];
@@ -1046,6 +1046,8 @@
         host.addEventListener('keydown', (e) => {
             const el = e.target;
             if (el.matches('[data-sp-group-rename-input]')) {
+                // Enter and Escape belong to the input method while it is composing.
+                if (e.isComposing || e.keyCode === 229) return;
                 if (e.key === 'Enter') { e.preventDefault(); finishRename(true); }
                 else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishRename(false); }
                 return;
@@ -1105,7 +1107,7 @@
                 }
                 return;
             }
-            if (el.matches('[data-sp-service-name]') && (e.key === 'Enter' || e.key === 'Escape')) {
+            if (el.matches('[data-sp-service-name]') && !e.isComposing && e.keyCode !== 229 && (e.key === 'Enter' || e.key === 'Escape')) {
                 // Out of the field, back on the row (Config table convention).
                 e.preventDefault();
                 e.stopPropagation();
