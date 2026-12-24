@@ -274,7 +274,10 @@ type mediaCacheEntry struct {
 var mediaWidgetCache = struct {
 	sync.Mutex
 	at map[string]*mediaCacheEntry
-}{at: map[string]*mediaCacheEntry{}}
+	// forgotten counts per key how often its answer was dropped, so a read
+	// that began before one knows its answer is the old state.
+	forgotten map[string]int
+}{at: map[string]*mediaCacheEntry{}, forgotten: map[string]int{}}
 
 // mediaCacheKey keeps two services apart even for the same widget id.
 func mediaCacheKey(service string, pageID int, widgetID string) string {
@@ -284,7 +287,9 @@ func mediaCacheKey(service string, pageID int, widgetID string) string {
 // mediaForget drops one tile's answer, so its next read asks the service.
 func mediaForget(service string, pageID int, widgetID string) {
 	mediaWidgetCache.Lock()
-	delete(mediaWidgetCache.at, mediaCacheKey(service, pageID, widgetID))
+	key := mediaCacheKey(service, pageID, widgetID)
+	delete(mediaWidgetCache.at, key)
+	mediaWidgetCache.forgotten[key]++
 	mediaWidgetCache.Unlock()
 }
 
@@ -338,6 +343,7 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 	if entry != nil && entry.fingerprint != spec.Fingerprint {
 		entry = nil
 	}
+	forgotten := mediaWidgetCache.forgotten[key]
 	// A tile beats on its own TTL, so a beat lands about when the entry expires.
 	if entry != nil && !forced && now.Add(mediaBeatSlack(spec.TTL)).Before(entry.expires) {
 		answer := entry.answer
@@ -415,6 +421,21 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 		}
 		for ref := range held.images {
 			next.older[ref] = true
+		}
+	}
+	if mediaWidgetCache.forgotten[key] != forgotten {
+		// A pause or a delete landed while this read was out. Its pictures may
+		// be shown, but it must not stand in for a read made afterwards.
+		next.expires = time.Time{}
+		if newer := mediaWidgetCache.at[key]; newer != nil && newer.fingerprint == spec.Fingerprint {
+			if newer.older == nil {
+				newer.older = map[mediaImageRef]bool{}
+			}
+			for ref := range images {
+				newer.older[ref] = true
+			}
+			mediaWidgetCache.Unlock()
+			return next.answer
 		}
 	}
 	mediaWidgetCache.at[key] = next

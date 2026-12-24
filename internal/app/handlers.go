@@ -1629,6 +1629,11 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 
 	var bookmarks []Bookmark
 	if err := json.NewDecoder(r.Body).Decode(&bookmarks); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "Request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -1743,6 +1748,7 @@ func (h *Handlers) SaveBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logBookmarkSaveDiff(pageID, beforeBookmarks, bookmarks, r)
+	h.carryEditedAddresses(w, pageAddressEdits(pageID, beforeBookmarks, bookmarks))
 	h.refuseRemovedTags(w, r, beforeBookmarks, bookmarks)
 	reportListSave(w, pageID, move)
 	w.Header().Set("Content-Type", "application/json")
@@ -1941,6 +1947,13 @@ func (h *Handlers) AddBookmark(w http.ResponseWriter, r *http.Request) {
 	// and after the write: the bookmark is already saved, and a page captured
 	// today is a page that outlives its own site.
 	h.archiveNewBookmark(request.Bookmark.URL)
+	if request.AllowDuplicate && request.MovedFromPage > 0 {
+		if src, ok := storedMovedRow(h.store, request.MovedFrom, request.MovedFromPage, request.Page); ok {
+			h.carryEditedAddresses(w, []addressEdit{{
+				fromPage: request.MovedFromPage, toPage: request.Page, from: src.URL, to: request.Bookmark.URL, pending: true,
+			}})
+		}
+	}
 	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
@@ -2978,12 +2991,13 @@ func (h *Handlers) DeleteAllBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	count := len(h.store.GetAllBookmarks())
 	if err := h.store.DeleteAllBookmarks(); err != nil {
 		http.Error(w, "Error deleting bookmarks", http.StatusInternalServerError)
 		return
 	}
 	h.invalidateHealthReportCache()
-	logBookmarksDeletedAll(r)
+	logBookmarksDeletedAll(count, r)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"status": "success"})
 }
@@ -5053,15 +5067,10 @@ func (h *Handlers) fetchBookmarkPreview(ctx context.Context, rawURL string, cach
 	}
 	if hadPrevious {
 		if previous.ImageSource == preview.ImageSource {
-			preview.Image = previous.Image
+			preview.Image, preview.ImageFetchedAt = previous.Image, previous.ImageFetchedAt
 		}
 		if previous.IconSource == preview.IconSource {
-			preview.Icon = previous.Icon
-		}
-		// One stamp covers both: with either source new, that one was never
-		// tried and must not wait out the other's.
-		if previous.ImageSource == preview.ImageSource && previous.IconSource == preview.IconSource {
-			preview.ImageFetchedAt = previous.ImageFetchedAt
+			preview.Icon, preview.IconFetchedAt = previous.Icon, previous.IconFetchedAt
 		}
 	}
 
@@ -6338,7 +6347,7 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			}
 			sources = append(sources, src)
 			deletes = append(deletes, ref)
-			gone = append(gone, Bookmark{PageID: pageID, URL: strings.TrimSpace(src.URL)})
+			gone = append(gone, Bookmark{PageID: pageID, Name: src.Name, URL: strings.TrimSpace(src.URL)})
 		}
 
 		merged := keeper
@@ -6384,6 +6393,9 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.invalidateHealthReportCache()
+	for _, bm := range gone {
+		logBookmarkDelete(bm, r)
+	}
 	if err := h.carryMergedAddresses(gone, req.TargetPageID, keeperURL); err != nil {
 		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the merged bookmark: %v", err)
 	}

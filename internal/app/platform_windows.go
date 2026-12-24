@@ -25,6 +25,11 @@ func statFilesystem(path string) (filesystemStat, error) {
 	return filesystemStat{BlockBytes: 1, Blocks: total, BlocksFree: free, BlocksAvail: available}, nil
 }
 
+// filesystemDevice: not asked on Windows, where each volume has its own path.
+func filesystemDevice(string) (uint64, bool) {
+	return 0, false
+}
+
 // writeAccess only sees the read-only attribute; a refusal by an access list
 // shows on the write itself.
 func writeAccess(path string) error {

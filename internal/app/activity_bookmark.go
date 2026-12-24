@@ -408,7 +408,10 @@ func logDataReset(r *http.Request) {
 		"reset all data to the starting state")
 }
 
-func logBookmarksDeletedAll(r *http.Request) {
+func logBookmarksDeletedAll(count int, r *http.Request) {
+	if count > 0 {
+		emitWebhookEvent(webhookEventBookmarkDeleted, map[string]any{"count": count})
+	}
 	if !activityEnabled(activityCategoryMutate) {
 		return
 	}

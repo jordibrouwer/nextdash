@@ -2562,7 +2562,7 @@ class DashboardHealth {
             this.t(
                 'dashboard.openBrokenConfirm',
                 'Open {count} broken link(s) in new tabs? (max {max} at a time; {total} total broken.)',
-                { count: openCount, max: maxLimit, total: totalBroken }
+                { count: openCount, max: maxLimit, total: totalBroken, remaining: totalBroken - openCount }
             ),
             { confirmText: this.t('dashboard.openBrokenConfirmBtn', 'Open links') }
         );

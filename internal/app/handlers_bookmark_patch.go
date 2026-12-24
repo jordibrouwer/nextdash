@@ -282,11 +282,12 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	// The page before and after, for the tags this patch took off.
 	var tagsBefore, tagsAfter []Bookmark
 	var carried []httpsUpgradeDone
+	var edited []addressEdit
 	moves, err := h.store.MutateBookmarksOnPageRevs(request.Page, func(bookmarks []Bookmark) ([]Bookmark, error) {
 		for k := range applied {
 			delete(applied, k)
 		}
-		carried = carried[:0]
+		carried, edited = carried[:0], edited[:0]
 		justFeatured := -1
 		next := make([]Bookmark, len(bookmarks))
 		copy(next, bookmarks)
@@ -328,8 +329,12 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 					bookmarkContentFingerprint(next[i]) != was {
 					next[i].UpdatedAt = now
 				}
-				if update.Carry && next[i].URL != from {
-					carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
+				if next[i].URL != from {
+					if update.Carry {
+						carried = append(carried, httpsUpgradeDone{PageID: request.Page, From: from, To: next[i].URL})
+					} else {
+						edited = append(edited, addressEdit{fromPage: request.Page, toPage: request.Page, from: from, to: next[i].URL})
+					}
 				}
 			}
 			applied[key] = true
@@ -386,6 +391,7 @@ func (h *Handlers) PatchBookmarks(w http.ResponseWriter, r *http.Request) {
 	if len(carried) > 0 {
 		h.carryMovedAddresses(carried)
 	}
+	h.carryEditedAddresses(w, edited)
 	if len(applied) > 0 {
 		h.invalidateHealthReportCache()
 		h.refuseRemovedTags(w, r, tagsBefore, tagsAfter)

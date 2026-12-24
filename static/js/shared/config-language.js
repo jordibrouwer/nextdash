@@ -65,6 +65,9 @@ class ConfigLanguage {
      * on demand. Those keys arrive with it, through ensureHelpTranslations.
      */
     async loadTranslations(lang) {
+        // Two switches quickly after each other: the last one asked for wins,
+        // not the last one to arrive.
+        const ticket = this._loadTicket = (this._loadTicket || 0) + 1;
         try {
             const response = await fetch(ConfigLanguage.localeUrl(lang, 'core'));
             if (response.ok) {
@@ -79,8 +82,13 @@ class ConfigLanguage {
                     ? Object.fromEntries(Object.entries(this.translations?.config || {})
                         .filter(([k]) => ConfigLanguage.isLazyConfigKey(k)))
                     : null;
-                this.translations = await response.json();
+                const loaded = await response.json();
+                if (ticket !== this._loadTicket) return;
+                this.translations = loaded;
                 this.currentLanguage = lang;
+                // Dates and screen readers go by the page's own language.
+                document.documentElement.lang = lang;
+                document.documentElement.setAttribute('data-lang', lang);
                 if (keptHelp && Object.keys(keptHelp).length) {
                     this.translations.config = { ...(this.translations.config || {}), ...keptHelp };
                 } else {

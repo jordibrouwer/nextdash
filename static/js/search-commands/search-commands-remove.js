@@ -39,12 +39,21 @@ class SearchCommandRemove {
 
         // Parse query for current page mode (#) and fuzzy search
         const effectiveArgs = (args.length === 1 && args[0] === '') ? [] : args;
-        const query = effectiveArgs.join(' ').toLowerCase();
-        const isCurrentPageMode = query.includes('#');
+        const words = effectiveArgs.join(' ').toLowerCase().split(/\s+/).filter(Boolean);
+        // A word of its own: "c# docs" is a name to look for.
+        const isCurrentPageMode = words.includes('#');
+        const query = words.filter((word) => word !== '#').join(' ');
         const bookmarksToSearch = isCurrentPageMode ? this.currentBookmarks : this.allBookmarks;
-        const fuzzyQuery = isCurrentPageMode ? query.replace('#', '').trim() : query;
 
-        return this.getBookmarkMatches(bookmarksToSearch, fuzzyQuery);
+        return this.getBookmarkMatches(bookmarksToSearch, query);
+    }
+
+    /** Which one it is, for two bookmarks of the same name: its page and site. */
+    whereOf(bookmark) {
+        const page = (window.dashboardInstance?.pages || []).find((p) => Number(p?.id) === Number(bookmark?.pageId))?.name || '';
+        let host = '';
+        try { host = new URL(bookmark?.url).host; } catch { /* no address to name */ }
+        return [page, host].filter(Boolean).join(' · ') || null;
     }
 
     /**
@@ -55,6 +64,7 @@ class SearchCommandRemove {
         return [
             {
                 name: this.language ? this.language.t('others.yes') : 'Yes',
+                meta: [this.confirmationBookmark.name, this.whereOf(this.confirmationBookmark)].filter(Boolean).join(' · '),
                 shortcut: ':remove',
                 action: () => this.removeBookmark(this.confirmationBookmark),
                 type: 'command'
@@ -79,6 +89,7 @@ class SearchCommandRemove {
             // Show all bookmarks from selected scope
             return bookmarks.map(bookmark => ({
                 name: bookmark.name,
+                meta: this.whereOf(bookmark),
                 shortcut: ':remove',
                 action: () => { 
                     this.confirmationBookmark = bookmark; 
@@ -97,6 +108,7 @@ class SearchCommandRemove {
 
             return matchingBookmarks.map(bookmark => ({
                 name: bookmark.name,
+                meta: this.whereOf(bookmark),
                 shortcut: ':remove',
                 action: () => { 
                     this.confirmationBookmark = bookmark; 
@@ -118,7 +130,7 @@ class SearchCommandRemove {
      */
     fuzzyMatch(query, text) {
         query = query.toLowerCase();
-        text = text.toLowerCase();
+        text = String(text || '').toLowerCase();
         return text.includes(query);
     }
 
@@ -145,7 +157,12 @@ class SearchCommandRemove {
             const snapRes = await fetch(`/api/bookmarks?page=${currentPageId}`);
             if (snapRes.ok) {
                 const rows = await snapRes.json();
-                deletedIndex = Array.isArray(rows) ? rows.findIndex((row) => row?.url === bookmark?.url) : -1;
+                const same = (row) => row?.url === bookmark?.url;
+                // By name as well first: the row the server deletes.
+                if (Array.isArray(rows)) {
+                    deletedIndex = rows.findIndex((row) => same(row) && row?.name === bookmark?.name);
+                    if (deletedIndex < 0) deletedIndex = rows.findIndex(same);
+                }
             }
         } catch (_) { /* the trash then appends it */ }
 

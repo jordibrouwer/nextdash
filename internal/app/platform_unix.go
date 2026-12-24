@@ -17,7 +17,7 @@ func statFilesystem(path string) (filesystemStat, error) {
 	if err := syscall.Statfs(path, &st); err != nil {
 		return filesystemStat{}, err
 	}
-	block := uint64(st.Bsize)
+	block := statfsBlock(&st)
 	return filesystemStat{
 		BlockBytes:  block,
 		Blocks:      uint64(st.Blocks),
@@ -26,6 +26,16 @@ func statFilesystem(path string) (filesystemStat, error) {
 		Inodes:      uint64(st.Files),
 		InodesFree:  uint64(st.Ffree),
 	}, nil
+}
+
+// filesystemDevice names the filesystem path sits on, for telling two paths on
+// one disk from two disks.
+func filesystemDevice(path string) (uint64, bool) {
+	var st syscall.Stat_t
+	if err := syscall.Stat(path, &st); err != nil {
+		return 0, false
+	}
+	return uint64(st.Dev), true
 }
 
 // writeAccess is nil when the kernel would let a write to path through.

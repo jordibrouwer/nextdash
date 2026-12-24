@@ -79,6 +79,16 @@
     }
 
     /*
+     * A bookmark that moved or got another address took its container link
+     * along on the server (internal/app/bookmark_address_moves.go). Read back at
+     * once: this tab's next settings save sends the links it holds.
+     */
+    function takeMovedAddresses(response) {
+        if (response?.headers?.get?.('X-NextDash-Moved-Addresses') !== '1') return;
+        void global.dashboardInstance?.data?.adoptMovedAddresses?.();
+    }
+
+    /*
      * The revision of each page this tab holds, as the server gave it.
      *
      * Saving a page's bookmarks or categories sends the whole list this tab
@@ -266,6 +276,7 @@
         return request.then((response) => {
             try {
                 takeRefusedTags(response);
+                takeMovedAddresses(response);
             } catch {
                 // Bookkeeping only: the save itself already happened.
             }

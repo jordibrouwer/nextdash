@@ -169,6 +169,10 @@ func monitorDayStates(samples []HealthSample, days []HealthDay, inWindow func(at
 	}
 	per := map[int64]*tally{}
 	for _, s := range samples {
+		// A check this install could not make says nothing about the service.
+		if !s.Up && netClassNotAnOutage(s.Fail) {
+			continue
+		}
 		d := dayStartMs(s.T)
 		t := per[d]
 		if t == nil {

@@ -59,7 +59,7 @@ func (h *Handlers) ClearPreviewImages(w http.ResponseWriter, r *http.Request) {
 		}
 		entry.Image = ""
 		entry.Icon = ""
-		entry.ImageFetchedAt = 0
+		entry.ImageFetchedAt, entry.IconFetchedAt = 0, 0
 		h.previewCache.Cache[key] = entry
 	}
 	h.previewCacheDirty = true

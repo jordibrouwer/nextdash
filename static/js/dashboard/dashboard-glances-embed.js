@@ -85,9 +85,13 @@
 
         let timer = null;
         let busy = false;
+        let again = false;
         const refresh = async () => {
-            if (busy || !host.isConnected) return;
+            if (!host.isConnected) return;
+            // A range picked during a read is for the next one.
+            if (busy) { again = true; return; }
             busy = true;
+            again = false;
             try {
                 const results = await Promise.all(DEFS.map(async (def) => {
                     const names = def.suffixes.map((s) => `${key}:${s}`);
@@ -96,6 +100,8 @@
                     return { def, answer: res.ok ? await res.json() : null };
                 }));
                 if (!host.isConnected) return;
+                // Every read refused: no answer, which is not "nothing recorded".
+                if (results.every(({ answer }) => !answer)) return;
                 const any = results.some(({ answer }) => answer && answer.series && Object.keys(answer.series).length);
                 if (!any) {
                     body.replaceChildren(notRecorded());
@@ -115,6 +121,7 @@
                 /* the next beat tries again */
             } finally {
                 busy = false;
+                if (again) void refresh();
             }
         };
 

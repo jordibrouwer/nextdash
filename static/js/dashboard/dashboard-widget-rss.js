@@ -71,7 +71,8 @@
                 + `&id=${encodeURIComponent(widget.id)}`);
             if (!res.ok) {
                 window.WidgetState?.fromResult(widget.id, null, [], window.WidgetState.meta(widget, pageId, true));
-                return null;
+                // What was read before is still the news; the badge says it failed.
+                return held?.result ?? null;
             }
             const result = await res.json();
             dash._widgetRss[key] = { result, until: Date.now() + 5 * 60 * 1000 };
@@ -79,7 +80,7 @@
             return result;
         } catch (error) {
             window.WidgetState?.fromResult(widget.id, null, [], window.WidgetState.meta(widget, pageId, true));
-            return null;
+            return held?.result ?? null;
         }
     }
 

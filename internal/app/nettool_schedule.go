@@ -31,7 +31,8 @@ type netOutcome struct {
 // not) so a sweep never drops the history of a switched-off check.
 //
 // Nothing is due when network checks are switched off; known is still full, as
-// turning them off promises the history stays. At most netMaxPerTick are due,
+// turning them off promises the history stays. At most netMaxPerTick are due
+// that need the internet and as many that do not,
 // the longest unchecked first. A check ID that occurs twice (corrupt data) is
 // scheduled once.
 func (h *Handlers) dueNetChecks(now time.Time, history map[string][]HealthSample, s Settings) (due []netDue, known []string) {
@@ -53,9 +54,8 @@ func (h *Handlers) dueNetChecks(now time.Time, history map[string][]HealthSample
 					continue
 				}
 				interval := netCheckInterval(chk, bm)
-				if samples := history[key]; len(samples) > 0 {
-					last := time.UnixMilli(samples[len(samples)-1].T)
-					if now.Sub(last) < interval-monitorDueSlack {
+				if last := lastSampleBy(history[key], now); last > 0 {
+					if now.Sub(time.UnixMilli(last)) < interval-monitorDueSlack {
 						continue
 					}
 				}
@@ -76,12 +76,20 @@ func (h *Handlers) dueNetChecks(now time.Time, history map[string][]HealthSample
 		}
 	}
 	sort.SliceStable(due, func(i, j int) bool {
-		return lastSampleAt(history[due[i].key]) < lastSampleAt(history[due[j].key])
+		return lastSampleBy(history[due[i].key], now) < lastSampleBy(history[due[j].key], now)
 	})
-	if len(due) > netMaxPerTick {
-		due = due[:netMaxPerTick]
+	// Counted apart: with the internet gone, the checks that need it come back
+	// unmeasured and stay the longest unchecked, and with 25 of them no check on
+	// the home network was ever reached.
+	kept, count := due[:0], map[bool]int{}
+	for _, d := range due {
+		local := hostNeedsNoInternet(d.host)
+		if count[local] < netMaxPerTick {
+			count[local]++
+			kept = append(kept, d)
+		}
 	}
-	return due, known
+	return kept, known
 }
 
 // netClassNotAnOutage are the classes that say something about this install's

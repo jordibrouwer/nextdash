@@ -949,6 +949,8 @@ func (h *Handlers) addDiscoveredBookmarks(ctx context.Context, st *discoveryStat
 			err = addErr
 			continue
 		}
+		bm.PageID = pageID
+		logBookmarkAdd(bm, nil)
 		key := strconv.Itoa(pageID) + "::" + u
 		links[it.App.Name] = key
 		outcome[it.App.Name] = true

@@ -140,9 +140,11 @@
             if (!entry) continue;
             if (heldByFirstStart(source)) continue;
             const stored = States()?.getBellRecord(source.id) || {};
-            const model = { count: entry.count, ids: entry.ids || [], kind: source.kind, no: source.no && typeof source.no === 'object' ? source.no : undefined };
+            // A row can grow quieter with time (the holiday theme after December).
+            const kind = entry.kind || source.kind;
+            const model = { count: entry.count, ids: entry.ids || [], kind, no: source.no && typeof source.no === 'object' ? source.no : undefined };
             const status = Model.rowStatus(model, stored);
-            out.push({ source, entry, kind: source.kind, visible: status.visible, unread: status.unread });
+            out.push({ source, entry, kind, visible: status.visible, unread: status.unread });
         }
         return out;
     }
@@ -455,7 +457,7 @@
         const li = el('li', 'notification-bell-row');
         li.dataset.bellId = source.id;
         if (row.unread) li.classList.add('is-unread');
-        li.classList.add(`is-${source.kind}`);
+        li.classList.add(`is-${row.kind}`);
         li.appendChild(el('span', 'notification-bell-row-icon', source.icon || ''));
 
         const body = el('div', 'notification-bell-row-body');

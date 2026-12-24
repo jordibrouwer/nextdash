@@ -640,6 +640,7 @@ func (h *Handlers) HTTPSUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 
 	done, skipped := []httpsUpgradeDone{}, []httpsUpgradeDone{}
+	var changes []bookmarkChange
 	failed := false
 	pageIDs := make([]int, 0, len(wanted))
 	for id := range wanted {
@@ -670,18 +671,22 @@ func (h *Handlers) HTTPSUpgrade(w http.ResponseWriter, r *http.Request) {
 				}
 				current[i].URL = to
 				done = append(done, httpsUpgradeDone{PageID: pageID, From: from, To: to})
+				row := current[i]
+				row.PageID = pageID
+				changes = append(changes, bookmarkChange{row, []string{"url"}})
 			}
 			return current, nil
 		})
 		if err != nil {
 			// The pages before this one are saved: what belongs to them moves too.
-			done, failed = done[:saved], true
+			done, changes, failed = done[:saved], changes[:saved], true
 			break
 		}
 	}
 	h.carryMovedAddresses(done)
 	if len(done) > 0 {
 		h.invalidateHealthReportCache()
+		logBookmarkChanges(changes, r)
 	}
 	if failed {
 		http.Error(w, "The page could not be saved", http.StatusInternalServerError)

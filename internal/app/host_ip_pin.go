@@ -27,7 +27,8 @@ var globalHostIPPin = &hostIPPinCache{
 }
 
 func normalizePinHost(host string) string {
-	return strings.ToLower(strings.TrimSpace(host))
+	// ASCII, as net/http dials it and isPublicHost pins it.
+	return asciiHost(strings.ToLower(strings.TrimSpace(host)))
 }
 
 func netIPAddrsToPin(addrs []net.IPAddr) []netip.Addr {

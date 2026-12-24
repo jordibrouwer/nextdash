@@ -76,6 +76,7 @@ func readDisks(paths []string, labels map[string]string) DiskMetrics {
 		MetricStatus: MetricStatus{Available: true},
 		Mounts:       make([]DiskMount, 0, len(paths)),
 	}
+	counted := map[uint64]bool{}
 	for _, path := range paths {
 		mount := DiskMount{Path: path, Label: labels[path]}
 
@@ -114,6 +115,13 @@ func readDisks(paths []string, labels map[string]string) DiskMetrics {
 
 		out.Mounts = append(out.Mounts, mount)
 		out.Readable++
+		// Two folders on one disk are that disk twice, not two disks.
+		if device, ok := filesystemDevice(resolved); ok {
+			if counted[device] {
+				continue
+			}
+			counted[device] = true
+		}
 		out.TotalBytes += mount.TotalBytes
 		out.UsedBytes += mount.UsedBytes
 		out.FreeBytes += mount.FreeBytes

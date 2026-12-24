@@ -269,6 +269,8 @@
             return data;
         }
         lookupOff = false;
+        // DNS did not answer for these: not looked up, so asked again later.
+        (data.unresolved || []).forEach((host) => lookedUp.delete(host));
         if (mergeLookups(data.results)) changed();
         return data;
     }
@@ -444,6 +446,7 @@
                 .slice(0, AUTO_MAX_HOSTS);
             autoQueue.clear();
             if (!hosts.length) return;
+            let unresolved = [];
             const subset = await askSubset(hosts);
             if (!subset) return;
             if (subset.added) changed();
@@ -453,6 +456,7 @@
                 const data = await askLookup(fresh);
                 if (!data) return;
                 if (data.enabled === false) return;
+                unresolved = data.unresolved || [];
                 if (data.pending) {
                     autoPausedUntil = Date.now() + AUTO_PAUSE_MS;
                     // Not tried: Wikidata did not answer, so ask again later.
@@ -461,7 +465,7 @@
                     return;
                 }
             }
-            autoRemember(hosts);
+            autoRemember(hosts.filter((host) => !unresolved.includes(host)));
         } finally {
             autoRunning = false;
         }

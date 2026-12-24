@@ -1110,7 +1110,11 @@ class KeyboardNavigation {
         if (!buttons.length) {
             return false;
         }
-        const target = buttons[Math.min(cursor.at, buttons.length - 1)];
+        // Focus the reader gave to something else while the tile was loading is
+        // theirs; the cursor follows it when that is in this tile.
+        const active = document.activeElement;
+        const free = !active || active === document.body;
+        const target = buttons.includes(active) ? active : buttons[Math.min(cursor.at, buttons.length - 1)];
         this.updateNavigableElements();
         const index = this.navigableElements.indexOf(target);
         if (index < 0) {
@@ -1119,7 +1123,7 @@ class KeyboardNavigation {
         this.currentIndex = index;
         // Focus only where it had focus: a refresh landing while the reader is
         // typing elsewhere must not pull the caret into the grid.
-        this.highlightCurrentElement({ focus: cursor.focused === true });
+        this.highlightCurrentElement({ focus: cursor.focused === true && free });
         return true;
     }
 

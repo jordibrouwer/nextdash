@@ -69,6 +69,17 @@
         return t('dashboard.holidayLookOthers', 'Show the other holiday themes');
     }
 
+    /** In January the question still stands, but the holidays are not coming. */
+    function isOver() {
+        return new Date().getMonth() !== 11;
+    }
+
+    function bodyText() {
+        return isOver()
+            ? t('dashboard.holidayLookBodyAfter', 'The holidays are over. Keep the holiday theme, or go back to your own.')
+            : t('dashboard.holidayLookBody', 'The holidays are coming and nextDash is not letting that pass quietly!');
+    }
+
     function stopWatching() {
         if (watch) clearInterval(watch);
         watch = null;
@@ -158,7 +169,7 @@
         id: 'holiday-look',
         showDelayMs: 1500,
         title: () => t('dashboard.holidayLookTitle', 'Ho ho... your dashboard dressed up'),
-        body: () => t('dashboard.holidayLookBody', 'The holidays are coming and nextDash is not letting that pass quietly!'),
+        body: () => bodyText(),
         canShow: async () => {
             if (!wanted()) return false;
             await loadNames();
@@ -177,7 +188,7 @@
             state: async () => {
                 if (!wanted()) return null;
                 await loadNames();
-                return { count: 1, text: t('dashboard.holidayLookBody', 'The holidays are coming and nextDash is not letting that pass quietly!') };
+                return { count: 1, text: bodyText(), kind: isOver() ? 'quiet' : undefined };
             },
             // Labels as functions: the bell reads them when it draws the row, after the names are in.
             actions: ANSWERS.map(({ run, name, primary, label }) => ({

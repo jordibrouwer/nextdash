@@ -187,12 +187,14 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 	moved := make([]map[string]any, 0, len(req.Items))
 	skipped := make([]bookmarkMoveSkip, 0)
 	var changes []bookmarkChange
+	var edits []addressEdit
 	now := time.Now().UnixMilli()
 
 	moves, err := h.store.MutateBookmarkPagesRevs(ids, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
 		moved = moved[:0]
 		skipped = skipped[:0]
 		changes = changes[:0]
+		edits = edits[:0]
 		changed := make(map[int][]Bookmark)
 		target := pages[req.ToPage]
 		for _, item := range req.Items {
@@ -256,6 +258,7 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 				fields = append(fields, "category")
 			}
 			changes = append(changes, bookmarkChange{row, fields})
+			edits = append(edits, addressEdit{fromPage: item.PageID, toPage: req.ToPage, from: row.URL, to: row.URL})
 			moved = append(moved, map[string]any{"fromPage": item.PageID, "url": row.URL, "category": before})
 		}
 		pages[req.ToPage] = target
@@ -270,6 +273,7 @@ func (h *Handlers) MoveBookmarks(w http.ResponseWriter, r *http.Request) {
 	if len(moved) > 0 {
 		h.invalidateHealthReportCache()
 		logBookmarkChanges(changes, r)
+		h.carryEditedAddresses(w, edits)
 	}
 	reportPageRevs(w, moves)
 	w.Header().Set("Content-Type", "application/json")

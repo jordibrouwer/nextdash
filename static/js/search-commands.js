@@ -4057,11 +4057,15 @@ class SearchCommandsComponent {
         const t = (key) => this.language?.t?.(key) ?? key;
         try {
             const prefetch = new window.ConfigFaviconPrefetch(t);
-            await prefetch.run(null, { refreshAll: true });
+            const ok = await prefetch.run(null, { refreshAll: true });
             // Icons are stored server-side; re-read so the grid shows the new ones.
             if (typeof dashboard?.loadData === 'function') {
                 await dashboard.loadData();
                 dashboard.renderDashboard?.();
+            }
+            if (ok === false) {
+                notify('faviconsFetchFailed', 'Could not refresh bookmark icons', 'error');
+                return;
             }
             notify('faviconsFetchDone', 'Bookmark icons refreshed', 'success');
             window.nextdashTrack?.('favicons:refresh-all');

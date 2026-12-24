@@ -3280,28 +3280,44 @@ func (fs *FileStore) deleteBookmarkFromPage(pageID int, bookmarkToDelete Bookmar
 }
 
 func (fs *FileStore) removeBookmarkFromSlice(bookmarks []Bookmark, toDelete Bookmark) ([]Bookmark, bool) {
-	deleteKey := canonicalBookmarkURLKey(toDelete.URL)
-	deleteName := strings.TrimSpace(toDelete.Name)
-	result := make([]Bookmark, 0, len(bookmarks))
-	removed := false
-	for _, b := range bookmarks {
-		if removed {
-			result = append(result, b)
-			continue
-		}
-		matched := false
-		if deleteKey != "" {
-			matched = canonicalBookmarkURLKey(b.URL) == deleteKey
-		} else if deleteName != "" {
-			matched = strings.TrimSpace(b.Name) == deleteName
-		}
-		if matched {
-			removed = true
-			continue
-		}
-		result = append(result, b)
+	at := bookmarkToDeleteIndex(bookmarks, toDelete)
+	if at < 0 {
+		return append([]Bookmark{}, bookmarks...), false
 	}
-	return result, removed
+	result := make([]Bookmark, 0, len(bookmarks))
+	return append(append(result, bookmarks[:at]...), bookmarks[at+1:]...), true
+}
+
+// bookmarkToDeleteIndex is the row a delete means, or -1. An older file can hold
+// two rows whose addresses differ only in a slash or what follows the #, and the
+// first of them went whichever was asked for. So the closest match wins: address
+// and name as written, then the address, then the key both share.
+func bookmarkToDeleteIndex(bookmarks []Bookmark, toDelete Bookmark) int {
+	key := canonicalBookmarkURLKey(toDelete.URL)
+	address, name := strings.TrimSpace(toDelete.URL), strings.TrimSpace(toDelete.Name)
+	best, bestRank := -1, 0
+	for i, b := range bookmarks {
+		sameName := name != "" && strings.TrimSpace(b.Name) == name
+		rank := 0
+		switch {
+		case key == "":
+			if sameName {
+				return i
+			}
+		case canonicalBookmarkURLKey(b.URL) == key:
+			rank = 1
+			if strings.TrimSpace(b.URL) == address {
+				rank += 2
+			}
+			if sameName {
+				rank++
+			}
+		}
+		if rank > bestRank {
+			best, bestRank = i, rank
+		}
+	}
+	return best
 }
 
 func (fs *FileStore) GetAllBookmarks() []Bookmark {
@@ -7971,6 +7987,8 @@ type BookmarkPreview struct {
 	// ImageFetchedAt is when the media fetch was last attempted, successful or
 	// not, so a source that 404s is not retried on every hover forever.
 	ImageFetchedAt int64 `json:"imageFetchedAt,omitempty"`
+	// IconFetchedAt is the same for the site's icon.
+	IconFetchedAt int64 `json:"iconFetchedAt,omitempty"`
 	/*
 	 * SiteName is og:site_name -- what the publisher calls itself.
 	 *

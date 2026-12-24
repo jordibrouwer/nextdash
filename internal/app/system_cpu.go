@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 /*
@@ -42,6 +43,21 @@ type cpuSampler struct {
 	lastIdle uint64
 	lastAll  uint64
 	seeded   bool
+	lastAt   time.Time
+}
+
+// cpuSampleMaxAge is how old the earlier read may be. Older than this the
+// difference says how busy the machine was since somebody last looked, not how
+// busy it is.
+const cpuSampleMaxAge = 2 * time.Minute
+
+// cpuResample is the pause between the two reads made then.
+const cpuResample = 250 * time.Millisecond
+
+func (s *cpuSampler) stale() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.seeded && time.Since(s.lastAt) > cpuSampleMaxAge
 }
 
 func newCPUSampler() *cpuSampler { return &cpuSampler{} }
@@ -120,8 +136,9 @@ func (s *cpuSampler) percentFrom(idle, total uint64) *float64 {
 	defer s.mu.Unlock()
 
 	prevIdle, prevAll, seeded := s.lastIdle, s.lastAll, s.seeded
-	s.lastIdle, s.lastAll, s.seeded = idle, total, true
-	if !seeded || total < prevAll || idle < prevIdle {
+	fresh := time.Since(s.lastAt) <= cpuSampleMaxAge
+	s.lastIdle, s.lastAll, s.seeded, s.lastAt = idle, total, true, time.Now()
+	if !seeded || !fresh || total < prevAll || idle < prevIdle {
 		return nil
 	}
 	deltaAll := float64(total - prevAll)
@@ -151,9 +168,21 @@ func (s *cpuSampler) Read() CPUMetrics {
 	if err != nil {
 		return CPUMetrics{MetricStatus: MetricStatus{Reason: reasonReadFailed}}
 	}
+	stale := s.stale()
+	percent := s.percentFrom(idle, total)
+	if stale {
+		// Two reads close together, rather than nothing: a tile that asks once
+		// an hour would find the earlier read too old every time.
+		time.Sleep(cpuResample)
+		if again, readErr := os.ReadFile(filepath.Join(dir, "stat")); readErr == nil {
+			if idle, total, _, parseErr := parseProcStat(again); parseErr == nil {
+				percent = s.percentFrom(idle, total)
+			}
+		}
+	}
 	out := CPUMetrics{
 		MetricStatus: MetricStatus{Available: true},
-		Percent:      s.percentFrom(idle, total),
+		Percent:      percent,
 		Cores:        cores,
 	}
 	// The load average is a separate file, and a machine without it is not a

@@ -87,7 +87,10 @@
         return table;
     }
 
-    /** Keep the focus on a heading across a redraw: the buttons are rebuilt. */
+    // Buttons in a row, by the attribute that says which one it is.
+    const ROW_BUTTONS = ['data-glances-host-open', 'data-glances-ct-link'];
+
+    /** Keep the focus on a heading or a row's button across a redraw: they are rebuilt. */
     function keepSortFocus(container, redraw) {
         const active = document.activeElement;
         let selector = null;
@@ -97,6 +100,8 @@
                 selector = `[data-glances-table="${CSS.escape(table)}"] [data-glances-sort-col="${CSS.escape(active.getAttribute('data-glances-sort-col'))}"]`;
             }
         }
+        const attr = !selector && active && container.contains(active) && ROW_BUTTONS.find((name) => active.hasAttribute(name));
+        if (attr) selector = `[${attr}="${CSS.escape(active.getAttribute(attr))}"]`;
         redraw();
         if (selector) container.querySelector(selector)?.focus({ preventScroll: true });
     }

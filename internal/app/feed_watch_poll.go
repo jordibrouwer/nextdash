@@ -182,6 +182,14 @@ func (h *Handlers) pollWatch(ctx context.Context, w FeedWatch, now time.Time) (F
 		return w, nil
 	}
 	h.followMove(&w, res, ms)
+	if len(items) == 0 {
+		// A feed that is empty for a moment (a site being rebuilt) answered
+		// fine, and says nothing about what was read before.
+		w.Failures = 0
+		w.LastError, w.LastStatus = "", 0
+		w.ETag, w.LastModified = res.ETag, res.LastModified
+		return w, nil
+	}
 	// An entry dated ahead of now never sets the mark: everything the site
 	// posted before that moment would count as old. Its id keeps it from being
 	// news twice.

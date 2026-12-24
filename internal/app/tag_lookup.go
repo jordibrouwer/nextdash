@@ -188,6 +188,7 @@ private space -- isPublicHost already knows those. A lookup that failed is an
 error: a DNS server that does not answer says nothing about where the site is.
 */
 func tagLookupPrivate(ctx context.Context, host string) (bool, error) {
+	host = asciiHost(host)
 	if !strings.Contains(host, ".") {
 		return true, nil
 	}

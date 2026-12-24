@@ -1490,8 +1490,9 @@
         }
         try {
             const prefetch = new window.ConfigFaviconPrefetch((key) => this.t(key));
-            await prefetch.run(null, { refreshAll: true });
-            this.notify(this.t('config.bulkRefreshFaviconsDone', 'Favicons refreshed.'), 'success');
+            const ok = await prefetch.run(null, { refreshAll: true });
+            if (ok === false) this.notify(this.t('config.bulkRefreshFaviconsError', 'Could not refresh the favicons.'), 'error');
+            else this.notify(this.t('config.bulkRefreshFaviconsDone', 'Favicons refreshed.'), 'success');
             await this.dash.loadAllBookmarks?.();
             this.dash.renderDashboard?.({ animate: false });
         } catch {
