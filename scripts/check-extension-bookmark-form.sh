@@ -14,6 +14,11 @@ for file in bookmark-url-utils.js bookmark-preview-service.js bookmark-form-prev
   fi
 done
 
+if ! cmp -s "$ROOT/static/js/fuzzy-search.js" "$ROOT/extension/search/fuzzy-search.js"; then
+  echo "extension drift: fuzzy-search.js (run ./scripts/sync-extension-bookmark-form.sh)" >&2
+  drift=1
+fi
+
 if [ "$drift" -ne 0 ]; then
   exit 1
 fi

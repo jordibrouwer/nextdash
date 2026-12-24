@@ -982,6 +982,8 @@ async function performSave(serverUrl, pageId, name, url, category, note, tags, s
         extDuplicateAcknowledged = '';
 
         await persistLastSaveContext(serverUrl, pageId, category);
+        // Not awaited: search catching up must not hold the save's own message.
+        void requestIndexRefresh({ again: true });
         const toastMessage = name
             ? extT('notifySavedNamed', '"{name}" saved to nextDash', { name: String(name).slice(0, 80) })
             : extT('notifySaved', 'Bookmark saved to nextDash');

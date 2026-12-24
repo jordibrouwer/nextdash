@@ -329,4 +329,5 @@ class FuzzySearchComponent {
 }
 
 // Export for use in other modules
-window.FuzzySearchComponent = FuzzySearchComponent;
+// The extension's service worker has no window.
+(typeof window !== 'undefined' ? window : globalThis).FuzzySearchComponent = FuzzySearchComponent;

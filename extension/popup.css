@@ -52,7 +52,7 @@ body {
 .message {
   display: none;
   padding: var(--padding-small);
-  margin: 0 var(--padding-medium) var(--padding-medium) var(--padding-medium);
+  margin: var(--padding-medium) 0;
   border: var(--border-width) solid var(--border-primary);
   background-color: var(--background-secondary);
   color: var(--text-primary);

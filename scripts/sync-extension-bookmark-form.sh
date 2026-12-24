@@ -10,3 +10,8 @@ for file in bookmark-url-utils.js bookmark-preview-service.js bookmark-form-prev
   cp "$SRC/$file" "$DEST/$file"
   echo "synced $file"
 done
+
+# The search scorer is shared too, so the extension ranks like the dashboard.
+mkdir -p "$ROOT/extension/search"
+cp "$ROOT/static/js/fuzzy-search.js" "$ROOT/extension/search/fuzzy-search.js"
+echo "synced fuzzy-search.js"

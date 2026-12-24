@@ -85,5 +85,19 @@
   "quickNotAllowed": "Not allowed: check the write token in the extension settings",
   "quickUnreachable": "Server not reachable",
   "quickServerError": "Not saved: the server answered {status}",
-  "quickFailed": "Not saved: something went wrong"
+  "quickFailed": "Not saved: something went wrong",
+  "searchPlaceholder": "Search bookmarks…",
+  "searchResultsLabel": "Bookmarks",
+  "searchNoServer": "Enter your nextDash URL first",
+  "searchNoAccess": "nextDash needs your permission first",
+  "searchBadAnswer": "nextDash gave an unexpected answer",
+  "searchLoading": "Loading bookmarks…",
+  "searchOffline": "Offline, last updated {time}",
+  "searchStale": "Could not update, last updated {time}",
+  "searchNoResults": "No bookmarks found",
+  "searchRetry": "Retry",
+  "searchDidYouMean": "Did you mean",
+  "searchCannotOpen": "This address cannot be opened from here",
+  "searchHint": "↵ open · {key}↵ new tab · Esc clear",
+  "placeUnsorted": "Unsorted"
 }

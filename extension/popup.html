@@ -7,9 +7,17 @@
     <link rel="stylesheet" href="fonts/fonts.css">
     <link rel="stylesheet" href="popup.css">
     <link rel="stylesheet" href="bookmark-form-preview.css">
+    <link rel="stylesheet" href="search/search-panel.css">
 </head>
 <body>
     <div class="container">
+        <input type="search" id="ext-search-input" class="ext-search-field" autofocus autocomplete="off" spellcheck="false" aria-label="Search bookmarks" data-i18n-aria="searchPlaceholder" placeholder="Search bookmarks…" data-i18n-placeholder="searchPlaceholder">
+        <div id="ext-search-results" hidden>
+            <div id="ext-search-status" class="ext-search-status" role="status"></div>
+            <div id="ext-search-list" aria-label="Bookmarks" data-i18n-aria="searchResultsLabel"></div>
+            <p id="ext-search-hint" class="ext-search-hint"></p>
+        </div>
+        <div id="popup-main">
         <div class="tabs">
             <button class="tab-button active" type="button" data-tab="save" data-i18n="tabSave">Save</button>
             <button class="tab-button" type="button" data-tab="settings" data-i18n="tabSettings">Settings</button>
@@ -129,13 +137,21 @@
                 </div>
             </form>
         </div>
+        <div id="message" class="message"></div>
+        </div>
     </div>
-    <div id="message" class="message"></div>
     <script src="save-common.js"></script>
     <script src="bookmark-form/bookmark-url-utils.js"></script>
     <script src="bookmark-form/bookmark-preview-service.js"></script>
     <script src="bookmark-form/bookmark-form-preview.js"></script>
     <script src="i18n.js"></script>
+    <script src="search/fuzzy-search.js"></script>
+    <script src="search/typo-match.js"></script>
+    <script src="search/search-engine.js"></script>
+    <script src="search/index-store.js"></script>
+    <script src="search/open-bookmark.js"></script>
+    <script src="search/search-panel.js"></script>
+    <script src="popup-search.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

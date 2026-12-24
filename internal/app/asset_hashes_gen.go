@@ -357,7 +357,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/first-start.js":                                      "9bbc8058b40a",
 	"js/focus-trap-utils.js":                                 "b2d2bbf648d4",
 	"js/font-presets.js":                                     "05edd3f87dcc",
-	"js/fuzzy-search.js":                                     "94433a1ed9d4",
+	"js/fuzzy-search.js":                                     "b838f2c6bb69",
 	"js/glances-tutorial.js":                                 "d64e9c7e1030",
 	"js/greeting-name-intro.js":                              "3d2b1d70a0bb",
 	"js/health-badge-utils.js":                               "0169406bb9a0",

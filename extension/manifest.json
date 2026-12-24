@@ -26,6 +26,11 @@
     }
   },
   "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      }
+    },
     "quick-save": {
       "suggested_key": {
         "default": "Ctrl+Shift+Y",
