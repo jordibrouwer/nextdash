@@ -272,6 +272,36 @@ const cases = {
         assert.ok(ids(srv, 1).includes('new'));
     },
 
+    async 'an edit made while the save runs is kept as unsaved'() {
+        const { c, srv } = setup({ 1: [widget('a', { url: 'http://x', columns: 1 })] });
+        await c.loadWidgetsEditor();
+        c.widgetDraft(0).config.columns = 2;
+        srv.delay = () => wait(5);
+        const saving = c.saveWidgetDraft(0);
+        await wait(2);
+        c.widgetDraft(0).config.columns = 3;
+        await saving;
+        assert.strictEqual(srv.pages[1][0].config.columns, 2);
+        assert.strictEqual(c.widgetDraft(0, { create: false })?.config.columns, 3);
+        assert.ok(c.widgetDraftDirty(0));
+        await c.saveWidgetDraft(0);
+        assert.strictEqual(srv.pages[1][0].config.columns, 3);
+        assert.ok(!c.widgetDraft(0, { create: false }));
+    },
+
+    async 'the copy that was opened is the one that opens'() {
+        const { c } = setup({ 1: [widget('e')], 2: [widget('z'), widget('e')] });
+        c._widgetPageId = 'all';
+        await c.loadWidgetsEditor();
+        const second = c._widgetBlocks.findIndex((b) => b.id === 'e' && Number(b.pageId) === 2);
+        await c.toggleWidgetCard(second);
+        assert.strictEqual(c.openWidgetIndex(), second);
+        c._widgetSettingsOpen = second;
+        const first = c._widgetBlocks.findIndex((b) => b.id === 'e' && Number(b.pageId) === 1);
+        await c.toggleWidgetCard(first);
+        assert.strictEqual(c.openWidgetIndex(), first);
+    },
+
     async 'W7 a removed key is gone from the held names'() {
         const { c, srv } = setup({ 1: [keyed()] }, own);
         await c.loadCredentialNames();

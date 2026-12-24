@@ -25,7 +25,9 @@ type sabnzbdQueue struct {
 	Queue struct {
 		Paused   bool   `json:"paused"`
 		KBPerSec string `json:"kbpersec"`
-		Slots    []struct {
+		// Total counts the whole queue; the slots are at most the hundred asked for.
+		Total jellystatNum `json:"noofslots_total"`
+		Slots []struct {
 			ID         string `json:"nzo_id"`
 			Filename   string `json:"filename"`
 			Status     string `json:"status"`
@@ -137,6 +139,13 @@ func (h *Handlers) fetchSABnzbd(ctx context.Context, spec downloadSpec) (MediaRe
 			item.Speed, speedGiven = totals.Down, true
 		}
 		slots = append(slots, queued{group, item})
+	}
+	if rest := int(queue.Queue.Total.int64()) - len(queue.Queue.Slots); rest > 0 {
+		if queue.Queue.Paused {
+			totals.Paused += rest
+		} else {
+			totals.Active += rest
+		}
 	}
 	// Queue order is SABnzbd's own; progress is the one other order it has.
 	if spec.Sort == "progress" {

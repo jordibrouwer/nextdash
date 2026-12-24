@@ -228,7 +228,8 @@ async function quickSaveBookmark(givenName, url, tab) {
 
   const saveUrl = (typeof BookmarkUrlUtils !== 'undefined' ? BookmarkUrlUtils.ensureHttpUrl(url) : ensureHttpUrl(url)) || url;
 
-  let name = givenName || saveUrl;
+  // What the server takes; a page title can be longer.
+  let name = [...(givenName || saveUrl)].slice(0, 500).join('');
 
   const { lastSaveContext } = await chrome.storage.local.get('lastSaveContext');
 

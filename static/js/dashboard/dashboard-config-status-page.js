@@ -671,8 +671,16 @@
 
         /* Picker */
 
+        // The editor was left with the picker open: nothing here owns the keys.
+        const pickerGone = () => {
+            if (host.isConnected) return false;
+            global.removeEventListener('keydown', onPickerKey, true);
+            global.removeEventListener('pointerdown', onPickerPointer, true);
+            picker = null;
+            return true;
+        };
         const onPickerKey = (e) => {
-            if (!picker) return;
+            if (!picker || pickerGone()) return;
             const box = host.querySelector('[data-sp-picker]');
             if (!box) return;
             if (e.key === 'Escape') {
@@ -708,7 +716,7 @@
             }
         };
         const onPickerPointer = (e) => {
-            if (!picker) return;
+            if (!picker || pickerGone()) return;
             const box = host.querySelector('[data-sp-picker]');
             if (box?.contains(e.target)) return;
             if (e.target.closest?.('[data-sp-add-service], [data-sp-add-source]')) return;

@@ -828,6 +828,23 @@
         return index < 0 ? null : index;
     },
 
+    /*
+     * Where the open widget is in the list. A widget on every page has one row
+     * per page under "All pages", all with the same id, so the page it was
+     * opened on decides which of them it is.
+     */
+    openWidgetIndex() {
+        const id = this._widgetOpenId;
+        if (id == null) return null;
+        const page = this._widgetOpenPageId;
+        if (page != null) {
+            const index = (this._widgetBlocks || []).findIndex((block) => block?.isWidget
+                && String(block.id) === String(id) && Number(block.pageId) === Number(page));
+            if (index >= 0) return index;
+        }
+        return this.widgetIndexOfId(id);
+    },
+
     /** The ids of the rows on screen, in the order they are shown. */
     shownWidgetIds() {
         return this.widgetRowsForDisplay().flatMap((g) => g.rows.map((r) => r.block.id));
@@ -835,7 +852,9 @@
 
     /** Whether the reader opened this widget's card. */
     widgetIsChosen(widget) {
-        return widget?.id != null && String(widget.id) === String(this._widgetOpenId);
+        return widget?.id != null && String(widget.id) === String(this._widgetOpenId)
+            && (this._widgetOpenPageId == null || widget.pageId == null
+                || Number(widget.pageId) === Number(this._widgetOpenPageId));
     },
 
     /** Redraw the widgets section without refetching what it already has. */
@@ -889,7 +908,7 @@
 
         // One card is open at a time, inline: the one the reader chose. Nothing
         // opens by itself.
-        const chosen = this.widgetIndexOfId(this._widgetOpenId);
+        const chosen = this.openWidgetIndex();
         this._widgetSettingsOpen = chosen;
 
         let body;
@@ -3061,9 +3080,11 @@
             return;
         }
         state.live = true;
+        // Off and on again while a test is out: only the newest run goes on.
+        state.run = (state.run || 0) + 1;
         state.note = '';
         state.liveUntil = Date.now() + DashboardConfig.CUSTOM_PROBE_MAX_MS;
-        void this.customProbeTick(block.id);
+        void this.customProbeTick(block.id, state.run);
     },
 
     /*
@@ -3074,9 +3095,9 @@
      * behind it -- which is how a tile pointed at something struggling turns
      * into the reason it is struggling.
      */
-    async customProbeTick(widgetId) {
+    async customProbeTick(widgetId, run = this.customProbeState(widgetId)?.run) {
         const state = this.customProbeState(widgetId);
-        if (!state?.live) return;
+        if (!state?.live || state.run !== run) return;
         const index = (this._widgetBlocks || []).findIndex((block) => block?.id === widgetId);
         // The panel is gone: the section was closed, the page changed, the
         // widget was deleted. Whatever it was, nobody is looking.
@@ -3096,10 +3117,11 @@
         // a config screen on a second monitor is not a reason to question
         // somebody's machine every five seconds.
         if (!document.hidden) await this.runCustomWidgetTest(index);
-        if (!this.customProbeState(widgetId)?.live) return;
+        const after = this.customProbeState(widgetId);
+        if (!after?.live || after.run !== run) return;
         const every = Math.max(DashboardConfig.CUSTOM_PROBE_INTERVALS[0],
             Number(state.every) || DashboardConfig.CUSTOM_PROBE_DEFAULT) * 1000;
-        this._probeTimer = window.setTimeout(() => { void this.customProbeTick(widgetId); }, every);
+        this._probeTimer = window.setTimeout(() => { void this.customProbeTick(widgetId, run); }, every);
     },
 
     /** Stop watching, whichever widget was being watched. */
@@ -3456,6 +3478,13 @@
         const esc = (v) => this.dash.escapeHtml(v);
         const chosen = Array.isArray(widget.config?.[field.key]) ? widget.config[field.key] : [];
         const items = this._netWidgetChecks;
+        if (!items && this._netWidgetChecksFailed) {
+            // Not "no checks": the chosen ones are kept as they are.
+            return `<div class="config-widget-field" data-net-widget-checks>
+                <span class="config-widget-field-label">${label}</span>
+                <p class="config-widget-field-hint">${esc(this.t('config.widgetNetFailed',
+        'The checks could not be loaded. Close this widget and open it again to retry.'))}</p></div>`;
+        }
         if (!items) {
             this.loadNetWidgetChecks();
             return `<div class="config-widget-field" data-net-widget-checks>
@@ -3489,19 +3518,23 @@
             </div>`;
     },
 
-    /** The scheduled checks of the install, once per open of the widgets list. */
+    /** The scheduled checks of the install, once per opening of a widget. */
     loadNetWidgetChecks() {
         if (this._netWidgetChecksLoading) return;
         this._netWidgetChecksLoading = true;
+        this._netWidgetChecksFailed = false;
         const load = window.LazyScript?.loadScriptOnce;
         const model = window.NetChecksModel ? Promise.resolve()
             : (load ? load('js/shared/net-checks-model.js', 'netChecksModel', () => Boolean(window.NetChecksModel)) : Promise.resolve());
-        Promise.all([model, fetch('/api/net/checks', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { items: [] }))])
+        Promise.all([model, fetch('/api/net/checks', { cache: 'no-store' }).then((r) => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+        })])
             .then(([, body]) => { this._netWidgetChecks = Array.isArray(body.items) ? body.items : []; })
-            .catch(() => { this._netWidgetChecks = []; })
+            .catch(() => { this._netWidgetChecksFailed = true; })
             .finally(() => {
                 this._netWidgetChecksLoading = false;
-                if (document.getElementById('config-widgets-body')) this.repaintWidgetsBody();
+                if (document.getElementById('config-widgets-body') || this._sheetOverDashboard) this.repaintWidgetsBody();
             });
     },
 
@@ -5018,7 +5051,10 @@
          * given its own feeds.
          */
         const added = this.lastWidgetIndex();
-        if (added >= 0) this._widgetOpenId = this._widgetBlocks[added].id;
+        if (added >= 0) {
+            this._widgetOpenId = this._widgetBlocks[added].id;
+            this._widgetOpenPageId = this._widgetBlocks[added].pageId ?? null;
+        }
         // After the dashboard redraw, not before: a full render replaces the
         // elements this is about to mark and focus, so revealing first left the
         // caret back on <body> and the mark gone within the same tick.
@@ -5040,6 +5076,7 @@
         this._widgetLoadedFor = null;
         this._widgetDrafts = {};
         this._widgetOpenId = null;
+        this._widgetOpenPageId = null;
         this.repaintWidgetsBody();
         return this.loadWidgetsEditor();
     },
@@ -5121,6 +5158,8 @@
         this._widgetLoadedFor = null;
         this._widgetDrafts = {};
         this._widgetOpenId = widgetId;
+        this._widgetOpenPageId = this._widgetPageId;
+        this._netWidgetChecks = null;
         this._widgetJustSaved = null;
         // The sheet's stylesheet is the views' bundle, which loads on demand.
         // The stored sign-ins too: without them the panel reads "no sign-in".
@@ -5158,7 +5197,7 @@
 
     /** Paint, or take away, the sheet over the dashboard after a state change. */
     repaintSheetOverDashboard() {
-        this._widgetSettingsOpen = this.widgetIndexOfId(this._widgetOpenId);
+        this._widgetSettingsOpen = this.openWidgetIndex();
         if (this._widgetSettingsOpen == null) {
             // Closed: the page shows what was saved, and whoever opened the sheet is told.
             this._sheetOverDashboard = false;
@@ -5206,11 +5245,18 @@
         if (openIndex != null && this.widgetDraftDirty(openIndex)) {
             if (!await this.confirmDiscardWidgetDrafts()) return;
             delete (this._widgetDrafts || {})[blocks[openIndex]?.id];
+        } else if (openIndex != null && !closing && String(blocks[openIndex]?.id) === String(id)) {
+            // Another page's copy of the same widget: a draft is held by id,
+            // and this one was made from the copy being left.
+            delete (this._widgetDrafts || {})[id];
         }
         // Whatever was being watched, its card is about to close or another
         // is about to open over it.
         this.stopCustomProbeLive();
         this._widgetOpenId = closing ? null : id;
+        this._widgetOpenPageId = closing ? null : (blocks[index]?.pageId ?? null);
+        // Asked again per opening: a check added since is on the list too.
+        this._netWidgetChecks = null;
         this._widgetJustSaved = null;
         this.repaintWidgetsBody();
         // The disks live on the machine, not in the card's own state, so they
@@ -5271,6 +5317,8 @@
             this._widgetDrafts = {};
         }
         this._widgetOpenId = widgetId;
+        this._widgetOpenPageId = pageId;
+        this._netWidgetChecks = null;
         this._widgetJustSaved = null;
 
         const opened = await this.openConfigView('widgets');
@@ -5289,7 +5337,7 @@
         let tries = 0;
         const tick = () => {
             if (this.section !== 'widgets' || String(this._widgetOpenId) !== String(widgetId)) return;
-            const index = this.widgetIndexOfId(widgetId);
+            const index = this.openWidgetIndex();
             const row = index != null
                 ? document.querySelector(`#config-widgets-body .config-widget-row[data-widget-row="${index}"]`)
                 : null;
@@ -5767,6 +5815,9 @@
         };
 
         const auth = draft.auth || { kind: 'none' };
+        // What this save is about: the panel stays editable while it runs.
+        const sentConfig = this.canonicalJSON(draft.config || {});
+        const sentAuth = JSON.stringify(draft.auth || {});
         const own = this.widgetCredentialId(block);
         const secret = String(auth.secret || '').trim();
         const stored = this.storedCredentialState(block);
@@ -5899,11 +5950,27 @@
         // Only once the widget no longer names it.
         if (dropOwnKey) await this.forgetWidgetCredential(block);
 
-        delete (this._widgetDrafts || {})[block.id];
-        this._widgetJustSaved = index;
+        // Edited while the save was under way: that edit is not stored, so the
+        // draft stays and still counts as unsaved.
+        const held = (this._widgetDrafts || {})[block.id];
+        const authMoved = held && JSON.stringify(held.auth || {}) !== sentAuth;
+        const keep = held && (held !== draft || authMoved
+            || this.canonicalJSON(held.config || {}) !== sentConfig);
+        if (keep) {
+            // The sign-in did go through: a key still in its box would read as new.
+            if (held === draft && !authMoved) {
+                const now = (this._widgetBlocks || []).find((b) => b.isWidget && b.id === block.id) || block;
+                held.auth = this.storedCredentialState(now);
+            }
+            this._widgetJustSaved = null;
+        } else {
+            delete (this._widgetDrafts || {})[block.id];
+            this._widgetJustSaved = index;
+        }
         // The tile is holding an answer it fetched under the old settings.
         this.dash.renderCore?.forgetWidgetCaches?.();
-        this.repaintWidgetsBody();
+        if (keep) this.repaintWidgetsKeepingFocus();
+        else this.repaintWidgetsBody();
         await this.refreshDashboardBlocks({ keepConfig: true });
         this.notify(this.t('config.widgetSavedNotice', 'Widget saved.'), 'success');
     },
@@ -5979,6 +6046,7 @@
         // asked for would be a surprise.
         if (this.widgetIsChosen(block) || this._widgetSettingsOpen === index) {
             this._widgetOpenId = null;
+            this._widgetOpenPageId = null;
         }
 
         // The page is read off the block before it goes: saveWidgetRow would
@@ -6038,7 +6106,11 @@
          */
         d.renderCore?.forgetWidgetCaches?.();
         // A timer turned off here has no widget left to stop it with.
-        const off = (this._widgetBlocks || []).filter((b) => b.isWidget && b.config?.enabled === false);
+        // One that is on every page may still be shown on another.
+        const widgets = (this._widgetBlocks || []).filter((b) => b.isWidget);
+        const shown = new Set(widgets.filter((b) => b.config?.enabled !== false).map((b) => String(b.id)));
+        const off = widgets.filter((b) => b.config?.enabled === false
+            && !shown.has(String(b.id)) && (this.isAllPagesView() || !b.everywhere));
         window.DashboardWidgetTimer?.park?.(off.map((b) => b.id));
         // "All pages" holds this page's widgets too.
         if (!Number.isFinite(pageId) || (!this.isAllPagesView() && pageId !== Number(this._widgetPageId))) return;

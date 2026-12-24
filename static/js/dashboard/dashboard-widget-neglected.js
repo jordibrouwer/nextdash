@@ -38,7 +38,8 @@
         const sinceDays = Math.min(Math.max(Number(config.sinceDays) || 180, 7), 730);
         const maxRows = Math.min(Math.max(Number(config.rows) || 5, 1), 20);
         const includeNever = config.includeNeverOpened !== false;
-        const tags = Array.isArray(config.tags) ? config.tags : null;
+        const plainTag = (tag) => String(tag ?? '').trim().toLowerCase();
+        const tags = Array.isArray(config.tags) ? config.tags.map(plainTag).filter(Boolean) : null;
         const pageId = Number(config.pageId) || 0;
         const cutoff = Date.now() - sinceDays * DAY;
 
@@ -46,7 +47,7 @@
             if (pageId && Number(bookmark?.pageId) !== pageId) return false;
             if (tags?.length) {
                 const own = Array.isArray(bookmark?.tags) ? bookmark.tags : [];
-                if (!own.some((tag) => tags.includes(tag))) return false;
+                if (!own.some((tag) => tags.includes(plainTag(tag)))) return false;
             }
             const lastOpened = Number(bookmark?.lastOpened) || 0;
             if (!lastOpened) {

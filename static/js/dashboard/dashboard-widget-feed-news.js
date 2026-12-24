@@ -22,7 +22,7 @@
     // "not asked yet", not "nothing watched".
     const ready = new WeakSet();
     // The unread items for the headlines layout, kept until the counts change.
-    const headlines = { sig: '', items: null, asking: '' };
+    const headlines = { sig: '', items: null, asking: '', retry: 0 };
     // Items opened from this tile. The server is told, but a fetch that crossed
     // that write would otherwise put the headline straight back.
     const readHere = new Set();
@@ -188,8 +188,16 @@
         const sig = signature(sites);
         if (headlines.sig !== sig && headlines.asking !== sig) {
             headlines.asking = sig;
-            void watch.news().then(({ items }) => {
+            void watch.news().then(({ items, failed }) => {
                 if (headlines.asking !== sig) return;
+                if (failed) {
+                    // No answer is not "no news": what was there stays, and it
+                    // is asked for once more in a while.
+                    headlines.asking = '';
+                    clearTimeout(headlines.retry);
+                    headlines.retry = setTimeout(() => repaintAll(dash), 30000);
+                    return;
+                }
                 headlines.sig = sig;
                 headlines.items = items;
                 repaintAll(dash);

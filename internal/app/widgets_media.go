@@ -387,6 +387,13 @@ func (h *Handlers) mediaAnswer(ctx context.Context, pageID int, widgetID string,
 			Items: []MediaItem{}, Libraries: result.Libraries,
 			FetchedAt: result.FetchedAt, Error: mediaErrorCode(err),
 		}
+		// A read that finished meanwhile may have left a better answer than the
+		// one this read began with.
+		mediaWidgetCache.Lock()
+		if current := mediaWidgetCache.at[key]; current != nil && current.fingerprint == spec.Fingerprint && current.good != nil {
+			entry = current
+		}
+		mediaWidgetCache.Unlock()
 		if entry != nil && entry.good != nil {
 			stale := *entry.good
 			stale.Error = mediaErrorCode(err)

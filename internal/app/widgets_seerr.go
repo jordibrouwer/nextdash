@@ -204,8 +204,14 @@ func (h *Handlers) fetchSeerr(ctx context.Context, spec seerrSpec, imageURL func
 	// the tile; the filters are applied here because not every Seerr version
 	// takes them as parameters.
 	take := spec.Rows * 3 * len(result.Libraries)
-	if take > 100 {
+	// One tab: Seerr's filter reads the state differently for some requests, and
+	// those are left out below, so there is more to read than is shown.
+	if take > 100 || len(result.Libraries) == 1 {
 		take = 100
+	}
+	wanted := map[string]bool{}
+	for _, group := range result.Libraries {
+		wanted[group.ID] = true
 	}
 	query := url.Values{
 		"take":   {strconv.Itoa(take)},
@@ -236,7 +242,12 @@ func (h *Handlers) fetchSeerr(ctx context.Context, spec seerrSpec, imageURL func
 			continue
 		}
 		group, ok := seerrGroup(r)
-		if !ok || perGroup[group.ID] >= spec.Rows {
+		// Partly there and still being fetched: on the Approved tab alone it is
+		// what is on its way.
+		if spec.Status == "approved" && r.Status == 2 && r.mediaStatus() == 4 {
+			group = seerrApproved
+		}
+		if !ok || !wanted[group.ID] || perGroup[group.ID] >= spec.Rows {
 			continue
 		}
 		perGroup[group.ID]++

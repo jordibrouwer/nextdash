@@ -923,7 +923,8 @@
                 } else {
                     const labels = log.dates.map((t) => {
                         if (log.bucketDays === 1) return dateFmt.format(new Date(t));
-                        const end = new Date(t + (log.bucketDays - 1) * DAY);
+                        const end = new Date(t);
+                        end.setDate(end.getDate() + log.bucketDays - 1);
                         return `${dateFmt.format(new Date(t))} – ${dateFmt.format(end)}`;
                     });
                     const figures = [`<span><strong>${esc(this.statsNumber(log.total))}</strong> ${esc(this.t('config.statsOpensInPeriod', 'opens in this period'))}</span>`];
@@ -2438,17 +2439,18 @@
                 const updates = (hist.updates || []).filter((u) => u.kind === 'update');
                 const rollbacks = (hist.updates || []).filter((u) => u.kind === 'rollback');
                 // One bucket a day, oldest first, ending today.
-                const start = new Date(); start.setHours(0, 0, 0, 0);
-                const first = start.getTime() - (days - 1) * DAY;
+                // By the calendar: a day is not 24 hours when the clock changes.
+                const dayAt = (i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (days - 1) + i); return d; };
+                const first = dayAt(0).getTime();
                 const problemDays = new Array(days).fill(0);
                 const updateDays = new Array(days).fill(0);
-                const bucket = (at) => Math.floor((Number(at) - first) / DAY);
+                const bucket = (at) => Math.round((new Date(Number(at)).setHours(0, 0, 0, 0) - first) / DAY);
                 problems.forEach((e) => { const i = bucket(e.at); if (i >= 0 && i < days) problemDays[i] += weight(e); });
                 updates.forEach((u) => { const i = bucket(u.at); if (i >= 0 && i < days) updateDays[i] += 1; });
                 const lang = this.dash.settings?.language || undefined;
                 const dates = problemDays.map((_, i) => {
                     try {
-                        return new Date(first + i * DAY).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+                        return dayAt(i).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
                     } catch {
                         return String(i);
                     }
@@ -2815,9 +2817,8 @@
                 ? this.statsCount(b.bookmarks, 'statsBackupBookmarks', '{n} bookmarks', '{n} bookmark')
                 : '');
             const rows = [
-                [this.t('config.statsBackupsKept', 'Kept'), bk.keep
-                    ? this.t('config.statsNofM', '{n} of {m}').replace('{n}', this.statsNumber(bk.list.length)).replace('{m}', this.statsNumber(bk.keep))
-                    : this.statsNumber(bk.list.length)],
+                // The number to keep is per kind, so "9 of 7" said nothing.
+                [this.t('config.statsBackupsKept', 'Kept'), this.statsNumber(bk.list.length)],
                 [this.t('config.statsBackupsNewest', 'Newest'), this.statsRelativeTime(bk.newest.at), bk.late ? 'bad' : '', what(bk.newest)],
                 [this.t('config.statsBackupsOldest', 'Oldest'), this.statsRelativeTime(bk.oldest.at), '', what(bk.oldest)],
                 [this.t('config.statsBackupsOnDisk', 'On disk'), this.statsBytes(bk.bytes)],

@@ -259,8 +259,11 @@
         if (!data) return null;
         if (data.enabled === false) {
             lookupOff = true;
+            // Not looked up after all: asked again once it is on.
+            hosts.forEach((host) => { lookedUp.delete(host); asked.delete(host); });
             return data;
         }
+        lookupOff = false;
         if (mergeLookups(data.results)) changed();
         return data;
     }
@@ -500,6 +503,12 @@
         };
     }
 
+    /** The setting for looking up online changed: ask the server afresh. */
+    function resetLookup() {
+        lookupOff = false;
+        asked.clear();
+    }
+
     /** The collection's sites the catalogue has nothing for. */
     function unknown() {
         return unknownHosts.slice();
@@ -510,5 +519,5 @@
         return stats;
     }
 
-    global.TagCatalogue = { load, now, ensureHosts, version, onChange, lookupRound, autoLookup, unknown, stats: catalogueStats };
+    global.TagCatalogue = { load, now, ensureHosts, version, onChange, lookupRound, autoLookup, unknown, stats: catalogueStats, resetLookup };
 })(window);

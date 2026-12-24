@@ -340,24 +340,24 @@ func TestCustomWidgetRefusesAnAddressItCouldNeverFetch(t *testing.T) {
 // A service that is down must not turn an open dashboard into a retry loop.
 func TestCustomWidgetCachesPerWidget(t *testing.T) {
 	now := time.Now()
-	customWidgetStore("1:w_a", CustomWidgetResult{Values: []CustomWidgetValue{{Value: "A"}}}, time.Minute, now)
-	customWidgetStore("1:w_b", CustomWidgetResult{Values: []CustomWidgetValue{{Value: "B"}}}, time.Minute, now)
+	customWidgetStore("1:w_a", "f", CustomWidgetResult{Values: []CustomWidgetValue{{Value: "A"}}}, time.Minute, now)
+	customWidgetStore("1:w_b", "f", CustomWidgetResult{Values: []CustomWidgetValue{{Value: "B"}}}, time.Minute, now)
 
-	a, ok := customWidgetCached("1:w_a", now.Add(time.Second))
+	a, ok := customWidgetCached("1:w_a", "f", now.Add(time.Second))
 	if !ok || a.Values[0].Value != "A" {
 		t.Errorf("wrong entry served: %+v", a)
 	}
 	// Two widgets on one endpoint may ask at different rates; one must not be
 	// served the other's answer.
-	b, _ := customWidgetCached("1:w_b", now.Add(time.Second))
+	b, _ := customWidgetCached("1:w_b", "f", now.Add(time.Second))
 	if b.Values[0].Value != "B" {
 		t.Errorf("entries crossed: %+v", b)
 	}
-	if _, ok := customWidgetCached("1:w_a", now.Add(2*time.Minute)); ok {
+	if _, ok := customWidgetCached("1:w_a", "f", now.Add(2*time.Minute)); ok {
 		t.Error("an expired entry was served")
 	}
 	customWidgetForget("1:w_a")
-	if _, ok := customWidgetCached("1:w_a", now.Add(time.Second)); ok {
+	if _, ok := customWidgetCached("1:w_a", "f", now.Add(time.Second)); ok {
 		t.Error("a forgotten entry was still served")
 	}
 }

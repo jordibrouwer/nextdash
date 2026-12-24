@@ -14525,6 +14525,9 @@ class DashboardConfig {
         }
         await this.applySettingSpecial(field, value, special);
         await this.saveSettingsWithFeedback();
+        // Loaded under the old setting: asked again when Statistics is opened.
+        if (field === 'feedStatsEnabled' || field === 'feedStatsKeepDays') this._statsFeeds = undefined;
+        if (field === 'tagLookupOnline') window.TagCatalogue?.resetLookup?.();
         // Repaint the active control panel so the ↺ reset button's visibility and
         // the control's own value reflect the change (important after a reset).
         this.repaintActiveControlPanels();
@@ -24724,7 +24727,16 @@ class DashboardConfig {
      * period on screen and the feed whose hours are shown. The period is kept
      * per device, like the other choices on this page.
      */
-    async loadStatsFeeds() {
+    loadStatsFeeds() {
+        // Two choices in a row: only the newest is drawn, and whoever waits for
+        // an older one (the export) waits for the newest instead.
+        const seq = this._statsFeedsSeq = (this._statsFeedsSeq || 0) + 1;
+        const run = this.fetchStatsFeeds(seq);
+        this._statsFeedsRun = run;
+        return run;
+    }
+
+    async fetchStatsFeeds(seq) {
         if (!this.statsFeedsRange) {
             let stored = 0;
             try { stored = Number(localStorage.getItem(DashboardConfig.STATS_FEEDS_RANGE_KEY)); } catch { /* per session then */ }
@@ -24732,15 +24744,19 @@ class DashboardConfig {
         }
         const q = new URLSearchParams({ days: String(this.statsFeedsRange) });
         if (this.statsFeedsHour) q.set('feed', this.statsFeedsHour);
+        let answer = null;
         try {
             const res = await fetch(`/api/feeds/stats?${q}`, { cache: 'no-store' });
-            this._statsFeeds = res.ok ? await res.json() : null;
+            answer = res.ok ? await res.json() : null;
         } catch {
-            this._statsFeeds = null;
+            answer = null;
         }
+        if (seq !== this._statsFeedsSeq) return this._statsFeedsRun;
+        this._statsFeeds = answer;
         if (this.isActiveView() && this.inSection('stats') && this.statsTab === 'feeds') {
             this.repaintStatsBody();
         }
+        return undefined;
     }
 
     /**

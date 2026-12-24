@@ -205,8 +205,13 @@
             return;
         }
 
-        // Newest last, so the window is the tail.
-        const points = Array.isArray(all) ? all.slice(-days) : [];
+        // By date, not by count: a day the server was off has no point, and
+        // thirty points can then reach back further than thirty days.
+        const DAY = 86400000;
+        const since = Math.floor(Date.now() / DAY) * DAY - (days - 1) * DAY;
+        const points = Array.isArray(all) ? all.filter((p) => !(Number(p?.t) < since)).slice(-days) : [];
+        const spanned = Math.round((Number(points[points.length - 1]?.t) - Number(points[0]?.t)) / DAY) + 1;
+        const spanDays = spanned > 0 ? spanned : points.length;
         const latest = points[points.length - 1];
         const rows = [];
 
@@ -233,14 +238,14 @@
             const sentence = document.createElement('p');
             sentence.className = 'dashboard-widget-trend-note';
             sentence.textContent = delta === 0
-                ? label(dash, 'dashboard.healthTrendFlat', 'unchanged over {days} days', { days: points.length })
+                ? label(dash, 'dashboard.healthTrendFlat', 'unchanged over {days} days', { days: spanDays })
                 : label(dash, delta > 0 ? 'dashboard.healthTrendUp' : 'dashboard.healthTrendDown',
                     delta > 0 ? 'up {points} points over {days} days' : 'down {points} points over {days} days',
-                    { points: Math.abs(delta), days: points.length });
+                    { points: Math.abs(delta), days: spanDays });
             const extra = known.length >= 3
                 ? [sparkline(values, label(dash, 'dashboard.healthTrendChartLabel',
                     'Healthy bookmarks over the last {days} days, from {first}% to {last}%',
-                    { days: points.length, first: known[0], last: known[known.length - 1] })), sentence]
+                    { days: spanDays, first: known[0], last: known[known.length - 1] })), sentence]
                 : [sentence];
             rows.push(row(dash, {
                 key: 'trend',

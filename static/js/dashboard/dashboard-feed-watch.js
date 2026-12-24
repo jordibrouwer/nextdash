@@ -515,11 +515,11 @@ class DashboardFeedWatch {
             // The server makes its own key of what it is asked for.
             const address = this.byKey.get(key)?.bookmarkUrl || key;
             const res = await fetch(`/api/feeds/watch/items${key ? `?key=${encodeURIComponent(address)}` : ''}`);
-            if (!res.ok) return { items: [], earlier: [] };
+            if (!res.ok) return { items: [], earlier: [], failed: true };
             const data = await res.json();
             return { items: data.items || [], earlier: (data.recent || []).map((r) => ({ ...r, earlier: true })) };
         } catch {
-            return { items: [], earlier: [] };
+            return { items: [], earlier: [], failed: true };
         }
     }
 

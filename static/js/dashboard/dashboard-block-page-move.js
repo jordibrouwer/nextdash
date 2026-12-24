@@ -203,6 +203,8 @@
             }
 
             const rows = source.rows;
+            // The server takes the featured card off a row that changes page.
+            const featured = new Set(rows.filter((b) => b?.featured && String(b.category || '') === id).map((b) => b.url));
             const items = [];
             rows.forEach((b, i) => {
                 if (String(b?.category || '') !== id) return;
@@ -245,6 +247,15 @@
                             items: moved.map((m) => ({ pageId: Number(to), url: m.url })),
                         });
                         stayed = Array.isArray(back.skipped) ? back.skipped.length : 0;
+                        const cards = (Array.isArray(back.moved) ? back.moved : []).filter((m) => featured.has(m.url));
+                        if (cards.length) {
+                            try {
+                                await send('/api/bookmarks', 'PATCH', {
+                                    page: Number(from),
+                                    updates: cards.map((m) => ({ url: m.url, fields: { featured: true } })),
+                                });
+                            } catch { /* the bookmarks are back; only the card is an ordinary row */ }
+                        }
                     }
                     // A row the way back refused is still in the category over
                     // there: deleting it would leave that row under "unknown".
@@ -356,6 +367,7 @@
         // A drag still waiting out its debounce would otherwise write the old
         // order over the one this writes, the old category list over the new
         // one, and bookmarks that moved along back onto this page.
+        const blockName = kind === 'category' ? '' : rc.blockName(bid);
         if (onPage) await dash.flushPendingDashboardSaves?.();
         let source = null;
         if (kind === 'category') {
@@ -369,22 +381,25 @@
             // stored categories: there is nothing to make on the other page.
             if (!source.categories.some((c) => String(c.id) === bid)) return false;
         }
+        // The reader may have gone to another page while those were read: what
+        // the dashboard holds is then that page's, not the one moved from.
+        const onScreen = onPage && rc.onSamePage(from);
         const name = kind === 'category'
-            ? String((onPage && (dash.categories || []).find((c) => String(c.id) === bid)?.name)
+            ? String((onScreen && (dash.categories || []).find((c) => String(c.id) === bid)?.name)
                 || source.categories.find((c) => String(c.id) === bid)?.name || bid)
-            : rc.blockName(bid);
+            : blockName;
         const pageName = String(page.name || page.id);
         let sourceOrder;
         try {
-            sourceOrder = onPage
+            sourceOrder = onScreen
                 ? [...(dash.blockOrder?.length ? dash.blockOrder : rc.blockOrderFromDom())]
                 : [...((await readBlocks(from)).order || [])];
         } catch {
             dash.showErrorNotification?.(t('blockMoveToPageFailed', { name }, 'Could not move {name}.'));
             return false;
         }
-        const first = onPage ? rc.captureBlockRects() : null;
-        const next = onPage ? neighbourOf(rc, bid) : null;
+        const first = onScreen ? rc.captureBlockRects() : null;
+        const next = onScreen ? neighbourOf(rc, bid) : null;
 
         let done = null;
         let destOrder;
@@ -425,7 +440,7 @@
             rc.redrawKeepingPlace();
         }
         if (stillHere) {
-            rc.animateBlocksFrom(first);
+            if (first) rc.animateBlocksFrom(first);
             focusTitle(next);
         }
 

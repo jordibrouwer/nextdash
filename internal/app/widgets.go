@@ -781,7 +781,12 @@ func (fs *FileStore) savePageBlocksLocked(pageID int, widgets []Widget, order []
 	// order, and reading the widgets before taking it wrote back a list that
 	// could miss a widget added in between.
 	if widgets != nil {
-		saved, err := normalizeWidgetsForSave(keepEverywhere(keepRedactedWidgetAddresses(widgets, page.Widgets), page.Widgets))
+		// A restore writes the server's own snapshot, which withheld nothing: an
+		// address it lacks was not set then.
+		if !forceHistory {
+			widgets = keepRedactedWidgetAddresses(widgets, page.Widgets)
+		}
+		saved, err := normalizeWidgetsForSave(keepEverywhere(widgets, page.Widgets))
 		if err != nil {
 			return err
 		}
