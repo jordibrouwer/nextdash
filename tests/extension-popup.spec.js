@@ -297,6 +297,10 @@ test.describe('extension popup', () => {
             const url = `https://extension-lean-${Date.now()}.example.com/`;
             const name = 'Zyxwv Lean';
             const { result, asked } = await serviceWorker.evaluate(async ([n, u]) => {
+                // The search copy is brought up to date after a save, which waits
+                // for none of it. Its requests are not the save's.
+                await refreshSearchIndex();
+                self.refreshSearchIndex = async () => ({ state: 'fresh' });
                 const seen = [];
                 const realFetch = self.fetch;
                 self.fetch = (input, init) => {
