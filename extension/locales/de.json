@@ -108,11 +108,10 @@
   "colorSchemeDark": "Dunkel",
   "tipsTitle": "Weitere Suchmöglichkeiten",
   "tipsClose": "Schließen",
-  "tipsAddressBar": "In der Adressleiste:",
   "tipsAddressBarShort": "Adressleiste:",
   "tipsSpace": "Leertaste",
-  "tipsWord": "dein Suchwort",
-  "tipsSidebar": "In der Seitenleiste stehen deine Lesezeichen neben der Seite.",
+  "tipsWord": "Suchwort",
+  "tipsSidebar": "Deine Lesezeichen neben der Seite.",
   "tipsSidebarShort": "Seitenleiste",
   "tipsOpenSidebar": "Seitenleiste öffnen",
   "omniboxNoServer": "Richte zuerst nextDash ein: Enter öffnet die Einstellungen"

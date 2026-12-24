@@ -108,11 +108,10 @@
   "colorSchemeDark": "Donker",
   "tipsTitle": "Meer manieren om te zoeken",
   "tipsClose": "Sluiten",
-  "tipsAddressBar": "In de adresbalk:",
   "tipsAddressBarShort": "Adresbalk:",
   "tipsSpace": "spatie",
   "tipsWord": "je zoekwoord",
-  "tipsSidebar": "In de zijbalk staan je bookmarks naast de pagina.",
+  "tipsSidebar": "Je bookmarks naast de pagina.",
   "tipsSidebarShort": "Zijbalk",
   "tipsOpenSidebar": "Zijbalk openen",
   "omniboxNoServer": "Stel nextDash eerst in: Enter opent de instellingen"

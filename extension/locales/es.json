@@ -108,11 +108,10 @@
   "colorSchemeDark": "Oscuro",
   "tipsTitle": "Más formas de buscar",
   "tipsClose": "Cerrar",
-  "tipsAddressBar": "En la barra de direcciones:",
   "tipsAddressBarShort": "Barra de direcciones:",
   "tipsSpace": "espacio",
-  "tipsWord": "tu palabra",
-  "tipsSidebar": "La barra lateral tiene tus marcadores junto a la página.",
+  "tipsWord": "palabra",
+  "tipsSidebar": "Tus marcadores junto a la página.",
   "tipsSidebarShort": "Barra lateral",
   "tipsOpenSidebar": "Abrir la barra lateral",
   "omniboxNoServer": "Configura primero nextDash: Intro abre los ajustes"

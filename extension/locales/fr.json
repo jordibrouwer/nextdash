@@ -108,11 +108,10 @@
   "colorSchemeDark": "Sombre",
   "tipsTitle": "Autres façons de rechercher",
   "tipsClose": "Fermer",
-  "tipsAddressBar": "Dans la barre d’adresse :",
   "tipsAddressBarShort": "Barre d’adresse :",
   "tipsSpace": "espace",
   "tipsWord": "votre mot",
-  "tipsSidebar": "Le panneau latéral garde vos favoris à côté de la page.",
+  "tipsSidebar": "Vos favoris à côté de la page.",
   "tipsSidebarShort": "Panneau latéral",
   "tipsOpenSidebar": "Ouvrir le panneau latéral",
   "omniboxNoServer": "Configurez d’abord nextDash : Entrée ouvre les paramètres"

@@ -108,11 +108,10 @@
   "colorSchemeDark": "深色",
   "tipsTitle": "更多搜索方式",
   "tipsClose": "关闭",
-  "tipsAddressBar": "在地址栏中：",
   "tipsAddressBarShort": "地址栏：",
   "tipsSpace": "空格",
   "tipsWord": "关键词",
-  "tipsSidebar": "侧边栏可让书签显示在页面旁边。",
+  "tipsSidebar": "书签显示在页面旁边。",
   "tipsSidebarShort": "侧边栏",
   "tipsOpenSidebar": "打开侧边栏",
   "omniboxNoServer": "请先设置 nextDash：按回车键打开设置"

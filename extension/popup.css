@@ -162,7 +162,7 @@ h2 {
   display: flex;
   align-items: flex-start;
   gap: 0.45rem;
-  margin: 0.75rem 0 0.35rem;
+  margin: 0 0 0.35rem;
   font-size: var(--font-size-controls);
   color: var(--text-secondary);
   cursor: pointer;
@@ -174,7 +174,7 @@ h2 {
 }
 
 .ext-setting-hint {
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.5rem;
   font-size: 11px;
   line-height: 1.35;
   color: var(--text-tertiary);
@@ -276,7 +276,6 @@ button:hover {
 .btn-primary,
 button[type="submit"].btn-primary {
   width: 100%;
-  margin-top: var(--padding-medium);
   background: var(--accent-success);
   color: var(--background-primary);
   font-weight: var(--font-weight-black);
@@ -355,6 +354,7 @@ button[type="submit"].btn-primary {
 
 .ext-placement-row {
   display: flex;
+  align-items: flex-end;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 }
@@ -370,8 +370,23 @@ button[type="submit"].btn-primary {
   width: 100%;
 }
 
+.ext-placement-col select {
+  margin-bottom: 0;
+}
+
+.ext-setting-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.ext-setting-row select {
+  flex: 1;
+  min-width: 0;
+}
+
 .ext-more-options {
-  margin: 0.35rem 0 0.65rem;
+  margin: 0 0 var(--padding-medium);
   border: var(--border-width) solid var(--border-secondary);
 }
 
@@ -403,7 +418,15 @@ button[type="submit"].btn-primary {
 }
 
 .ext-more-content label {
+  display: block;
   margin-top: 0.5rem;
+}
+
+.ext-more-content input,
+.ext-more-content textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: 0;
 }
 
 .ext-more-content .ext-preview-section {
@@ -427,16 +450,47 @@ button[type="submit"].btn-primary {
   display: none;
 }
 
+/* The browser makes a popup 600px high at most and scrolls the rest. The box
+   inside scrolls instead, so a scrollbar never takes width from the page and
+   brings a sideways one with it. */
+.popup {
+  display: flex;
+  flex-direction: column;
+  max-height: 600px;
+  overflow: hidden;
+}
+
+.popup .container {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.popup .tab-content h2 {
+  margin-bottom: var(--padding-small);
+}
+
+/* The tab above it says the same word; this one is for screen readers. */
+.popup #settings-tab h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Where else you can search */
 .search-tips[hidden],
 .search-strip[hidden],
-.search-sidebar-only[hidden] {
+.search-sidebar-only.search-sidebar-only[hidden] {
   display: none;
 }
 
 .search-tips {
-  margin-bottom: var(--padding-medium);
-  padding: var(--padding-medium);
+  margin-bottom: var(--padding-small);
+  padding: var(--padding-small) var(--padding-medium);
   border: var(--border-width) solid var(--accent-success);
   font-size: 12px;
   color: var(--text-secondary);
@@ -469,19 +523,25 @@ button[type="submit"].btn-primary {
 }
 
 .search-tips p {
-  margin-top: var(--padding-small);
+  margin-top: 4px;
 }
 
-.search-tips .search-open-sidebar {
-  margin-top: var(--padding-medium);
+.search-tips-sidebar {
+  display: flex;
+  align-items: center;
+  gap: var(--padding-medium);
+}
+
+.search-tips-sidebar .search-open-sidebar {
+  flex: none;
 }
 
 .search-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: var(--padding-medium);
-  padding-top: var(--padding-medium);
+  margin-top: 8px;
+  padding-top: 6px;
   border-top: var(--border-width) solid var(--border-secondary);
   font-size: 12px;
   color: var(--text-secondary);

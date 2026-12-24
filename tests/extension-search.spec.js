@@ -338,6 +338,57 @@ test.describe('extension popup: more ways to search', () => {
     });
 });
 
+// Firefox and Chrome make a popup 600px high at most. What does not fit there
+// scrolls, and where scrollbars take room the page got one sideways as well.
+test.describe('extension popup: fits without scrolling', () => {
+    test.setTimeout(60_000);
+
+    const overflow = (popup) => popup.evaluate(() => {
+        const box = document.querySelector('.container');
+        const root = document.documentElement;
+        return {
+            page: Math.max(root.scrollHeight - 600, root.scrollWidth - 350, 0),
+            down: box.scrollHeight - box.clientHeight,
+            sideways: box.scrollWidth - box.clientWidth,
+        };
+    });
+
+    for (const locale of ['en', 'nl', 'de', 'fr', 'es', 'zh']) {
+        test(`the first card, the form and Settings (${locale})`, async ({ baseURL }) => {
+            const { context, close, serviceWorker, extensionId } = await launchConfigured(baseURL);
+            try {
+                await serviceWorker.evaluate((l) => chrome.storage.sync.set({ extensionLocale: l }), locale);
+                await context.addInitScript(() => {
+                    Object.defineProperty(chrome, 'sidebarAction', { value: { open: async () => {} } });
+                });
+                const popup = await openPopup(context, extensionId);
+                await popup.setViewportSize({ width: 350, height: 600 });
+                await expect(popup.locator('html')).toHaveAttribute('lang', locale);
+                await expect(popup.locator('#search-tips .search-open-sidebar')).toBeVisible();
+                await popup.locator('#bookmark-url').fill('https://fits.example.com/');
+                await expect(popup.locator('#ext-preview-strip-section')).toBeVisible();
+                expect(await overflow(popup)).toEqual({ page: 0, down: 0, sideways: 0 });
+
+                await popup.locator('#search-tips-close').click();
+                await popup.locator('.tab-button[data-tab="settings"]').click();
+                await expect(popup.locator('#settings-form')).toBeVisible();
+                expect(await overflow(popup)).toEqual({ page: 0, down: 0, sideways: 0 });
+
+                // More than fits: it scrolls inside the popup, never sideways.
+                await popup.locator('.tab-button[data-tab="save"]').click();
+                await popup.locator('#ext-more-options > summary').click();
+                const tall = await overflow(popup);
+                expect(tall.down).toBeGreaterThan(0);
+                expect([tall.page, tall.sideways]).toEqual([0, 0]);
+                await popup.locator('#save-inbox-btn').scrollIntoViewIfNeeded();
+                await expect(popup.locator('#save-inbox-btn')).toBeInViewport();
+            } finally {
+                await close();
+            }
+        });
+    }
+});
+
 test.describe('extension sidebar', () => {
     test.setTimeout(60_000);
 
