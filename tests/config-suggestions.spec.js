@@ -31,7 +31,10 @@ test.describe('the Overview names more of what needs you', () => {
         }));
         await openConfig(page);
         await page.evaluate(() => {
-            window.WidgetState.set('w_probe', 'error', 'no answer', { title: 'Probe', pageId: 1 });
+            // On the page in view, since a widget that is gone does not count as failing.
+            const d = window.dashboardInstance;
+            d.widgets = [...(d.widgets || []), { id: 'w_probe', type: 'clock' }];
+            window.WidgetState.set('w_probe', 'error', 'no answer', { title: 'Probe', pageId: d.currentPageId });
             // A getter on the real object: the facts are read-only from outside.
             Object.defineProperty(window.HealthFacts, 'certificates', {
                 configurable: true,

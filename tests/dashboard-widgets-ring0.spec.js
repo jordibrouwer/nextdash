@@ -97,12 +97,13 @@ test.describe('ring 0 widgets', () => {
         const rendered = await page.evaluate(async () => {
             const d = window.dashboardInstance;
             const day = 24 * 60 * 60 * 1000;
+            // As the server sends them: every host, and the ones the Bookmarks view warns about.
+            const soon = { host: 'soon.example', expiresAt: Date.now() + 5 * day };
+            const later = { host: 'later.example', expiresAt: Date.now() + 200 * day };
             window.HealthFacts.remember({
                 rows: [],
-                certificates: {
-                    'soon.example': { host: 'soon.example', expiresAt: Date.now() + 5 * day },
-                    'later.example': { host: 'later.example', expiresAt: Date.now() + 200 * day },
-                },
+                certificates: { 'soon.example': soon },
+                allCertificates: { 'soon.example': soon, 'later.example': later },
             });
             const body = document.createElement('div');
             window.DashboardWidgets.certs(body, { type: 'certs', config: { withinDays: 30 } }, d);

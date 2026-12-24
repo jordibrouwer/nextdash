@@ -70,7 +70,7 @@ test.describe('dashboard tour', () => {
         await expect(page.locator('.dashboard-tutorial-step-title')).toHaveText('The action bar');
         // The nine buttons, each with the key that does the same.
         const keys = await page.locator('.dashboard-tutorial-scene svg .dtv-key-text').allTextContents();
-        for (const key of ['+', '>', ':', '?', '/', '*', ',', '.', '!']) expect(keys).toContain(key);
+        for (const key of ['+', '>', ':', '?', '/', '*', 'Shift+P', '.', '!']) expect(keys).toContain(key);
         const body = page.locator('.dashboard-tutorial-step-body');
         await expect(body).toContainText(/action bar/i);
         await expect(body).toContainText(/slides? into the edge/i);

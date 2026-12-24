@@ -124,6 +124,8 @@ test.describe('uptime, trend, inbox and neglected', () => {
             d._widgetTrend = [
                 { t: Date.now() - 20 * day, n: 100, h: 80, b: 12 },
                 { t: Date.now() - 10 * day, n: 100, h: 90, b: 8 },
+                // Two days in a row: days with a gap between them are dots, not a line.
+                { t: Date.now() - day, n: 100, h: 95, b: 4 },
                 { t: Date.now(), n: 100, h: 95, b: 4 },
             ];
             d.healthSummary = { totalBookmarks: 100, healthyCount: 95, brokenCount: 4, monitorDownCount: 0, monitoredCount: 0 };
