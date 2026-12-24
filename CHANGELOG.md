@@ -423,7 +423,7 @@ The browser extension can now find your bookmarks, not only save them: from the 
 - **improved — The fixes have tests.** Go tests per round (`internal/app/fixes_review9_test.go` to `fixes_review24_test.go`) and browser tests (`tests/review*-screen-fixes.spec.js` and others), plus tests for the new statistics.
 - **new — Tests for the extension's search, address bar, sidebar and upload,** run in CI with `npm run test:extension-search` and `npm run test:extension-build`.
 - **fix — Two tests that lost to a slow runner.** The start bar test answers the analytics card first, and the quick save test waits for the search copy.
-- **fix — Four browser tests follow the app again:** the key for Pages in the tour, failing widgets in the Overview, and the certificates and trend tiles.
+- **fix — Five browser tests follow the app again:** the key for Pages in the tour, failing widgets in the Overview, the certificates and trend tiles, and the name in the greeting on a holiday.
 - **fix — Three Go tests follow the code again.** The backup policy test no longer takes a search pattern for a file, the query test allows `=` in a key and checks that it is encoded, and the auto-update tests start with clean container notices.
 - **fix — A release checks more before it goes out.** `release-to-main.sh` only accepts a CI run that ran every browser test and checks the tag before it commits, and the preflight builds the last image stage fresh.
 

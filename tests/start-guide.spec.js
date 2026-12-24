@@ -354,7 +354,8 @@ test.describe('inside the modal', () => {
     });
 
     test('the name: saved as the greeting name, and the header greets by it at once', async ({ page, request }) => {
-        await freshInstall(page, request);
+        // The lively greeting leaves the name out on a holiday, so this failed on 24 December.
+        await freshInstall(page, request, { settings: { greetingMode: 'classic' } });
         await openModal(page);
         await modal(page).locator('[data-sg-name]').fill('  Jordi ');
         await modal(page).locator('[data-sg-name]').press('Enter');
