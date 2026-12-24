@@ -31,9 +31,21 @@ export const GECKO_MIN_VERSION = '140.0';
 export const SAFARI_MIN_VERSION = '18.4';
 
 // Files in extension/ that are not part of the extension itself.
-const SKIP = new Set(['README.md', 'CHANGELOG.md', 'manifest.json', '.DS_Store']);
+// safari.svg is the drawing its PNGs were made from.
+const SKIP = new Set(['README.md', 'CHANGELOG.md', 'manifest.json', '.DS_Store', 'safari.svg']);
 // Chromium and Safari get no sidebar.
-const FIREFOX_ONLY = new Set(['sidebar.html', 'sidebar.js', 'sidebar.css']);
+const FIREFOX_ONLY = ['sidebar.html', 'sidebar.js', 'sidebar.css'];
+// Safari draws the icon in one colour, from its transparency alone, in the
+// toolbar and in its settings. The logo is an opaque square and came out blank,
+// so there it gets one with the >_ cut out.
+const SAFARI_ICON_SIZES = [16, 32, 48, 64, 96, 128];
+const SAFARI_ONLY = SAFARI_ICON_SIZES.map((size) => `safari${size}.png`);
+
+const LEFT_OUT = {
+  chromium: [...FIREFOX_ONLY, ...SAFARI_ONLY],
+  firefox: SAFARI_ONLY,
+  safari: FIREFOX_ONLY,
+};
 
 /**
  * The helpers background.js loads with importScripts, in order. Firefox has
@@ -79,8 +91,10 @@ export function safariManifest(chromiumManifest, helperScripts) {
   manifest.background = { scripts: [...helperScripts, 'background.js'] };
   // Safari has no address bar keyword; the code asks for chrome.omnibox first.
   delete manifest.omnibox;
-  // The app around the extension takes its icon from the largest one here.
-  manifest.icons = { ...manifest.icons, 256: 'icons/icon256.png' };
+  const icons = Object.fromEntries(SAFARI_ICON_SIZES.map((size) => [size, `icons/safari${size}.png`]));
+  manifest.action.default_icon = icons;
+  // The app around the extension takes its icon from the largest one: the logo.
+  manifest.icons = { ...icons, 256: 'icons/icon256.png' };
   manifest.browser_specific_settings = { safari: { strict_min_version: SAFARI_MIN_VERSION } };
   return manifest;
 }
@@ -108,7 +122,7 @@ export function buildTarget(target, outDir) {
 
   const dir = path.join(outDir, target);
   fs.rmSync(dir, { recursive: true, force: true });
-  copyTree(SRC, dir, target === 'firefox' ? SKIP : new Set([...SKIP, ...FIREFOX_ONLY]));
+  copyTree(SRC, dir, new Set([...SKIP, ...LEFT_OUT[target]]));
   fs.writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
   for (const file of manifest.background.scripts || [manifest.background.service_worker]) {

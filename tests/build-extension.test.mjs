@@ -73,7 +73,13 @@ try {
   assert.strictEqual(sf.omnibox, undefined);
   assert.strictEqual(sf.sidebar_action, undefined);
   assert.ok(!existsSync(join(safari.dir, 'sidebar.html')), 'no sidebar in the Safari package');
-  for (const icon of Object.values(sf.icons)) assert.ok(existsSync(join(safari.dir, icon)), `${icon} in the Safari package`);
+  // Safari colours the icon by its transparency: the opaque logo came out
+  // as a blank square.
+  for (const icon of Object.values(sf.action.default_icon)) {
+    assert.match(icon, /\/safari\d+\.png$/);
+    for (const other of [chromium, firefox]) assert.ok(!existsSync(join(other.dir, icon)), `${icon} is for Safari only`);
+  }
+  for (const icon of [...Object.values(sf.icons), ...Object.values(sf.action.default_icon)]) assert.ok(existsSync(join(safari.dir, icon)), `${icon} in the Safari package`);
 
   for (const target of [chromium, firefox, safari]) {
     assert.ok(existsSync(target.zip), `${target.zip} written`);

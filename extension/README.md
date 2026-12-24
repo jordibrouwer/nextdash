@@ -109,7 +109,7 @@ The Firefox manifest differs from the Chromium one in two ways:
 - `background.scripts` instead of `service_worker`. The list is read from the `importScripts(...)` call in `background.js`, so add a new helper there and both builds pick it up.
 - `browser_specific_settings.gecko` with the add-on id `bookmark-saver@nextdash.cc`, `strict_min_version` 140 and `data_collection_permissions`. Firefox ties storage and updates to the id, so it must not change after the first signing.
 
-The Safari manifest also lists `background.scripts`, leaves out `omnibox` and sets `browser_specific_settings.safari.strict_min_version`.
+The Safari manifest also lists `background.scripts`, leaves out `omnibox`, takes its icons from `icons/safari*.png` (Safari draws them in one colour, from its transparency alone) and sets `browser_specific_settings.safari.strict_min_version`.
 
 Check the Firefox build against Mozilla's rules (the same checks addons.mozilla.org runs on upload):
 
