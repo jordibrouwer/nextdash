@@ -119,7 +119,15 @@ function load({
     });
     context.self = context;
     const run = (file) => vm.runInContext(fs.readFileSync(path.join(EXT, file), 'utf8'), context, { filename: file });
-    context.importScripts = (...files) => files.forEach(run);
+    if (base === FIREFOX) {
+        // No importScripts there: its manifest lists the same files, and each
+        // has run to its end before the next one exists.
+        const source = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
+        const helpers = source.match(/importScripts\(([\s\S]*?)\)/)[1];
+        for (const [, file] of helpers.matchAll(/'([^']+)'/g)) run(file);
+    } else {
+        context.importScripts = (...files) => files.forEach(run);
+    }
     run('background.js');
 
     const t = {
@@ -222,6 +230,16 @@ test('the default suggestion takes the language, escaped for Chromium', async ()
     t.events.started.listeners[0]();
     await settle();
     assert.deepStrictEqual(t.defaults.at(-1), { description: 'A &amp; B' });
+});
+
+test('the default suggestion is in the chosen language before the first search', async () => {
+    const nl = JSON.parse(fs.readFileSync(path.join(EXT, 'locales', 'nl.json'), 'utf8'));
+    for (const base of [CHROMIUM, FIREFOX]) {
+        const t = load({ locale: 'nl', base });
+        await settle();
+        assert.deepStrictEqual(t.defaults.at(-1), { description: nl.omniboxDefault });
+    }
+    assert.notStrictEqual(nl.omniboxDefault, 'Open the best nextDash match');
 });
 
 test('starting fetches the copy without being waited for', async () => {

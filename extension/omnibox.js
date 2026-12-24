@@ -106,7 +106,6 @@ async function suggestOmnibox(text, suggest) {
 // Firefox for Android has no address bar API.
 if (chrome.omnibox) {
   setOmniboxDefault();
-  void updateOmniboxDefault().catch((error) => console.warn('nextDash address bar:', error));
   // Firefox draws the line before it tells that someone started typing, so that
   // event is too late for the first search after the server was set.
   chrome.storage.onChanged.addListener((changes, area) => {

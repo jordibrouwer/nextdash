@@ -81,6 +81,8 @@ async function initExtensionI18n() {
     if (typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.lang = extLang;
         applyExtensionI18n();
+        // For what a script wrote itself, in the language before this one.
+        window.dispatchEvent(new Event('nextdash:language'));
     }
 }
 

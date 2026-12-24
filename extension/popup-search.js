@@ -7,6 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const input = document.getElementById('ext-search-input');
   // autofocus alone waits for the first paint, and loses keys typed before it.
   input.focus();
+  const showHint = () => {
+    hint.textContent = extT('searchHint', '↵ open · {key}↵ new tab · Esc clear', {
+      key: /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+',
+    });
+  };
   const panel = createSearchPanel({
     input,
     list: document.getElementById('ext-search-list'),
@@ -15,14 +20,16 @@ document.addEventListener('DOMContentLoaded', () => {
     onQueryChange: (hasQuery) => {
       results.hidden = !hasQuery;
       main.hidden = hasQuery;
-      hint.textContent = extT('searchHint', '↵ open · {key}↵ new tab · Esc clear', {
-        key: /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+',
-      });
+      showHint();
     },
     onOpened: (disposition) => {
       if (disposition !== 'newBackgroundTab') window.close();
     },
     onSettings: () => document.querySelector('.tab-button[data-tab="settings"]').click(),
+  });
+  window.addEventListener('nextdash:language', () => {
+    showHint();
+    panel.render();
   });
   void panel.refresh();
 });

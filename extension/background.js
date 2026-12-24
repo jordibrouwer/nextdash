@@ -66,6 +66,10 @@ async function ensureBackgroundI18n() {
   if (!Object.keys(extStrings).length) await initExtensionI18nBackground();
 }
 
+// Here and not in omnibox.js: Firefox runs that file before this one exists,
+// and an error there leaves the address bar without its listeners.
+if (chrome.omnibox) loadOmniboxStrings();
+
 /**
  * The resting state of the toolbar button: a ? and an explanation while a
  * server is set that the browser does not let the extension reach, which is

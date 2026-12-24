@@ -179,6 +179,30 @@ test.describe('extension search in the popup', () => {
         }
     });
 
+    test('text already on screen changes when the language arrives', async () => {
+        const { context, close, serviceWorker, extensionId } = await launchExtension();
+        try {
+            await serviceWorker.evaluate(() => chrome.storage.sync.set({ extensionLocale: 'nl' }));
+            await context.addInitScript(() => {
+                const real = window.fetch;
+                window.fetch = async (...args) => {
+                    if (String(args[0]).includes('/locales/')) await new Promise((r) => { window.languageArrives = r; });
+                    return real(...args);
+                };
+            });
+            const popup = await openPopup(context, extensionId);
+            await popup.keyboard.type('x');
+            await expect(popup.locator('#ext-search-status')).toContainText('Enter your nextDash URL first');
+            await expect(popup.locator('#ext-search-hint')).toContainText('open');
+            await popup.waitForFunction(() => window.languageArrives);
+            await popup.evaluate(() => window.languageArrives());
+            await expect(popup.locator('#ext-search-status')).toContainText('Vul eerst je nextDash-URL in');
+            await expect(popup.locator('#ext-search-hint')).toContainText('wissen');
+        } finally {
+            await close();
+        }
+    });
+
     test('with no server set it points to Settings', async () => {
         const { close, page } = await launchExtension();
         try {
