@@ -368,6 +368,15 @@ func readComposeFileWith(f composeFile, maps []composeMapping) ([]byte, error) {
 	return data, nil
 }
 
+// composeEnvPath drops a leading "./": "./.env" is the project's .env, not a
+// second file. A ".." segment stays as written.
+func composeEnvPath(p string) string {
+	for strings.HasPrefix(p, "./") {
+		p = strings.TrimLeft(p[2:], "/")
+	}
+	return p
+}
+
 // composeEnvFilesIn lists the env_file entries a compose file names, as host
 // paths. Relative entries are taken from the working directory, the way compose
 // does; an entry that leaves the working directory comes back as given, and the
@@ -385,7 +394,9 @@ func composeEnvFilesIn(src []byte, workingDir string) []string {
 	var out []string
 	add := func(p string) {
 		p = strings.TrimSpace(p)
-		if p == "" {
+		p = composeEnvPath(p)
+		// Compose fills in a variable itself; the name as written is no file.
+		if p == "" || strings.Contains(p, "$") {
 			return
 		}
 		if !filepath.IsAbs(p) {

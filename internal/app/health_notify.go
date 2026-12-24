@@ -90,6 +90,9 @@ type monitorNotification struct {
 	Kind string `json:"kind,omitempty"`
 	// Host is the Glances host a notice is about (its id).
 	Host string `json:"host,omitempty"`
+	// group is set on the one notice a burst was collapsed into: its URL is
+	// only the first bookmark's.
+	group bool
 }
 
 // certExpiryNotifications turns crossed thresholds into notifications, reusing
@@ -454,6 +457,27 @@ func (h *Handlers) dispatchMonitorNotifications(ctx context.Context, notificatio
 	h.postMonitorTarget(ctx, notifications)
 }
 
+// monitorNotifyOutboundLimiter is the alerts' own budget, like the webhooks':
+// an alert is sent once, and an import fetching icons and previews used up the
+// shared one at the moment something went down.
+var monitorNotifyOutboundLimiter = newSlidingWindowLimiter(outboundRequestsPerMinute(), time.Minute)
+
+// monitorNotifyHTTPClient delivers alerts. On a 301 Go turns the POST into a
+// GET, which fetches the service's web page and answers 200 with nothing
+// delivered, so that one is not followed. 302 and 303 are: a receiver may
+// answer those after it has accepted the message.
+func (h *Handlers) monitorNotifyHTTPClient() *http.Client {
+	client := newOutboundHTTPClientLimited(h.allowLocalBookmarks(), monitorNotifyTimeout, 3, monitorNotifyOutboundLimiter)
+	check := client.CheckRedirect
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 0 && req.Method != via[0].Method && req.Response != nil && req.Response.StatusCode == http.StatusMovedPermanently {
+			return http.ErrUseLastResponse
+		}
+		return check(req, via)
+	}
+	return client
+}
+
 // postMonitorTarget sends notifications to the configured alert webhook, if
 // there is one. Shared by monitors and containers, so both honour the same
 // preset, the same address rules and the same timeout.
@@ -475,7 +499,7 @@ func (h *Handlers) postMonitorTarget(ctx context.Context, notifications []monito
 		}
 	}
 
-	client := h.outboundHTTPClient(monitorNotifyTimeout, 3)
+	client := h.monitorNotifyHTTPClient()
 	sent := 0
 	for _, n := range notifications {
 		if h.postMonitorNotification(ctx, client, target, settings, n) {
@@ -564,6 +588,10 @@ func (h *Handlers) postMonitorNotification(ctx context.Context, client *http.Cli
 		return false
 	}
 	defer drainAndCloseResponse(resp)
+	if resp.StatusCode == http.StatusMovedPermanently {
+		logWarn(logComponentNotify, "%s: the alert address redirects (301), so the alert did not arrive; enter the address it redirects to", about)
+		return false
+	}
 	if resp.StatusCode >= 400 {
 		logWarn(logComponentNotify, "%s answered %d; the alert was not accepted", about, resp.StatusCode)
 		return false
@@ -643,6 +671,7 @@ func collapseMonitorNotifications(notifications []monitorNotification) []monitor
 		Status: notifications[0].Status,
 		Error:  summary,
 		At:     notifications[0].At,
+		group:  true,
 	}
 	// Failures is deliberately left zero: one bookmark's consecutive-failure
 	// count presented as the group's would be a number nobody can act on.
@@ -767,10 +796,14 @@ func (h *Handlers) TestMonitorNotification(w http.ResponseWriter, r *http.Reques
 		At:     time.Now().UnixMilli(),
 	}
 
-	client := h.outboundHTTPClient(monitorNotifyTimeout, 3)
+	client := h.monitorNotifyHTTPClient()
 	code, err := h.sendTestMonitorNotification(r.Context(), client, target, settings, n)
 	if err != nil {
 		http.Error(w, "Failed to send test alert: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	if code == http.StatusMovedPermanently {
+		http.Error(w, "The address redirects (HTTP 301), so the alert did not arrive. Enter the address it redirects to, usually the one with https://", http.StatusBadGateway)
 		return
 	}
 	if code >= 400 {

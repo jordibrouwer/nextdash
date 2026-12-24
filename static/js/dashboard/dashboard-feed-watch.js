@@ -469,8 +469,23 @@ class DashboardFeedWatch {
     }
 
     /** One site's news is read; the same as opening its bookmark. */
-    markSiteRead(bookmarkUrl) {
-        this.markSeen({ url: bookmarkUrl });
+    async markSiteRead(bookmarkUrl) {
+        const key = this.key(bookmarkUrl);
+        const entry = this.byKey.get(key);
+        if (Number(entry?.newCount) > 0) {
+            this.byKey.set(key, { ...entry, newCount: 0, newest: null });
+            document.dispatchEvent(new CustomEvent('feedwatch:changed'));
+        }
+        // Sent whatever this page counted: the news window can show an item
+        // found after the page last looked.
+        try {
+            await this._fetch()('/api/feeds/watch/seen', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bookmarkUrl }),
+            });
+        } catch { /* the load below shows what the server holds */ }
+        await this.load({ force: true });
     }
 
     /** Everything is read, on every watched site. */

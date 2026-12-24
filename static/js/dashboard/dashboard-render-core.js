@@ -536,6 +536,7 @@ class DashboardRenderCore {
         if (window.NDShine) window.NDShine.seed(block, widget.id);
         block.dataset.widgetId = widget.id;
         block.dataset.widgetType = widget.type || '';
+        this.markWidgetDrawn(widget, block);
 
         /*
          * How wide this widget is drawn.
@@ -2585,6 +2586,7 @@ class DashboardRenderCore {
         const before = widgets[index];
         widgets[index] = this.patchedWidget(before, patch);
         d.widgets = widgets;
+        this.markWidgetDrawn(widgets[index]);
 
         const job = { pageId, id: String(widgetId), patch, before };
         if (!this._widgetSaves) this._widgetSaves = [];
@@ -2654,6 +2656,9 @@ class DashboardRenderCore {
 
         this._widgetSaves = this._widgetSaves.filter((j) => j !== job);
         this.takeStoredWidgets(pageId, stored);
+        if (this.onSamePage(pageId)) {
+            this.markWidgetDrawn((d.widgets || []).find((w) => String(w?.id) === id));
+        }
         // blockOrder belongs to whichever page is loaded now, and writing it
         // under this page's id would cache an order from elsewhere.
         if (this.onSamePage(pageId)) {
@@ -2669,6 +2674,18 @@ class DashboardRenderCore {
         }
         this.forgetWidgetConfigCache();
         return true;
+    }
+
+    /*
+     * What a widget's block was drawn from. The incremental render patches
+     * bookmark rows only, so it compares this to see that a widget was changed
+     * on another device and leaves that to a full render.
+     */
+    markWidgetDrawn(widget, block = null) {
+        if (!widget) return;
+        const el = block || document.querySelector(
+            `#dashboard-layout .dashboard-widget[data-widget-id="${CSS.escape(String(widget.id))}"]`);
+        if (el) el._widgetDrawn = JSON.stringify(widget);
     }
 
     /*
@@ -2808,9 +2825,19 @@ class DashboardRenderCore {
             // Only the order: the widgets themselves did not change, and sending
             // a stale copy of them would undo an edit made while this was
             // waiting out its debounce.
-            await fetcher(`/api/pages/${pageId}/blocks`, {
+            const res = await fetcher(`/api/pages/${pageId}/blocks`, {
                 method: 'PUT', headers, body: JSON.stringify({ order }),
             });
+            // The copy kept for coming back to this page would draw the old
+            // order, and the next move would save it. A refused save leaves it.
+            if (res?.ok) {
+                const d = this.dash;
+                if (this.onSamePage(pageId) && !this.blocksBelongElsewhere()) {
+                    d.data?.updatePageDataCache?.(pageId, { blocks: { widgets: d.widgets || [], order } });
+                } else {
+                    d.data?.invalidatePageDataCache?.(pageId);
+                }
+            }
         } catch {
             // The order on screen is what the reader arranged; a failed save
             // means the next load reverts it, which is visible and recoverable.
@@ -3135,7 +3162,8 @@ class DashboardRenderCore {
             return;
         }
         if (d._bookmarkOrderSaveInFlight) {
-            await d._bookmarkOrderSaveInFlight;
+            // A failed save has said so itself; the page being opened still opens.
+            await Promise.resolve(d._bookmarkOrderSaveInFlight).catch(() => {});
         }
     }
 
@@ -3151,7 +3179,7 @@ class DashboardRenderCore {
             return;
         }
         if (d._categoryOrderSaveInFlight) {
-            await d._categoryOrderSaveInFlight;
+            await Promise.resolve(d._categoryOrderSaveInFlight).catch(() => {});
         }
     }
 

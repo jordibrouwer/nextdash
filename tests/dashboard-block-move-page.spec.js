@@ -305,7 +305,7 @@ test.describe('moving a block to another page', () => {
             const urls = await urlsOn(page, 1, 'media');
             await moveInStructureModal(page, 1, 'media', 2);
             await expect.poll(() => urlsOn(page, 2, 'media')).toEqual(urls);
-            expect(await categoryIds(page, 1)).not.toContain('media');
+            await expect.poll(() => categoryIds(page, 1)).not.toContain('media');
         });
 
         test('Space on the handle says the layout is locked and picks nothing up', async ({ page }) => {

@@ -484,7 +484,12 @@ func (h *Handlers) runWatchPolls(ctx context.Context, targets []FeedWatch) (int,
 
 	sort.SliceStable(news, func(i, j int) bool { return news[i].Items[0].PublishedAt > news[j].Items[0].PublishedAt })
 	if len(news) > 0 {
-		h.onWatchNews(ctx, news)
+		// The items are stored as found, so this is the only time they are
+		// announced: not on the round's context, which ends when the reader
+		// closes the tab after Check now or a slow feed used up the time.
+		nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		h.onWatchNews(nctx, news)
+		cancel()
 	}
 	return len(polled), news
 }

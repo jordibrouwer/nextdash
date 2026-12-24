@@ -1852,7 +1852,7 @@ class SearchCommandsComponent {
         const tags = Array.isArray(ctx.tags) ? [...ctx.tags] : [];
         const idx = tags.indexOf(tagName);
         const remove = forceAdd === false || (forceAdd !== true && idx >= 0);
-        const newTags = remove ? tags.filter((t) => t !== tagName) : [...tags, tagName];
+        const newTags = remove ? tags.filter((t) => t !== tagName) : (idx >= 0 ? tags : [...tags, tagName]);
         const label = remove
             ? this._t('commands.tagRemoveLabel', 'Remove tag "#{tag}" from "{name}"')
                   .replace('{tag}', tagName)
@@ -2445,6 +2445,9 @@ class SearchCommandsComponent {
                 const localIdx = dash.bookmarks.findIndex(b => b.url === bookmark.url && b.name === bookmark.name);
                 if (localIdx >= 0) Object.assign(dash.bookmarks[localIdx], updates);
             }
+            // :tag and the search read the list of every page, which holds its
+            // own copy of this bookmark.
+            if (dash.settings?.globalShortcuts) void dash.data?.loadAllBookmarks?.();
             if (typeof dash.renderDashboard === 'function') dash.renderDashboard();
             return true;
         } catch (e) {
@@ -3614,10 +3617,11 @@ class SearchCommandsComponent {
         const typed = (args[0] || '').trim();
         const current = Number(dashboard.settings.categoryItemLimit) || 0;
         const counts = [0, 5, 8, 10, 15, 20].filter((n) => !typed || String(n).startsWith(typed));
+        // 1 and 2 also begin 10, 15 and 20: the number as typed comes first.
         const asked = Number(typed);
         // Whole numbers only: the server refuses a save with 7.5 in it, and with it
         // every setting changed after.
-        if (!counts.length && Number.isInteger(asked) && asked >= 0 && asked <= 200) counts.push(asked);
+        if (typed && !counts.includes(asked) && Number.isInteger(asked) && asked >= 0 && asked <= 200) counts.unshift(asked);
         return counts.map((n) => ({
             ...this._markCurrentRow(
                 n === 0
@@ -3633,11 +3637,11 @@ class SearchCommandsComponent {
     }
 
     /** The two-answer settings, each drawn the same way. */
-    _toggleSettingCommand({ field, shortcut, onLabel, offLabel, apply, invert = false }, args) {
+    _toggleSettingCommand({ field, shortcut, onLabel, offLabel, apply, defaultOn = true }, args) {
         const dashboard = window.dashboardInstance;
         if (!dashboard) return [];
         const stored = dashboard.settings[field];
-        const current = invert ? stored !== true : stored !== false;
+        const current = defaultOn ? stored !== false : stored === true;
         const asked = (args[0] || '').toLowerCase();
         const states = asked === 'on' ? [true] : asked === 'off' ? [false] : [true, false];
         return states.map((on) => ({
@@ -3645,7 +3649,7 @@ class SearchCommandsComponent {
             shortcut,
             type: 'command',
             stateId: `${field}:${on}`,
-            action: () => this._applySettingValue(field, invert ? !on : on, apply, `${field}:${on}`),
+            action: () => this._applySettingValue(field, on, apply, `${field}:${on}`),
         }));
     }
 
@@ -3655,7 +3659,7 @@ class SearchCommandsComponent {
             field: 'alwaysCollapseCategories',
             shortcut: ':COLLAPSE',
             apply: 'render',
-            invert: true,
+            defaultOn: false,
             onLabel: t('commands.collapseOn', 'Start every category folded'),
             offLabel: t('commands.collapseOff', 'Start every category open'),
         }, args);
@@ -3667,7 +3671,6 @@ class SearchCommandsComponent {
             field: 'hideEmptyCategories',
             shortcut: ':EMPTY',
             apply: 'render',
-            invert: true,
             onLabel: t('commands.emptyHide', 'Hide categories with nothing in them'),
             offLabel: t('commands.emptyShow', 'Show every category'),
         }, args);

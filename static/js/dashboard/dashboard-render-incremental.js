@@ -155,7 +155,11 @@ class DashboardRenderIncremental {
             const haveId = String(el.getAttribute('data-category-id') ?? '');
             const wantSmart = block.category.isSmartCollection === true;
             const haveSmart = el.getAttribute('data-smart-collection') === 'true';
-            return wantId === haveId && wantSmart === haveSmart;
+            if (wantId !== haveId || wantSmart !== haveSmart) return false;
+            // Neither a widget nor the way a category is drawn is patched below.
+            if (block.widget) return el._widgetDrawn === JSON.stringify(block.widget);
+            const wantTiles = !wantSmart && block.category.isVirtualCategory !== true && block.category.view === 'tiles';
+            return wantTiles === (el.getAttribute('data-view') === 'tiles');
         });
     }
 
@@ -178,8 +182,8 @@ class DashboardRenderIncremental {
             );
         }
         // A smart collection carries its count in its name ("Today (5)") and
-        // has no sort controls.
-        if (!category.isSmartCollection) {
+        // has no sort controls. A widget has nothing to sort.
+        if (!category.isSmartCollection && !category.isWidget) {
             window.DashboardCategorySort?.ensureCategorySortControls?.(d, categoryEl, category, d.renderCore);
         }
         const titleEl = categoryEl.querySelector('.category-title');

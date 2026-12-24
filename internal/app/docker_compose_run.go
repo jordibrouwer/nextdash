@@ -688,6 +688,10 @@ func (h *Handlers) composeRecordUpdates(ctx context.Context, api *dockerAPI, bef
 			continue
 		}
 		h.recordDockerUpdate(ctx, api, "update", b.name(), b.Image, b.ImageID, c.ImageID, "compose")
+		// The badge goes with the update, as after a single container's.
+		if c.Image == b.Image {
+			h.markDockerImageCurrent(c.Image)
+		}
 	}
 }
 

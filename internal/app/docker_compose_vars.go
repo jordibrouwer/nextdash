@@ -289,7 +289,7 @@ func composeVarCheck(p composeProject, staged *composeStage) composeVarReport {
 					walk(v.Content[j+1], svc)
 					// A service's env_file that is not there stops compose.
 					for _, ef := range composeEnvFileEntries(v.Content[j+1]) {
-						hp := ef.path
+						hp := composeEnvPath(ef.path)
 						if !filepath.IsAbs(hp) {
 							hp = strings.TrimRight(p.WorkingDir, "/") + "/" + hp
 						}

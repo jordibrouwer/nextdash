@@ -136,6 +136,8 @@ class DashboardData {
     async loadData(options = {}) {
         const d = this.dash;
         const { skipPageBookmarks = false } = options;
+        // Read here: the flag is set further down on the first load too.
+        const reload = d._settingsLoaded === true;
         const writeSeqAtStart = d._settingsWriteSeq || 0;
         const writeOnTheWire = d._settingsWriteInFlight || null;
         try {
@@ -439,7 +441,13 @@ class DashboardData {
                     initialPageId = d.pages[pageIndex].id;
                 }
             }
-            d.currentPageId = initialPageId;
+            // A reload (another tab or device changed something) keeps the page
+            // the reader is on. The address says less: a view's hash holds no
+            // page, and a number is a place in an order that may have changed.
+            if (!reload || !d.pages.some((p) => Number(p.id) === Number(d.currentPageId))) {
+                if (reload) this.dropPendingPageSaves();
+                d.currentPageId = initialPageId;
+            }
 
             await window.DashboardCategorySort?.migrateLegacySortAllPages?.(d);
             
@@ -667,10 +675,39 @@ class DashboardData {
         }
     }
 
-    async fetchAndStoreDataRevision() {
+    /**
+     * The page on screen was deleted elsewhere: a move still waiting to be
+     * saved would be written over the page that takes its place.
+     */
+    dropPendingPageSaves() {
+        const d = this.dash;
+        clearTimeout(d.pendingReorderSave);
+        clearTimeout(d._pendingCategorySave);
+        clearTimeout(d.pendingPreviewSave);
+        d.pendingReorderSave = null;
+        d.pendingReorderSnapshot = null;
+        d._pendingCategorySave = null;
+        d.pendingPreviewSave = null;
+    }
+
+    /**
+     * @param {{keepPageId?: number}} [options] the page whose cached copy was
+     *   just read; the page on screen when it is left out.
+     */
+    async fetchAndStoreDataRevision({ keepPageId } = {}) {
+        const d = this.dash;
         const revision = await this.fetchDataRevision();
         if (revision) {
-            this.dash._serverDataRevision = revision;
+            // Storing it says every change up to here is known. A change made
+            // on another device to another page is in it too, so what this tab
+            // still holds of the other pages has to go.
+            const prev = String(d._serverDataRevision || '');
+            if (prev && prev !== revision) {
+                const keep = Number(keepPageId ?? d.currentPageId);
+                [...(d._pageDataCache?.keys() || [])].filter((pid) => Number(pid) !== keep)
+                    .forEach((pid) => this.invalidatePageDataCache(pid));
+            }
+            d._serverDataRevision = revision;
         }
         // Seeded once, from the load: the poll only reads a settings change
         // against a revision it already holds, and nothing else set one until a
@@ -1370,7 +1407,7 @@ class DashboardData {
                 }
                 this.setPageDataCache(targetPageId, bookmarks, categories, blocks);
             }
-            await this.fetchAndStoreDataRevision();
+            await this.fetchAndStoreDataRevision({ keepPageId: targetPageId });
             // A later load may have started while the revision was on its way:
             // the older one drew its page over the newer and moved the hash
             // back to it.

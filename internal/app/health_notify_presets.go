@@ -352,10 +352,25 @@ type slackWebhookAttachment struct {
 // outside this shape is ignored rather than rejected by Slack's receiver,
 // which is why the current raw-JSON default produces nothing in a channel at
 // all — there is no error to notice, the message is simply never rendered.
+// notificationText is a notice as one text, for a service without a field for
+// the message. A plain alert's title already holds its error; a notice with a
+// title of its own ("5 containers need attention") keeps the rest in Error.
+func notificationText(n monitorNotification) string {
+	text := monitorNotificationTitle(n)
+	if detail := strings.TrimSpace(n.Error); n.Title != "" && detail != "" {
+		text += "\n" + detail
+	}
+	return text
+}
+
+// telegramTextMax keeps a message under Telegram's 4096 characters; a longer
+// one is refused whole.
+const telegramTextMax = 4000
+
 func formatSlackNotification(n monitorNotification) (notificationPayload, error) {
 	color, _ := notifyColor(n)
 	payload := slackWebhookPayload{
-		Text: monitorNotificationTitle(n),
+		Text: notificationText(n),
 		Attachments: []slackWebhookAttachment{
 			{Color: color, Footer: n.URL},
 		},
@@ -408,9 +423,13 @@ type telegramSendMessagePayload struct {
 // needs the chat to post into — the one piece of information a bot token
 // alone does not carry.
 func formatTelegramNotification(n monitorNotification, chatID string) (notificationPayload, error) {
+	text := notificationText(n)
+	if r := []rune(text); len(r) > telegramTextMax {
+		text = string(r[:telegramTextMax]) + "…"
+	}
 	payload := telegramSendMessagePayload{
 		ChatID: strings.TrimSpace(chatID),
-		Text:   monitorNotificationTitle(n),
+		Text:   text,
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
