@@ -71,17 +71,24 @@ async function omniboxEnter(text, disposition) {
   await openOmniboxPage(`${server}/`, disposition);
 }
 
-function setOmniboxDefault() {
-  const description = extT('omniboxDefault', 'Open the best nextDash match');
+/** The top line, which stands there whatever is typed. */
+function setOmniboxDefault({ needsSetup = false } = {}) {
+  const description = needsSetup
+    ? extT('omniboxNoServer', 'Set up nextDash first: Enter opens the settings')
+    : extT('omniboxDefault', 'Open the best nextDash match');
   chrome.omnibox.setDefaultSuggestion({
     description: omniboxUsesXml() ? escapeOmniboxXml(description) : description,
   });
 }
 
+async function updateOmniboxDefault() {
+  setOmniboxDefault({ needsSetup: !(await searchServerUrl()) });
+}
+
 // Not waited for: with no language chosen it asks the server first.
 function loadOmniboxStrings() {
   omniboxStrings ??= ensureBackgroundI18n()
-    .then(setOmniboxDefault)
+    .then(updateOmniboxDefault)
     .catch((error) => console.warn('nextDash address bar:', error))
     .finally(() => { omniboxStrings = null; });
 }
@@ -99,6 +106,12 @@ async function suggestOmnibox(text, suggest) {
 // Firefox for Android has no address bar API.
 if (chrome.omnibox) {
   setOmniboxDefault();
+  void updateOmniboxDefault().catch((error) => console.warn('nextDash address bar:', error));
+  // Firefox draws the line before it tells that someone started typing, so that
+  // event is too late for the first search after the server was set.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.serverUrl) loadOmniboxStrings();
+  });
   chrome.omnibox.onInputStarted.addListener(() => {
     loadOmniboxStrings();
     void refreshSearchIndex();

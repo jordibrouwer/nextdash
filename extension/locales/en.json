@@ -101,5 +101,6 @@
   "searchHint": "↵ open · {key}↵ new tab · Esc clear",
   "placeUnsorted": "Unsorted",
   "sidebarBrowseLabel": "Bookmarks by page",
-  "omniboxDefault": "Open the best nextDash match"
+  "omniboxDefault": "Open the best nextDash match",
+  "omniboxNoServer": "Set up nextDash first: Enter opens the settings"
 }

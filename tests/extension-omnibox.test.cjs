@@ -323,6 +323,35 @@ test('no copy to be had: the dashboard', async () => {
     assert.deepStrictEqual(await t.enter('grafana'), [['update', { url: 'http://dash.test/' }]]);
 });
 
+test('no server: the address bar says to set it up, until there is one', async () => {
+    const setUp = { description: 'Set up nextDash first: Enter opens the settings' };
+    const normal = { description: 'Open the best nextDash match' };
+    const t = load({ serverUrl: '' });
+    // Before the first keystroke: Firefox reads the text as the list is drawn.
+    await settle();
+    assert.deepStrictEqual(t.defaults.at(-1), setUp);
+    t.events.started.listeners[0]();
+    t.type('graf');
+    await settle();
+    assert.deepStrictEqual(t.defaults.at(-1), setUp);
+
+    t.sync.serverUrl = 'http://dash.test';
+    t.events.started.listeners[0]();
+    await settle();
+    assert.deepStrictEqual(t.defaults.at(-1), normal);
+
+    // Straight away on a change: Firefox draws the line before it says that
+    // someone started typing.
+    for (const [serverUrl, line] of [['', setUp], ['http://dash.test', normal]]) {
+        t.sync.serverUrl = serverUrl;
+        t.events.storage.listeners.forEach((fn) => fn({ serverUrl: { newValue: serverUrl } }, 'sync'));
+        await settle();
+        assert.deepStrictEqual(t.defaults.at(-1), line);
+    }
+    const en = JSON.parse(fs.readFileSync(path.join(EXT, 'locales', 'en.json'), 'utf8'));
+    assert.strictEqual(en.omniboxNoServer, setUp.description);
+});
+
 test('no server: the settings', async () => {
     const t = load({ serverUrl: '' });
     assert.deepStrictEqual(await t.enter('grafana'), [['update', { url: SETTINGS }]]);
