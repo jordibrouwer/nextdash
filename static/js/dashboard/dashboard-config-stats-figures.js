@@ -25,6 +25,19 @@
     /** Whole local days from `from` to `to`, safe across a clock change. */
     const daysBetween = (from, to) => Math.round((dayStart(to) - dayStart(from)) / DAY);
 
+    /*
+     * A day the server keys on midnight UTC, as local midnight of that same
+     * date. Read as a moment, it is still the evening before in the Americas,
+     * and every point was drawn a day early.
+     */
+    const utcDay = (t) => {
+        const d = new Date(Number(t));
+        return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
+    };
+
+    /** How far back the server keeps opens (openLogMaxAgeDays). */
+    const OPEN_LOG_DAYS = 400;
+
     const openLogOf = (b) => (Array.isArray(b?.openLog) ? b.openLog : [])
         .map(Number)
         .filter((ts) => Number.isFinite(ts) && ts > 0);
@@ -56,7 +69,8 @@
         statsHealthySeries(points) {
             const list = (Array.isArray(points) ? points : [])
                 .filter((p) => Number(p?.t) > 0)
-                .sort((a, b) => Number(a.t) - Number(b.t));
+                .map((p) => ({ ...p, t: utcDay(p.t) }))
+                .sort((a, b) => a.t - b.t);
             if (!list.length) return [];
             const first = Number(list[0].t);
             const last = Number(list[list.length - 1].t);
@@ -130,7 +144,10 @@
                 bucketDays,
                 span,
                 total,
-                prevTotal: oldest && oldest < prevAt + DAY ? prev : null,
+                // Never for a window that starts before what is kept: opens
+                // older than that are dropped only when the bookmark is next
+                // opened, so a few stragglers can pose as a full period.
+                prevTotal: oldest && oldest < prevAt + DAY && daysBetween(prevAt, now) <= OPEN_LOG_DAYS ? prev : null,
             };
         },
 
@@ -291,6 +308,176 @@
             let sum = before;
             const running = months.map(([, n]) => (sum += n));
             return { months, running, undated };
+        },
+
+        /**
+         * One count from the daily health points, a slot per calendar day.
+         *
+         * `key` is the point's own short name: g untagged, m monitored, c the
+         * average score. The server leaves a zero out, so a missing count is
+         * zero, except for a day from before it was recorded: untagged came
+         * together with opens, and a score is never zero for a real collection.
+         */
+        statsTrendSeries(points, key) {
+            const list = (Array.isArray(points) ? points : [])
+                .filter((p) => Number(p?.t) > 0 && Number(p.n) > 0)
+                .map((p) => {
+                    const missing = p[key] === undefined || p[key] === null;
+                    const unrecorded = missing && (key === 'c' || (key === 'g' && p.o === undefined));
+                    return { t: utcDay(p.t), v: unrecorded ? null : Number(p[key]) || 0 };
+                })
+                .sort((a, b) => a.t - b.t);
+            if (!list.length) return [];
+            const first = list[0].t;
+            const out = [];
+            const length = daysBetween(first, list[list.length - 1].t) + 1;
+            for (let i = 0; i < length; i++) {
+                const at = new Date(first);
+                at.setDate(at.getDate() + i);
+                out.push({ t: at.getTime(), v: null });
+            }
+            list.forEach((p) => { out[daysBetween(first, p.t)].v = p.v; });
+            return out;
+        },
+
+        /** Average answer time per day over every monitor, from the fleet's days. */
+        statsResponseDays(fleet) {
+            return (Array.isArray(fleet?.days) ? fleet.days : [])
+                .filter((d) => Number(d?.d) > 0 && Number(d.p) > 0)
+                .map((d) => ({ t: utcDay(d.d), ms: Number(d.p) }))
+                .sort((a, b) => a.t - b.t);
+        },
+
+        /** Bookmarks opened five times or more, and not at all for thirty days. */
+        statsForgottenFavourites(bookmarks, now = Date.now()) {
+            return (Array.isArray(bookmarks) ? bookmarks : [])
+                .filter((b) => (Number(b?.openCount) || 0) >= 5
+                    && Number(b.lastOpened) > 0 && now - Number(b.lastOpened) >= 30 * DAY)
+                .sort((a, b) => Number(b.openCount) - Number(a.openCount) || Number(a.lastOpened) - Number(b.lastOpened))
+                .map((b) => ({
+                    name: String(b.name || b.url || ''),
+                    opens: Number(b.openCount),
+                    idleDays: Math.floor((now - Number(b.lastOpened)) / DAY),
+                }));
+        },
+
+        /**
+         * Opens in the last thirty days against the thirty before, per
+         * bookmark. `ready` is false until the log covers both, since a half
+         * recorded month makes everything a riser. A change of one is noise.
+         */
+        statsMovers(bookmarks, now = Date.now()) {
+            const start = new Date(dayStart(now));
+            start.setDate(start.getDate() - 29);
+            const at = start.getTime();
+            start.setDate(start.getDate() - 30);
+            const prevAt = start.getTime();
+            let oldest = 0;
+            const rows = [];
+            (Array.isArray(bookmarks) ? bookmarks : []).forEach((b) => {
+                let cur = 0;
+                let prev = 0;
+                openLogOf(b).forEach((ts) => {
+                    if (ts > now) return;
+                    if (!oldest || ts < oldest) oldest = ts;
+                    if (ts >= at) cur += 1;
+                    else if (ts >= prevAt) prev += 1;
+                });
+                if (Math.abs(cur - prev) >= 2) rows.push({ name: String(b.name || b.url || ''), cur, prev, diff: cur - prev });
+            });
+            return {
+                ready: oldest > 0 && oldest < prevAt + DAY,
+                risers: rows.filter((r) => r.diff > 0).sort((a, b) => b.diff - a.diff || b.cur - a.cur),
+                fallers: rows.filter((r) => r.diff < 0).sort((a, b) => a.diff - b.diff || b.prev - a.prev),
+            };
+        },
+
+        /** Opens per tag; a bookmark with two tags counts under both. */
+        statsOpensPerTag(bookmarks) {
+            const by = new Map();
+            (Array.isArray(bookmarks) ? bookmarks : []).forEach((b) => {
+                const names = new Map((Array.isArray(b?.tags) ? b.tags : [])
+                    .map((t) => String(t || '').trim()).filter(Boolean).map((t) => [t.toLowerCase(), t]));
+                names.forEach((label, key) => {
+                    const row = by.get(key) || { label, opens: 0, count: 0 };
+                    row.opens += Number(b.openCount) || 0;
+                    row.count += 1;
+                    by.set(key, row);
+                });
+            });
+            return [...by.values()].filter((r) => r.opens > 0)
+                .sort((a, b) => b.opens - a.opens || b.count - a.count);
+        },
+
+        /**
+         * Of what was saved in each of the last twelve months, how much was
+         * still being opened a month or more after it was saved.
+         *
+         * A bookmark younger than thirty days cannot have answered yet, so it
+         * is in neither figure.
+         */
+        statsStuck(bookmarks, now = Date.now()) {
+            const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const end = new Date(now);
+            const months = [];
+            for (let i = 11; i >= 0; i--) {
+                months.push({ key: key(new Date(end.getFullYear(), end.getMonth() - i, 1)), added: 0, stuck: 0 });
+            }
+            const index = new Map(months.map((m) => [m.key, m]));
+            (Array.isArray(bookmarks) ? bookmarks : []).forEach((b) => {
+                const at = Number(b?.createdAt) || 0;
+                if (!at || now - at < 30 * DAY) return;
+                const month = index.get(key(new Date(at)));
+                if (!month) return;
+                month.added += 1;
+                if ((Number(b.lastOpened) || 0) - at >= 30 * DAY) month.stuck += 1;
+            });
+            const added = months.reduce((n, m) => n + m.added, 0);
+            const stuck = months.reduce((n, m) => n + m.stuck, 0);
+            return { months, added, stuck, pct: added ? Math.round((stuck / added) * 100) : 0 };
+        },
+
+        /**
+         * The counters of /api/usage-stats over the last `days`: opens by where
+         * and by what they were made with, finder uses by shortcut, and finder
+         * uses per bucket, in the buckets of the opens chart.
+         */
+        statsUsageWindow(usage, days, now = Date.now()) {
+            const range = Number(days) || 30;
+            const bucketDays = range <= 30 ? 1 : (range <= 90 ? 7 : 30);
+            const bucketCount = Math.max(1, Math.round(range / bucketDays));
+            const start = new Date(dayStart(now));
+            start.setDate(start.getDate() - (bucketCount * bucketDays - 1));
+            const startAt = start.getTime();
+            const sources = {};
+            const methods = {};
+            const finders = {};
+            const finderBuckets = new Array(bucketCount).fill(0);
+            const add = (into, from) => Object.entries(from || {}).forEach(([k, n]) => {
+                into[k] = (into[k] || 0) + (Number(n) || 0);
+            });
+            Object.entries(usage?.days || {}).forEach(([date, row]) => {
+                const [y, m, d] = date.split('-').map(Number);
+                const at = new Date(y, m - 1, d).getTime();
+                if (!(at >= startAt) || at > now) return;
+                add(sources, row?.sources);
+                add(methods, row?.methods);
+                add(finders, row?.finders);
+                const uses = Object.values(row?.finders || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+                finderBuckets[Math.min(bucketCount - 1, Math.floor(daysBetween(startAt, at) / bucketDays))] += uses;
+            });
+            const sum = (o) => Object.values(o).reduce((n, v) => n + v, 0);
+            return {
+                sources, methods, finders, finderBuckets, bucketDays,
+                opens: sum(sources),
+                finderUses: sum(finders),
+                dates: finderBuckets.map((_, i) => {
+                    const at = new Date(startAt);
+                    at.setDate(at.getDate() + i * bucketDays);
+                    return at.getTime();
+                }),
+                span: Number(usage?.since) > 0 ? Math.floor((now - Number(usage.since)) / DAY) : 0,
+            };
         },
     });
 

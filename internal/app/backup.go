@@ -180,7 +180,10 @@ var dataFiles = map[string]dataFilePolicy{
 	"feed-watches.json": dataKeep,
 	"feed-stats.json":   dataKeep,
 	"inbox-stats.json":  dataKeep,
-	"site-news.json":    dataKeep,
+	"usage-stats.json":  dataKeep,
+	// Of the containers on this host, like the Glances history.
+	"docker-usage-days.json": dataKeep,
+	"site-news.json":         dataKeep,
 	// Days that are over: the ledger is never filled in afterwards.
 	"streaks.json": dataKeep,
 	// The addresses there were at the first-start choice, which settings.json

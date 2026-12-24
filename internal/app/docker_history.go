@@ -29,6 +29,8 @@ type dockerHistoryResponse struct {
 	Disk   *dockerDiskTotals `json:"disk"`
 	DiskAt int64             `json:"diskAt,omitempty"`
 	Days   int               `json:"days"`
+	// UsageDays is the average memory and CPU of all running containers per day.
+	UsageDays []dockerUsageDayRow `json:"usageDays"`
 }
 
 // names is every container the timeline holds anything for.
@@ -87,6 +89,7 @@ func buildDockerHistory(now time.Time) dockerHistoryResponse {
 			out.Updates = append(out.Updates, all[i])
 		}
 	}
+	out.UsageDays = dockerUsageDayRows(now, out.Days)
 	return out
 }
 

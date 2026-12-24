@@ -58,6 +58,9 @@ type FeedStatsDay struct {
 	Codes     map[string]int `json:"codes,omitempty"`
 	MsSum     int64          `json:"msSum,omitempty"`
 	MsCount   int            `json:"msCount,omitempty"`
+	// ReadOf is how many of the items published this day have been read since,
+	// whenever that was. Read counts the reading itself, on the day it happened.
+	ReadOf int `json:"readOf,omitempty"`
 	// Unread is the count left at the last poll of the day; nil before one.
 	Unread *int `json:"unread,omitempty"`
 }
@@ -67,6 +70,7 @@ type FeedStatsDay struct {
 type FeedStatsWeek struct {
 	Published int `json:"published,omitempty"`
 	Read      int `json:"read,omitempty"`
+	ReadOf    int `json:"readOf,omitempty"`
 	OK        int `json:"ok,omitempty"`
 	Failed    int `json:"failed,omitempty"`
 }
@@ -95,10 +99,13 @@ type FeedStatsGlobal struct {
 type FeedStatsFile struct {
 	// Since is when counting started; an item found before it is never
 	// counted as read.
-	Since    int64                       `json:"since"`
-	PrunedOn string                      `json:"prunedOn,omitempty"`
-	Feeds    map[string]*FeedStatsFeed   `json:"feeds"`
-	Days     map[string]*FeedStatsGlobal `json:"days,omitempty"`
+	Since    int64  `json:"since"`
+	PrunedOn string `json:"prunedOn,omitempty"`
+	// ReadOfSince is the first day ReadOf was kept. Before it only the reads
+	// per day are known, so those stand in, capped at what was published.
+	ReadOfSince string                      `json:"readOfSince,omitempty"`
+	Feeds       map[string]*FeedStatsFeed   `json:"feeds"`
+	Days        map[string]*FeedStatsGlobal `json:"days,omitempty"`
 }
 
 func feedStatsFilePath() string {
@@ -257,6 +264,7 @@ func pruneFeedStats(f *FeedStatsFile, now time.Time, keepDays int) {
 			}
 			w.Published += d.Published
 			w.Read += d.Read
+			w.ReadOf += f.readOf(day, d.Published, d.Read, d.ReadOf)
 			w.OK += d.OK
 			w.Failed += d.Failed
 		}
@@ -284,10 +292,11 @@ func feedStatsWeekOf(day string) string {
 }
 
 // flagWatchReads finds the items that are read now and were not counted yet,
-// marks them counted and returns how many per feed. Only items found since
-// counting began count; an item marked unread and read again counts once.
-func flagWatchReads(file *FeedWatchFile, read map[string]int64, since int64) map[string]int {
-	out := map[string]int{}
+// marks them counted and returns per feed the day each was published. Only
+// items found since counting began count; an item marked unread and read again
+// counts once.
+func flagWatchReads(file *FeedWatchFile, read map[string]int64, since int64) map[string][]string {
+	out := map[string][]string{}
 	for i := range file.Watches {
 		wt := &file.Watches[i]
 		for j := range wt.Items {
@@ -296,7 +305,8 @@ func flagWatchReads(file *FeedWatchFile, read map[string]int64, since int64) map
 				continue
 			}
 			it.ReadCounted = true
-			out[feedStatsID(wt.BookmarkKey, wt.FeedURL)]++
+			id := feedStatsID(wt.BookmarkKey, wt.FeedURL)
+			out[id] = append(out[id], feedStatsDayOf(itemStamp(*it)))
 		}
 	}
 	return out
@@ -325,12 +335,35 @@ func carryReadCounted(next *FeedWatch, onDisk FeedWatch) {
 	}
 }
 
-// addFeedReads books reads counted by flagWatchReads on today.
-func addFeedReads(f *FeedStatsFile, now time.Time, reads map[string]int) {
+// addFeedReads books reads counted by flagWatchReads: on today as reading
+// done, and on the day each item was published as one of its items read.
+func addFeedReads(f *FeedStatsFile, now time.Time, reads map[string][]string) {
 	today := now.Format(feedStatsDayLayout)
-	for id, n := range reads {
-		f.feed(id).day(today).Read += n
+	if f.ReadOfSince == "" {
+		f.ReadOfSince = today
 	}
+	for id, published := range reads {
+		feed := f.feed(id)
+		feed.day(today).Read += len(published)
+		for _, day := range published {
+			// Only a day whose items were counted: one from before the watch
+			// began, or already rolled into its week, has no row to be part of.
+			if d := feed.Days[day]; d != nil && d.ReadOf < d.Published {
+				d.ReadOf++
+			} else if w := feed.Weeks[feedStatsWeekOf(day)]; d == nil && w != nil && w.ReadOf < w.Published {
+				w.ReadOf++
+			}
+		}
+	}
+}
+
+// readOf is how many of the published items were read, for a day or a week
+// starting on day; see ReadOfSince.
+func (f *FeedStatsFile) readOf(day string, published, read, readOf int) int {
+	if f.ReadOfSince == "" || day < f.ReadOfSince {
+		readOf += read
+	}
+	return min(readOf, published)
 }
 
 // sweepWatchReads is the read side for a route that changed what is read:
@@ -361,7 +394,7 @@ type feedPollResult struct {
 // recordFeedPolls books one round: every poll's outcome and answer time, the
 // items it found by the day they were published, the reads the round noticed,
 // the unread left per feed, and which watches are gone.
-func (h *Handlers) recordFeedPolls(start time.Time, polls []feedPollResult, reads map[string]int, unread map[string]int) {
+func (h *Handlers) recordFeedPolls(start time.Time, polls []feedPollResult, reads map[string][]string, unread map[string]int) {
 	h.recordFeedStats(func(f *FeedStatsFile, now time.Time) {
 		if f.Since == 0 {
 			f.Since = start.UnixMilli()
@@ -583,14 +616,41 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		}
 		return n
 	}
+	// Of the items published on dates, how many were read by now. The reads
+	// done in the same days can be more: catching up on last month's items.
+	readOf := func(id string, dates []string) int {
+		feed := stats.Feeds[id]
+		if feed == nil {
+			return 0
+		}
+		n := 0
+		for _, d := range dates {
+			if row := feed.Days[d]; row != nil {
+				n += stats.readOf(d, row.Published, row.Read, row.ReadOf)
+			}
+		}
+		return n
+	}
 	pub := func(d *FeedStatsDay) int { return d.Published }
 	rd := func(d *FeedStatsDay) int { return d.Read }
 	fail := func(d *FeedStatsDay) int { return d.Failed }
 
 	daily := make([]feedStatsDaily, 0, days)
+	// The charts count the feeds the tiles and the list count: a removed watch
+	// keeps its numbers for a while, in case it comes back, but is not shown.
+	live := map[string]bool{}
+	for _, b := range bookmarks {
+		live[canonicalBookmarkURLKey(b.URL)] = true
+	}
+	shown := []*FeedStatsFeed{}
+	for _, wt := range watches.Watches {
+		if feed := stats.Feeds[feedStatsID(wt.BookmarkKey, wt.FeedURL)]; feed != nil && live[wt.BookmarkKey] {
+			shown = append(shown, feed)
+		}
+	}
 	for _, d := range period {
 		row := feedStatsDaily{Date: d}
-		for _, feed := range stats.Feeds {
+		for _, feed := range shown {
 			if v := feed.Days[d]; v != nil {
 				row.Published += v.Published
 				row.Read += v.Read
@@ -605,7 +665,7 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		Read      int    `json:"read"`
 	}
 	weeklyBy := map[string]*weeklyRow{}
-	for _, feed := range stats.Feeds {
+	for _, feed := range shown {
 		for wk, v := range feed.Weeks {
 			if wk < period[0] {
 				continue
@@ -625,10 +685,6 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(weekly, func(i, j int) bool { return weekly[i].Week < weekly[j].Week })
 
-	live := map[string]bool{}
-	for _, b := range bookmarks {
-		live[canonicalBookmarkURLKey(b.URL)] = true
-	}
 	feeds := []feedStatsRow{}
 	health := []feedStatsHealthRow{}
 	var weekPub, weekRead, weekFailed, unreadNow int
@@ -647,7 +703,7 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 		state := feedStatsState(wt, failedWeek)
 		unread := len(watchNewItems(wt, readAt[wt.BookmarkKey], cutoff))
 		unreadNow += unread
-		p, rr := sum(id, period, pub), sum(id, period, rd)
+		p, rr, of := sum(id, period, pub), sum(id, period, rd), readOf(id, period)
 		if feed := stats.Feeds[id]; feed != nil {
 			// Days past the kept ones live on in their week. The week the
 			// period starts in began before it, and is left out.
@@ -655,12 +711,18 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 				if wk >= period[0] {
 					p += v.Published
 					rr += v.Read
+					// A week rolled up before ReadOf was kept has none.
+					if v.ReadOf > 0 {
+						of += min(v.ReadOf, v.Published)
+					} else {
+						of += min(v.Read, v.Published)
+					}
 				}
 			}
 		}
 		row := feedStatsRow{
 			BookmarkKey: wt.BookmarkKey, BookmarkURL: urls[wt.BookmarkKey], FeedURL: wt.FeedURL, Name: name, Title: wt.Title,
-			Published: p, Read: rr, ReadPct: readPct(rr, p), State: state, Unread: unread,
+			Published: p, Read: rr, ReadPct: readPct(of, p), State: state, Unread: unread,
 		}
 		for _, list := range [][]FeedItem{wt.Items, wt.Recent} {
 			for _, it := range list {
@@ -680,7 +742,7 @@ func (h *Handlers) GetFeedStats(w http.ResponseWriter, r *http.Request) {
 
 		wp := sum(id, week, pub)
 		weekPub += wp
-		weekRead += sum(id, week, rd)
+		weekRead += readOf(id, week)
 		weekFailed += failedWeek
 		if wp > busiestN {
 			busiestN = wp

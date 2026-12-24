@@ -329,6 +329,8 @@ class DashboardConfig {
     // Which of the two usage charts the reader picked, when they picked one.
     static STATS_OPENS_MODE_KEY = 'nextdash:config-stats-opens-mode-v1';
     static STATS_FEEDS_RANGE_KEY = 'nextdash:config-stats-feeds-range-v1';
+    static STATS_FEEDS_SERIES_KEY = 'nextdash:config-stats-feeds-series-v1';
+    static STATS_INBOX_RANGE_KEY = 'nextdash:config-stats-inbox-range-v1';
 
     constructor(dashboard) {
         this.dash = dashboard;
@@ -433,7 +435,17 @@ class DashboardConfig {
         this.statsOpensMode = (() => {
             try { return localStorage.getItem(DashboardConfig.STATS_OPENS_MODE_KEY) || ''; } catch { return ''; }
         })();
-        this.statsInboxRange = 30;
+        this.statsInboxRange = (() => {
+            try {
+                const stored = Number(localStorage.getItem(DashboardConfig.STATS_INBOX_RANGE_KEY));
+                return [7, 30, 90].includes(stored) ? stored : 30;
+            } catch { return 30; }
+        })();
+        this.statsFeedsSeries = (() => {
+            try {
+                return localStorage.getItem(DashboardConfig.STATS_FEEDS_SERIES_KEY) === 'read' ? 'read' : 'published';
+            } catch { return 'published'; }
+        })();
         // Statistics sub-tab.
         this.statsTab = 'overview';
         this.widgetsTab = 'widgets';
@@ -478,6 +490,7 @@ class DashboardConfig {
         this._statsInboxItems = undefined;
         this._statsInboxAgg = undefined;
         this._statsFinders = undefined;
+        this._statsUsage = undefined;
         // Latest release for the overview: undefined until fetched, null on failure.
         this._latestRelease = undefined;
         /** The news stream: undefined until fetched, [] when there is nothing. */
@@ -1196,6 +1209,7 @@ class DashboardConfig {
         const wants = {
             inbox: all || tab === 'inbox' || tab === 'overview',
             finders: all || tab === 'usage',
+            usage: all || tab === 'usage',
             health: all || tab === 'health' || tab === 'overview' || tab === 'collection',
             library: all || tab === 'collection',
             // Overview reads it for the server lines in its attention list.
@@ -1205,6 +1219,7 @@ class DashboardConfig {
         };
         if (wants.inbox && this._statsInboxItems === undefined) once('inbox', () => this.loadStatsInbox());
         if (wants.finders && this._statsFinders === undefined) once('finders', () => this.loadStatsFinders());
+        if (wants.usage && this._statsUsage === undefined) once('usage', () => this.loadStatsUsage());
         if (wants.health && this._statsHealth === undefined) once('health', () => this.loadStatsHealth());
         if (wants.library && this._statsLibrary === undefined) once('library', () => this.loadStatsLibrary());
         if (wants.server && this._statsServer === undefined) once('server', () => this.loadStatsServer());
@@ -24380,15 +24395,11 @@ class DashboardConfig {
         // The whole foot is replaced, not the line inside it: swapping the line
         // for a foot nested a second copy of the buttons in the first.
         const foot = host.parentElement?.querySelector('.config-stats-foot');
-        if (foot) {
-            foot.outerHTML = this.renderStatsTimestampSafe();
-            // Replaced wholesale, so its buttons need binding again — before,
-            // the foot only ever appeared in a full render, which bound them.
-            const panel = document.getElementById('config-section-panel') || document;
-            this.bindStats?.(panel);
-        }
-        const container = document.getElementById('dashboard-layout');
-        if (container) this.bindStats(container);
+        if (foot) foot.outerHTML = this.renderStatsTimestampSafe();
+        // Once, over everything: the new body and the new foot. The section
+        // panel is inside the layout, so binding both gave every button in the
+        // body two listeners.
+        this.bindStats?.(document.getElementById('dashboard-layout') || document);
     }
 
     /**
@@ -24399,14 +24410,29 @@ class DashboardConfig {
     async loadStatsFinders() {
         try {
             const res = await fetch('/api/finders');
-            const data = res && res.ok ? await res.json() : [];
-            this._statsFinders = Array.isArray(data) ? data : [];
+            const data = res && res.ok ? await res.json() : null;
+            // null for "could not be read", which is not "no finders".
+            this._statsFinders = Array.isArray(data) ? data : null;
         } catch {
-            this._statsFinders = [];
+            this._statsFinders = null;
         }
         if (this.isActiveView() && this.inSection('stats') && this.statsTab === 'usage') {
             const host = document.getElementById('config-stats-finders');
             if (host) host.innerHTML = this.renderStatsFinders();
+        }
+    }
+
+    /** How bookmarks are opened and finders used, per day (usage_stats.go). */
+    async loadStatsUsage() {
+        try {
+            const res = await fetch('/api/usage-stats', { cache: 'no-store' });
+            const data = res && res.ok ? await res.json() : null;
+            this._statsUsage = data && data.days && typeof data.days === 'object' ? data : null;
+        } catch {
+            this._statsUsage = null;
+        }
+        if (this.isActiveView() && this.inSection('stats') && this.statsTab === 'usage') {
+            this.repaintStatsBody();
         }
     }
 
@@ -25061,28 +25087,33 @@ class DashboardConfig {
         const bucketDays = days <= 30 ? 1 : (days <= 90 ? 7 : 30);
         const bucketCount = Math.max(1, Math.round(days / bucketDays));
         const buckets = new Array(bucketCount).fill(0);
-        const cutoff = now - days * DAY;
+        // Local calendar days, today included, as the opens chart counts them.
+        // Blocks of 24 hours back from now put yesterday evening under today's
+        // date, so the two charts disagreed about the same day.
+        const midnight = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+        const startDay = new Date(midnight(now));
+        startDay.setDate(startDay.getDate() - (bucketCount * bucketDays - 1));
+        const startAt = startDay.getTime();
+        const dayAt = (offset) => { const d = new Date(startAt); d.setDate(d.getDate() + offset); return d; };
 
         // One predicate for the bars and the headline figures beneath them, so a
         // bookmark can never be counted in "42 bookmarks used" while missing
         // from every bar.
         const inWindow = (b) => {
             const last = Number(b.lastOpened || 0);
-            return Number.isFinite(last) && last > 0 && last >= cutoff;
+            return Number.isFinite(last) && last >= startAt;
         };
 
         all.forEach((b) => {
             if (!inWindow(b)) return;
             const last = Number(b.lastOpened || 0);
             // A timestamp ahead of now (clock skew between devices, or an import
-            // carrying a bad date) makes age negative, and floor() of that is
-            // negative too — which pushed idx past the end and wrote outside the
-            // array, stretching it with holes so every sum came out NaN. Clamping
-            // both ends folds a future date into the newest bucket instead.
-            const age = now - last;
-            const offset = Math.floor(age / (bucketDays * DAY));
-            const idx = bucketCount - 1 - Math.max(0, Math.min(bucketCount - 1, offset));
-            buckets[idx] += 1;
+            // carrying a bad date) lands past the end, where writing stretched
+            // the array with holes and every sum came out NaN. It is folded
+            // into the newest bucket instead. Rounded: a clock change makes a
+            // day 23 or 25 hours long.
+            const day = Math.round((midnight(last) - startAt) / DAY);
+            buckets[Math.min(bucketCount - 1, Math.floor(day / bucketDays))] += 1;
         });
 
         const labels = buckets.map((_, i) => {
@@ -25097,12 +25128,10 @@ class DashboardConfig {
         const dateFmt = new Intl.DateTimeFormat(this.dash.settings?.language || undefined,
             { day: 'numeric', month: 'short' });
         const dateLabels = buckets.map((_, i) => {
-            const agoBuckets = bucketCount - 1 - i;
-            const end = new Date(now - agoBuckets * bucketDays * DAY);
-            if (bucketDays === 1) return dateFmt.format(end);
+            const start = dayAt(i * bucketDays);
+            if (bucketDays === 1) return dateFmt.format(start);
             // A multi-day bucket is a span, so name both ends of it.
-            const start = new Date(end.getTime() - (bucketDays - 1) * DAY);
-            return `${dateFmt.format(start)} – ${dateFmt.format(end)}`;
+            return `${dateFmt.format(start)} – ${dateFmt.format(dayAt((i + 1) * bucketDays - 1))}`;
         });
 
         const activeCount = all.filter(inWindow).length;
@@ -25143,9 +25172,11 @@ class DashboardConfig {
         try {
             const body = itemsRes.status === 'fulfilled' && itemsRes.value.ok
                 ? await itemsRes.value.json() : null;
-            this._statsInboxItems = Array.isArray(body?.items) ? body.items : [];
+            // null when it could not be read: an empty list claims an empty
+            // inbox. An answer without items is that empty inbox.
+            this._statsInboxItems = body ? (Array.isArray(body.items) ? body.items : []) : null;
         } catch {
-            this._statsInboxItems = [];
+            this._statsInboxItems = null;
         }
         try {
             this._statsInboxAgg = statsRes.status === 'fulfilled' && statsRes.value.ok
@@ -25186,6 +25217,8 @@ class DashboardConfig {
         let newestCopyAt = 0;
         let newestCopyName = '';
         let brokenWithoutCopy = 0;
+        let oldestBrokenAt = 0;
+        let oldestBrokenName = '';
         issues.forEach((issue) => {
             (Array.isArray(issue?.flags) ? issue.flags : []).forEach((f) => {
                 flags[f] = (flags[f] || 0) + 1;
@@ -25198,6 +25231,13 @@ class DashboardConfig {
             }
             const broken = String(issue?.lastError || '').trim() !== '';
             if (broken && !(Number(issue?.localCopies) > 0)) brokenWithoutCopy += 1;
+            // From the report, so it covers the same links as the count beside
+            // it, whatever page the statistics are filtered on.
+            const since = Number(issue?.brokenSince) || 0;
+            if (broken && since > 0 && (!oldestBrokenAt || since < oldestBrokenAt)) {
+                oldestBrokenAt = since;
+                oldestBrokenName = String(issue?.name || issue?.url || '');
+            }
         });
         return {
             flags,
@@ -25205,6 +25245,8 @@ class DashboardConfig {
             newestCopyAt,
             newestCopyName,
             brokenWithoutCopy,
+            oldestBrokenAt,
+            oldestBrokenName,
             missingPreview: Number(data?.summary?.missingPreviewCount) || 0,
             worst: Array.isArray(data?.fleet?.worst) ? data.fleet.worst : [],
             incidents: Array.isArray(data?.fleet?.incidents) ? data.fleet.incidents : [],

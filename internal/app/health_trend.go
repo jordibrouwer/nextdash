@@ -145,10 +145,10 @@ func averageHealthScore(issues []HealthIssue) int {
 
 // recordHealthTrend stores today's point for a freshly built report.
 //
-// Called after a report build rather than on a timer: the report is the only
-// thing that knows these numbers, and building one is already the moment they
-// are known to be current. A day with no visit records no point, which the UI
-// renders as a gap rather than inventing a flat line through it.
+// Called after every report build: the report is the only thing that knows
+// these numbers, and building one is already the moment they are known to be
+// current. A day nobody looks gets its point from StartHealthTrendScheduler; a
+// day the server was off has none, which the UI renders as a gap.
 func (h *Handlers) recordHealthTrend(report BookmarkHealthReport) {
 	h.healthTrendMu.Lock()
 	defer h.healthTrendMu.Unlock()
@@ -176,6 +176,44 @@ func (h *Handlers) recordHealthTrend(report BookmarkHealthReport) {
 		// A trend that cannot be written is not worth failing a report over.
 		logWarn(logComponentHealth, "today's point could not be added to the trend (%v); the graph will show a gap", err)
 	}
+}
+
+const (
+	// healthTrendFirstTick leaves a starting server its first minutes.
+	healthTrendFirstTick = 5 * time.Minute
+	healthTrendTickEvery = time.Hour
+)
+
+// StartHealthTrendScheduler gives every day the server runs its trend point.
+// Points came only from somebody opening a page that builds the report, so a
+// week away was a week of gaps.
+func (h *Handlers) StartHealthTrendScheduler(stop <-chan struct{}) {
+	goBackground("health trend", func() {
+		timer := time.NewTimer(healthTrendFirstTick)
+		defer timer.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-timer.C:
+				h.ensureTodaysHealthTrend(time.Now())
+				timer.Reset(healthTrendTickEvery)
+			}
+		}
+	})
+}
+
+// ensureTodaysHealthTrend builds a report, which records the point, unless
+// today already has one.
+func (h *Handlers) ensureTodaysHealthTrend(now time.Time) {
+	today := dayStart(now)
+	for _, p := range h.readHealthTrend() {
+		if p.T == today {
+			return
+		}
+	}
+	// Forced: a report cached from just before midnight records nothing.
+	h.loadBookmarkHealthReport(true)
 }
 
 // readHealthTrend returns the stored points, newest last, with retention applied

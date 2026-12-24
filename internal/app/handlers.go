@@ -2938,6 +2938,8 @@ func (h *Handlers) resetLeftoverState() {
 	drop(&statusPageMu, statusPageFilePath(), statusSecretsFilePath())
 	drop(&feedWatchMu, feedWatchFilePath())
 	drop(&feedStatsMu, feedStatsFilePath())
+	drop(&usageStatsMu, usageStatsFilePath())
+	drop(&dockerUsageDaysMu, dockerUsageDaysFilePath())
 	drop(&h.healthHistoryMu, healthHistoryFilePath())
 	drop(&h.healthTrendMu, healthTrendFilePath())
 	drop(&quietMu, notifyHeldFilePath(), notifyOpenFilePath())
@@ -5579,6 +5581,9 @@ func (h *Handlers) TrackBookmarkOpen(w http.ResponseWriter, r *http.Request) {
 	} else if opened := firstNonEmpty(strings.TrimSpace(openedURL), bookmark.URL); opened != "" {
 		// Opening a watched bookmark reads its news.
 		h.recordBookmarkOpenReads(opened)
+		source, _ := raw["source"].(string)
+		method, _ := raw["method"].(string)
+		recordOpenUsage(usageStatsNow(), source, method)
 	}
 
 	// Cached JS in an open tab, or the browser extension, may still be

@@ -135,11 +135,9 @@ func (h *Handlers) undoCapture(e captureUndoEntry, r *http.Request) error {
 			return err
 		}
 		h.store.removeUnusedIconFile(icon)
-		var retention int64
-		if addedAt > 0 {
-			retention = max(time.Now().UnixMilli()-addedAt, 0)
-		}
-		h.store.RecordInboxEvent(InboxEvent{Type: inboxEventDeleted, Source: source, RetentionMs: retention})
+		// Not a delete: that counted as discarded and lowered the share of
+		// links that became a bookmark.
+		h.store.RecordInboxEvent(InboxEvent{Type: inboxEventUndone, Source: source, AtMs: addedAt})
 		return nil
 	}
 	var found *Bookmark

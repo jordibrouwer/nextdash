@@ -160,7 +160,7 @@ test.describe('statistics panels', () => {
         const summary = page.locator('.config-stats-trend-summary').first();
         await expect(summary).toContainText('down 2 points');
         await expect(summary).not.toContainText('up 70');
-        await expect(summary).toContainText('1 days without a report');
+        await expect(summary).toContainText('1 day without a report');
         // The day without a report is a gap in the line: no value, not a zero.
         const rows = page.locator('#config-stats-health .config-stats-healthline-host .nd-chart table.nd-chart-table tbody tr');
         await expect(rows).toHaveCount(4);
@@ -221,7 +221,7 @@ test.describe('statistics panels', () => {
         });
         const body = page.locator('#config-stats-body');
         await expect(body).toContainText('Uncategorised');
-        await expect(page.locator('.config-stats-empty-pages')).toContainText('1 pages without bookmarks');
+        await expect(page.locator('.config-stats-empty-pages')).toContainText('1 page without bookmarks');
         await expect(page.locator('#config-stats-library')).toContainText('Copied page');
         await page.evaluate(() => { const d = window.dashboardInstance; d.pages = d.__pages; });
     });

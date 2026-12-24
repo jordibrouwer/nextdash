@@ -11,11 +11,11 @@ import (
 // Timestamps rather than a count per day: the hour and the weekday are read
 // from them in the reader's own time zone, which a day bucketed here, in the
 // server's, could not give back. Bounded both ways so an often-opened
-// bookmark does not grow its page file without end: half a year, and a
-// year's worth of daily opens at most.
+// bookmark does not grow its page file without end: a little over a year, so
+// the one-year chart fills, and a thousand opens at most.
 const (
-	openLogMaxAgeDays = 180
-	openLogMaxEntries = 365
+	openLogMaxAgeDays = 400
+	openLogMaxEntries = 1000
 )
 
 // pruneOpenLog returns the log in time order, without opens older than

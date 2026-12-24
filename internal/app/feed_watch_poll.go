@@ -463,7 +463,8 @@ func (h *Handlers) runWatchPolls(ctx context.Context, targets []FeedWatch) (int,
 	}
 	// The statistics: reads that happened by any path since the last look,
 	// and what is left unread per feed.
-	var reads, unread map[string]int
+	var reads map[string][]string
+	var unread map[string]int
 	if statsOn {
 		readAt := watchReadAt(file, bookmarks)
 		reads = flagWatchReads(&file, readAt, statsSince)

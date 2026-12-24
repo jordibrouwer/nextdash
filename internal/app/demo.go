@@ -143,7 +143,7 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	if err := h.writeDemoPages(now); err != nil {
 		return err
 	}
-	if err := h.store.SaveFinders(demoFinders); err != nil {
+	if err := h.store.SaveFinders(demoUsedFinders(now)); err != nil {
 		return err
 	}
 	if err := h.seedDemoHealth(now); err != nil {
@@ -154,7 +154,12 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	}
 
 	// A few weeks of an inbox in use, oldest first (demo_inbox.go).
-	for _, link := range demoInboxLinks(now) {
+	links := demoInboxLinks(now)
+	h.store.RecordInboxEvents(demoInboxEvents(now, links))
+	if err := h.seedDemoUsage(now); err != nil {
+		return err
+	}
+	for _, link := range links {
 		link.Domain = hostnameFromURL(link.URL)
 		if _, _, err := h.store.AddInboxLink(link, true, 0); err != nil {
 			return err

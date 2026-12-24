@@ -127,6 +127,7 @@ func (h *Handlers) NoteFinderUsed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "No finder has this shortcut", http.StatusNotFound)
 		return
 	}
+	recordFinderUsage(usageStatsNow(), req.Shortcut)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "success"})
 }

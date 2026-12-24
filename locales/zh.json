@@ -10142,7 +10142,7 @@
     "statsModeLastUsed": "最近使用",
     "statsModeGroup": "度量",
     "statsOpensTitle": "打开次数随时间变化",
-    "statsOpensInfo": "每次打开书签都会记录。nextDash 为每个书签保留最近 180 天的打开记录。",
+    "statsOpensInfo": "每次打开书签都会记录。nextDash 为每个书签保留最近 400 天的打开记录。",
     "statsOpensEmpty": "此期间没有打开记录。打开记录从这张图表出现时开始保存，会随着你使用书签而填满。",
     "statsOpensInPeriod": "次打开（此期间）",
     "statsVsPrevious": "对比之前的 {range}",
