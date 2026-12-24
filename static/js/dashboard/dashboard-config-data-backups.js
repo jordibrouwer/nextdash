@@ -1042,6 +1042,8 @@
         if (!matched && pages.length) {
             select.value = String(this.dash.currentPageId || pages[0].id);
         }
+        // What a cancelled "New page" goes back to.
+        select.dataset.lastPage = select.value === DashboardConfig.SOURCE_NEW_PAGE ? '' : select.value;
         return matched;
     },
 

@@ -2656,7 +2656,9 @@ class DashboardRenderCore {
 
         this._widgetSaves = this._widgetSaves.filter((j) => j !== job);
         this.takeStoredWidgets(pageId, stored);
-        if (this.onSamePage(pageId)) {
+        // Not when another device had changed this widget too: that part is
+        // stored and not on screen, and the next refresh has to draw it.
+        if (this.onSamePage(pageId) && this.widgetSignature(before) === this.widgetSignature(job.before)) {
             this.markWidgetDrawn((d.widgets || []).find((w) => String(w?.id) === id));
         }
         // blockOrder belongs to whichever page is loaded now, and writing it
@@ -2683,9 +2685,44 @@ class DashboardRenderCore {
      */
     markWidgetDrawn(widget, block = null) {
         if (!widget) return;
-        const el = block || document.querySelector(
-            `#dashboard-layout .dashboard-widget[data-widget-id="${CSS.escape(String(widget.id))}"]`);
-        if (el) el._widgetDrawn = JSON.stringify(widget);
+        const own = (id) => document.querySelector(
+            `#dashboard-layout .dashboard-widget[data-widget-id="${CSS.escape(String(id))}"]`);
+        const el = block || own(widget.id);
+        if (el) {
+            el._widgetDrawn = this.widgetSignature(widget);
+            return;
+        }
+        // In a stack's tab: the stack's block is what is compared.
+        const stack = (this.dash.widgets || []).find((w) => w?.type === 'stack'
+            && (w.config?.members || []).some((id) => String(id) === String(widget.id)));
+        const holder = stack && own(stack.id);
+        if (holder) holder._widgetDrawn = this.widgetSignature(stack);
+    }
+
+    /**
+     * A widget as one string to compare. Without the fields the page keeps on
+     * it while it runs (_stackTimers), and without those the server leaves out
+     * of a read without the write token (withheldWidgetKeys in Go): a save
+     * brings them in and the next page load does not. A stack counts the
+     * widgets in its tabs, which have no block of their own.
+     */
+    widgetSignature(widget) {
+        const all = this.dash.widgets || [];
+        const members = widget?.type === 'stack' && Array.isArray(widget.config?.members)
+            ? widget.config.members.map((id) => all.find((w) => String(w?.id) === String(id)) || null) : [];
+        return JSON.stringify([widget, ...members].map((w) => {
+            if (!w?.config) return w;
+            const config = { ...w.config };
+            ['server', 'credentialId', 'feedUrls', 'userId', 'requestedBy', 'entities', 'systems', 'system',
+                'libraries', 'albumId', 'personId'].forEach((key) => delete config[key]);
+            if (w.type === 'custom') delete config.url;
+            return { ...w, config };
+        }), (key, value) => {
+            if (key.startsWith('_')) return undefined;
+            // Sorted: a patch puts a new key last, the server gives it its place.
+            return value && typeof value === 'object' && !Array.isArray(value)
+                ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value;
+        });
     }
 
     /*

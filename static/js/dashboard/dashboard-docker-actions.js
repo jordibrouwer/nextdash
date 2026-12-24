@@ -407,6 +407,8 @@
                 overlay?.settle?.(text, this.t('dockerRunClose', 'Close'));
                 return { ok: false, text };
             }
+            // Its tick goes with it, or one made again under the name has it.
+            if (action === 'remove' && host === this.activeHost()) this.view.multi?.delete(name);
             const phase = body?.update?.phase;
             let rolledBackText = '';
             if (phase === 'rolled-back') {
@@ -868,11 +870,13 @@
             pop.setAttribute('aria-label', this.t('dockerMenuTitle', 'Container actions'));
 
             // On one of several ticked rows the menu is for all of them.
-            const bulk = this.view.multi?.size > 1 && this.view.multi.has(c.name);
+            // As the bulk actions take them: a tick a filter hides does not count.
+            const ticked = this.view.multi?.has(c.name) ? this.view.checkedContainers().length : 0;
+            const bulk = ticked > 1;
             const head = document.createElement('div');
             head.className = 'move-popover-current-hint';
             head.textContent = bulk
-                ? this.t('dockerBulkSelected', '{count} selected', { count: this.view.multi.size })
+                ? this.t('dockerBulkSelected', '{count} selected', { count: ticked })
                 : c.name;
             pop.appendChild(head);
 

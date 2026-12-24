@@ -538,7 +538,7 @@ class DashboardTagFilter {
                 // URL on two pages until its delete lands.
                 body: JSON.stringify({
                     page: targetId,
-                    bookmark: { ...bookmarkPayload, category },
+                    bookmark: { ...bookmarkPayload, category, featured: false },
                     allowDuplicate: true,
                     // The server carries the network checks and the sent
                     // reminder only when it knows the source row.

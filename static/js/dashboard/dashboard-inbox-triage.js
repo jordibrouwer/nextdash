@@ -440,6 +440,15 @@ class DashboardInboxTriage {
         if (!this.isOpen()) {
             return;
         }
+        // isModalOpen() counts this overlay itself (see dashboard-ui-helpers),
+        // so asking it here meant every key but Escape was swallowed by the
+        // very thing that was open — j and k did nothing and triage sat on the
+        // first link. Ask whether something is layered *over* triage instead.
+        // Every key is that window's, Tab and Escape too: Tab was pulled back
+        // to the card, and Escape closed triage and left the window standing.
+        if (this.isLayeredModalOpen()) {
+            return;
+        }
         // Tab is trapped before every other check: the overlay is aria-modal, so
         // focus must not leave it even while a notification or start guide bar is
         // on screen, and even when the caret sits in the note input below.
@@ -447,13 +456,6 @@ class DashboardInboxTriage {
             if (window.FocusTrapUtils?.trapTabKey(e, this.overlay)) {
                 return;
             }
-        }
-        // isModalOpen() counts this overlay itself (see dashboard-ui-helpers),
-        // so asking it here meant every key but Escape was swallowed by the
-        // very thing that was open — j and k did nothing and triage sat on the
-        // first link. Ask whether something is layered *over* triage instead.
-        if (this.isLayeredModalOpen() && e.key !== 'Escape') {
-            return;
         }
         // The snooze menu (z) sits on <body>, outside this overlay, and its own
         // keys are bound after this handler: Enter opened the card's link,
@@ -597,6 +599,7 @@ class DashboardInboxTriage {
             return;
         }
         this.index = Math.max(0, Math.min(this.queue.length - 1, this.index + delta));
+        this.syncQueueItem(this.currentItem()?.id);
         this.render();
     }
 
@@ -623,7 +626,7 @@ class DashboardInboxTriage {
                     this.tally.read += 1;
                 }
             }
-            await this.afterAction(false, { readId: item.id, fromId: item.id });
+            await this.afterAction(false, { readId: item.readAt ? item.id : null, fromId: item.id });
         } finally {
             this.inbox.releasePending(item.id);
         }
@@ -643,7 +646,7 @@ class DashboardInboxTriage {
                 }
             }
             this._trackAct('read');
-            await this.afterAction(false, { readId: item.id, fromId: item.id });
+            await this.afterAction(false, { readId: item.readAt ? item.id : null, fromId: item.id });
         } finally {
             this.inbox.releasePending(item.id);
         }
@@ -663,6 +666,8 @@ class DashboardInboxTriage {
             return;
         }
         this.inbox.releasePending(item.id);
+        // The title and notes that came in since the run began.
+        this.syncQueueItem(item.id);
         this._trackAct('promote');
         const d = this.dash;
         d._pendingInboxPromoteId = item.id;
@@ -685,6 +690,7 @@ class DashboardInboxTriage {
             return;
         }
         try {
+            this.syncQueueItem(item.id);
             if (!(await this.inbox.keepItem(item))) {
                 return;
             }
@@ -795,7 +801,12 @@ class DashboardInboxTriage {
             this.syncQueueItem(this.currentItem()?.id);
             this.render();
             if (this.inbox.isActiveView()) {
-                if (removedId) {
+                // Kept with "delete after keeping" off: the link stays in the
+                // list, read. A snoozed one leaves it.
+                const kept = removedId && this.inbox.items.find((entry) => entry.id === removedId);
+                if (kept && !this.inbox.isSnoozed(kept)) {
+                    this.inbox.applyItemReadLocally(removedId);
+                } else if (removedId) {
                     this.inbox.removeItemFromFeed(removedId);
                 }
             } else {

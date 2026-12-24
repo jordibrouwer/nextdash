@@ -152,6 +152,7 @@ class DockerDrawer {
         const name = typeof container === 'string' ? container : container?.name;
         if (!name) return;
         if (this.guardStack(() => { this._compose?.discard?.(); this.open(container); })) return;
+        this._compose?.close?.();
         this._stopResourcePolling();
         this._destroyCharts();
         this._name = name;
@@ -187,6 +188,7 @@ class DockerDrawer {
     }
 
     close() {
+        this._compose?.close?.();
         this._stopResourcePolling();
         this._destroyCharts();
         this._name = null;
@@ -198,6 +200,7 @@ class DockerDrawer {
 
     /** The panel's own close button: the view drops its selection as well. */
     _onBaseClosed() {
+        this._compose?.close?.();
         this._stopResourcePolling();
         this._destroyCharts();
         this._name = null;
@@ -382,6 +385,7 @@ class DockerDrawer {
     openStack(project, { members = null, backName = null } = {}) {
         if (!project) return;
         if (this.guardStack(() => { this._compose?.discard?.(); this.openStack(project, { members, backName }); })) return;
+        this._compose?.close?.();
         this._stopResourcePolling();
         this._destroyCharts();
         this._name = null;

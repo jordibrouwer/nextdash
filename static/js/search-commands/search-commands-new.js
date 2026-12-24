@@ -1762,6 +1762,7 @@ class SearchCommandNew {
                 body: JSON.stringify({ page: pageId, bookmark, allowDuplicate: Boolean(allowDuplicate) })
             });
 
+            await window.DashboardData?.flushBeforeAdd?.(window.dashboardInstance, pageId);
             let response = await post(false);
             // The body can only be read once, and the error branch below reads
             // it too, so it is read here and handed on.
@@ -1780,6 +1781,7 @@ class SearchCommandNew {
             }
 
             if (response.ok) {
+                window.DashboardData?.holdPageAfterAdd?.(window.dashboardInstance, pageId);
                 // "Create + New" keeps the modal open and clears the form (page and
                 // category stay put — you are usually filing several bookmarks in the
                 // same place) so the next one can be typed straight away.

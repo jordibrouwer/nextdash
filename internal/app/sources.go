@@ -163,6 +163,27 @@ func writeSourceStateFile(state SourceStateFile) error {
 	return writeFileAtomic(sourceStateFilePath(), data, 0600)
 }
 
+// forgetSourceProgress is for a reset: what the sources imported is gone, so
+// the next run starts from the beginning. The account and its token stay, as
+// the other credentials do.
+func forgetSourceProgress() {
+	sourceStateMu.Lock()
+	defer sourceStateMu.Unlock()
+	state, err := readSourceStateForWrite()
+	if err != nil || len(state.Sources) == 0 {
+		return
+	}
+	for id, source := range state.Sources {
+		state.Sources[id] = SourceState{
+			Kind: source.Kind, Label: source.Label, Token: source.Token,
+			Handle: source.Handle, AsRows: source.AsRows, Enabled: source.Enabled,
+		}
+	}
+	if err := writeSourceStateFile(state); err != nil {
+		logWarn(logComponentSources, "the import progress could not be cleared: %v", err)
+	}
+}
+
 func normalizeSourceID(raw string) string {
 	id := strings.TrimSpace(raw)
 	if len(id) > 128 {

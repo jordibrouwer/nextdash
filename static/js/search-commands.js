@@ -2447,7 +2447,8 @@ class SearchCommandsComponent {
             }
             // :tag and the search read the list of every page, which holds its
             // own copy of this bookmark.
-            if (dash.settings?.globalShortcuts) void dash.data?.loadAllBookmarks?.();
+            // Tag collections and the tag cloud are drawn from it as well.
+            if (dash.data?.needsCrossPageBookmarks?.()) await dash.data.loadAllBookmarks?.();
             if (typeof dash.renderDashboard === 'function') dash.renderDashboard();
             return true;
         } catch (e) {

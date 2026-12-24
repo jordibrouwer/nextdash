@@ -157,7 +157,7 @@ class DashboardRenderIncremental {
             const haveSmart = el.getAttribute('data-smart-collection') === 'true';
             if (wantId !== haveId || wantSmart !== haveSmart) return false;
             // Neither a widget nor the way a category is drawn is patched below.
-            if (block.widget) return el._widgetDrawn === JSON.stringify(block.widget);
+            if (block.widget) return el._widgetDrawn === this.core.widgetSignature(block.widget);
             const wantTiles = !wantSmart && block.category.isVirtualCategory !== true && block.category.view === 'tiles';
             return wantTiles === (el.getAttribute('data-view') === 'tiles');
         });

@@ -21,6 +21,21 @@ class DashboardData {
         return Number(a) === Number(b);
     }
 
+    /** What the reader dragged is saved before a bookmark is added to the page. */
+    static async flushBeforeAdd(d, pageId) {
+        if (!d || Number(pageId) !== Number(d.currentPageId)) return;
+        try { await d.flushPendingDashboardSaves?.(); } catch { /* it reports itself */ }
+    }
+
+    /**
+     * The add moved the page's revision on, and the list on screen does not
+     * have the row yet. A save of that whole list would be accepted and take
+     * the new bookmark away, so it is refused until the page is read again.
+     */
+    static holdPageAfterAdd(d, pageId) {
+        if (d && Number(pageId) === Number(d.currentPageId)) window.nextDashPageRevs?.set(Number(pageId), 'unread');
+    }
+
     needsCrossPageBookmarks() {
         const d = this.dash;
         const s = d.settings;
@@ -755,7 +770,15 @@ class DashboardData {
         if (!d._bookmarksReady || d.isInlineEditActive?.()) {
             return false;
         }
+        const heldData = d._serverDataRevision;
+        const heldSettings = d._serverSettingsRevision;
         const changed = await this.syncDataRevision({ invalidateOnChange: true });
+        const readData = d._serverDataRevision;
+        // Seen is not read: when what changed could not be fetched, the next
+        // focus has to find it new again.
+        const forgetRevision = () => {
+            if (d._serverDataRevision === readData) d._serverDataRevision = heldData;
+        };
         let settingsChanged = Boolean(this._lastSettingsRevision)
             && Boolean(d._serverSettingsRevision)
             && this._lastSettingsRevision !== d._serverSettingsRevision;
@@ -782,7 +805,14 @@ class DashboardData {
         // Routed through the same path a config save uses locally, so there is
         // one way to apply settings rather than two that can drift.
         if (settingsChanged && typeof d.configSync?.refreshAfterConfigSettingsUpdate === 'function') {
-            await d.configSync.refreshAfterConfigSettingsUpdate({});
+            const readSettings = d._serverSettingsRevision;
+            try {
+                await d.configSync.refreshAfterConfigSettingsUpdate({});
+            } catch (error) {
+                forgetRevision();
+                if (d._serverSettingsRevision === readSettings) d._serverSettingsRevision = heldSettings;
+                throw error;
+            }
             return true;
         }
 
@@ -798,15 +828,46 @@ class DashboardData {
         d.renderCore?.refreshWidgets?.('trash');
         // A block in the hand belongs to the layout that is about to be redrawn.
         window.DashboardBlockMover?.finish?.(false);
+        await this.refreshPagesAndFinders();
         if (d.activeView === 'inbox' && d.inbox?.isEnabled?.()) {
-            await d.inbox.loadAndRender();
+            // With what changed: without it the list already held was drawn again.
+            await d.inbox.loadAndRender({ refresh: true });
             return true;
         }
         if (d.needsCrossPageBookmarks?.()) {
             await this.loadAllBookmarks();
         }
-        await this.loadPageBookmarks(d.currentPageId, { forceFetch: true, animate: false, quiet: true });
+        const loaded = await this.loadPageBookmarks(d.currentPageId, { forceFetch: true, animate: false, quiet: true });
+        if (loaded === false) forgetRevision();
         return true;
+    }
+
+    /**
+     * The page tabs and the finders after a change elsewhere: both are in the
+     * revision, and only a full load read them. A page added, renamed or
+     * deleted on another device never reached an open tab.
+     */
+    async refreshPagesAndFinders() {
+        const d = this.dash;
+        const read = (url) => fetch(url, { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null)).catch(() => null);
+        const [pages, finders] = await Promise.all([read('/api/pages'), read('/api/finders')]);
+        if (Array.isArray(finders) && JSON.stringify(finders) !== JSON.stringify(d.finders)) {
+            d.finders = finders;
+            d.updateSearchComponent?.();
+        }
+        // A page edit in Config that still has to be saved reads the list
+        // itself, and keeps what it holds.
+        if (!Array.isArray(pages) || !pages.length || !Array.isArray(d.pages)) return;
+        const config = d.config?.instance;
+        if ((config?._pagesSavesWaiting || 0) > 0 || config?._pagesUnsaved?.size) return;
+        if (JSON.stringify(pages) === JSON.stringify(d.pages)) return;
+        d.pages.splice(0, d.pages.length, ...pages);
+        if (!pages.some((p) => Number(p.id) === Number(d.currentPageId))) {
+            this.dropPendingPageSaves();
+            d.currentPageId = pages[0].id;
+        }
+        d.renderPageNavigation?.();
     }
 
     _bookmarkUrlKey(url) {

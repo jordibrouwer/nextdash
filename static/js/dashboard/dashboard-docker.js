@@ -626,8 +626,11 @@ class DashboardDocker {
             // j and k are the arrows' twins, as in every other list; never from the
             // search box, where they are letters.
             const jk = !typing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'j' || e.key === 'k');
-            if (!menuOrModalOpen && !inDrawer && !onRowControl && !onHeading && (typing ? isSearch : true)
-                && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || jk)) {
+            // Enter on a button or a link is that button's, wherever it stands.
+            const enterOnControl = e.key === 'Enter' && Boolean(active?.matches?.('a[href], button, select, summary'));
+            // On the Disk tab there are no rows to walk.
+            if (!menuOrModalOpen && !inDrawer && !onRowControl && !onHeading && !enterOnControl && this.tab === 'containers'
+                && (typing ? isSearch : true) && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || jk)) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 if (isSearch) active.blur();
@@ -699,12 +702,16 @@ class DashboardDocker {
             // does for a selection in the Bookmarks view.
             // On the Containers tab only: on Disk the ticks are out of sight,
             // and Backspace there asked to remove rows nobody could see.
-            if (plainKey && actionKey === 'remove' && this.tab === 'containers' && this.multi.size && this.status?.control === true) {
+            if (plainKey && actionKey === 'remove' && this.tab === 'containers' && this.checkedContainers().length && this.status?.control === true) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 void this.runBulkAction('remove');
                 return;
             }
+            // A filter or a search can hide the selected row; an action on
+            // something out of sight is not what the key was meant for.
+            if (plainKey && this.selected && !this.drawerOpen
+                && !this.filteredSortedContainers().some((x) => x.name === this.selected)) return;
             if (plainKey && this.selected) {
                 const c = this.containers.find((x) => x.name === this.selected);
                 const action = this.resolveActionKey(actionKey, c);
@@ -964,7 +971,7 @@ class DashboardDocker {
                 value: String(updates), tone: updates ? 'warn' : '' },
             { key: 'unhealthy', label: this.t('dashboard.dockerSummaryUnhealthy', 'Unhealthy'),
                 value: String(unhealthy), tone: unhealthy ? 'bad' : '' },
-            ...(this.diskTotals && window.DockerDisk ? [
+            ...(this.diskTotals && !this.isRemote() && window.DockerDisk ? [
                 { key: 'disk', label: this.t('dashboard.dockerSummaryDisk', 'Disk used'),
                     value: window.DockerDisk.formatBytes(this.diskTotals.images + this.diskTotals.volumes + this.diskTotals.buildCache) },
                 { key: 'reclaimable', label: this.t('dashboard.dockerSummaryReclaimable', 'Reclaimable'),
@@ -1527,7 +1534,7 @@ class DashboardDocker {
     syncModeStrip() {
         const strip = window.ModeStrip;
         if (!strip || this.dash?.activeView !== DashboardDocker.VIEW) return;
-        const count = this.multi?.size || 0;
+        const count = this.multi?.size ? this.checkedContainers().length : 0;
         if (count > 0 && this.tab === 'containers') { strip.set('multi', { count }); return; }
         const c = this.selected && this.tab === 'containers' ? this.containers.find((x) => x.name === this.selected) : null;
         if (!c || !window.ModeStripSuggest) { strip.set(null); return; }

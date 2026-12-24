@@ -1707,6 +1707,7 @@ class DashboardUiHelpers {
                     })
                 });
 
+                await window.DashboardData?.flushBeforeAdd?.(d, pageId);
                 let response = await postQuickAdd(false);
                 // A copy on another page is a question, not a failure — quick add
                 // asks it with the same dialog the bookmark form uses, so the
@@ -1727,6 +1728,7 @@ class DashboardUiHelpers {
                 }
 
                 if (response.ok) {
+                    window.DashboardData?.holdPageAfterAdd?.(d, pageId);
                     close();
                     if (d.data?.refreshAfterBookmarkAdded) {
                         await d.data.refreshAfterBookmarkAdded(pageId);

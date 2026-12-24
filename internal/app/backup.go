@@ -924,6 +924,13 @@ func (h *Handlers) applyStagedImport(dataDir string, staged []stagedImportFile) 
 			logWarn(logComponentImport, "the alert and archive secrets could not be kept (%v); set them again in Config", err)
 		}
 	}
+	// The one-time migrations, now and not at the next start: by then they would
+	// run over what the user changed after the restore. Most write settings.json
+	// past the cache.
+	if fs, ok := h.store.(*FileStore); ok {
+		fs.initializeDefaultFiles()
+		fs.InvalidateReadCache()
+	}
 	h.settingsMu.Unlock()
 
 	return skippedBookmarks, nil

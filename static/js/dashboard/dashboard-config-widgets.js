@@ -863,7 +863,8 @@
         // The sheet over the dashboard has no list behind it: only the sheet is
         // painted, and Config's own view is not drawn over the page.
         if (!body && this._sheetOverDashboard) { this.repaintSheetOverDashboard(); return; }
-        if (!body) { this.render(); return; }
+        // Left while it was loading: Config is not drawn over the other view.
+        if (!body) { if (this.isActiveView()) this.render(); return; }
         // Read off the screen as well as from the toggle event: that event is
         // queued, and a repaint landing between a click and its dispatch would
         // otherwise drop the section the reader just opened.
@@ -5160,6 +5161,7 @@
         this._widgetOpenId = widgetId;
         this._widgetOpenPageId = this._widgetPageId;
         this._netWidgetChecks = null;
+        this._netWidgetChecksFailed = false;
         this._widgetJustSaved = null;
         // The sheet's stylesheet is the views' bundle, which loads on demand.
         // The stored sign-ins too: without them the panel reads "no sign-in".
@@ -5257,6 +5259,7 @@
         this._widgetOpenPageId = closing ? null : (blocks[index]?.pageId ?? null);
         // Asked again per opening: a check added since is on the list too.
         this._netWidgetChecks = null;
+        this._netWidgetChecksFailed = false;
         this._widgetJustSaved = null;
         this.repaintWidgetsBody();
         // The disks live on the machine, not in the card's own state, so they
@@ -5319,6 +5322,7 @@
         this._widgetOpenId = widgetId;
         this._widgetOpenPageId = pageId;
         this._netWidgetChecks = null;
+        this._netWidgetChecksFailed = false;
         this._widgetJustSaved = null;
 
         const opened = await this.openConfigView('widgets');

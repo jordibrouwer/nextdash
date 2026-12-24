@@ -25569,7 +25569,7 @@ class DashboardConfig {
             .catch(() => {})
             .finally(() => {
                 this._helpProsePending = false;
-                if (this.section !== 'help') return;
+                if (this.section !== 'help' || !this.isActiveView()) return;
                 if (typeof lang.translations?.config?.helpStartBody !== 'string') return;
                 const body = document.getElementById('config-help-body');
                 if (!body) { this.render(); return; }

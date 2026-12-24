@@ -92,9 +92,11 @@ class DashboardInbox {
      */
     offscreenCheckedCount() {
         const visible = new Set(this.getFilteredItems().map((i) => i.id));
+        // Deleted on another device is gone, not hidden.
+        const there = new Set(this.items.map((i) => i.id));
         let hidden = 0;
         this.checkedIds.forEach((id) => {
-            if (!visible.has(id)) hidden += 1;
+            if (there.has(id) && !visible.has(id)) hidden += 1;
         });
         return hidden;
     }
@@ -1910,6 +1912,7 @@ class DashboardInbox {
                     data = await readList();
                 }
                 this.items = Array.isArray(data.items) ? data.items : [];
+                this._loadFailed = false;
                 this.items.forEach((item) => {
                     // A read or unread this tab wrote outranks a snapshot that
                     // left before the write came back; a later one has seen it,
@@ -2010,9 +2013,12 @@ class DashboardInbox {
                     if (!this.isActiveView()) {
                         await this.openInboxView();
                     }
+                    // Saved from elsewhere: this list may not have it yet.
+                    await this.refreshBadge();
                     this.focusItem(body.item.id);
+                } else {
+                    await this.refreshBadge();
                 }
-                await this.refreshBadge();
                 return body?.item || null;
             }
             if (!res.ok) {
@@ -2062,6 +2068,7 @@ class DashboardInbox {
             throw new Error(`inbox delete HTTP ${res.status}`);
         }
         this.items = this.items.filter((item) => item.id !== id);
+        this.checkedIds?.delete(id);
         this.dash.pageNav?.updateInboxTabBadge?.();
     }
 
@@ -2230,10 +2237,12 @@ class DashboardInbox {
         // afterwards there is nothing to take a position from. Without this the
         // cursor was simply dropped, so a run of deletes meant delete, hunt for
         // your place, arrow back down — the main friction in keyboard triage.
-        const nextSelectedId = this.selectedItemId === id ? this.neighbourItemId(id) : this.selectedItemId;
+        const selectedBefore = this.selectedItemId;
+        const nextSelectedId = selectedBefore === id ? this.neighbourItemId(id) : selectedBefore;
         try {
             await this.deleteItem(id);
-            this.selectedItemId = nextSelectedId;
+            // Moved on while the delete was running: the cursor stays there.
+            if (this.selectedItemId === selectedBefore) this.selectedItemId = nextSelectedId;
             if (this.isActiveView() && !options.skipRender) {
                 this.render();
             }
@@ -6452,6 +6461,7 @@ class DashboardInbox {
             // is not worth turning a successful promote into an error.
             try {
                 await this.markRead(id);
+                if (!skipRender && this.isActiveView()) this.applyItemReadLocally(id);
             } catch { /* the promote itself succeeded */ }
             return true;
         }

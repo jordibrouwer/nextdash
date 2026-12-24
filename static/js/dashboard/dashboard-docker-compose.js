@@ -55,6 +55,12 @@
             this._stopLogs();
         }
 
+        /** The panel is gone: its log stream ends, and a list still loading starts none. */
+        close() {
+            this._seq += 1;
+            this.discard();
+        }
+
         esc(v) {
             return this.view.escape ? this.view.escape(v) : String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
         }
@@ -820,7 +826,8 @@
             const text = ta.value;
             const r = await this._check(ed.dirty ? { file: ed.id, content: this._onDisk(text) } : null);
             ed.checking = false;
-            if (!this._editor()) return;
+            // Closed meanwhile, perhaps with another file open: not its answer.
+            if (this._editing !== ed || !this._editor()) return;
             if (status) status.textContent = '';
             this._syncEditorButtons();
             if (r.ok) {
@@ -1104,7 +1111,7 @@
                 st.check = 'run';
                 show('info', this.t('dockerComposeApplying', 'Applying'));
                 const r = await this._check({ file: ed.id, content: this._onDisk(text) });
-                if (!this._editor()) return;
+                if (this._editing !== ed || !this._editor()) return;
                 if (r.tooLarge) {
                     // Up validates the saved file anyway, so a long text goes on to Save.
                     st.check = 'skip';
@@ -1432,6 +1439,7 @@
         async _reloadRaw() {
             const ed = this._editing;
             const raw = await this._fetchRaw(ed.id);
+            if (this._editing !== ed) return;
             const ta = this._editor();
             if (!raw || !ta) {
                 this._notify(this.t('dockerComposeRawFailed', 'The file could not be opened for editing. Opening it needs the write token when one is set.'), 'error');

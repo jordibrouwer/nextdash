@@ -2954,6 +2954,7 @@ func (h *Handlers) resetLeftoverState() {
 	drop(&h.healthHistoryMu, healthHistoryFilePath())
 	drop(&h.healthTrendMu, healthTrendFilePath())
 	drop(&quietMu, notifyHeldFilePath(), notifyOpenFilePath())
+	forgetSourceProgress()
 	h.invalidateHealthReportCache()
 }
 
