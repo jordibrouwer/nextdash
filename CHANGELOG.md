@@ -198,6 +198,7 @@ The browser extension can now find your bookmarks, not only save them: from the 
 - **fix — Feed figures add up.** Reading last month's items no longer raises this week's share, a removed watch is left out, and a changed address takes its figures along.
 - **fix — A capture you called off is not counted as discarded.**
 - **fix — A name in the CSV export cannot run as a formula** in a spreadsheet.
+- **fix — The second bars in a chart are no longer black.** In some themes the bars for updates, or for what you still open, did not have the colour the legend shows.
 - **fix — The small things.** One of something is singular, the Inbox period is remembered, choosing a page repaints once, and a panel says when it covers the whole library.
 
 ### Bookmarks and pages

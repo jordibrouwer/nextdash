@@ -57,8 +57,13 @@
         document.body.appendChild(probe);
         const rgb = getComputedStyle(probe).color;
         probe.remove();
-        const m = rgb.match(/[\d.]+/g);
-        return m ? `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})` : color;
+        const m = rgb.match(/-?[\d.]+(?:e-?\d+)?/g);
+        if (!m) return color;
+        if (rgb.startsWith('rgb')) return `rgba(${m[0]}, ${m[1]}, ${m[2]}, ${alpha})`;
+        // A color-mix() reads back as color(srgb 0.8 0.8 0.6): from 0 to 1, not
+        // to 255, and as rgba() that was black.
+        if (rgb.startsWith('color(srgb ')) return `color(srgb ${m[0]} ${m[1]} ${m[2]} / ${alpha})`;
+        return `color-mix(in srgb, ${rgb} ${alpha * 100}%, transparent)`;
     }
 
     function timeText(seconds, kind) {
