@@ -6279,11 +6279,13 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 
 	pageIDs := append([]int{req.TargetPageID}, req.SourcePageIDs...)
 	mergedCount := 0
+	var gone []Bookmark
+	keeperURL := ""
 	// Validation and deletion run on the lists read under the store lock, so an
 	// add, an open or a check result landing on one of these pages mid-request
 	// is not written back over with an older copy.
 	err := h.store.MutateBookmarkPages(pageIDs, func(pages map[int][]Bookmark) (map[int][]Bookmark, error) {
-		mergedCount = 0
+		mergedCount, gone = 0, nil
 		targetBookmarks := pages[req.TargetPageID]
 		if req.TargetIndex < 0 || req.TargetIndex >= len(targetBookmarks) {
 			return nil, mergeRequestError("Invalid target index")
@@ -6328,6 +6330,7 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			}
 			sources = append(sources, src)
 			deletes = append(deletes, ref)
+			gone = append(gone, Bookmark{PageID: pageID, URL: strings.TrimSpace(src.URL)})
 		}
 
 		merged := keeper
@@ -6360,6 +6363,7 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 			return nil, fmt.Errorf("target bookmark missing after merge")
 		}
 		targetBookmarks[targetIndex] = merged
+		keeperURL = strings.TrimSpace(merged.URL)
 		changed[req.TargetPageID] = targetBookmarks
 		return changed, nil
 	})
@@ -6372,12 +6376,69 @@ func (h *Handlers) MergeDuplicates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.invalidateHealthReportCache()
+	if err := h.carryMergedAddresses(gone, req.TargetPageID, keeperURL); err != nil {
+		logWarn(logComponentHealth, "Quick launch and the container links could not be carried to the merged bookmark: %v", err)
+	}
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status": "merged",
 		"count":  mergedCount,
 	})
+}
+
+// carryMergedAddresses points what is filed by address at the bookmark that
+// stayed: Quick launch and the container links, which compare letter for letter
+// and would name one that is gone.
+func (h *Handlers) carryMergedAddresses(gone []Bookmark, keeperPage int, keeperURL string) error {
+	if len(gone) == 0 || keeperURL == "" {
+		return nil
+	}
+	linkOf := func(page int, url string) string { return strconv.Itoa(page) + "::" + url }
+	left := map[string]bool{}
+	for _, bm := range h.store.GetAllBookmarks() {
+		url := strings.TrimSpace(bm.URL)
+		left[url], left[linkOf(bm.PageID, url)] = true, true
+	}
+	addresses, links := map[string]bool{}, map[string]bool{}
+	for _, bm := range gone {
+		if !left[bm.URL] {
+			addresses[bm.URL] = true
+		}
+		if link := linkOf(bm.PageID, bm.URL); !left[link] {
+			links[link] = true
+		}
+	}
+	apply := func(s *Settings) bool {
+		changed := false
+		move := func(list []string) []string {
+			out := make([]string, 0, len(list))
+			for _, address := range list {
+				if addresses[strings.TrimSpace(address)] {
+					address, changed = keeperURL, true
+				}
+				if address != keeperURL || !containsString(out, address) {
+					out = append(out, address)
+				}
+			}
+			return out
+		}
+		added, hidden := move(s.QuickLaunchAdded), move(s.QuickLaunchHidden)
+		for name, link := range s.DockerBookmarkLinks {
+			if links[link] {
+				s.DockerBookmarkLinks[name], changed = linkOf(keeperPage, keeperURL), true
+			}
+		}
+		if changed {
+			s.QuickLaunchAdded, s.QuickLaunchHidden = added, hidden
+		}
+		return changed
+	}
+	// GetSettings hands out a copy, so this only looks.
+	if s := h.store.GetSettings(); !apply(&s) {
+		return nil
+	}
+	return h.updateSettings(func(s *Settings) { apply(s) })
 }
 
 // mergeRequestError is a merge request that does not match the stored pages:
@@ -6470,6 +6531,14 @@ func (h *Handlers) AutoHealSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	bookmarks := h.store.GetBookmarksByPage(pageID)
+	// The row's address, when it came along: on the index alone another row's
+	// redirect was offered once the page had changed, and applied to this one.
+	if raw := strings.TrimSpace(r.URL.Query().Get("url")); raw != "" {
+		if index = locateBookmark(bookmarks, index, raw); index < 0 {
+			http.Error(w, "Bookmark has changed; reload the health report", http.StatusConflict)
+			return
+		}
+	}
 	if index >= len(bookmarks) {
 		http.Error(w, "Bookmark index out of range", http.StatusNotFound)
 		return

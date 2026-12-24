@@ -183,16 +183,15 @@
          * server step that refuses a row the other page already holds, and the
          * category leaves its page only when every bookmark went with it.
          *
-         * `source` is the page's categories and bookmarks in storage order --
-         * the dashboard's own copy for the page on screen, the server's for
-         * another (the Bookmarks view's Structure modal moves from any page).
+         * `source` is the page's categories and bookmarks in storage order, as
+         * the server has them: a tab's own copy can be behind.
          */
         async category(dash, { id, from, to, name, source }) {
             const t = (key, fallback) => dash.formatDashboardLabel?.(key, { name }, fallback)
                 || fallback.replace(/\{name\}/g, name);
             const category = source.categories.find((c) => String(c.id) === id);
             if (!category) throw new Error('category not found');
-            const before = source.categories.map((c) => ({ ...c }));
+            const at = source.categories.indexOf(category);
             const dest = await readCategories(to);
             let landedAs = id;
             const clash = dest.find((c) => String(c.id) === id);
@@ -222,14 +221,22 @@
                     throw err;
                 }
             }
-            await writeCategories(from, before.filter((c) => String(c.id) !== id));
+            // As it is now, less this one: the bookmarks took a moment, and a
+            // category added elsewhere meanwhile went with the old list.
+            await writeCategories(from, (await readCategories(from)).filter((c) => String(c.id) !== id));
             if (Number(dash.currentPageId) === Number(from)) {
                 dash.categories = (dash.categories || []).filter((c) => String(c.id) !== id);
             }
             return {
                 landedAs,
                 async undo() {
-                    await writeCategories(from, before);
+                    // This one back in the list of now: writing the one from
+                    // before the move took back what was renamed or added since.
+                    const here = await readCategories(from);
+                    if (!here.some((c) => String(c.id) === id)) {
+                        here.splice(Math.min(at, here.length), 0, { ...category });
+                        await writeCategories(from, here);
+                    }
                     let stayed = 0;
                     if (moved.length) {
                         const back = await send('/api/bookmarks/move', 'POST', {
@@ -283,7 +290,7 @@
         }
     }
 
-    /** The categories and bookmarks of a page that is not on screen, from the server. */
+    /** The categories and bookmarks of a page, from the server. */
     async function readPageSource(pageId) {
         const [categories, body] = await Promise.all([
             readCategories(pageId),
@@ -346,12 +353,14 @@
         const kind = givenKind || kindOf(rc, bid);
         // Only a category is moved from a page that is not on screen.
         if (!onPage && kind !== 'category') return false;
+        // A drag still waiting out its debounce would otherwise write the old
+        // order over the one this writes, the old category list over the new
+        // one, and bookmarks that moved along back onto this page.
+        if (onPage) await dash.flushPendingDashboardSaves?.();
         let source = null;
         if (kind === 'category') {
             try {
-                source = onPage
-                    ? { categories: dash.categories || [], rows: dash.bookmarks || [] }
-                    : await readPageSource(from);
+                source = await readPageSource(from);
             } catch {
                 dash.showErrorNotification?.(t('blockMoveToPageFailed', { name: bid }, 'Could not move {name}.'));
                 return false;
@@ -361,16 +370,10 @@
             if (!source.categories.some((c) => String(c.id) === bid)) return false;
         }
         const name = kind === 'category'
-            ? String(source.categories.find((c) => String(c.id) === bid)?.name || bid)
+            ? String((onPage && (dash.categories || []).find((c) => String(c.id) === bid)?.name)
+                || source.categories.find((c) => String(c.id) === bid)?.name || bid)
             : rc.blockName(bid);
         const pageName = String(page.name || page.id);
-        // A drag still waiting out its debounce would otherwise write the old
-        // order over the one this writes -- and the old category list, still
-        // holding this category, over the one this writes on its page.
-        if (onPage) {
-            await rc.flushPendingBlockOrderSave();
-            await rc.flushPendingCategorySave();
-        }
         let sourceOrder;
         try {
             sourceOrder = onPage
@@ -432,6 +435,7 @@
             const back = rc.captureBlockRects();
             let result = {};
             try {
+                await dash.flushPendingDashboardSaves?.();
                 result = (await done.undo()) || {};
                 // A category that had to stay over there keeps its place there.
                 if (!result.keptOnTarget) await writeOrder(to, destOrder);

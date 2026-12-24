@@ -163,6 +163,8 @@ class DashboardCategoryAdd {
                     return created.error;
                 }
                 close();
+                // Gone to another page while it was made: stay there.
+                if (Number(d.currentPageId) !== Number(pageId)) return null;
                 // "Hide empty categories" is on by default and a new category is
                 // empty by definition, so without this it would be saved and then
                 // immediately swallowed. Pinning it keeps it on screen until a

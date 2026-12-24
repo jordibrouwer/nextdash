@@ -952,7 +952,9 @@ class DashboardPageNav {
             pageBtn.type = 'button';
             pageBtn.className = 'page-nav-btn';
             pageBtn.setAttribute('role', 'tab');
-            const isActive = d.isBookmarksView() && d.samePageId(page.id, d.currentPageId);
+            // Marked in config and the other views too, as setActivePageNavButton
+            // does; the inbox has a tab of its own in this strip.
+            const isActive = d.activeView !== 'inbox' && d.samePageId(page.id, d.currentPageId);
             pageBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
             // 1–9 switch pages, and the tab itself never said so. Sighted users
             // get the hint from the tooltip; this is how it reaches a screen
@@ -963,7 +965,7 @@ class DashboardPageNav {
             pageBtn.tabIndex = isActive ? 0 : -1;
             if (isActive) {
                 pageBtn.classList.add('active');
-                activeBtn = pageBtn;
+                if (d.isBookmarksView()) activeBtn = pageBtn;
             }
             this._renderPageTabContent(pageBtn, page, index);
             const prefetchPage = () => {
@@ -1679,6 +1681,7 @@ class DashboardPageNav {
             page.icon = newIcon || undefined;
             this._renderPageTabContent(btn, page, index);
             this.updatePageTitle(newName);
+            this.updateDocumentTitle();
             try {
                 const response = await this.queuePagesSave(async () => {
                     await this.readPagesKeeping(page);
@@ -1698,6 +1701,7 @@ class DashboardPageNav {
                 // Every tab: reading the list again can have replaced this one.
                 this.renderPageNavigation?.();
                 this.updatePageTitle(previousName || '');
+                this.updateDocumentTitle();
                 const message = d.formatDashboardLabel(
                     'savePageFailed',
                     {},

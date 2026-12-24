@@ -164,11 +164,40 @@ func removeStaleTempFiles(dir string, now time.Time) int {
 	return removed
 }
 
+// removeStaleTempFilesIn is removeStaleTempFiles for one directory and nothing
+// below it, which is the reader's own.
+func removeStaleTempFilesIn(dir string, now time.Time) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	removed := 0
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !atomicTempName.MatchString(entry.Name()) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || now.Sub(info.ModTime()) < staleTempAge {
+			continue
+		}
+		if os.Remove(filepath.Join(dir, entry.Name())) == nil {
+			removed++
+		}
+	}
+	return removed
+}
+
 // cleanStaleTempFiles runs removeStaleTempFiles on the data directory off the
 // startup path, and logs what it did.
 func cleanStaleTempFiles() {
 	goBackground("temp file cleanup", func() {
-		if n := removeStaleTempFiles(ResolveDataDir(), time.Now()); n > 0 {
+		n := removeStaleTempFiles(ResolveDataDir(), time.Now())
+		// Backups may be kept elsewhere (NEXTDASH_AUTO_BACKUP_DIR), where a
+		// half-written one can be as large as the whole backup.
+		if !autoBackupsAreInsideTheDataDir() {
+			n += removeStaleTempFilesIn(autoBackupDir(), time.Now())
+		}
+		if n > 0 {
 			logInfo(logComponentStore, "removed %s an interrupted write left behind", plural(n, "temp file", "temp files"))
 		}
 	})

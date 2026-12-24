@@ -94,11 +94,13 @@ func (h *Handlers) AddTrashItems(w http.ResponseWriter, r *http.Request) {
 		// onto the page by RestoreTrashItem, so it has to clear the same bar as
 		// the add path -- the same hole PutInboxItem closed for the inbox.
 		// Without this, trash-then-restore is the one route that can store a
-		// javascript: URL, a private address under allowLocalBookmarks:false, or
-		// a client-chosen Icon path.
+		// javascript: URL or a client-chosen Icon path.
 		if trashKindOf(item) == TrashKindBookmark {
 			trimmedURL := strings.TrimSpace(item.Bookmark.URL)
-			if err := h.validateBookmarkURL(trimmedURL); err != nil {
+			// The row is off its page already: one local address refused here
+			// kept the whole batch out of the trash. RestoreTrashItem asks again.
+			item.LocalAddress = h.validateBookmarkURL(trimmedURL) != nil
+			if err := validateBookmarkURL(trimmedURL, true); err != nil {
 				http.Error(w, fmt.Sprintf("Invalid URL: %v", err), http.StatusBadRequest)
 				return
 			}
@@ -166,6 +168,14 @@ func (h *Handlers) RestoreTrashItem(w http.ResponseWriter, r *http.Request) {
 	case TrashKindCategory:
 		h.restoreTrashedCategory(w, r, item)
 		return
+	}
+
+	if item.LocalAddress {
+		if err := h.validateBookmarkURL(item.Bookmark.URL); err != nil {
+			_ = h.store.ReturnTrashItem(item)
+			http.Error(w, fmt.Sprintf("Invalid URL: %v", err), http.StatusBadRequest)
+			return
+		}
 	}
 
 	// Shortcuts are unique across pages, not only on this one: a key given to a

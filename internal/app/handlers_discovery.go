@@ -348,8 +348,13 @@ func (h *Handlers) restoreStarterLinks() error {
 	pageID := seed.Page.ID
 	cats := h.store.GetCategoriesByPage(pageID)
 	var restoredCats []Category
+	// A category made since under a starter name has an id of its own, and the
+	// links go in there.
+	idNow := map[string]string{}
 	for _, c := range seed.Categories {
-		if findCategoryByName(cats, c.Name) == nil {
+		if there := findCategoryByName(cats, c.Name); there != nil {
+			idNow[c.ID] = there.ID
+		} else {
 			if c.OriginalID == "" {
 				c.OriginalID = c.ID
 			}
@@ -368,6 +373,9 @@ func (h *Handlers) restoreStarterLinks() error {
 	var restored []Bookmark
 	for _, b := range seed.Bookmarks {
 		if findBookmarkByURLKeyOnPage(h.store, pageID, canonicalBookmarkURLKey(b.URL)) == nil {
+			if id, ok := idNow[b.Category]; ok {
+				b.Category = id
+			}
 			restored = append(restored, b)
 		}
 	}

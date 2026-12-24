@@ -7764,6 +7764,8 @@ class DashboardConfig {
             this._tagKeywords = {};
             this._tagKeywordsPromise = null;
             this._tagScanState = null;
+            // How many pages can be read now; the read buttons need it.
+            await this.ensureTagKeywords();
             this.renderTagSuggestionsSafe();
             this.syncTagSuggestionCount();
             this.notify(this.t('config.clearTagKeywordsDone', 'Keywords forgotten for {n} bookmarks.')
@@ -19262,6 +19264,7 @@ class DashboardConfig {
                 }
                 this.noteCategoriesSeen(pageId, list);
                 this.noteCategoriesOnServer(pageId, list);
+                this.showCategoriesOnDashboard(pageId, list);
                 return list;
             });
         this._catSaveChains.set(key, run);
@@ -19298,6 +19301,17 @@ class DashboardConfig {
         return run;
     }
 
+    /**
+     * The dashboard's own copy of a page's categories, after a save here. Left
+     * as it was, going back drew the old list and the next drag stored it.
+     */
+    showCategoriesOnDashboard(pageId, list) {
+        const data = this.dash.data;
+        data?.invalidatePageDataCache?.(Number(pageId));
+        if (Number(pageId) !== Number(this.dash.currentPageId) || !data?.clonePageCategories) return;
+        this.dash.categories = data.clonePageCategories(list.map(({ originalId: _drop, ...row }) => row));
+    }
+
     async saveCategoriesNow(pageId, fallback) {
         // That page's own list from the table, whichever page the editor
         // points at by now; _categories only for a caller outside the table.
@@ -19311,6 +19325,8 @@ class DashboardConfig {
                 'Categories could not be loaded, so they will not be saved. Reload and try again.'), 'error');
             return false;
         }
+        // An order dragged on the dashboard a moment ago goes first.
+        if (Number(pageId) === Number(this.dash.currentPageId)) await this.dash.flushPendingCategorySave?.();
         if (await this.addCategoriesMadeElsewhere(pageId, list) && this.ptTab === 'categories') this.repaintPtBody();
         const payload = JSON.stringify(list);
         try {
@@ -19324,6 +19340,7 @@ class DashboardConfig {
             // category deleted here still counted as on the server, and the
             // undo of that delete took it out again.
             this.noteCategoriesOnServer(pageId, JSON.parse(payload));
+            this.showCategoriesOnDashboard(pageId, JSON.parse(payload));
             this.dash.renderDashboard?.({ animate: false });
             this.invalidateBookmarkCategoriesCache(pageId);
             // Tell the other tabs; without this they show stale categories
@@ -19465,10 +19482,16 @@ class DashboardConfig {
         return Math.max(page, Math.min(wanted, Number(total) || 0) || page);
     }
 
+    onBookmarksSection() {
+        return this.isActiveView() && this.section === 'bookmarks';
+    }
+
     scheduleBookmarkSearchRepaint() {
         clearTimeout(this._bmSearchTimer);
         this._bmSearchTimer = setTimeout(() => {
             this._bmSearchTimer = null;
+            // Left within the pause: the address is another view's by now.
+            if (!this.onBookmarksSection()) return;
             this.repaintBookmarksList();
             // The query is part of what the list is showing, so it belongs in
             // the address bar with the other filters — debounced with the
@@ -19513,6 +19536,7 @@ class DashboardConfig {
         this.resetBookmarkVisibleLimit();
         this._bmDuplicateUrls = null;
         void this.ensureBookmarkCategoriesForFilter().then(() => {
+            if (!this.onBookmarksSection()) return;
             this.repaintBookmarksList();
             this.restoreConfigHash();
             this.updateConfigShellHead();
@@ -20614,6 +20638,8 @@ class DashboardConfig {
             fetch('/api/tags/scan', { cache: 'no-cache' })
                 .then((response) => (response.ok ? response.json() : null))
                 .then((data) => {
+                    // A round going on keeps its own: replaced, it stopped.
+                    if (this._tagScanState?.running) return;
                     this._tagScanState = {
                         pending: Number(data?.pending) || 0,
                         batch: Number(data?.batch) || 20,
@@ -20621,7 +20647,7 @@ class DashboardConfig {
                         progress: '',
                     };
                 })
-                .catch(() => { this._tagScanState = null; }),
+                .catch(() => { if (!this._tagScanState?.running) this._tagScanState = null; }),
         ]);
         return this._tagKeywordsPromise;
     }
@@ -21077,11 +21103,14 @@ class DashboardConfig {
     }
 
     async fetchBookmarkCategoriesForPage(key) {
+        const asked = this._bmCategoriesChanged?.get(key) || 0;
         try {
             const res = await fetch(`/api/categories?page=${encodeURIComponent(key)}`);
             if (!res || !res.ok) throw new Error(`HTTP ${res?.status ?? 'network'}`);
             const data = await res.json();
             const list = Array.isArray(data) ? data : [];
+            // Changed since it was asked for: not kept, the next look asks again.
+            if ((this._bmCategoriesChanged?.get(key) || 0) !== asked) return list;
             this._bmCategoriesCache.set(key, list);
             this._bmCategoryRevision = (this._bmCategoryRevision || 0) + 1;
             return list;
@@ -21096,6 +21125,8 @@ class DashboardConfig {
         this._bmCategoryRevision = (this._bmCategoryRevision || 0) + 1;
         if (pageId != null && pageId !== '') {
             this._bmCategoriesCache.delete(String(pageId));
+            if (!this._bmCategoriesChanged) this._bmCategoriesChanged = new Map();
+            this._bmCategoriesChanged.set(String(pageId), (this._bmCategoriesChanged.get(String(pageId)) || 0) + 1);
             // An answer still on its way predates the change.
             this._bmCategoriesInflight?.delete(String(pageId));
         }
@@ -22111,6 +22142,7 @@ class DashboardConfig {
         if (!record) return;
         this.closeBookmarkMenus();
         const url = String(record.record?.url || '').trim();
+        const occurrence = this.occurrenceOf(record.bookmark);
         const fetchIcon = window.BookmarkPreviewService?.fetchAndUploadFavicon;
         if (!url || typeof fetchIcon !== 'function') {
             this.notify(this.t('dashboard.healthFaviconFailed', 'Could not refresh the favicon'), 'error');
@@ -22134,7 +22166,7 @@ class DashboardConfig {
             const save = await fetcher('/api/bookmarks', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ page: Number(record.pageId), updates: [{ url, icon: iconPath }] }),
+                body: JSON.stringify({ page: Number(record.pageId), updates: [{ url, occurrence, icon: iconPath }] }),
             });
             if (!save.ok) throw new Error(`save HTTP ${save.status}`);
             const saved = await save.json().catch(() => ({}));
@@ -22190,7 +22222,7 @@ class DashboardConfig {
         try {
             // fetcher, with the token: see the same call in dashboard-health.
             const res = await fetcher(
-                `/api/health/auto-heal-suggest?pageId=${encodeURIComponent(record.pageId)}&index=${encodeURIComponent(record.index)}&redirectOnly=1`
+                `/api/health/auto-heal-suggest?pageId=${encodeURIComponent(record.pageId)}&index=${encodeURIComponent(record.index)}&url=${encodeURIComponent(record.record?.url || '')}&redirectOnly=1`
             );
             if (!res.ok) throw new Error(`suggest HTTP ${res.status}`);
             const suggestion = await res.json();
@@ -22579,6 +22611,7 @@ class DashboardConfig {
         this.resetBookmarkVisibleLimit();
         this._bmDuplicateUrls = null;
         await this.ensureBookmarkCategoriesForFilter();
+        if (!this.onBookmarksSection()) return;
         this.repaintBookmarksList();
         this.updateBookmarkListChrome();
         this.restoreConfigHash();
@@ -23383,7 +23416,8 @@ class DashboardConfig {
             const forward = [];
             const back = [];
             rows.forEach((b) => {
-                const after = mutate({ ...b });
+                // The row itself too: which copy of a link it is goes by identity.
+                const after = mutate({ ...b }, b);
                 const fields = DashboardConfig.changedFields(b, after);
                 if (!Object.keys(fields).length) return;
                 const occurrence = this.occurrenceOf(b);
@@ -23502,6 +23536,9 @@ class DashboardConfig {
         // Set before the repaint below, which is what reads it.
         if (keepSelection && result.moved?.length) this._bmPendingFocus = { pageId: targetPage, index: -1 };
         const movedKeys = new Set(result.moved.map((m) => `${m.fromPage}\u0000${m.url}`));
+        // Leaving a page drops the featured card; the undo puts it back.
+        const wasFeatured = new Set(picked.filter((b) => b.featured && String(b.pageId) !== targetPage)
+            .map((b) => `${Number(b.pageId)}\u0000${b.url}`));
         const moving = picked.filter((b) => movedKeys.has(`${Number(b.pageId)}\u0000${b.url}`)
             && String(b.pageId) !== String(targetPage));
         if (keepSelection) {
@@ -23521,10 +23558,15 @@ class DashboardConfig {
                 home.get(m.fromPage).push({ pageId: Number(targetPage), url: m.url, category: m.category ?? '' });
             });
             try {
+                let stayed = 0;
                 for (const [fromPage, items] of home) {
-                    await this.moveRows(fromPage, null, items);
+                    const back = await this.moveRows(fromPage, null, items);
+                    stayed += back.skipped.length;
+                    const featured = back.moved.filter((m) => wasFeatured.has(`${Number(fromPage)}\u0000${m.url}`));
+                    await this.patchRows(fromPage, featured.map((m) => ({ url: m.url, fields: { featured: true } })), { undo: true });
                 }
                 await this.refreshBookmarksAfterWrite();
+                if (stayed) throw new Error('not every row went back');
                 this.notify(this.t('config.bmBulkUndone', 'Changes put back.'), 'success');
             } catch {
                 this.notify(this.t('config.bulkUndoFailed', 'Could not undo that.'), 'error');
@@ -23608,9 +23650,9 @@ class DashboardConfig {
         // -- that is what it was acting on. This panel acts on a group of its
         // own, so ticks the reader made in the list are none of its business.
         const ticked = new Set(this.bmSelected);
-        const snapshots = await this.mutateSelected(picked, (b) => {
+        const snapshots = await this.mutateSelected(picked, (b, row) => {
             const current = Array.isArray(b.tags) ? b.tags.map((tag) => String(tag).toLowerCase()) : [];
-            return { ...b, tags: [...new Set([...current, ...(adds.get(this.bookmarkKey(b)) || [])])] };
+            return { ...b, tags: [...new Set([...current, ...(adds.get(this.bookmarkKey(row)) || [])])] };
         });
         ticked.forEach((key) => this.bmSelected.add(key));
         if (!snapshots.failed) this.notify(this.t('config.tagSuggestionApplied', 'Tags added.'), 'success', {
@@ -23647,7 +23689,9 @@ class DashboardConfig {
     showOfferedBookmarks(targetCount) {
         window.TagSuggestLive?.invalidate?.();
         if (!document.getElementById('config-bm-list')) return;
-        if (targetCount > 1 && this.bmCleanupFilter !== 'offered') {
+        // Unsorted is a filter of its own over other rows: replaced, the ones
+        // just searched were gone from the list.
+        if (targetCount > 1 && this.bmCleanupFilter !== 'offered' && !this.isUnsortedBookmarkView()) {
             this.bmCleanupFilter = 'offered';
             this.resetBookmarkVisibleLimit?.();
             this.invalidateVisibleBookmarks();
@@ -23740,9 +23784,9 @@ class DashboardConfig {
         const picked = [...(this.dash.allBookmarks || []), ...(this.dash.unsortedBookmarks || [])]
             .filter((b) => tagsFor.has(this.bookmarkKey(b)));
         const ticked = new Set(this.bmSelected);
-        const snapshots = await this.mutateSelected(picked, (b) => {
+        const snapshots = await this.mutateSelected(picked, (b, row) => {
             const current = Array.isArray(b.tags) ? b.tags.map((tag) => String(tag).toLowerCase()) : [];
-            return { ...b, tags: [...new Set([...current, ...tagsFor.get(this.bookmarkKey(b))])] };
+            return { ...b, tags: [...new Set([...current, ...(tagsFor.get(this.bookmarkKey(row)) || [])])] };
         });
         ticked.forEach((key) => this.bmSelected.add(key));
         if (!snapshots.failed) this.notify(this.t('config.tagSearchApplied', '{n} bookmarks got a tag.')
@@ -23776,15 +23820,20 @@ class DashboardConfig {
         // Held tall while the view is drawn again, so there is nothing to
         // scroll back from: the page never gets short enough to clamp.
         const root = document.documentElement;
-        const held = root.style.minHeight;
+        // A second click before the first write is done: the height from before
+        // is the first one's to hold, and goes back when the last is through.
+        this._tagPlaceHolds = (this._tagPlaceHolds || 0) + 1;
+        if (this._tagPlaceHolds === 1) this._tagPlaceHeight = root.style.minHeight;
         root.style.minHeight = `${root.scrollHeight}px`;
         try {
             await work();
         } finally {
             // Two frames: the repaint and the panel's own draw after it.
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            window.scrollTo({ top: y, behavior: 'instant' });
-            root.style.minHeight = held;
+            // Gone to another view meanwhile: its place is not this one's.
+            if (document.getElementById('config-bm-suggestions')) window.scrollTo({ top: y, behavior: 'instant' });
+            this._tagPlaceHolds -= 1;
+            if (!this._tagPlaceHolds) root.style.minHeight = this._tagPlaceHeight;
             if (attr && position >= 0) {
                 const now = [...document.querySelectorAll(`#config-bm-suggestions [${attr}]`)];
                 const next = now[Math.min(position, now.length - 1)];
@@ -23864,8 +23913,11 @@ class DashboardConfig {
     }
 
     /** Config → Bookmarks → Tag suggestions, from wherever the reader is. */
-    openTagSuggestionsTab() {
-        if (this.bmTab === 'tag-suggestions' && document.getElementById('config-bm-suggestions')) return;
+    async openTagSuggestionsTab() {
+        if (!this.standalone && this.bmTab === 'tag-suggestions' && document.getElementById('config-bm-suggestions')) return;
+        // The view first: the Bookmarks view has no such tab, and drawing one
+        // there left its list on screen with nothing bound to it.
+        if (await this.openConfigView('bookmarks') === false) return;
         this.bmTab = 'tag-suggestions';
         this.render?.();
         this.restoreConfigHash?.();

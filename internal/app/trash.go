@@ -177,6 +177,10 @@ type TrashedBookmark struct {
 	// Source records what deleted it (dashboard, health, config, bulk) purely so
 	// the list can be read back sensibly. It carries no behaviour.
 	Source string `json:"source,omitempty"`
+	// LocalAddress marks an address a tab reported that only "Allow local
+	// bookmarks" lets onto a page. It is kept here all the same, and refused
+	// when it is put back while the setting is off.
+	LocalAddress bool `json:"localAddress,omitempty"`
 }
 
 // TrashData is persisted at data/trash.json.

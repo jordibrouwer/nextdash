@@ -1543,7 +1543,7 @@ class DashboardHealth {
             // fetcher, with the token: the route needs it, and a bare fetch
             // made "Detect redirect" fail on every install that sets one.
             const res = await fetcher(
-                `/api/health/auto-heal-suggest?pageId=${encodeURIComponent(issue.pageId)}&index=${encodeURIComponent(issue.index)}&redirectOnly=1`
+                `/api/health/auto-heal-suggest?pageId=${encodeURIComponent(issue.pageId)}&index=${encodeURIComponent(issue.index)}&url=${encodeURIComponent(issue.url || '')}&redirectOnly=1`
             );
             if (!res.ok) throw new Error(`suggest HTTP ${res.status}`);
             const suggestion = await res.json();
@@ -2677,6 +2677,7 @@ class DashboardHealth {
             }
             const body = await res.json().catch(() => ({}));
             d.data?.invalidatePageDataCache?.();
+            await d.data?.adoptMovedAddresses?.();
             // Re-read the page rather than rendering from memory: a merge deletes
             // rows, and nothing has patched d.bookmarks. Rendering without this
             // left the merged-away duplicates on the dashboard until a page

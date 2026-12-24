@@ -643,7 +643,7 @@ func glancesComputeSpikes(snaps map[string]glancesSnap, since int64, now time.Ti
 }
 
 // glancesCulpritAt is the recorded process or container that used the most
-// processor around a moment that lasted width, with how much it used.
+// processor around a moment that lasted width (the end is the next one's), with how much it used.
 func glancesCulpritAt(snaps map[string]glancesSnap, at, width int64, now time.Time) (string, float64) {
 	best, name := 0.0, ""
 	around := (glancesSampleEvery * glancesCoarseEvery).Milliseconds()
@@ -651,7 +651,7 @@ func glancesCulpritAt(snaps map[string]glancesSnap, at, width int64, now time.Ti
 		if !(strings.HasPrefix(key, "proc:") || strings.HasPrefix(key, "ct:")) || !strings.HasSuffix(key, ":cpu") {
 			continue
 		}
-		points, _ := snap.window(at-around, at+max(around, width), now)
+		points, _ := snap.window(at-around, at+max(around, width-1), now)
 		for _, p := range points {
 			if p[1] > best {
 				best = p[1]

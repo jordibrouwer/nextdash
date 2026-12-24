@@ -35,6 +35,9 @@ type GlancesIncident struct {
 	// Seen is the last beat that saw it still going: where it ends if nextDash
 	// stops or loses sight of the reading.
 	Seen int64 `json:"seen,omitempty"`
+	// Quiet: its opening was held back (glancesNoticeCooldown) and is still to
+	// be announced.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 type glancesWatch struct {
@@ -110,7 +113,11 @@ func (hs *glancesHost) readIncidentsLocked() {
 		if stored[i].End == 0 {
 			stored[i].End = max(stored[i].Start, stored[i].Seen)
 			// Still so after the restart, it opens again: known already.
-			hs.notices.carry(stored[i].Kind+"\x00"+stored[i].Subject, time.Now())
+			// Unless it was held back and nobody was told.
+			if !stored[i].Quiet {
+				hs.notices.carry(stored[i].Kind+"\x00"+stored[i].Subject, time.Now())
+			}
+			stored[i].Quiet = false
 		}
 	}
 	for key, i := range hs.incidents.index {

@@ -441,7 +441,10 @@ class DashboardEditModePanel {
             };
             const res = await (d.pageNav?.queuePagesSave ? d.pageNav.queuePagesSave(save) : save());
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            if (String(page.id) === String(d.currentPageId)) d.pageNav?.updatePageTitle?.(page.name);
+            if (String(page.id) === String(d.currentPageId)) {
+                d.pageNav?.updatePageTitle?.(page.name);
+                d.pageNav?.updateDocumentTitle?.();
+            }
         } catch (error) {
             Object.assign(page, previous);
             d.pageNav?.renderPageNavigation?.();

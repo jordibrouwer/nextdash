@@ -262,7 +262,11 @@
             undoCallback: async () => {
                 // Category ids repeat across pages: only put them back where they were.
                 if (String(dash.currentPageId) !== pageId) return;
-                setDividers(dash, categoryId, before);
+                // This one back among the labels of now.
+                const now = dividersOf(dash, categoryId).map((d) => ({ ...d }));
+                if (now.some((d) => d.id === id)) return;
+                now.splice(Math.min(before.indexOf(gone), now.length), 0, gone);
+                setDividers(dash, categoryId, now);
                 redraw(dash, categoryId);
             },
         });

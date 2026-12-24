@@ -2383,9 +2383,9 @@
             .filter((b) => adds.has(this.bookmarkKey(b)));
         if (!picked.length) return;
         const ticked = new Set(this.bmSelected);
-        const snapshots = await this.mutateSelected(picked, (b) => {
+        const snapshots = await this.mutateSelected(picked, (b, row) => {
             const current = Array.isArray(b.tags) ? b.tags.map((tag) => String(tag).toLowerCase()) : [];
-            return { ...b, tags: [...new Set([...current, adds.get(this.bookmarkKey(b))])] };
+            return { ...b, tags: [...new Set([...current, adds.get(this.bookmarkKey(row))])] };
         });
         ticked.forEach((key) => this.bmSelected.add(key));
         const refresh = () => {

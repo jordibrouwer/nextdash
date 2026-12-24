@@ -129,6 +129,12 @@ func (m *glancesNoticeMemory) allow(ev GlancesIncidentEvent, now time.Time) bool
 	}
 }
 
+func (m *glancesNoticeMemory) isMuted(key string) bool {
+	m.Lock()
+	defer m.Unlock()
+	return m.muted[key]
+}
+
 // overdue are the muted openings whose cooldown is over, keyed like allow: the
 // ones still open are announced now, or a host that went down for good just
 // after a blip would never be.
@@ -154,6 +160,19 @@ func (hs *glancesHost) openIncident(key string) (GlancesIncident, bool) {
 		return GlancesIncident{}, false
 	}
 	return hs.incidents.log[i], true
+}
+
+// setIncidentQuiet records whether the opening of an incident going on is still
+// to be announced, for a restart in between.
+func (hs *glancesHost) setIncidentQuiet(key string, quiet bool) {
+	hs.incidents.Lock()
+	defer hs.incidents.Unlock()
+	i, ok := hs.incidents.index[key]
+	if !ok || i >= len(hs.incidents.log) || hs.incidents.log[i].Quiet == quiet {
+		return
+	}
+	hs.incidents.log[i].Quiet = quiet
+	hs.saveIncidentsLocked()
 }
 
 // glancesNoticeFor is the message for an incident that opened or closed.
@@ -208,8 +227,13 @@ func (h *Handlers) glancesNotify(ctx context.Context, cfg GlancesConfig, hs *gla
 	for _, ev := range events {
 		// A lost reading goes through allow like a close: it replaces an alert,
 		// and one that was muted had no alert to replace.
-		if cfg.notifies(ev.Incident.Kind) && hs.notices.allow(ev, time.Now()) {
+		if !cfg.notifies(ev.Incident.Kind) {
+			continue
+		}
+		if hs.notices.allow(ev, time.Now()) {
 			notices = append(notices, glancesNoticeFor(cfg, ev))
+		} else if key := ev.Incident.Kind + "\x00" + ev.Incident.Subject; ev.Opened && hs.notices.isMuted(key) {
+			hs.setIncidentQuiet(key, true)
 		}
 	}
 	now := time.Now()
@@ -221,6 +245,7 @@ func (h *Handlers) glancesNotify(ctx context.Context, cfg GlancesConfig, hs *gla
 		ev := GlancesIncidentEvent{Incident: in, Opened: true}
 		if hs.notices.allow(ev, now) {
 			notices = append(notices, glancesNoticeFor(cfg, ev))
+			hs.setIncidentQuiet(key, false)
 		}
 	}
 	if len(notices) == 0 {
