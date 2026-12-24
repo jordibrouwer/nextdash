@@ -45,6 +45,9 @@ try {
   assert.strictEqual(ff.browser_specific_settings.gecko.id, GECKO_ID);
   assert.strictEqual(ff.browser_specific_settings.gecko.strict_min_version, GECKO_MIN_VERSION);
   assert.deepStrictEqual(ff.browser_specific_settings.gecko.data_collection_permissions.required, ['browsingActivity']);
+  // Firefox's own default adds upgrade-insecure-requests, which turns an
+  // http://192.168.x.x server into https and so into "not reachable".
+  assert.strictEqual(ff.content_security_policy?.extension_pages, "script-src 'self'; object-src 'self'");
   assert.deepStrictEqual(ff.commands, source.commands, 'both shortcuts carry over');
 
   for (const target of [chromium, firefox]) {

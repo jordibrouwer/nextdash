@@ -45,6 +45,9 @@ export function backgroundHelperScripts(backgroundSource) {
 export function firefoxManifest(chromiumManifest, helperScripts) {
   const manifest = structuredClone(chromiumManifest);
   manifest.background = { scripts: [...helperScripts, 'background.js'] };
+  // Firefox's default policy upgrades every request to https, and a nextDash on
+  // the home network is often plain http. This is that default without it.
+  manifest.content_security_policy = { extension_pages: "script-src 'self'; object-src 'self'" };
   manifest.browser_specific_settings = {
     gecko: {
       id: GECKO_ID,
