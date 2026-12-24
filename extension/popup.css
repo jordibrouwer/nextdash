@@ -415,3 +415,71 @@ button[type="submit"].btn-primary {
 .quick-save-result[hidden] {
   display: none;
 }
+
+/* Where else you can search */
+.search-tips[hidden],
+.search-strip[hidden],
+.search-sidebar-only[hidden] {
+  display: none;
+}
+
+.search-tips {
+  margin-bottom: var(--padding-medium);
+  padding: var(--padding-medium);
+  border: var(--border-width) solid var(--accent-success);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.search-tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.search-tips-head h2 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.search-tips .search-tips-close {
+  width: auto;
+  margin: 0;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.search-tips .search-tips-close:hover {
+  color: var(--text-primary);
+}
+
+.search-tips p {
+  margin-top: var(--padding-small);
+}
+
+.search-tips .search-open-sidebar {
+  margin-top: var(--padding-medium);
+}
+
+.search-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--padding-medium);
+  padding-top: var(--padding-medium);
+  border-top: var(--border-width) solid var(--border-secondary);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.search-tips kbd,
+.search-strip kbd {
+  padding: 0 4px;
+  border: var(--border-width) solid var(--border-primary);
+  background: var(--background-secondary);
+  color: var(--text-primary);
+}

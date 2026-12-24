@@ -252,6 +252,68 @@ const groupNode = (pageLocator, name) => pageLocator.locator('details.side-group
     .filter({ has: pageLocator.page().locator(':scope > summary', { hasText: name }) });
 const names = (locator) => locator.locator('.side-name').allTextContents();
 
+test.describe('extension popup: more ways to search', () => {
+    test.setTimeout(60_000);
+
+    test('nothing about search before a server is set', async () => {
+        const { close, page } = await launchExtension();
+        try {
+            // The strip is decided along with the card, after the settings are read.
+            await expect(page.locator('body')).toHaveAttribute('data-search-tips', 'none');
+            await expect(page.locator('#search-tips')).toBeHidden();
+            await expect(page.locator('#search-strip')).toBeHidden();
+        } finally {
+            await close();
+        }
+    });
+
+    test('the card makes way for a strip once closed, for good', async ({ baseURL }) => {
+        const { context, close, extensionId } = await launchConfigured(baseURL);
+        try {
+            const popup = await openPopup(context, extensionId);
+            await expect(popup.locator('#search-tips')).toContainText('nd');
+            await expect(popup.locator('#search-strip')).toBeHidden();
+            // Chromium has no sidebar to offer.
+            await expect(popup.locator('.search-sidebar-only:visible')).toHaveCount(0);
+
+            await popup.keyboard.type('x');
+            await expect(popup.locator('#search-tips')).toBeHidden();
+            await popup.keyboard.press('Escape');
+
+            await popup.locator('#search-tips-close').click();
+            await expect(popup.locator('#search-tips')).toBeHidden();
+            await expect(popup.locator('#search-strip')).toContainText('nd');
+            await expect(popup.locator('#ext-search-input')).toBeFocused();
+
+            const again = await openPopup(context, extensionId);
+            await expect(again.locator('#search-strip')).toBeVisible();
+            await expect(again.locator('#search-tips')).toBeHidden();
+        } finally {
+            await close();
+        }
+    });
+
+    test('with a sidebar, the card and the strip both open it', async ({ baseURL }) => {
+        const { context, close, extensionId } = await launchConfigured(baseURL);
+        try {
+            // Firefox's API, which Chromium does not have.
+            await context.addInitScript(() => {
+                window.opened = 0;
+                window.close = () => {};
+                Object.defineProperty(chrome, 'sidebarAction', { value: { open: async () => { window.opened += 1; } } });
+            });
+            const popup = await openPopup(context, extensionId);
+            await popup.locator('#search-tips .search-open-sidebar').click();
+            expect(await popup.evaluate(() => window.opened)).toBe(1);
+            await popup.locator('#search-tips-close').click();
+            await popup.locator('#search-strip .search-open-sidebar').click();
+            expect(await popup.evaluate(() => window.opened)).toBe(2);
+        } finally {
+            await close();
+        }
+    });
+});
+
 test.describe('extension sidebar', () => {
     test.setTimeout(60_000);
 

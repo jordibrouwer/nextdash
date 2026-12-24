@@ -102,5 +102,14 @@
   "placeUnsorted": "Unsorted",
   "sidebarBrowseLabel": "Bookmarks by page",
   "omniboxDefault": "Open the best nextDash match",
+  "tipsTitle": "More ways to search",
+  "tipsClose": "Close",
+  "tipsAddressBar": "In the address bar:",
+  "tipsAddressBarShort": "Address bar:",
+  "tipsSpace": "space",
+  "tipsWord": "your word",
+  "tipsSidebar": "The sidebar keeps your bookmarks next to the page.",
+  "tipsSidebarShort": "Sidebar",
+  "tipsOpenSidebar": "Open sidebar",
   "omniboxNoServer": "Set up nextDash first: Enter opens the settings"
 }

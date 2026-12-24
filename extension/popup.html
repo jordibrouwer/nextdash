@@ -18,6 +18,15 @@
             <p id="ext-search-hint" class="ext-search-hint"></p>
         </div>
         <div id="popup-main">
+        <section id="search-tips" class="search-tips" aria-labelledby="search-tips-title" hidden>
+            <div class="search-tips-head">
+                <h2 id="search-tips-title" data-i18n="tipsTitle">More ways to search</h2>
+                <button type="button" id="search-tips-close" class="search-tips-close" data-i18n-aria="tipsClose" aria-label="Close">✕</button>
+            </div>
+            <p><span data-i18n="tipsAddressBar">In the address bar:</span> <kbd>nd</kbd> <kbd data-i18n="tipsSpace">space</kbd> <span data-i18n="tipsWord">your word</span></p>
+            <p class="search-sidebar-only" data-i18n="tipsSidebar">The sidebar keeps your bookmarks next to the page.</p>
+            <button type="button" class="btn-secondary search-open-sidebar search-sidebar-only" data-i18n="tipsOpenSidebar">Open sidebar</button>
+        </section>
         <div class="tabs">
             <button class="tab-button active" type="button" data-tab="save" data-i18n="tabSave">Save</button>
             <button class="tab-button" type="button" data-tab="settings" data-i18n="tabSettings">Settings</button>
@@ -138,6 +147,10 @@
             </form>
         </div>
         <div id="message" class="message"></div>
+        <div id="search-strip" class="search-strip" hidden>
+            <span><span data-i18n="tipsAddressBarShort">Address bar:</span> <kbd>nd</kbd> <kbd data-i18n="tipsSpace">space</kbd></span>
+            <button type="button" class="btn-secondary-small search-open-sidebar search-sidebar-only" data-i18n="tipsSidebarShort">Sidebar</button>
+        </div>
         </div>
     </div>
     <script src="save-common.js"></script>
@@ -152,6 +165,7 @@
     <script src="search/open-bookmark.js"></script>
     <script src="search/search-panel.js"></script>
     <script src="popup-search.js"></script>
+    <script src="popup-tips.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>
