@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>nextDash Bookmark Saver</title>
+    <meta name="color-scheme" content="light dark">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="fonts/fonts.css">
     <link rel="stylesheet" href="popup.css">
     <link rel="stylesheet" href="bookmark-form-preview.css">
@@ -133,6 +135,13 @@
                 <label for="write-token" data-i18n="labelWriteToken">Write token (optional):</label>
                 <input type="password" id="write-token" autocomplete="off" spellcheck="false" data-i18n-placeholder="writeTokenPlaceholder" placeholder="Same as NEXTDASH_WRITE_TOKEN on server">
                 <p class="ext-setting-hint" data-i18n="settingWriteTokenHint">Only needed when your nextDash server requires X-NextDash-Token for write API calls.</p>
+
+                <label for="color-scheme" data-i18n="labelColorScheme">Appearance:</label>
+                <select id="color-scheme">
+                    <option value="" data-i18n="colorSchemeSystem">Same as the browser</option>
+                    <option value="light" data-i18n="colorSchemeLight">Light</option>
+                    <option value="dark" data-i18n="colorSchemeDark">Dark</option>
+                </select>
 
                 <label class="ext-setting-checkbox" for="extension-allow-duplicate-urls">
                     <input type="checkbox" id="extension-allow-duplicate-urls">

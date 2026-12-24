@@ -31,6 +31,41 @@ test.describe('extension popup', () => {
         }
     });
 
+    test('light or dark: the system decides until one is chosen, and Reset gives it back', async () => {
+        const { context, close, extensionId, page } = await launchExtension();
+        const background = (p) => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        const [LIGHT, DARK] = ['rgb(255, 255, 255)', 'rgb(0, 0, 0)'];
+        try {
+            await page.emulateMedia({ colorScheme: 'light' });
+            await expect.poll(() => background(page)).toBe(LIGHT);
+            await page.emulateMedia({ colorScheme: 'dark' });
+            await expect.poll(() => background(page)).toBe(DARK);
+
+            await page.locator('.tab-button[data-tab="settings"]').click();
+            await page.locator('#color-scheme').selectOption('light');
+            await expect.poll(() => background(page)).toBe(LIGHT);
+
+            // Another page of the extension, such as the sidebar, and one that is open already.
+            const sidebar = await context.newPage();
+            await sidebar.emulateMedia({ colorScheme: 'light' });
+            await sidebar.goto(`chrome-extension://${extensionId}/sidebar.html`);
+            await page.locator('#color-scheme').selectOption('dark');
+            await expect.poll(() => background(sidebar)).toBe(DARK);
+
+            await page.reload();
+            await expect(page.locator('#color-scheme')).toHaveValue('dark');
+            await page.emulateMedia({ colorScheme: 'light' });
+            expect(await background(page)).toBe(DARK);
+
+            await page.locator('.tab-button[data-tab="settings"]').click();
+            await page.locator('#reset-settings-btn').click();
+            await expect(page.locator('#color-scheme')).toHaveValue('');
+            await expect.poll(() => background(page)).toBe(LIGHT);
+        } finally {
+            await close();
+        }
+    });
+
     test('loads popup, saves settings, and saves a bookmark', async ({ baseURL }) => {
         const { close, extensionId, page } = await launchConfigured(baseURL);
         try {
