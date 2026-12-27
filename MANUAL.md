@@ -5645,7 +5645,7 @@ The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page 
 
 **Install in Chrome or Chromium:** open `chrome://extensions/`, switch on **Developer mode**, click **Load unpacked** and choose the `extension/` folder.
 
-**Install in Firefox:** run `npm run build:extension` in a source checkout, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `dist/extension/firefox/manifest.json`. Firefox does not keep an unsigned add-on: after a restart you load it again. More in [`extension/README.md`](extension/README.md).
+**Install in Firefox:** open [nextDash Bookmark Saver](https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/) on addons.mozilla.org and click **Add to Firefox**. It needs Firefox 140 or later on a computer; there is no version for Android. Firefox keeps it after a restart and updates it by itself. If you loaded the extension by hand before, remove that one first. To try a build of your own, see [`extension/README.md`](extension/README.md#trying-the-firefox-build).
 
 **Set up:** extension icon → **Settings** → your nextDash address, the write token if the server has one, and a default page. When you save, the browser asks to let the extension reach that address; it asks for no other site. If it has no access, for example after an update, the toolbar button shows **?** and the popup has **Allow access**.
 

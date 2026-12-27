@@ -24,7 +24,9 @@ A browser extension that allows you to save bookmarks directly to your nextDash 
 
 ### Firefox
 
-Build the Firefox version and load it as a temporary add-on: see [Trying the Firefox build](#trying-the-firefox-build). Firefox only keeps add-ons that Mozilla has signed, so a build of your own is gone after Firefox restarts.
+Open [nextDash Bookmark Saver](https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/) on addons.mozilla.org and click **Add to Firefox**. It needs Firefox 140 or later on a computer; there is no version for Android. Firefox keeps it after a restart and updates it by itself. If you loaded the extension by hand before, remove that one first.
+
+To try a build of your own, see [Trying the Firefox build](#trying-the-firefox-build). Firefox only keeps add-ons that Mozilla has signed, so that one is gone after Firefox restarts.
 
 ### Safari
 
