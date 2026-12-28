@@ -5643,7 +5643,7 @@ Channel names: `mutate`, `status`, `security`, `health`, `sources`, `feeds`, `ar
 
 The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page or to the inbox, and searches the bookmarks you have. It runs in Chrome and other Chromium browsers, and in Firefox 140 or later.
 
-**Install in Chrome or Chromium:** open `chrome://extensions/`, switch on **Developer mode**, click **Load unpacked** and choose the `extension/` folder.
+**Install in Chrome or Chromium:** open [nextDash Bookmark Saver](https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip) in the Chrome Web Store and click **Add to Chrome**. The same page works for Edge, Brave, Vivaldi and other Chromium browsers; Edge may ask you to allow extensions from other stores first. The browser updates it by itself. If you loaded the extension by hand before, remove that one on `chrome://extensions/` and enter your server address again in the new one: the browser sees them as two extensions. To try a build of your own, see [`extension/README.md`](extension/README.md#trying-the-chromium-build).
 
 **Install in Firefox:** open [nextDash Bookmark Saver](https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/) on addons.mozilla.org and click **Add to Firefox**. It needs Firefox 140 or later on a computer; there is no version for Android. Firefox keeps it after a restart and updates it by itself. If you loaded the extension by hand before, remove that one first. To try a build of your own, see [`extension/README.md`](extension/README.md#trying-the-firefox-build).
 

@@ -17,10 +17,9 @@ A browser extension that allows you to save bookmarks directly to your nextDash 
 
 ### Chrome, Edge and other Chromium browsers
 
-1. Open Chrome and go to `chrome://extensions/`
-2. Enable "Developer mode" in the top right
-3. Click "Load unpacked" and select the `extension` folder from this repository
-4. The extension should now be installed and visible in your extensions list
+Open [nextDash Bookmark Saver](https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip) in the Chrome Web Store and click **Add to Chrome**. The same page works for Edge, Brave, Vivaldi and other Chromium browsers; Edge may ask you to allow extensions from other stores first. The browser updates it by itself. If you loaded the extension by hand before, remove that one on `chrome://extensions/` and enter your server address again in the new one: the browser sees them as two extensions.
+
+To try a build of your own, see [Trying the Chromium build](#trying-the-chromium-build).
 
 ### Firefox
 
@@ -138,6 +137,14 @@ This writes `dist/extension/nextDash.app`. Apple's packager makes the Xcode proj
 The app is signed with the *Apple Development* certificate in your keychain; `NEXTDASH_SAFARI_IDENTITY` picks another one. That is for your own Mac. Without a certificate, turn on **Allow unsigned extensions** in Safari's developer settings, again after every restart of Safari. Giving the app to other people takes a paid Apple Developer membership: through the App Store, or signed with a Developer ID and notarized.
 
 To try a change without the app, use **Add Temporary Extension…** in Safari's developer settings and choose `dist/extension/safari/`. Safari removes it when it quits.
+
+### Trying the Chromium build
+
+1. Open `chrome://extensions/` and switch on **Developer mode**.
+2. Click **Load unpacked** and choose the `extension/` folder.
+3. After a change, click the reload button on its card.
+
+It gets its own id, so it runs next to the store version. Turn one of them off while you test.
 
 ### Trying the Firefox build
 
