@@ -26,11 +26,10 @@ const query = (page) => page.evaluate(() => window.dashboardInstance.searchCompo
 
 test.describe('search', () => {
     /*
-     * The click had its own copy of the Enter dispatch, with no branch for the
-     * mode hint: it fell through to openBookmark(undefined), which closed the
-     * panel and threw when the timer read bookmark.url.
+     * The click had its own copy of the Enter dispatch and could fall through to
+     * openBookmark(undefined), which closed the panel and threw.
      */
-    test('clicking the "press / to search names" hint runs the name search', async ({ page }) => {
+    test('clicking a bookmark found by its name opens it', async ({ page }) => {
         await dashboard(page);
         await page.evaluate(async () => {
             const d = window.dashboardInstance;
@@ -51,14 +50,17 @@ test.describe('search', () => {
         });
         await page.keyboard.type('qwertyprobe', { delay: 10 });
 
-        const hint = page.locator('#search-matches .search-match', { hasText: 'Press / to search names' });
-        await expect(hint).toBeVisible({ timeout: 10_000 });
+        await page.evaluate(() => {
+            window.__opened = [];
+            window.dashboardInstance.searchComponent.openBookmark = (b) => { window.__opened.push(b?.name); };
+        });
+        const row = page.locator('#search-matches .search-match', { hasText: 'Qwertyprobe notes' });
+        await expect(row).toBeVisible({ timeout: 10_000 });
         const errors = [];
         page.on('pageerror', (err) => errors.push(err.message));
-        await hint.click();
+        await row.click();
 
-        await expect.poll(() => query(page)).toBe('/qwertyprobe');
-        await expect(page.locator('#shortcut-search.show')).toBeVisible();
+        await expect.poll(() => page.evaluate(() => window.__opened)).toEqual(['Qwertyprobe notes']);
         // A check that NO error follows the click: give a late throw the time to land.
         await page.waitForTimeout(250);
         expect(errors).toEqual([]);

@@ -73,10 +73,9 @@ test('an exact shortcut still leads the list', async ({ page }) => {
     expect(result.names[0]).toBe(pick.name);
 });
 
-test('typing in the overlay still respects the mode setting', async ({ page }) => {
-    // The change is scoped to arrived queries. Someone typing can still press
-    // the prefix, so their setting keeps deciding — otherwise this would be a
-    // silent behaviour change for every existing install.
+test('typing the start of a shortcut lists shortcuts, not names', async ({ page }) => {
+    // Names step in only when no shortcut starts with what was typed: the mode
+    // setting still decides what a bare letter looks for.
     await markWhatsNewSeen(page);
     await page.goto('/');
     await page.waitForSelector('.bookmark-link', { timeout: 15_000 });
@@ -86,15 +85,15 @@ test('typing in the overlay still respects the mode setting', async ({ page }) =
     const typed = await page.evaluate(() => {
         const s = window.dashboardInstance.searchComponent;
         s.interleaveMode = false;               // shortcut-first, the default
-        const long = (window.dashboardInstance.bookmarks || [])
-            .find((b) => (b.name || '').length > 5);
-        s.currentQuery = long.name;
+        s.settings.enableFuzzySuggestions = false;
+        const letter = [...s.shortcuts.keys()][0][0];
+        s.currentQuery = letter;
         s.updateSearch();
-        return {
-            name: long.name,
-            matches: (s.searchMatches || []).map((m) => m.bookmark?.name).filter(Boolean),
-        };
+        return { letter, rows: s.searchMatches.filter((m) => m.bookmark).map((m) => [m.type, m.shortcut]) };
     });
-    expect(typed.matches, 'typing now behaves like an arrived query, which was not the intent')
-        .not.toContain(typed.name);
+    expect(typed.rows.length).toBeGreaterThan(0);
+    typed.rows.forEach(([type, shortcut]) => {
+        expect(type).not.toBe('fuzzy');
+        expect(String(shortcut).toLowerCase().startsWith(typed.letter)).toBe(true);
+    });
 });

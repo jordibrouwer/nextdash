@@ -416,7 +416,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/search-tools.js":                                     "29f4e17fd0c9",
 	"js/search-usually-now.js":                               "e455121b7152",
 	"js/search-web.js":                                       "f014e68589dd",
-	"js/search.js":                                           "dfba1abd64bd",
+	"js/search.js":                                           "5b9ad7f50677",
 	"js/select.js":                                           "b1332c79db46",
 	"js/server-reachability.js":                              "f27c9a37929a",
 	"js/settings-sanitize.js":                                "2ab9c31bc877",

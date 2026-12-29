@@ -67,7 +67,7 @@ test('switching to name search selects the first bookmark, not the group heading
     await sc(page, (s) => { s.openSearchInterface(); });
     await page.keyboard.type('mail');
     // The search has settled: a pending redraw would choose the row again.
-    await expect.poll(() => sc(page, (s) => s.selectableMatches.some((m) => m.type === 'mode-hint') && !s._debounceTimer)).toBe(true);
+    await expect.poll(() => sc(page, (s) => s.selectableMatches.some((m) => m.bookmark?.name === 'Mail') && !s._debounceTimer)).toBe(true);
     await page.keyboard.press('/');
     await expect.poll(() => query(page)).toBe('/mail');
     await expect.poll(() => names(page)).toContain('Mail');
@@ -75,6 +75,41 @@ test('switching to name search selects the first bookmark, not the group heading
     expect(await sc(page, (s) => s.selectableMatches[s.selectedMatchIndex]?.bookmark?.name)).toBe('Mail');
     await page.keyboard.press('Enter');
     expect(await page.evaluate(() => window.__opened)).toEqual(['Mail']);
+});
+
+test('Enter after a name opens the best bookmark, with the filters under it; a shortcut still comes first', async ({ page }) => {
+    await openDashboard(page);
+    await seedSearch(page, [
+        { name: 'Compose docker files', tags: ['docker'] }, { name: 'Docker Hub', tags: ['docker'] },
+        { name: 'Contacts' }, { name: 'Dozzle', shortcut: 'DZ' }, { name: 'DZ notes', tags: ['dzine'] },
+    ]);
+    const type = async (text) => {
+        await page.evaluate(() => { window.__opened = []; });
+        await sc(page, (s) => { s.openSearchInterface(); });
+        await page.keyboard.type(text);
+        await expect.poll(() => sc(page, (s) => `${s.currentQuery}${s._debounceTimer ? '...' : ''}`)).toBe(text);
+    };
+    await type('dock');
+    const types = await sc(page, (s) => s.searchMatches.map((m) => m.groupId === 'inline_filters' ? 'filters' : (m.bookmark ? 'bookmark' : m.type)));
+    expect(types.indexOf('filters'), JSON.stringify(types)).toBeGreaterThan(types.lastIndexOf('bookmark'));
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => window.__opened)).toEqual(['Docker Hub']);
+
+    await page.keyboard.press('Escape');
+    await type('tag:dock');
+    expect(await sc(page, (s) => s.selectableMatches[0]?.groupId)).toBe('inline_filters');
+    await page.keyboard.press('Escape');
+
+    // "con" also starts "config": both are listed.
+    await type('con');
+    await expect.poll(() => names(page)).toContain('Contacts');
+    await page.keyboard.press('Escape');
+
+    // The shortcut you typed leads, also where a tag starts with it.
+    await sc(page, (s) => { s.settings.shortcutOpenMode = 'enter'; });
+    await type('dz');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => window.__opened)).toEqual(['Dozzle']);
 });
 
 test('filters see each page\'s own copy of an address, and category: knows the other page\'s names', async ({ page }) => {

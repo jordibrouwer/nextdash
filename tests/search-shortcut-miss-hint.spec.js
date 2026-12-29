@@ -3,16 +3,12 @@ const { test, expect } = require('./fixtures');
 const { markWhatsNewSeen, dismissBlockingOverlays, dismissOnboardingIfPresent } = require('./e2e-helpers');
 
 /**
- * "Nothing found" is only true when nothing was found.
+ * A name finds its bookmark, also when no shortcut starts with it.
  *
  * With *Switch Search Mode* off — the default — typing letters looks for a
- * bookmark shortcut. Type a bookmark's name and there is usually no shortcut by
- * that name, so the overlay reports nothing, while the bookmark it describes is
- * sitting on the page. The search knew: it simply looked in one of its two
- * places.
- *
- * So when the shortcut search comes back empty and a name search would not, the
- * overlay says so, and names the key that gets there.
+ * bookmark shortcut. When none starts with them the list shows the bookmarks
+ * with that name, the best one selected, so Enter opens it. It used to be one
+ * row that said to press `/`.
  */
 async function typeInSearch(page, query) {
     await markWhatsNewSeen(page);
@@ -37,7 +33,7 @@ async function typeInSearch(page, query) {
     }, query);
 }
 
-test('a name that matches no shortcut offers the way to find it', async ({ page }) => {
+test('a name that matches no shortcut lists the bookmark', async ({ page }) => {
     await markWhatsNewSeen(page);
     await page.goto('/');
     await page.waitForSelector('.bookmark-link', { timeout: 15_000 });
@@ -48,44 +44,17 @@ test('a name that matches no shortcut offers the way to find it', async ({ page 
     expect(name, 'no bookmark with a long enough name').toBeTruthy();
 
     const matches = await typeInSearch(page, name);
-    const hint = matches.find((m) => m.type === 'mode-hint');
-    expect(hint, `typing "${name}" gave no hint, only ${JSON.stringify(matches)}`).toBeTruthy();
-    // It has to name the key, or it is just a nicer way of saying nothing.
-    expect(hint.label).toContain('/');
-    expect(hint.label).toContain(name);
+    expect(matches.map((m) => m.name), `typing "${name}" gave ${JSON.stringify(matches)}`).toContain(name);
 });
 
-test('a query nothing matches gets no hint', async ({ page }) => {
-    // The hint is a statement of fact — there IS a name match. Without one,
-    // "nothing found" is the honest answer and an extra row is noise.
+test('a query nothing matches lists no bookmark', async ({ page }) => {
     const matches = await typeInSearch(page, 'zzzqqxnothingmatchesthis');
-    expect(matches.find((m) => m.type === 'mode-hint')).toBeFalsy();
-});
-
-test('a query that does match a shortcut gets no hint', async ({ page }) => {
-    await markWhatsNewSeen(page);
-    await page.goto('/');
-    await page.waitForSelector('.bookmark-link', { timeout: 15_000 });
-    const shortcut = await page.evaluate(() => {
-        const b = (window.dashboardInstance?.bookmarks || []).find((x) => (x.shortcut || '').trim());
-        return b ? b.shortcut : null;
-    });
-    test.skip(!shortcut, 'no bookmark carries a shortcut in this fixture');
-
-    const matches = await typeInSearch(page, shortcut);
-    expect(matches.find((m) => m.type === 'mode-hint'),
-        'the shortcut search worked, so there is nothing to explain').toBeFalsy();
+    expect(matches.filter((m) => m.name)).toEqual([]);
 });
 
 /*
- * The hint names a key, so that key has to work.
- *
- * The `/` handler returned early whenever *Switch Search Mode* was off -- the
- * default, and the only state in which this hint is ever shown. So the overlay
- * told the reader to press `/`, and then dropped it: the query did not change,
- * nothing switched, and the bookmark it had just promised stayed out of reach.
- * The setting's own help says `/` works in both states and only its meaning
- * flips, which is what this checks.
+ * `/` switches one search between shortcut and name, in both states of
+ * *Switch Search Mode*; only its meaning flips.
  */
 async function openSearchAndType(page, { interleaveMode }) {
     await markWhatsNewSeen(page);
@@ -114,9 +83,8 @@ test('/ switches the mode with Switch Search Mode off', async ({ page }) => {
     await page.keyboard.press('/');
     const after = await page.evaluate(() => window.dashboardInstance.searchComponent.currentQuery);
 
-    // In front, not appended: the prefix is read from the first character, and
-    // the hint's own Enter action builds the same `/${query}`. A trailing slash
-    // would land in the box and switch nothing.
+    // In front, not appended: the prefix is read from the first character. A
+    // trailing slash would land in the box and switch nothing.
     expect(after).toBe('/abc');
 });
 
@@ -137,7 +105,7 @@ test('/ switches the mode with Switch Search Mode on', async ({ page }) => {
  * When tags moved into the search panel it became that mode's prefix
  * (SearchComponent.MODE_ENTRY), and a bare `/` sitting in an empty box was
  * never useful. The mode switch itself is untouched: with something typed, `/`
- * still leads the query, which is what the hint's Enter action builds.
+ * still leads the query.
  */
 test('pressing / on an empty search enters tag mode', async ({ page }) => {
     await markWhatsNewSeen(page);
@@ -161,7 +129,7 @@ test('pressing / on an empty search enters tag mode', async ({ page }) => {
     expect(after).toBe('tag:');
 
     // And with something typed, the key still leads the query rather than
-    // replacing it — the mode switch the hint points at.
+    // replacing it.
     await page.evaluate(() => {
         const sc = window.dashboardInstance.searchComponent;
         sc.currentQuery = 'read';
