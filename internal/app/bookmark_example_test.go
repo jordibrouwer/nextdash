@@ -160,14 +160,18 @@ func TestDraggingAnExampleEndsItButNotItsNeighbours(t *testing.T) {
 
 func TestMovingAnExampleToAnotherPageEndsIt(t *testing.T) {
 	h := exampleFixture(t)
+	const otherPage = 2
+	if err := h.store.SavePage(Page{ID: otherPage, Name: "other"}); err != nil {
+		t.Fatal(err)
+	}
 	row := h.store.GetBookmarksByPage(1)[0]
-	body, _ := json.Marshal(map[string]any{"toPage": defaultNewsPageID, "items": []map[string]any{{"pageId": 1, "url": row.URL}}})
+	body, _ := json.Marshal(map[string]any{"toPage": otherPage, "items": []map[string]any{{"pageId": 1, "url": row.URL}}})
 	rec := httptest.NewRecorder()
 	h.MoveBookmarks(rec, httptest.NewRequest(http.MethodPost, "/api/bookmarks/move", bytes.NewReader(body)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("move = %d %s", rec.Code, rec.Body.String())
 	}
-	if exampleByURL(t, h, defaultNewsPageID, row.URL).Example {
+	if exampleByURL(t, h, otherPage, row.URL).Example {
 		t.Error("a moved row is still an example")
 	}
 }

@@ -262,7 +262,8 @@ func TestReview8ReplaceStarterLeavesNewsAndInbox(t *testing.T) {
 	if err := r.h.store.ResetAllData(); err != nil {
 		t.Fatal(err)
 	}
-	news := len(r.h.store.GetBookmarksByPage(defaultNewsPageID))
+	writeLegacySeed(t, r.h)
+	news := len(r.h.store.GetBookmarksByPage(legacyNewsPageID))
 	if news == 0 {
 		t.Fatal("no news page in this seed")
 	}
@@ -272,8 +273,15 @@ func TestReview8ReplaceStarterLeavesNewsAndInbox(t *testing.T) {
 	}); rec.Code != 200 {
 		t.Fatalf("add: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := len(r.h.store.GetBookmarksByPage(defaultNewsPageID)); got != news {
+	if got := len(r.h.store.GetBookmarksByPage(legacyNewsPageID)); got != news {
 		t.Fatalf("the news page has %d links, want %d", got, news)
+	}
+	// Undo puts back the starter links this install had, not today's.
+	if rec := r.call("POST", "/api/discovery/undo-add", nil); rec.Code != 200 {
+		t.Fatalf("undo: %d %s", rec.Code, rec.Body.String())
+	}
+	if got, want := len(r.h.store.GetBookmarksByPage(1)), len(legacyMainPage().Bookmarks); got != want {
+		t.Fatalf("after Undo main has %d links, want the %d it had", got, want)
 	}
 }
 

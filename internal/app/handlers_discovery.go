@@ -178,13 +178,15 @@ func (h *Handlers) DiscoveryAddHandler(w http.ResponseWriter, r *http.Request) {
 		items = append(items, discoveryAddItem{App: a, Category: want.Category, IconFile: discoveryIconFile(r.Context(), a.Icon)})
 	}
 
-	replaced := false
+	var replacedSeed *PageWithBookmarks
 	if req.ReplaceStarter && len(items) > 0 && req.PageID == defaultMainPage().Page.ID {
 		var err error
-		if replaced, err = h.clearStarterMain(); !respondStorePersistError(w, err) {
+		if replacedSeed, err = h.clearStarterMain(); !respondStorePersistError(w, err) {
 			return
 		}
 	}
+
+	replaced := replacedSeed != nil
 
 	h.discoveryMu.Lock()
 	defer h.discoveryMu.Unlock()
@@ -192,6 +194,7 @@ func (h *Handlers) DiscoveryAddHandler(w http.ResponseWriter, r *http.Request) {
 	added, _, err := h.addDiscoveredBookmarks(r.Context(), st, req.PageID, items, false, true)
 	st.CardAdds = added
 	st.StarterReplaced = replaced
+	st.StarterLegacy = replaced && len(replacedSeed.Bookmarks) == len(legacyMainPage().Bookmarks)
 	if saveErr := h.saveDiscoveryLocked(); saveErr != nil && err == nil {
 		err = saveErr
 	}
@@ -304,6 +307,10 @@ func (h *Handlers) DiscoveryUndoAddHandler(w http.ResponseWriter, r *http.Reques
 	st := h.discoveryLocked()
 	adds := append([]discoveryRecentAdd(nil), st.CardAdds...)
 	restore := st.StarterReplaced
+	seed := defaultMainPage()
+	if st.StarterLegacy {
+		seed = legacyMainPage()
+	}
 	h.discoveryMu.Unlock()
 	if len(adds) == 0 && !restore {
 		http.Error(w, "Nothing to undo", http.StatusNotFound)
@@ -319,7 +326,7 @@ func (h *Handlers) DiscoveryUndoAddHandler(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	if restore {
-		if err := h.restoreStarterLinks(); !respondStorePersistError(w, err) {
+		if err := h.restoreStarterLinks(seed); !respondStorePersistError(w, err) {
 			return
 		}
 	}
@@ -333,6 +340,7 @@ func (h *Handlers) DiscoveryUndoAddHandler(w http.ResponseWriter, r *http.Reques
 	if !respondStorePersistError(w, h.withDiscoveryState(func(st *discoveryState) {
 		st.CardAdds = nil
 		st.StarterReplaced = false
+		st.StarterLegacy = false
 	})) {
 		return
 	}
@@ -341,10 +349,9 @@ func (h *Handlers) DiscoveryUndoAddHandler(w http.ResponseWriter, r *http.Reques
 
 // restoreStarterLinks puts the starter page's categories and links back on
 // main, ahead of what is there now, skipping any that are back already.
-func (h *Handlers) restoreStarterLinks() error {
+func (h *Handlers) restoreStarterLinks(seed PageWithBookmarks) error {
 	pageTemplateImportMu.Lock()
 	defer pageTemplateImportMu.Unlock()
-	seed := defaultMainPage()
 	pageID := seed.Page.ID
 	cats := h.store.GetCategoriesByPage(pageID)
 	var restoredCats []Category

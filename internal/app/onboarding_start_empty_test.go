@@ -41,18 +41,22 @@ func TestStartEmptyClearsUntouchedMain(t *testing.T) {
 	}
 }
 
-// With the demo seed, start empty takes the untouched news page away too: an
-// empty start with a second page of links is not empty.
+// An install from up to v1.38 that never touched its starter pages is still
+// recognised, and the news page goes too: an empty start with a second page of links is not empty.
 func TestStartEmptyRemovesTheUntouchedNewsPage(t *testing.T) {
 	useDemoSeed(t)
 	h := newTestHandlers(t)
 	if err := h.store.ResetAllData(); err != nil {
 		t.Fatal(err)
 	}
+	writeLegacySeed(t, h)
 	rec := httptest.NewRecorder()
 	h.StartEmptyOnboarding(rec, httptest.NewRequest("POST", "/api/onboarding/start-empty", strings.NewReader("{}")))
 	if rec.Code != 200 {
 		t.Fatalf("start-empty: %d %s", rec.Code, rec.Body.String())
+	}
+	if n := len(h.store.GetBookmarksByPage(1)); n != 0 {
+		t.Fatalf("main still holds %d of the old starter links", n)
 	}
 	if pages := h.store.GetPages(); len(pages) != 1 || pages[0].ID != 1 {
 		t.Fatalf("pages = %+v, want main alone", pages)
@@ -69,7 +73,8 @@ func TestStartEmptyKeepsAChangedNewsPage(t *testing.T) {
 	if err := h.store.ResetAllData(); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.AddBookmarkToPage(defaultNewsPageID, Bookmark{Name: "Mine", URL: "https://mine.example", Category: "technews"}); err != nil {
+	writeLegacySeed(t, h)
+	if err := h.store.AddBookmarkToPage(legacyNewsPageID, Bookmark{Name: "Mine", URL: "https://mine.example", Category: "technews"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
@@ -77,7 +82,7 @@ func TestStartEmptyKeepsAChangedNewsPage(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("start-empty: %d %s", rec.Code, rec.Body.String())
 	}
-	if n := len(h.store.GetBookmarksByPage(defaultNewsPageID)); n != len(defaultNewsPage().Bookmarks)+1 {
+	if n := len(h.store.GetBookmarksByPage(legacyNewsPageID)); n != len(legacyNewsPage().Bookmarks)+1 {
 		t.Fatalf("news page holds %d links, want it left as it was", n)
 	}
 }

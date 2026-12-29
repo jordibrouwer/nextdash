@@ -107,34 +107,28 @@ func TestDefaultBookmarksIncludeTheProjectSite(t *testing.T) {
 	}
 }
 
-// A fresh install gets the demo set: two pages, around a hundred links, the
-// project listed twice (site and repository), no address twice, and Today on
-// main only.
-func TestFreshInstallSeedsTheDemoPages(t *testing.T) {
+// A fresh install gets one page of a dozen links, the project listed twice
+// (site and repository), no address twice, and Today on main only.
+func TestFreshInstallSeedsTwelveLinksOnOnePage(t *testing.T) {
 	useDemoSeed(t)
 	t.Setenv("NEXTDASH_DATA_DIR", t.TempDir())
 	store := NewStore()
 
 	pages := store.GetPages()
-	if len(pages) != 2 || pages[0].ID != 1 || pages[1].ID != defaultNewsPageID {
-		t.Fatalf("pages = %+v, want main and news", pages)
+	if len(pages) != 1 || pages[0].ID != 1 {
+		t.Fatalf("pages = %+v, want main alone", pages)
 	}
 
 	bookmarks := store.GetAllBookmarks()
-	if n := len(bookmarks); n < 90 || n > 110 {
-		t.Errorf("seeded %d bookmarks, want around a hundred", n)
+	if n := len(bookmarks); n != 12 {
+		t.Errorf("seeded %d bookmarks, want 12", n)
 	}
-	perPage := map[int]int{}
 	urls := map[string]string{}
 	for _, b := range bookmarks {
-		perPage[b.PageID]++
 		if other, dup := urls[b.URL]; dup {
 			t.Errorf("%q and %q share %s", other, b.Name, b.URL)
 		}
 		urls[b.URL] = b.Name
-	}
-	if perPage[1] == 0 || perPage[defaultNewsPageID] == 0 {
-		t.Errorf("bookmarks per page = %v, want both pages filled", perPage)
 	}
 	for _, want := range []string{"https://nextdash.cc/", "https://github.com/jordibrouwer/nextdash"} {
 		if _, ok := urls[want]; !ok {
@@ -187,6 +181,28 @@ func TestMinimalSeedIsOnePage(t *testing.T) {
 	}
 	if got := store.GetSettings().SmartTodayPageIds; len(got) != 0 {
 		t.Errorf("Today pages = %v, want every page", got)
+	}
+}
+
+// writeLegacySeed puts an install back to the two starter pages it got up to
+// v1.38, untouched, as the store wrote them then.
+func writeLegacySeed(t *testing.T, h *Handlers) {
+	t.Helper()
+	for _, page := range []PageWithBookmarks{legacyMainPage(), legacyNewsPage()} {
+		id := page.Page.ID
+		for _, err := range []error{
+			h.store.SavePage(page.Page),
+			h.store.SaveCategoriesByPage(id, page.Categories),
+			h.store.SaveBookmarksByPage(id, page.Bookmarks),
+			h.store.SavePageBlocks(id, page.Widgets, page.BlockOrder),
+		} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := h.store.SavePageOrder([]int{1, legacyNewsPageID}); err != nil {
+		t.Fatal(err)
 	}
 }
 
