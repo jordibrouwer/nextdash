@@ -86,6 +86,8 @@ class Dashboard {
             theme: 'tarnished-brass-dark',
             openInNewTab: true,
             openLinksNewTabMobile: false,
+            restScreenEnabled: false, // on once the settings say so
+            restScreenMinutes: 5,
             hideToastsMobile: true,
             hideCornerCardsMobile: true,
             mobileHome: 'search',

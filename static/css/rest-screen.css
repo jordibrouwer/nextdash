@@ -1,0 +1,142 @@
+/*
+ * The rest screen (rest-screen.js): the dashboard dimmed, a large clock over it.
+ *
+ * Always dark, whatever the theme: it takes its tint from the accent and the
+ * page behind it, never the theme's own light surface. No blur: a filter over
+ * a whole page that stays up all night costs a tablet its battery.
+ */
+.rest-screen {
+    --rest-ink: color-mix(in srgb, var(--accent-primary) 16%, #ebe8e0);
+    --rest-dim: color-mix(in srgb, var(--accent-primary) 30%, #aaa69c);
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    /* A popover, so it lies above the corner cards; these undo the browser's own box. */
+    right: auto;
+    bottom: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 5vmin;
+    grid-template: 1fr auto / 1fr auto;
+    align-items: end;
+    column-gap: 4vw;
+    background: rgba(9, 11, 11, 0.93);
+    color: var(--rest-ink);
+    cursor: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.rest-screen:popover-open {
+    display: grid;
+}
+
+.rest-screen.is-on {
+    opacity: 1;
+    transition-duration: 1.5s;
+}
+
+.rest-screen > * {
+    transform: translate(var(--rest-x, 0), var(--rest-y, 0));
+}
+
+.rest-screen [hidden] {
+    display: none;
+}
+
+.rest-screen-time {
+    font-size: min(21vw, 46vh);
+    font-weight: 250;
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* "10:47 PM" is three characters longer. */
+.rest-screen[data-clock="12h"] .rest-screen-time {
+    font-size: min(14vw, 40vh);
+}
+
+.rest-screen-side {
+    text-align: right;
+    font-size: clamp(1rem, 2.6vw, 2.6rem);
+    line-height: 1.35;
+    color: var(--rest-dim);
+}
+
+.rest-screen-temp {
+    font-size: 2.7em;
+    font-weight: 250;
+    line-height: 1.05;
+    color: var(--rest-ink);
+}
+
+.rest-screen-status {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    margin-top: 3.4vmin;
+    padding-top: 2.8vmin;
+    border-top: 1px solid rgba(255, 255, 255, 0.13);
+    font-size: clamp(1rem, 2.3vw, 2.2rem);
+    color: var(--rest-dim);
+}
+
+.rest-screen-status i {
+    flex: none;
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 50%;
+    background: #7ec49a;
+}
+
+.rest-screen[data-tone="down"] .rest-screen-status,
+.rest-screen[data-tone="unknown"] .rest-screen-status {
+    color: var(--rest-ink);
+}
+
+.rest-screen[data-tone="down"] .rest-screen-status i {
+    background: #e0705f;
+}
+
+.rest-screen[data-tone="unknown"] .rest-screen-status i {
+    background: #d8a44c;
+}
+
+@media (orientation: portrait) {
+    .rest-screen {
+        grid-template: 1fr auto auto / 1fr;
+    }
+
+    .rest-screen-time {
+        grid-row: 2;
+        font-size: 27vw;
+    }
+
+    .rest-screen[data-clock="12h"] .rest-screen-time {
+        font-size: 18vw;
+    }
+
+    .rest-screen-side {
+        grid-row: 3;
+        text-align: left;
+        margin-top: 3vmin;
+        font-size: clamp(1.1rem, 4.4vw, 2.6rem);
+    }
+
+    .rest-screen-status {
+        grid-row: 4;
+        font-size: clamp(1rem, 3.6vw, 2.2rem);
+    }
+}

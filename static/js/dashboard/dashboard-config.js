@@ -4848,6 +4848,8 @@ class DashboardConfig {
         calendarUrl: ['calendar', 'ical', 'ics', 'agenda'],
         calendarIcsUrl: ['calendar', 'ical', 'ics', 'agenda', 'feed', 'widget'],
         openInNewTab: ['tab', 'window', 'target'],
+        restScreenEnabled: ['rest', 'screensaver', 'idle', 'dim', 'night', 'clock', 'tablet', 'wall', 'kiosk'],
+        restScreenMinutes: ['rest', 'screensaver', 'idle', 'timer', 'timeout'],
         openLinksNewTabMobile: ['tab', 'window', 'target', 'phone', 'mobile', 'touch'],
         hideToastsMobile: ['toast', 'notification', 'phone', 'mobile', 'touch', 'hide', 'quiet'],
         mobileHome: ['phone', 'mobile', 'start', 'home', 'screen', 'status', 'search', 'tab'],
@@ -9717,6 +9719,8 @@ class DashboardConfig {
         // General
         language: { info: ['languageInfoTitle', 'languageInfoMessage'], def: 'en' },
         openInNewTab: { info: ['openLinksInNewTabInfoTitle', 'openLinksInNewTabInfoMessage'], def: true },
+        restScreenEnabled: { hint: 'restScreenHint', def: true },
+        restScreenMinutes: { def: 5 },
         openLinksNewTabMobile: { info: ['openLinksNewTabMobileInfoTitle', 'openLinksNewTabMobileInfoMessage'], def: false },
         hideToastsMobile: { info: ['hideToastsMobileInfoTitle', 'hideToastsMobileInfoMessage'], def: true },
         hideCornerCardsMobile: { info: ['hideCornerCardsMobileInfoTitle', 'hideCornerCardsMobileInfoMessage'], def: true },
@@ -10872,6 +10876,19 @@ class DashboardConfig {
                     bool('openInNewTab', 'config.openInNewTab', 'Open links in a new tab'),
                     chrome('hyprMode', 'config.hyprModeLabel', 'Hypr mode'),
                     bool('allowLocalBookmarks', 'config.allowLocalBookmarks', 'Allow local (non-http) bookmark URLs'),
+                ],
+            },
+            {
+                section: 'behavior',
+                tab: 'general',
+                title: t('config.generalGroupRest', 'Rest screen'),
+                note: t('config.generalGroupRestNote', 'For a tablet on the wall or a second screen: a dimmed dashboard with a large clock while nobody is there.'),
+                controls: [
+                    bool('restScreenEnabled', 'config.restScreenLabel', 'Show the rest screen when nobody is there'),
+                    { field: 'restScreenMinutes', type: 'select', numeric: true, label: t('config.restScreenAfterLabel', 'After'),
+                        options: [1, 2, 5, 10, 15, 30, 60].map((n) => opt(n, n === 1
+                            ? t('config.restScreenMinute', '1 minute')
+                            : t('config.restScreenMinutes', '{count} minutes').replace('{count}', String(n)))) },
                 ],
             },
             {

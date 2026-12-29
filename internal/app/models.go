@@ -456,6 +456,9 @@ type Settings struct {
 	Theme                           string `json:"theme"`       // "light" or "dark"
 	OpenInNewTab                    bool   `json:"openInNewTab"`
 	OpenLinksNewTabMobile           bool   `json:"openLinksNewTabMobile"`
+	RestScreenEnabled               bool   `json:"restScreenEnabled"`       // Dim to a clock and the state of the services when nobody is there
+	RestScreenMinutes               int    `json:"restScreenMinutes"`       // Idle minutes before it does
+	RestScreenAsk                   bool   `json:"restScreenAsk,omitempty"` // An install from before the rest screen: the bell asks once whether it may stay on
 	HideToastsMobile                bool   `json:"hideToastsMobile"`
 	HideCornerCardsMobile           bool   `json:"hideCornerCardsMobile"`
 	MobileHome                      string `json:"mobileHome"`            // What a phone opens on: search (search first) | status (status first)
@@ -2019,6 +2022,8 @@ func (fs *FileStore) initializeDefaultFiles() {
 			EnableInboxExtensionNotice: true,
 			EnableUpdatedNotice:        true,
 			BellSound:                  true,
+			RestScreenEnabled:          true,
+			RestScreenMinutes:          defaultRestScreenMinutes,
 			EnableSectionTours:         true,
 			ShowShortcutTooltips:       false,
 			ShowGridKeyLegend:          true,
@@ -4085,6 +4090,7 @@ const (
 	fallbackActionBar = actionBarHeader
 	// Seconds before the default right column slides away.
 	defaultActionBarAutoHide = 2
+	defaultRestScreenMinutes = 5
 )
 
 // How the action bar's buttons animate as the bar comes into view. Off unless
@@ -4363,6 +4369,9 @@ func clampBookmarkSettings(s *Settings) {
 	case actionBarHeader, actionBarBottom, actionBarLeft, actionBarRight, actionBarMenu:
 	default:
 		s.ActionBarPosition = fallbackActionBar
+	}
+	if s.RestScreenMinutes < 1 || s.RestScreenMinutes > 24*60 {
+		s.RestScreenMinutes = defaultRestScreenMinutes
 	}
 	switch s.ActionBarAutoHideSeconds {
 	case 0, 2, 5, 10, 30:
@@ -4932,6 +4941,8 @@ func (fs *FileStore) getSettingsShared() Settings {
 			EnableInboxExtensionNotice: true,
 			EnableUpdatedNotice:        true,
 			BellSound:                  true,
+			RestScreenEnabled:          true,
+			RestScreenMinutes:          defaultRestScreenMinutes,
 			EnableSectionTours:         true,
 			ShowShortcutTooltips:       false,
 			ShowGridKeyLegend:          true,
@@ -5706,6 +5717,14 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["enableUpdatedNotice"]; !ok {
 			settings.EnableUpdatedNotice = true
 		}
+		// On for everyone; who had a dashboard already is asked about it in the bell.
+		if _, ok := rawSettings["restScreenEnabled"]; !ok {
+			settings.RestScreenEnabled = true
+			settings.RestScreenAsk = true
+		}
+		if _, ok := rawSettings["restScreenMinutes"]; !ok {
+			settings.RestScreenMinutes = defaultRestScreenMinutes
+		}
 		if _, ok := rawSettings["bellSound"]; !ok {
 			settings.BellSound = true
 		}
@@ -6348,6 +6367,7 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			settings.LauncherDefaultsMigrated = settings.LauncherDefaultsMigrated || stored.LauncherDefaultsMigrated
 			settings.ActionButtonsAllOnMigrated = settings.ActionButtonsAllOnMigrated || stored.ActionButtonsAllOnMigrated
 			settings.ActionKeysOffMigrated = settings.ActionKeysOffMigrated || stored.ActionKeysOffMigrated
+			settings.RestScreenAsk = settings.RestScreenAsk || stored.RestScreenAsk
 			settings.ActionBarRightMigrated = settings.ActionBarRightMigrated || stored.ActionBarRightMigrated
 			settings.HeaderClockClassicMigrated = settings.HeaderClockClassicMigrated || stored.HeaderClockClassicMigrated
 			settings.FirstRunInstall = settings.FirstRunInstall || stored.FirstRunInstall

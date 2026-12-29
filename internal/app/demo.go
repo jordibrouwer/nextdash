@@ -219,6 +219,8 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	settings.ActionBarEnabled = true
 	settings.ActionBarPosition = actionBarRight
 	settings.ActionBarAutoHideSeconds = 0
+	// A visitor who reads along for five minutes keeps the dashboard in view.
+	settings.RestScreenEnabled = false
 	// New bookmarks start unchecked: the demo checks no site.
 	settings.NewBookmarkCheckMode = "off"
 	return h.store.SaveSettings(settings)
