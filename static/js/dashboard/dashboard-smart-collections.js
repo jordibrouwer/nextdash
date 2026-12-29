@@ -482,6 +482,11 @@ class DashboardSmartCollections {
             const openCount = Number(bookmark.openCount || 0);
             const lastOpened = Number(bookmark.lastOpened || 0);
             const isPinned = Boolean(bookmark.pinned);
+            // Today is what you use: a link never opened and not pinned is a
+            // guess, and on a new install the whole list was.
+            if (openCount <= 0 && lastOpened <= 0 && !isPinned) {
+                return;
+            }
             const haystack = `${String(bookmark?.name || '')} ${url}`.toLowerCase();
 
             let score = 0;

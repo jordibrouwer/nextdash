@@ -457,7 +457,7 @@ test.describe('category header — right-click menu', () => {
     const menu = (page) => page.locator('#category-context-menu');
 
     async function openCategoryMenu(page) {
-        const title = page.locator('.category:not([data-smart-collection="true"]) .category-title').first();
+        const title = page.locator('.category:not([data-smart-collection="true"]):not(.dashboard-widget) .category-title').first();
         await title.click({ button: 'right' });
         await expect(menu(page)).toBeVisible();
         return title;

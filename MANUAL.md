@@ -1974,7 +1974,7 @@ The column count of the grid is the ceiling. Spreading needs a limit on items pe
 
 | Collection | Shows |
 |------------|-------|
-| **Today** | What you tend to open at this time, tuned by keywords for office hours, evenings and weekends |
+| **Today** | What you tend to open at this time, tuned by keywords for office hours, evenings and weekends. Only links you have opened or pinned; until there are any, the collection does not show |
 | **Recently opened** | What you opened last |
 | **Recently added** | What you saved last (off by default) |
 | **Most used** | Ranked by opens; appears once you have opened bookmarks from the dashboard |
