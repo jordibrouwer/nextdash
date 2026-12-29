@@ -1313,3 +1313,123 @@ body:has(#app-modal.show .look-migration-modal) :is(.quickstart-card, .notice-ca
         grid-template-columns: 1fr;
     }
 }
+
+/* The browser extension's stores (extension-stores-notice.js): the two store links, drawn in the
+   one-time window and in Config → Overview, and the window around them. */
+.extension-stores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: var(--space-2, 0.5rem);
+    margin-top: var(--space-3, 0.8rem);
+}
+
+.extension-store {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.6rem);
+    min-width: 0;
+    padding: var(--space-2, 0.55rem) var(--space-3, 0.65rem);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-4, 0.35rem);
+    background: var(--background-primary);
+    color: var(--text-primary);
+    line-height: 1.25;
+    text-align: left;
+    text-decoration: none;
+}
+
+.extension-store:hover,
+.extension-store.is-own {
+    border-color: var(--accent-primary);
+}
+
+/* The store this browser installs from. */
+.extension-store.is-own {
+    box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.extension-store:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.extension-store img {
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+
+.extension-store b,
+.extension-store small {
+    display: block;
+}
+
+.extension-store b {
+    font-size: var(--font-size-controls, 0.82rem);
+    font-weight: 600;
+}
+
+.extension-store small {
+    font-size: var(--font-size-small, 0.7rem);
+    color: var(--text-secondary);
+}
+
+/* The column in Overview has room for the browser's name only. */
+.config-widget--extension .extension-store small {
+    display: none;
+}
+
+.config-overview-extension-text {
+    margin: 0;
+}
+
+.extension-stores-pitch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 15.5rem;
+    gap: var(--space-4, 1.4rem);
+    align-items: center;
+    text-align: left;
+}
+
+.extension-stores-pitch p {
+    margin: 0 0 var(--space-3, 0.7rem);
+    line-height: 1.55;
+}
+
+.extension-stores-pitch ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    line-height: 1.7;
+}
+
+.extension-stores-pitch > img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-4, 0.4rem);
+}
+
+.extension-stores-window .extension-stores-note {
+    margin: var(--space-2, 0.6rem) 0 0;
+    font-size: var(--font-size-small, 0.72rem);
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.extension-stores-window .extension-stores-marks {
+    margin-top: var(--space-1, 0.25rem);
+}
+
+/* "Got it" is the answer most readers want, so it carries the accent. */
+html body .extension-stores-modal .modal-actions .modal-button:last-child {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+    font-weight: 700;
+}
+
+@media (max-width: 640px) {
+    .extension-stores-pitch {
+        grid-template-columns: 1fr;
+    }
+}

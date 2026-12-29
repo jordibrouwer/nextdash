@@ -5788,6 +5788,7 @@ class DashboardConfig {
         const intro = esc(this.t('config.overviewIntro', 'A snapshot of your setup. Anything that needs you is at the top.'));
         const zone = (label) => `<h3 class="config-overview-zone">${esc(label)}</h3>`;
         const aside = [
+            this.renderOverviewExtensionWidget(),
             this.renderOverviewNewsWidget(),
             this.renderOverviewVersionWidget(),
             this.renderOverviewFeaturesWidget(),
@@ -5831,6 +5832,21 @@ class DashboardConfig {
                 <p class="config-overview-support-text">${esc(this.t('config.overviewSupportText', 'nextDash is free and open-source, built in spare time. If it earns a place on your screen, a coffee keeps it going.'))}</p>
                 ${this.renderKofiSupport().replace(/<div class="help-support-block">[\s\S]*?<span class="help-support-label">[\s\S]*?<\/span>/, '<div class="config-overview-support-cta">')}
             </section>`;
+    }
+
+    /** The browser extension's two stores, always here for whoever closed the window about it. */
+    renderOverviewExtensionWidget() {
+        const stores = window.ExtensionStoresNotice;
+        if (!stores) return '';
+        const esc = (v) => this.dash.escapeHtml(v);
+        const docs = `<a class="config-widget-link" href="${esc(stores.DOCS_URL)}" target="_blank" rel="noopener noreferrer">${
+            esc(this.t('dashboard.extensionStoresHow', 'How it works'))} ↗</a>`;
+        return this.renderOverviewWidget({
+            id: 'extension',
+            title: this.t('config.overviewExtensionTitle', 'Browser extension'),
+            body: `<p class="config-overview-extension-text">${esc(this.t('config.overviewExtensionText', 'Save pages and find your bookmarks from any tab.'))}</p>${stores.tilesHtml('overview')}`,
+            note: docs,
+        });
     }
 
     /** One-line animated pointer to the feature tour on nextdash.cc. */
@@ -26846,7 +26862,9 @@ class DashboardConfig {
         const charts = esc(this.t('config.aboutChartCredits', 'Charts: {uplot} ({mit})'))
             .replace('{uplot}', link('https://github.com/leeoniya/uPlot', 'uPlot'))
             .replace('{mit}', link('https://github.com/leeoniya/uPlot/blob/master/LICENSE', 'MIT'));
+        const marks = esc(this.t('dashboard.extensionStoresMarks', 'Chrome is a trademark of Google LLC. Firefox is a trademark of the Mozilla Foundation.'));
         return `<p class="help-about-credits" data-about-icon-credits>${text}</p>
+            <p class="help-about-credits">${marks}</p>
             <p class="help-about-credits" data-about-chart-credits>${charts}</p>`;
     }
 

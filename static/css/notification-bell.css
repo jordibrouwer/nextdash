@@ -155,6 +155,7 @@
     border: 1px solid var(--border-primary); background: transparent; color: var(--text-secondary);
     font: inherit; font-size: var(--text-xs, 0.78rem);
 }
+.notification-bell-action-icon { width: 1.05em; height: 1.05em; margin-right: 0.35em; vertical-align: -0.18em; }
 .notification-bell-action:hover { color: var(--text-primary); border-color: var(--accent-primary); }
 .notification-bell-action.is-primary { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--background-primary); }
 

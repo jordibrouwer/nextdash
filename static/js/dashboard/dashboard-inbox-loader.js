@@ -75,7 +75,6 @@ class DashboardInboxLoader {
                 if (this._module) return this._module.loadItems();
                 this._items = Array.isArray(data.items) ? data.items : [];
                 this._loaded = true;
-                window.DashboardInboxExtensionNotice?.onViewReady?.();
                 delete this.dash._widgetInbox;
                 window.TagSuggestLive?.autoSearch?.(this.dash);
                 return this._items;

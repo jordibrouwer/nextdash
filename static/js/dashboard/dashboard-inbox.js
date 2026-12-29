@@ -1936,7 +1936,6 @@ class DashboardInbox {
                     }
                 });
                 this._itemsLoaded = true;
-                window.DashboardInboxExtensionNotice?.onViewReady?.();
                 delete this.dash._widgetInbox;
                 window.TagSuggestLive?.autoSearch?.(this.dash);
                 return this.items;
