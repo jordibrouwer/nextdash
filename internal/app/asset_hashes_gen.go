@@ -45,7 +45,7 @@ var precomputedAssetHashes = map[string]string{
 	"css/dashboard-widget-net.css":                           "63882d7ebcf0",
 	"css/dashboard-widget-prowlarr.css":                      "1675ad19cd67",
 	"css/dashboard-widget-stack.css":                         "ef55b4dc9234",
-	"css/dashboard.css":                                      "463335682729",
+	"css/dashboard.css":                                      "172799d05c17",
 	"css/digest.css":                                         "8a3e951bd4d9",
 	"css/docker-view.css":                                    "79bc81a055a9",
 	"css/edit-mode.css":                                      "1ea1a2792e59",

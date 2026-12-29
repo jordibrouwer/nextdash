@@ -361,3 +361,61 @@ test('right after dragging the card below another row it is still drawn at the t
     expect((await order(category))[0]).toBe(URLS.one);
     await expect(category.locator('.bookmark-link.bookmark-featured')).toHaveAttribute('data-bookmark-url', URLS.one);
 });
+
+test('in a category of two columns the card spans both, follows the width back to one, and goes when unfeatured', async ({ page }) => {
+    const category = await load(page);
+    await page.evaluate(async () => {
+        const d = window.dashboardInstance;
+        d.settings.layoutPreset = 'default';
+        d.settings.packedColumns = false;
+        d.settings.columnsPerRow = 3;
+        // Three bookmarks at two per column: spread, the category takes two.
+        d.settings.categoryItemLimit = 2;
+        await d.saveSettings?.();
+        d.renderDashboard({ animate: false, forceFull: true });
+    });
+    await menuAction(page, category, URLS.one, 'feature');
+    const card = category.locator('.bookmark-link.bookmark-featured');
+    await expect(card).toHaveAttribute('data-bookmark-url', URLS.one);
+
+    const spread = (on) => page.evaluate(({ id, on }) => {
+        const d = window.dashboardInstance;
+        window.DashboardCategorySpan.setCategorySpread(d, id, on);
+        window.DashboardCategorySpan.refreshCategorySpreadUi(d, id);
+    }, { id: CAT_ID, on });
+    const boxes = () => category.evaluate((el) => {
+        const width = (sel) => Math.round(el.querySelector(sel)?.getBoundingClientRect().width || 0);
+        const list = el.querySelector('.bookmarks-list');
+        const pad = getComputedStyle(list);
+        const inner = list.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+        const lines = [...el.querySelectorAll('.bookmarks-list > .bookmark-link:not(.bookmark-featured)')]
+            .map((r) => Math.round(r.getBoundingClientRect().top));
+        return {
+            columns: pad.gridTemplateColumns.split(' ').length,
+            cardFillsList: Math.abs(width('.bookmark-featured') - inner) <= 1,
+            // The card's own picture column, not the icon column of a plain row.
+            pictureIsWide: width('.bookmark-featured-media') > 100,
+            restSharesALine: lines.length > 1 && lines[0] === lines[1],
+        };
+    });
+
+    await spread(true);
+    await expect(category).toHaveClass(/category--wide/);
+    await expect.poll(boxes).toEqual({ columns: 2, cardFillsList: true, pictureIsWide: true, restSharesALine: true });
+
+    await spread(false);
+    await expect(category).not.toHaveClass(/category--wide/);
+    await expect(card).toHaveCount(1);
+    await expect.poll(async () => (await boxes()).cardFillsList).toBe(true);
+
+    await spread(true);
+    await expect(category).toHaveClass(/category--wide/);
+    await menuAction(page, category, URLS.one, 'feature');
+    await expect(category.locator('.bookmark-featured')).toHaveCount(0);
+    // A plain row again, in one column like the others.
+    await expect.poll(() => category.evaluate((el) => {
+        const list = el.querySelector('.bookmarks-list').getBoundingClientRect().width;
+        return [...el.querySelectorAll('.bookmarks-list > .bookmark-link')].every((r) => r.getBoundingClientRect().width < list * 0.6);
+    })).toBe(true);
+    await spread(false);
+});

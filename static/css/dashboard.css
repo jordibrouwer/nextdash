@@ -1752,7 +1752,9 @@ body[data-dashboard-stack-categories="true"] .dashboard-grid .category.category-
     grid-column: span 1;
 }
 
-.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list > .bookmark-link {
+/* The featured card is left out of both rules below: it brings its own tracks,
+   picture included. `:where` keeps the weight of the selectors as it was. */
+.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list > .bookmark-link:where(:not(.bookmark-featured)) {
     grid-template-columns: var(--wide-lead-col) minmax(0, 1fr) var(--wide-shortcut-col);
 }
 
@@ -1765,7 +1767,7 @@ body[data-dashboard-stack-categories="true"] .dashboard-grid .category.category-
    column is narrowed by the same difference and the name ends where a plain
    one does. Without it "GitHub Pull Requests" fits in one column and not in
    a spread one, by four pixels. */
-.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list[data-show-ping="true"] > .bookmark-link {
+.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list[data-show-ping="true"] > .bookmark-link:where(:not(.bookmark-featured)) {
     grid-template-columns:
         var(--wide-lead-col)
         minmax(0, 1fr)
@@ -1774,7 +1776,9 @@ body[data-dashboard-stack-categories="true"] .dashboard-grid .category.category-
 }
 
 /* The "+ N more" toggle and the empty-category placeholders are not bookmarks:
-   they belong under the whole list, not in the first column of it. */
+   they belong under the whole list, not in the first column of it. The featured
+   card belongs above the whole list, so it takes every column too. */
+.dashboard-grid .category--wide .bookmarks-list > .bookmark-link.bookmark-featured,
 .dashboard-grid .category--wide .bookmarks-list > .category-show-more,
 .dashboard-grid .category--wide .bookmarks-list > .empty-state--category,
 .dashboard-grid .category--wide .bookmarks-list > .smart-collection-empty {
