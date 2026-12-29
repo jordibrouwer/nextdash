@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.39.1 — 30 December 2026](#v1391--30-december-2026)
 - [v1.39.0 — 29 December 2026](#v1390--29-december-2026)
 - [v1.38.0 — 24 December 2026](#v1380--24-december-2026)
 - [v1.37.0 — 24 December 2026](#v1370--24-december-2026)
@@ -157,6 +158,25 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [v1.0.0 — 13 August 2026](#v100--13-august-2026)
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
+
+## v1.39.1 — 30 December 2026
+
+A small release about the browser extension. If you used it before it was in the stores, the dashboard now tells you as well that there is a version that updates by itself.
+
+### Browser extension
+
+- **improved — The card about the stores also shows if you already used the extension.** It stayed away as soon as you had saved a page with the extension, also when that was a copy you loaded by hand, which never updates. Now everyone sees it once, until they close it or open a store. If you used the extension before, it adds a line about removing the old copy first. The tip in the bell stays for people who do not use the extension yet (`extension-stores-notice.js`).
+
+### Tests
+
+- The tests about recent bookmarks, the postcard, the delete popover and the Ignored filter follow the start page the tests use since v1.39.0.
+- On GitHub the tests wait up to 25 seconds for something to appear, because the slowest runner needed 20.
+
+### Docs
+
+- `MANUAL.md` and the explanation of *Offer the browser extension* say when the card and the tip show, in the six languages.
+
+---
 
 ## v1.39.0 — 29 December 2026
 

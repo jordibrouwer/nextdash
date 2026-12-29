@@ -1,5 +1,12 @@
 [
   {
+    "id": "v1.39.1",
+    "tag": "v1.39.1",
+    "date": "30 December 2026",
+    "releasedAt": "2026-12-30",
+    "hideFromModal": true
+  },
+  {
     "id": "v1.39.0",
     "tag": "v1.39.0",
     "date": "29 December 2026",
