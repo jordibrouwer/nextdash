@@ -13,8 +13,9 @@ import (
 What the demo holds: three pages of real, public sites for programmers,
 homelabbers and self-hosters, with tags, a few shortcuts and pins, usage that
 fills the smart collections, and a handful of widgets that cost the server
-nothing -- weather and notes run in the browser, health, inbox and duplicates
-count the demo's own data. No widget reads the host or fetches from outside (the Glances one reads Tower, in-process).
+nothing -- weather and notes run in the browser, health, uptime, inbox and
+duplicates count the demo's own data. No widget reads the host or fetches from
+outside: Glances reads Tower and Containers the demo's own engine, both in-process.
 */
 
 type demoLink struct {
@@ -25,6 +26,8 @@ type demoLink struct {
 	lastError                     string // a link that reads as broken in Health
 }
 
+// Widget ids start with w_ like any other: without it the store hands out a new
+// id on the first save, and the order below no longer names the widget.
 type demoPage struct {
 	name, icon string
 	categories []Category
@@ -45,6 +48,52 @@ const demoNotesText = "# Welcome to the nextDash demo\n\n" +
 
 func demoPages() []demoPage {
 	return []demoPage{
+		{
+			name: "Homelab", icon: "⌂",
+			categories: []Category{{ID: "platforms", Name: "Platforms"}, {ID: "network", Name: "Network"}, {ID: "home", Name: "Home"}, {ID: "community", Name: "Community"}, {ID: "makers", Name: "Makers"}},
+			links: []demoLink{
+				{name: "Proxmox VE docs", url: "https://pve.proxmox.com/wiki/Main_Page", category: "platforms", shortcut: "PX", tags: []string{"virtualization", "docs"}, opens: 14},
+				{name: "TrueNAS docs", url: "https://www.truenas.com/docs/", category: "platforms", tags: []string{"storage", "docs"}, opens: 3},
+				{name: "Unraid docs", url: "https://docs.unraid.net/", category: "platforms", tags: []string{"storage", "docs"}, opens: 5},
+				{name: "Docker docs", url: "https://docs.docker.com/", category: "platforms", shortcut: "DD", tags: []string{"docker", "docs"}, opens: 12},
+				{name: "Docker Hub", url: "https://hub.docker.com/", category: "platforms", tags: []string{"docker", "images"}, opens: 6},
+				{name: "OPNsense docs", url: "https://docs.opnsense.org/", category: "network", tags: []string{"firewall", "docs"}},
+				{name: "Tailscale", url: "https://tailscale.com/", category: "network", shortcut: "TS", tags: []string{"vpn", "network"}, opens: 9},
+				{name: "WireGuard", url: "https://www.wireguard.com/", category: "network", tags: []string{"vpn"}},
+				{name: "Pi-hole docs", url: "https://docs.pi-hole.net/", category: "network", tags: []string{"dns", "docs"}, opens: 2},
+				{name: "Home Assistant", url: "https://www.home-assistant.io/", category: "home", shortcut: "HA", tags: []string{"smart-home"}, pinned: true, opens: 21},
+				{name: "ESPHome", url: "https://esphome.io/", category: "home", tags: []string{"smart-home", "iot"}},
+				{name: "Zigbee2MQTT", url: "https://www.zigbee2mqtt.io/", category: "home", tags: []string{"smart-home", "iot"}},
+				{name: "ServeTheHome", url: "https://www.servethehome.com/", category: "community", tags: []string{"hardware", "news"}, opens: 4},
+				{name: "r/homelab", url: "https://www.reddit.com/r/homelab/", category: "community", tags: []string{"community"}, opens: 7},
+				// Moved years ago: the one Health shows as broken.
+				{name: "Old homelab wiki", url: "https://wiki.example.org/homelab", category: "community", tags: []string{"docs"}, lastError: "404 Not Found"},
+				{name: "Raspberry Pi", url: "https://www.raspberrypi.com/", category: "makers", shortcut: "RPI", tags: []string{"hardware", "iot"}, opens: 8},
+				{name: "Adafruit", url: "https://www.adafruit.com/", category: "makers", tags: []string{"hardware", "shop"}, opens: 3},
+				{name: "SparkFun", url: "https://www.sparkfun.com/", category: "makers", tags: []string{"hardware", "shop"}},
+				{name: "Wokwi", url: "https://wokwi.com/", category: "makers", tags: []string{"hardware", "simulator"}, opens: 4},
+				{name: "Flipper Zero", url: "https://flipperzero.one/", category: "makers", tags: []string{"hardware", "security"}, opens: 2},
+				{name: "Hackaday", url: "https://hackaday.com/", category: "makers", shortcut: "HD", tags: []string{"hardware", "news"}, pinned: true, opens: 17},
+				{name: "Hackster.io", url: "https://www.hackster.io/", category: "makers", tags: []string{"hardware", "projects"}},
+				{name: "Pine64", url: "https://pine64.org/", category: "makers", tags: []string{"hardware", "linux"}},
+				{name: "Framework", url: "https://frame.work/", category: "makers", tags: []string{"hardware"}},
+				{name: "OpenWrt", url: "https://openwrt.org/", category: "makers", tags: []string{"network", "linux"}, opens: 5},
+			},
+			widgets: []Widget{
+				{ID: "w_demo_notes", Type: WidgetTypeNotes, Config: map[string]any{"text": demoNotesText}},
+				// Tower, the demo's Glances host (glances_demo.go).
+				{ID: "w_demo_glances", Type: WidgetTypeGlances, Config: map[string]any{"style": "graph"}},
+				// The seeded monitors, with the outages they had.
+				{ID: "w_demo_uptime", Type: WidgetTypeUptime, Config: map[string]any{"rows": 5}},
+				// The demo's own Docker engine (docker_demo.go).
+				{ID: "w_demo_containers", Type: WidgetTypeContainers, Config: map[string]any{"show": "all", "detail": "usage", "rows": 6}},
+				{ID: "w_demo_health", Type: WidgetTypeHealth, Config: map[string]any{}},
+				{ID: "w_demo_inbox", Type: WidgetTypeInbox, Config: map[string]any{}},
+			},
+			// What the server is doing first, the links under it: the first screen
+			// is what a visitor judges nextDash by, and links alone look like a list.
+			order: []string{"w_demo_notes", "w_demo_glances", "w_demo_uptime", "w_demo_containers", "w_demo_health", "platforms", "network", "home", "w_demo_inbox", "community", "makers"},
+		},
 		{
 			name: "Dev", icon: "</>",
 			categories: []Category{{ID: "code", Name: "Code"}, {ID: "docs", Name: "Docs"}, {ID: "tools", Name: "Tools"}, {ID: "news", Name: "News"}, {ID: "sec", Name: "Security"}, {ID: "linux", Name: "Linux"}, {ID: "play", Name: "Play"}},
@@ -102,49 +151,9 @@ func demoPages() []demoPage {
 				{name: "CTFtime", url: "https://ctftime.org/", category: "play", tags: []string{"security", "ctf"}},
 			},
 			widgets: []Widget{
-				{ID: "demo-health", Type: WidgetTypeHealth, Config: map[string]any{}},
-				{ID: "demo-weather", Type: WidgetTypeWeather, Config: map[string]any{"forecastRange": "3day"}},
-				{ID: "demo-notes", Type: WidgetTypeNotes, Config: map[string]any{"text": demoNotesText}},
+				{ID: "w_demo_weather", Type: WidgetTypeWeather, Config: map[string]any{"forecastRange": "3day"}},
 			},
-			order: []string{"demo-notes", "code", "docs", "demo-weather", "tools", "news", "sec", "linux", "play", "demo-health"},
-		},
-		{
-			name: "Homelab", icon: "⌂",
-			categories: []Category{{ID: "platforms", Name: "Platforms"}, {ID: "network", Name: "Network"}, {ID: "home", Name: "Home"}, {ID: "community", Name: "Community"}, {ID: "makers", Name: "Makers"}},
-			links: []demoLink{
-				{name: "Proxmox VE docs", url: "https://pve.proxmox.com/wiki/Main_Page", category: "platforms", shortcut: "PX", tags: []string{"virtualization", "docs"}, opens: 14},
-				{name: "TrueNAS docs", url: "https://www.truenas.com/docs/", category: "platforms", tags: []string{"storage", "docs"}, opens: 3},
-				{name: "Unraid docs", url: "https://docs.unraid.net/", category: "platforms", tags: []string{"storage", "docs"}, opens: 5},
-				{name: "Docker docs", url: "https://docs.docker.com/", category: "platforms", shortcut: "DD", tags: []string{"docker", "docs"}, opens: 12},
-				{name: "Docker Hub", url: "https://hub.docker.com/", category: "platforms", tags: []string{"docker", "images"}, opens: 6},
-				{name: "OPNsense docs", url: "https://docs.opnsense.org/", category: "network", tags: []string{"firewall", "docs"}},
-				{name: "Tailscale", url: "https://tailscale.com/", category: "network", shortcut: "TS", tags: []string{"vpn", "network"}, opens: 9},
-				{name: "WireGuard", url: "https://www.wireguard.com/", category: "network", tags: []string{"vpn"}},
-				{name: "Pi-hole docs", url: "https://docs.pi-hole.net/", category: "network", tags: []string{"dns", "docs"}, opens: 2},
-				{name: "Home Assistant", url: "https://www.home-assistant.io/", category: "home", shortcut: "HA", tags: []string{"smart-home"}, pinned: true, opens: 21},
-				{name: "ESPHome", url: "https://esphome.io/", category: "home", tags: []string{"smart-home", "iot"}},
-				{name: "Zigbee2MQTT", url: "https://www.zigbee2mqtt.io/", category: "home", tags: []string{"smart-home", "iot"}},
-				{name: "ServeTheHome", url: "https://www.servethehome.com/", category: "community", tags: []string{"hardware", "news"}, opens: 4},
-				{name: "r/homelab", url: "https://www.reddit.com/r/homelab/", category: "community", tags: []string{"community"}, opens: 7},
-				// Moved years ago: the one Health shows as broken.
-				{name: "Old homelab wiki", url: "https://wiki.example.org/homelab", category: "community", tags: []string{"docs"}, lastError: "404 Not Found"},
-				{name: "Raspberry Pi", url: "https://www.raspberrypi.com/", category: "makers", shortcut: "RPI", tags: []string{"hardware", "iot"}, opens: 8},
-				{name: "Adafruit", url: "https://www.adafruit.com/", category: "makers", tags: []string{"hardware", "shop"}, opens: 3},
-				{name: "SparkFun", url: "https://www.sparkfun.com/", category: "makers", tags: []string{"hardware", "shop"}},
-				{name: "Wokwi", url: "https://wokwi.com/", category: "makers", tags: []string{"hardware", "simulator"}, opens: 4},
-				{name: "Flipper Zero", url: "https://flipperzero.one/", category: "makers", tags: []string{"hardware", "security"}, opens: 2},
-				{name: "Hackaday", url: "https://hackaday.com/", category: "makers", shortcut: "HD", tags: []string{"hardware", "news"}, pinned: true, opens: 17},
-				{name: "Hackster.io", url: "https://www.hackster.io/", category: "makers", tags: []string{"hardware", "projects"}},
-				{name: "Pine64", url: "https://pine64.org/", category: "makers", tags: []string{"hardware", "linux"}},
-				{name: "Framework", url: "https://frame.work/", category: "makers", tags: []string{"hardware"}},
-				{name: "OpenWrt", url: "https://openwrt.org/", category: "makers", tags: []string{"network", "linux"}, opens: 5},
-			},
-			widgets: []Widget{
-				{ID: "demo-inbox", Type: WidgetTypeInbox, Config: map[string]any{}},
-				// Tower, the demo's Glances host (glances_demo.go).
-				{ID: "demo-glances", Type: WidgetTypeGlances, Config: map[string]any{"style": "graph"}},
-			},
-			order: []string{"platforms", "network", "demo-inbox", "demo-glances", "home", "community", "makers"},
+			order: []string{"code", "docs", "w_demo_weather", "tools", "news", "sec", "linux", "play"},
 		},
 		{
 			name: "Self-hosted", icon: "▣",
@@ -180,9 +189,9 @@ func demoPages() []demoPage {
 				{name: "Schneier on Security", url: "https://www.schneier.com/", category: "privacy", tags: []string{"security", "news"}},
 			},
 			widgets: []Widget{
-				{ID: "demo-duplicates", Type: WidgetTypeDuplicates, Config: map[string]any{}},
+				{ID: "w_demo_duplicates", Type: WidgetTypeDuplicates, Config: map[string]any{}},
 			},
-			order: []string{"discover", "apps", "infra", "privacy", "demo-duplicates"},
+			order: []string{"discover", "apps", "infra", "privacy", "w_demo_duplicates"},
 		},
 	}
 }

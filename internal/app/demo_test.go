@@ -98,17 +98,18 @@ func TestDemoSeedsThreePagesOfPublicSites(t *testing.T) {
 		}
 		// Only widgets that read the demo's own data or run in the browser:
 		// nothing that reads the host or fetches from outside on the server. Glances
-		// reads Tower, which answers in-process.
+		// reads Tower and Containers the demo engine, which answer in-process.
 		widgets, _ := h.store.GetPageBlocks(page.ID)
 		for _, widget := range widgets {
 			switch widget.Type {
-			case WidgetTypeHealth, WidgetTypeWeather, WidgetTypeNotes, WidgetTypeInbox, WidgetTypeDuplicates, WidgetTypeGlances:
+			case WidgetTypeHealth, WidgetTypeWeather, WidgetTypeNotes, WidgetTypeInbox, WidgetTypeDuplicates, WidgetTypeGlances,
+				WidgetTypeUptime, WidgetTypeContainers:
 			default:
 				t.Errorf("%s: widget %s is not one the demo may carry", page.Name, widget.Type)
 			}
 		}
 	}
-	if strings.Join(names, ",") != "Dev,Homelab,Self-hosted" {
+	if strings.Join(names, ",") != "Homelab,Dev,Self-hosted" {
 		t.Fatalf("pages: %v", names)
 	}
 	if total < 95 || total > 105 || tagged != total {
@@ -279,16 +280,16 @@ func TestDemoPollsNoSite(t *testing.T) {
 	}
 
 	// Checking cannot be switched on; the seeded monitors keep theirs.
-	bookmarks := h.store.GetBookmarksByPage(1)
+	bookmarks := h.store.GetBookmarksByPage(2)
 	for i := range bookmarks {
 		bookmarks[i].CheckStatus = true
 		bookmarks[i].Monitor = true
 	}
 	bookmarks = append(bookmarks, Bookmark{Name: "Local", URL: site.URL, CheckStatus: true})
-	if err := h.store.SaveBookmarksByPage(1, bookmarks); err != nil {
+	if err := h.store.SaveBookmarksByPage(2, bookmarks); err != nil {
 		t.Fatal(err)
 	}
-	for _, bookmark := range h.store.GetBookmarksByPage(1) {
+	for _, bookmark := range h.store.GetBookmarksByPage(2) {
 		seeded := bookmark.Name == "GitHub" || bookmark.Name == "Hacker News" || bookmark.Name == "GitLab" || bookmark.Name == "Lobsters"
 		if bookmark.CheckStatus || bookmark.Monitor != seeded {
 			t.Errorf("%s: periodic %v, monitor %v; only the seeded monitors may stay on", bookmark.Name, bookmark.CheckStatus, bookmark.Monitor)
@@ -299,7 +300,7 @@ func TestDemoPollsNoSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := ""
-	for _, bookmark := range h.store.GetBookmarksByPage(2) {
+	for _, bookmark := range h.store.GetBookmarksByPage(1) {
 		if bookmark.LastError != "" {
 			broken = bookmark.LastError
 		}
@@ -357,5 +358,21 @@ func TestDemoSeedNetChecks(t *testing.T) {
 	}
 	if down != 1 || warn != 1 {
 		t.Errorf("states: %d down, %d warning; want one of each", down, warn)
+	}
+}
+
+// The order a demo page is seeded in is the order it is stored in: a widget
+// whose id the store replaces on saving drops out of it, and lands at the end.
+func TestDemoPageOrderNamesItsWidgets(t *testing.T) {
+	for _, page := range demoPages() {
+		named := map[string]bool{}
+		for _, id := range page.order {
+			named[id] = true
+		}
+		for _, w := range page.widgets {
+			if !isWidgetID(w.ID) || !named[w.ID] {
+				t.Errorf("%s: widget %q is not placed by the order", page.name, w.ID)
+			}
+		}
 	}
 }

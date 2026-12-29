@@ -200,6 +200,9 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	settings.CategorySortModesMigrated = true
 	settings.DockerBookmarkLinks = demoTimelineLinks
 	settings.CurrentPage = 1
+	// Today on Dev, where most of the opens are: the same list on every page,
+	// in the best spot each time, says nothing three times.
+	settings.SmartTodayPageIds = []int{2}
 	settings.QuickStart.Dismissed = true
 	settings.QuickStart.TemplatePicked = "keep"
 	// The demo does not ask: its visits are counted in a website of their own
