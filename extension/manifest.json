@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "nextDash Bookmark Saver",
   "version": "0.3",
-  "description": "Save bookmarks directly to nextDash pages",
+  "description": "Search and save bookmarks in your own nextDash, the self-hosted dashboard. Needs a nextDash server.",
   "permissions": [
     "activeTab",
     "contextMenus",

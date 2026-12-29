@@ -13,7 +13,7 @@ manual link (demoTimelineLinks, saved with the settings).
 */
 
 var demoTimelineLinks = map[string]string{
-	"homeassistant": "2::https://www.home-assistant.io/",
+	"homeassistant": "1::https://www.home-assistant.io/",
 }
 
 func (h *Handlers) seedDemoTimeline(now time.Time) error {

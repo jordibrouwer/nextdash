@@ -228,6 +228,10 @@ var widgetFields = map[WidgetType][]widgetField{
 		{Key: "latency", Kind: "bool"},
 		{Key: "rows", Kind: "int", Min: widgetMinRows, Max: widgetMaxRows},
 	},
+	WidgetTypeGarden: {
+		{Key: "tags", Kind: "list"},
+		{Key: "rows", Kind: "int", Min: widgetMinRows, Max: widgetMaxRows},
+	},
 	WidgetTypeNetTests: {
 		// Which checks to show, by id: an id is global to the install, so the
 		// list survives a bookmark moving page or changing address. Only
@@ -880,7 +884,7 @@ func widgetValueAllowed(value string, allowed []string) bool {
 // to present the types rather than dispatch on them.
 func widgetTypeNames() []string {
 	ordered := []WidgetType{
-		WidgetTypeHealth, WidgetTypeUptime, WidgetTypeCerts, WidgetTypeDomains, WidgetTypeTrend,
+		WidgetTypeHealth, WidgetTypeUptime, WidgetTypeGarden, WidgetTypeCerts, WidgetTypeDomains, WidgetTypeTrend,
 		WidgetTypeInbox, WidgetTypeUnsorted, WidgetTypeSources, WidgetTypeNeglected,
 		WidgetTypeArchive, WidgetTypeUnchecked, WidgetTypeDuplicates,
 		WidgetTypeTrash, WidgetTypeBackups,

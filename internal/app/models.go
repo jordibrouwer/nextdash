@@ -210,6 +210,9 @@ type Bookmark struct {
 	// bookmark saved before this existed and silently mute the whole collection.
 	// Muted-by-absence is the migration-free direction.
 	NotifyMuted bool `json:"notifyMuted,omitempty"`
+	// DependsOn is the URL key of the monitored bookmark this one runs on: while
+	// that one is down, this one sends no alert of its own (health_depends.go).
+	DependsOn string `json:"dependsOn,omitempty"`
 	/*
 	 * HealthIgnored is the health conditions this bookmark has been told to stop
 	 * reporting -- an archive page that is allowed to be stale, a link behind a
@@ -453,6 +456,9 @@ type Settings struct {
 	Theme                           string `json:"theme"`       // "light" or "dark"
 	OpenInNewTab                    bool   `json:"openInNewTab"`
 	OpenLinksNewTabMobile           bool   `json:"openLinksNewTabMobile"`
+	RestScreenEnabled               bool   `json:"restScreenEnabled"`       // Dim to a clock and the state of the services when nobody is there
+	RestScreenMinutes               int    `json:"restScreenMinutes"`       // Idle minutes before it does
+	RestScreenAsk                   bool   `json:"restScreenAsk,omitempty"` // An install from before the rest screen: the bell asks once whether it may stay on
 	HideToastsMobile                bool   `json:"hideToastsMobile"`
 	HideCornerCardsMobile           bool   `json:"hideCornerCardsMobile"`
 	MobileHome                      string `json:"mobileHome"`            // What a phone opens on: search (search first) | status (status first)
@@ -492,6 +498,7 @@ type Settings struct {
 	PreviewImagesStrippedMigrated   bool           `json:"previewImagesStrippedMigrated,omitempty"`
 	CustomPercentGuessMigrated      bool           `json:"customPercentGuessMigrated,omitempty"`
 	FeedNewsWidgetSeeded            bool           `json:"feedNewsWidgetSeeded,omitempty"`            // one-time: Watch feeds news widget on the first page; a field, so a settings save does not drop it and bring a removed widget back
+	GardenWidgetSeeded              bool           `json:"gardenWidgetSeeded,omitempty"`              // one-time: garden widget on the first page; a field, as above
 	NotesWidgetSeeded               bool           `json:"notesWidgetSeeded,omitempty"`               // one-time: notes widget on the first page; a field, or a settings save dropped it and a removed widget came back
 	ConfigButtonDefaultOnMigrated   bool           `json:"configButtonDefaultOnMigrated,omitempty"`   // one-time: restore config header icon after visibility fix
 	SurfaceDefaultsMigrated         bool           `json:"surfaceDefaultsMigrated,omitempty"`         // one-time: backdrop on, glow off, depth — the three Surfaces answers agreed on once
@@ -1364,6 +1371,14 @@ const defaultNotesWidgetID = "w_000000000002"
 // with, and the one existing installs get once (migrateFeedNewsWidgetOnFirstPage).
 const defaultFeedNewsWidgetID = "w_000000000004"
 
+// defaultGardenWidgetID is the garden a fresh install ships with, and the one
+// existing installs get once (migrateGardenWidgetOnFirstPage).
+const defaultGardenWidgetID = "w_000000000005"
+
+func defaultGardenWidget() Widget {
+	return Widget{ID: defaultGardenWidgetID, Type: WidgetTypeGarden, Config: map[string]any{}}
+}
+
 // defaultThemeID is the theme a fresh install starts on. Existing dashboards
 // keep whatever they already have.
 const defaultThemeID = "tarnished-brass-dark"
@@ -2007,11 +2022,13 @@ func (fs *FileStore) initializeDefaultFiles() {
 			EnableInboxExtensionNotice: true,
 			EnableUpdatedNotice:        true,
 			BellSound:                  true,
+			RestScreenEnabled:          true,
+			RestScreenMinutes:          defaultRestScreenMinutes,
 			EnableSectionTours:         true,
 			ShowShortcutTooltips:       false,
 			ShowGridKeyLegend:          true,
 			ShowModeStrip:              true,
-			ShortcutOpenMode:           "instant",
+			ShortcutOpenMode:           "delay",
 			RememberScrollPosition:     true,
 			DetectSoftNotFound:         true,
 			DomainExpiry:               true,
@@ -2119,7 +2136,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			LinkPreviewMode:                 "hover",
 			ShowSiteNews:                    true,
 			PreviewImageCacheMB:             200,
-			LinkPreviewHoverDelayMs:         250,
+			LinkPreviewHoverDelayMs:         400,
 			ShowShortcuts:                   true,
 			ShortcutDisplay:                 shortcutDisplayAlways,
 			ShowPinIcon:                     false,
@@ -2294,67 +2311,42 @@ func (fs *FileStore) initializeDefaultFiles() {
 	fs.migrateCustomPercentToGuess()
 	fs.migrateNotesWidgetOnFirstPage()
 	fs.migrateFeedNewsWidgetOnFirstPage()
+	fs.migrateGardenWidgetOnFirstPage()
 	fs.migrateCategoryIconsIntoNames()
 
 }
 
 /*
- * One-time migration: a notes widget on the first page of an existing install.
+ * One-time migrations: a widget new installs ship with, on the first page of an
+ * existing one.
  *
- * New installs ship with one; this gives everyone else the same, once. It goes
- * last in the page's order so nothing already arranged moves, and it is skipped
- * when any page has a notes widget or the page is full. The marker is set in
- * every one of those cases, and after the write: a reader who deletes the
- * widget does not get it back on the next start.
+ * It goes last in the page's order so nothing already arranged moves, and it is
+ * skipped when any page has a widget of that kind or the page is full. The
+ * marker is set in every one of those cases, and after the write: a reader who
+ * deletes the widget does not get it back on the next start.
  */
 func (fs *FileStore) migrateNotesWidgetOnFirstPage() {
-	if fs.migrationMarkerSet("notesWidgetSeeded") {
-		return
-	}
-	pages := fs.GetPages()
-	for _, page := range pages {
-		widgets, _ := fs.GetPageBlocks(page.ID)
-		for _, widget := range widgets {
-			if widget.Type == WidgetTypeNotes {
-				fs.setMigrationMarker("notesWidgetSeeded")
-				return
-			}
-		}
-	}
-	for _, page := range pages {
-		if page.Hidden {
-			continue
-		}
-		widgets, order := fs.GetPageBlocks(page.ID)
-		if len(widgets) < widgetMaxPerPage {
-			widgets = append(widgets, Widget{ID: defaultNotesWidgetID, Type: WidgetTypeNotes, Config: notesStarterConfig()})
-			order = append(order, defaultNotesWidgetID)
-			if err := fs.SavePageBlocks(page.ID, widgets, order); err != nil {
-				return // unmarked: the next start tries again
-			}
-		}
-		break
-	}
-	fs.setMigrationMarker("notesWidgetSeeded")
+	fs.seedWidgetOnFirstPage("notesWidgetSeeded", Widget{ID: defaultNotesWidgetID, Type: WidgetTypeNotes, Config: notesStarterConfig()})
 }
 
-/*
- * One-time migration: a Watch feeds news widget on the first page of an
- * existing install, as the notes widget got one. It goes last in the page's
- * order so nothing already arranged moves, and it is skipped when any page has
- * one or the page is full. The marker is set in every one of those cases and
- * after the write: a reader who deletes the widget does not get it back.
- */
 func (fs *FileStore) migrateFeedNewsWidgetOnFirstPage() {
-	if fs.migrationMarkerSet("feedNewsWidgetSeeded") {
+	fs.seedWidgetOnFirstPage("feedNewsWidgetSeeded", Widget{ID: defaultFeedNewsWidgetID, Type: WidgetTypeFeedNews, Config: map[string]any{}})
+}
+
+func (fs *FileStore) migrateGardenWidgetOnFirstPage() {
+	fs.seedWidgetOnFirstPage("gardenWidgetSeeded", defaultGardenWidget())
+}
+
+func (fs *FileStore) seedWidgetOnFirstPage(marker string, seed Widget) {
+	if fs.migrationMarkerSet(marker) {
 		return
 	}
 	pages := fs.GetPages()
 	for _, page := range pages {
 		widgets, _ := fs.GetPageBlocks(page.ID)
 		for _, widget := range widgets {
-			if widget.Type == WidgetTypeFeedNews {
-				fs.setMigrationMarker("feedNewsWidgetSeeded")
+			if widget.Type == seed.Type {
+				fs.setMigrationMarker(marker)
 				return
 			}
 		}
@@ -2365,15 +2357,13 @@ func (fs *FileStore) migrateFeedNewsWidgetOnFirstPage() {
 		}
 		widgets, order := fs.GetPageBlocks(page.ID)
 		if len(widgets) < widgetMaxPerPage {
-			widgets = append(widgets, Widget{ID: defaultFeedNewsWidgetID, Type: WidgetTypeFeedNews, Config: map[string]any{}})
-			order = append(order, defaultFeedNewsWidgetID)
-			if err := fs.SavePageBlocks(page.ID, widgets, order); err != nil {
+			if err := fs.SavePageBlocks(page.ID, append(widgets, seed), append(order, seed.ID)); err != nil {
 				return // unmarked: the next start tries again
 			}
 		}
 		break
 	}
-	fs.setMigrationMarker("feedNewsWidgetSeeded")
+	fs.setMigrationMarker(marker)
 }
 
 /*
@@ -4100,6 +4090,7 @@ const (
 	fallbackActionBar = actionBarHeader
 	// Seconds before the default right column slides away.
 	defaultActionBarAutoHide = 2
+	defaultRestScreenMinutes = 5
 )
 
 // How the action bar's buttons animate as the bar comes into view. Off unless
@@ -4149,8 +4140,8 @@ var bmViewChoices = map[string][]string{
 	"keyLegend":   {"below", "above", "off"},
 }
 
-var bmViewColumns = []string{"tags", "shortcut", "pinned", "opens", "last", "added", "usage", "score"}
-var bmViewRailBlocks = []string{"views", "health", "checks", "pages", "tags"}
+var bmViewColumns = []string{"tags", "shortcut", "pinned", "opens", "last", "added", "usage", "score", "growth"}
+var bmViewRailBlocks = []string{"views", "garden", "health", "checks", "pages", "tags"}
 
 // bmViewChoice keeps a value the view knows, or its default.
 func bmViewChoice(kind, value string) string {
@@ -4378,6 +4369,9 @@ func clampBookmarkSettings(s *Settings) {
 	case actionBarHeader, actionBarBottom, actionBarLeft, actionBarRight, actionBarMenu:
 	default:
 		s.ActionBarPosition = fallbackActionBar
+	}
+	if s.RestScreenMinutes < 1 || s.RestScreenMinutes > 24*60 {
+		s.RestScreenMinutes = defaultRestScreenMinutes
 	}
 	switch s.ActionBarAutoHideSeconds {
 	case 0, 2, 5, 10, 30:
@@ -4947,11 +4941,13 @@ func (fs *FileStore) getSettingsShared() Settings {
 			EnableInboxExtensionNotice: true,
 			EnableUpdatedNotice:        true,
 			BellSound:                  true,
+			RestScreenEnabled:          true,
+			RestScreenMinutes:          defaultRestScreenMinutes,
 			EnableSectionTours:         true,
 			ShowShortcutTooltips:       false,
 			ShowGridKeyLegend:          true,
 			ShowModeStrip:              true,
-			ShortcutOpenMode:           "instant",
+			ShortcutOpenMode:           "delay",
 			RememberScrollPosition:     true,
 			DetectSoftNotFound:         true,
 			DomainExpiry:               true,
@@ -5057,7 +5053,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			LinkPreviewMode:                 "hover",
 			ShowSiteNews:                    true,
 			PreviewImageCacheMB:             200,
-			LinkPreviewHoverDelayMs:         250,
+			LinkPreviewHoverDelayMs:         400,
 			ShowShortcuts:                   true,
 			ShortcutDisplay:                 shortcutDisplayAlways,
 			ShowPinIcon:                     false,
@@ -5517,8 +5513,8 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["showSiteNews"]; !ok {
 			settings.ShowSiteNews = true
 		}
-		if settings.LinkPreviewHoverDelayMs != 100 && settings.LinkPreviewHoverDelayMs != 150 && settings.LinkPreviewHoverDelayMs != 250 {
-			settings.LinkPreviewHoverDelayMs = 250
+		if settings.LinkPreviewHoverDelayMs != 100 && settings.LinkPreviewHoverDelayMs != 150 && settings.LinkPreviewHoverDelayMs != 250 && settings.LinkPreviewHoverDelayMs != 400 {
+			settings.LinkPreviewHoverDelayMs = 400
 		}
 		if _, ok := rawSettings["showPinIcon"]; !ok {
 			settings.ShowPinIcon = false
@@ -5720,6 +5716,14 @@ func (fs *FileStore) getSettingsShared() Settings {
 		}
 		if _, ok := rawSettings["enableUpdatedNotice"]; !ok {
 			settings.EnableUpdatedNotice = true
+		}
+		// On for everyone; who had a dashboard already is asked about it in the bell.
+		if _, ok := rawSettings["restScreenEnabled"]; !ok {
+			settings.RestScreenEnabled = true
+			settings.RestScreenAsk = true
+		}
+		if _, ok := rawSettings["restScreenMinutes"]; !ok {
+			settings.RestScreenMinutes = defaultRestScreenMinutes
 		}
 		if _, ok := rawSettings["bellSound"]; !ok {
 			settings.BellSound = true
@@ -6343,6 +6347,7 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			settings.CustomPercentGuessMigrated = settings.CustomPercentGuessMigrated || stored.CustomPercentGuessMigrated
 			settings.NotesWidgetSeeded = settings.NotesWidgetSeeded || stored.NotesWidgetSeeded
 			settings.FeedNewsWidgetSeeded = settings.FeedNewsWidgetSeeded || stored.FeedNewsWidgetSeeded
+			settings.GardenWidgetSeeded = settings.GardenWidgetSeeded || stored.GardenWidgetSeeded
 			settings.HideEmptyCategoriesMigrated = settings.HideEmptyCategoriesMigrated || stored.HideEmptyCategoriesMigrated
 			settings.ShortcutDisplayAlwaysMigrated = settings.ShortcutDisplayAlwaysMigrated || stored.ShortcutDisplayAlwaysMigrated
 			settings.ConfigButtonDefaultOnMigrated = settings.ConfigButtonDefaultOnMigrated || stored.ConfigButtonDefaultOnMigrated
@@ -6362,6 +6367,7 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			settings.LauncherDefaultsMigrated = settings.LauncherDefaultsMigrated || stored.LauncherDefaultsMigrated
 			settings.ActionButtonsAllOnMigrated = settings.ActionButtonsAllOnMigrated || stored.ActionButtonsAllOnMigrated
 			settings.ActionKeysOffMigrated = settings.ActionKeysOffMigrated || stored.ActionKeysOffMigrated
+			settings.RestScreenAsk = settings.RestScreenAsk || stored.RestScreenAsk
 			settings.ActionBarRightMigrated = settings.ActionBarRightMigrated || stored.ActionBarRightMigrated
 			settings.HeaderClockClassicMigrated = settings.HeaderClockClassicMigrated || stored.HeaderClockClassicMigrated
 			settings.FirstRunInstall = settings.FirstRunInstall || stored.FirstRunInstall
@@ -7668,6 +7674,8 @@ type HealthIssue struct {
 	// still shows its real status — muting withholds the message, not the
 	// finding — so the view needs this to say so on the row.
 	NotifyMuted bool `json:"notifyMuted,omitempty"`
+	// DependsOn is the URL key of the bookmark this one's alerts wait for.
+	DependsOn string `json:"dependsOn,omitempty"`
 	// CertHost is the hostname to look up in the report's certificates map — the
 	// post-redirect host a check actually saw, which can differ from this
 	// bookmark's own URL. Empty until a check has recorded one.

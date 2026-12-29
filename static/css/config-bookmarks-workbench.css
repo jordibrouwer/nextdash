@@ -214,6 +214,11 @@
     gap: 1px;
 }
 
+/* The rail's own gap does not reach them: they sit one element deeper. */
+.config-bm-rail-group + .config-bm-rail-group {
+    margin-top: var(--space-3, 0.75rem);
+}
+
 /* Values copied from .lvs-group-title (list-view-shell.css). */
 .config-bm-rail-title {
     display: flex;
@@ -2237,6 +2242,132 @@ html body .config-bm-more-menu .config-btn {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2, 0.5rem);
+}
+
+/* ── The plant of a monitored bookmark (dashboard-widget-garden.js) ───── */
+
+.config-bm-plant,
+.config-bm-panel-plant {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: 0;
+    cursor: pointer;
+}
+
+/* At the end of the name, in the row's own height. The name cell clips, so it
+   has to be as tall as the plant. */
+.config-bm-name:has(> .config-bm-plant) {
+    align-items: center;
+}
+
+.config-bm-plant {
+    margin-left: auto;
+}
+
+.config-bm-plant svg {
+    width: 27px;
+    height: 33px;
+}
+
+/* In the panel's head it stands beside the name, the address and the place:
+   it takes its width in the first line and hangs over the two under it. */
+.config-bm-panel-head--single .config-bm-panel-heading:has(.config-bm-panel-plant) {
+    grid-template-columns: auto minmax(0, 1fr) 54px auto auto;
+}
+
+/* Above the address and the place, or a click on the pot opens the site. */
+.config-bm-panel-plant {
+    position: relative;
+    z-index: 1;
+    align-self: start;
+    margin-bottom: -43px;
+}
+
+.config-bm-panel-plant svg {
+    width: 54px;
+    height: 67px;
+}
+
+.config-bm-panel-head--single:has(.config-bm-panel-plant) :is(.config-bm-panel-url, .config-bm-panel-where) {
+    padding-right: 9.5rem;
+}
+
+/* The Health tab shows the same plant large, right below. */
+:is(.config-bm-panel, .config-bm-drawer):has([data-bm-tab-panel="health"].is-active) .config-bm-panel-plant {
+    visibility: hidden;
+}
+
+.config-bm-rail-plant {
+    flex: none;
+    margin: -5px 0 -4px;
+    line-height: 0;
+}
+
+.config-bm-rail-plant svg {
+    width: 22px;
+    height: 27px;
+}
+
+.config-bm-garden {
+    position: relative;
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: var(--space-3, 0.75rem);
+    align-items: center;
+    padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+    margin-bottom: var(--space-2, 0.5rem);
+}
+
+.config-bm-garden > svg {
+    width: 84px;
+    height: 110px;
+}
+
+.config-bm-garden > .garden-info-btn {
+    position: absolute;
+    top: var(--space-2, 0.5rem);
+    right: 0;
+}
+
+.config-bm-rail-title > .garden-info-btn {
+    margin-left: auto;
+}
+
+.config-bm-garden p {
+    margin: 0.15rem 0 0.6rem;
+    font-size: var(--font-size-small);
+    color: var(--text-secondary);
+}
+
+.config-bm-garden.is-down strong {
+    color: var(--accent-error);
+}
+
+.config-bm-garden-steps {
+    display: flex;
+    gap: 3px;
+}
+
+.config-bm-garden-steps i {
+    font-style: normal;
+    text-align: right;
+    background: linear-gradient(color-mix(in srgb, var(--text-primary) 14%, transparent) 0 0) top / 100% 5px no-repeat;
+}
+
+.config-bm-garden-steps u {
+    display: block;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--accent-success);
+}
+
+.config-bm-garden-steps b {
+    display: block;
+    font-weight: 400;
+    font-size: var(--font-size-small);
+    color: var(--text-secondary);
 }
 
 /* ── Health tab: summary on top, accordion below ──────────────────────── */

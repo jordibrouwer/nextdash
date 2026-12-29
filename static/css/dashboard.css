@@ -1752,7 +1752,9 @@ body[data-dashboard-stack-categories="true"] .dashboard-grid .category.category-
     grid-column: span 1;
 }
 
-.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list > .bookmark-link {
+/* The featured card is left out of both rules below: it brings its own tracks,
+   picture included. `:where` keeps the weight of the selectors as it was. */
+.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list > .bookmark-link:where(:not(.bookmark-featured)) {
     grid-template-columns: var(--wide-lead-col) minmax(0, 1fr) var(--wide-shortcut-col);
 }
 
@@ -1765,7 +1767,7 @@ body[data-dashboard-stack-categories="true"] .dashboard-grid .category.category-
    column is narrowed by the same difference and the name ends where a plain
    one does. Without it "GitHub Pull Requests" fits in one column and not in
    a spread one, by four pixels. */
-.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list[data-show-ping="true"] > .bookmark-link {
+.dashboard-grid:not(.layout-list) .category--wide .bookmarks-list[data-show-ping="true"] > .bookmark-link:where(:not(.bookmark-featured)) {
     grid-template-columns:
         var(--wide-lead-col)
         minmax(0, 1fr)
@@ -1774,7 +1776,9 @@ body[data-dashboard-stack-categories="true"] .dashboard-grid .category.category-
 }
 
 /* The "+ N more" toggle and the empty-category placeholders are not bookmarks:
-   they belong under the whole list, not in the first column of it. */
+   they belong under the whole list, not in the first column of it. The featured
+   card belongs above the whole list, so it takes every column too. */
+.dashboard-grid .category--wide .bookmarks-list > .bookmark-link.bookmark-featured,
 .dashboard-grid .category--wide .bookmarks-list > .category-show-more,
 .dashboard-grid .category--wide .bookmarks-list > .empty-state--category,
 .dashboard-grid .category--wide .bookmarks-list > .smart-collection-empty {
@@ -6990,6 +6994,186 @@ button.dashboard-widget-row.keyboard-selected {
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text-tertiary);
+}
+
+/* The garden: a row stood on end, with a plant on top. The columns follow the
+   width the tile was given. */
+.dashboard-garden {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr));
+    gap: 0.5rem 0.25rem;
+}
+
+.dashboard-widget-row.dashboard-garden-plant {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+    text-align: center;
+}
+
+.dashboard-garden-plant svg {
+    display: block;
+    width: 100%;
+    max-width: 7rem;
+    height: auto;
+    margin-bottom: 0.2rem;
+}
+
+.dashboard-garden-name,
+.dashboard-garden-days {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-garden-days {
+    font-size: var(--text-xs, 0.72rem);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-tertiary);
+}
+
+.dashboard-widget-row--bad .dashboard-garden-days {
+    color: var(--accent-error);
+}
+
+/* What the plants mean: the round i, and the window it opens. */
+.garden-info-btn {
+    position: relative;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    font: 600 11px/1 Georgia, serif;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+}
+
+/* The hit area goes past the drawn edge. */
+.garden-info-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+}
+
+/* Clear of the fold arrow behind it, its focus ring included. */
+.category-title-trailing:has(> .garden-info-btn) {
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.dashboard-widget-panel > .garden-info-btn {
+    display: grid;
+    margin: 0 0 0.25rem auto;
+}
+
+.garden-info-btn:hover {
+    color: var(--accent-color, var(--text-primary));
+}
+
+.garden-info-btn:focus-visible {
+    outline: 2px solid var(--accent-color, currentColor);
+    outline-offset: 2px;
+}
+
+.garden-info p,
+.garden-info ol,
+.garden-info ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.garden-info-mine {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.garden-info-mine svg {
+    flex: none;
+    width: 52px;
+    height: 68px;
+}
+
+.garden-info-mine > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.garden-info .garden-info-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 1rem 0;
+}
+
+.garden-info-steps li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem 0.25rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.garden-info-steps li[aria-current] {
+    border-color: var(--accent-color, currentColor);
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.garden-info-steps svg {
+    width: 60px;
+    max-width: 100%;
+    height: 78px;
+}
+
+.garden-info-steps span {
+    font-size: 0.9em;
+    color: var(--text-secondary);
+}
+
+.garden-info-steps .is-down strong {
+    color: var(--accent-error);
+}
+
+.garden-info .garden-info-rules {
+    display: grid;
+    gap: 0.5rem;
+}
+
+/* On a phone five in a row leaves no room for the names. */
+@media (max-width: 560px) {
+    .garden-info .garden-info-steps {
+        grid-template-columns: 1fr;
+        gap: 0.2rem;
+    }
+
+    .garden-info-steps li {
+        display: grid;
+        grid-template-columns: 44px 1fr auto;
+        gap: 0.75rem;
+        padding: 0.1rem 0.6rem;
+        text-align: left;
+    }
+
+    .garden-info-steps svg {
+        width: 40px;
+        height: 52px;
+    }
 }
 
 /* A row that is information, not a task: nothing to click, nothing to fix. */

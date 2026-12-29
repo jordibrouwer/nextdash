@@ -220,6 +220,8 @@
                 heartbeat: rows
                     ? heartbeatFromStates(entry?.heartbeat)
                     : heartbeatFromBuckets(entry?.monitorStats?.heartbeat),
+                // The garden tile's plant; null until the first check.
+                growth: (rows ? entry?.growth : entry?.monitorStats?.growth) || null,
                 certExpiresAt: Number(cert?.expiresAt || 0) || 0,
                 brokenSince: Number(entry?.brokenSince || 0) || 0,
                 lastError: String(entry?.lastError || '').trim(),

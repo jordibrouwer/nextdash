@@ -1801,9 +1801,9 @@ class SearchComponent {
      *
      * Enter was the default this paragraph was written for, and it is not any
      * more: ccba3576 put instant back, and migrateShortcutOpenModeDefaultInstant
-     * moves installs sitting on "enter" or on nothing over to it once. Speed
-     * won, and the swallowed word is the price — `delay` is the middle for
-     * anyone who would rather not pay it.
+     * moves installs sitting on "enter" or on nothing over to it once. A new
+     * install starts on `delay`: "youtube" opened YouTube at its "y". An
+     * install that has a mode keeps it.
      */
     _maybeAutoOpenShortcut() {
         this.cancelPendingShortcutOpen();
@@ -1927,47 +1927,26 @@ class SearchComponent {
     }
 
     /**
-     * Say so when the shortcut search missed but a name search would not.
+     * The bookmarks by that name, when no shortcut starts with what was typed.
      *
      * With *Switch Search Mode* off — the default — a bare query looks for a
-     * bookmark shortcut. Type a bookmark's name and there is usually no
-     * shortcut by that name, so the overlay reports nothing while the bookmark
-     * is sitting on the page behind it. The search knew: it looked in one of
-     * its two places. This adds the other answer as one row, and names the key
-     * that gets there, so the reader learns the prefix at the moment it would
-     * have helped rather than in a settings panel months earlier.
+     * bookmark shortcut, and a bookmark's name is usually not one. This was a
+     * row that said to press `/`; now the answer itself is in the list, the
+     * same rows the name search gives.
      *
-     * Only when there is something to point at. With no name match either,
-     * "nothing found" is the honest answer and another row is noise.
+     * Config and its colours are not shortcuts of yours: "con" lists them and
+     * the bookmarks called that.
      */
-    _appendModeHintIfShortcutSearchMissed(searchQuery, filters) {
-        if (!searchQuery || this.searchMatches.length > 0) {
+    _addNameMatchesIfShortcutMissed(searchQuery, filters) {
+        if (!searchQuery || this.searchMatches.some((m) => m.type !== 'config' && m.type !== 'colors')) {
             return;
         }
-        const fuzzy = (this.fuzzySearchComponent?.handleFuzzy?.(searchQuery, this.bookmarks) || [])
+        const fuzzy = this.fuzzySearchComponent.handleFuzzy(searchQuery)
             .filter((match) => this.matchesAdvancedFilters(match.bookmark, filters));
-        if (fuzzy.length === 0) {
-            return;
-        }
-        const count = fuzzy.length;
-        const dash = window.dashboardInstance;
-        // Singular and plural are separate strings rather than one with a
-        // count: "1 bookmarks" is the sort of thing four locales would each
-        // have to work around.
-        const noun = count === 1
-            ? dash?.formatDashboardLabel?.('searchModeHintOne', {}, '1 bookmark')
-            : dash?.formatDashboardLabel?.('searchModeHintMany', { count }, `${count} bookmarks`);
-        const label = dash?.formatDashboardLabel?.(
-            'searchModeHint',
-            { query: searchQuery, count: noun },
-            `No shortcut "${searchQuery}" — ${noun} by that name. Press / to search names.`,
-        );
-        this.searchMatches.push({
-            type: 'mode-hint',
-            label,
-            count,
-            query: searchQuery,
-        });
+        this.searchMatches.push(...this._groupFuzzyMatches(fuzzy, searchQuery));
+        if (!this._hasActiveFilters(filters)) this.searchMatches.push(...this._inboxGroupRows(searchQuery));
+        // Enter opens the first bookmark, whichever heading leads the list.
+        this._fuzzyGroupsApplied = true;
     }
 
     /**
@@ -2966,6 +2945,7 @@ class SearchComponent {
 
         // Find matching shortcuts
         this.searchMatches = [];
+        this._fuzzyGroupsApplied = false;
 
         /*
          * Recents: the one list the filter language cannot express.
@@ -3109,7 +3089,7 @@ class SearchComponent {
                     this.searchMatches.push(...filteredFuzzy);
                 }
 
-                this._appendModeHintIfShortcutSearchMissed(searchQuery, filters);
+                this._addNameMatchesIfShortcutMissed(searchQuery, filters);
 
                 // Add finder matches for exact shortcut matches
                 if (this.settings.includeFindersInSearch) {
@@ -3209,7 +3189,14 @@ class SearchComponent {
                     const key = `${match.type}|${match.completion || match.shortcut || ''}|${match.name || ''}`;
                     return !seen.has(key);
                 });
-                this.searchMatches = [...filtersWithHeader, ...bookmarkMatches];
+                // A bookmark found is what Enter is for, so the filters go under it. On
+                // top they took the selection, and Enter folded the group instead. While
+                // a filter is being typed (`tag:`) they are the answer and stay first.
+                const found = !SearchComponent.isTagModeQuery(raw) && !currentToken.includes(':')
+                    && bookmarkMatches.some((m) => m.bookmark);
+                this.searchMatches = found
+                    ? [...bookmarkMatches, ...filtersWithHeader]
+                    : [...filtersWithHeader, ...bookmarkMatches];
             }
         }
 
@@ -3401,7 +3388,7 @@ class SearchComponent {
              * the results themselves, not the headings over them or the chip
              * row of recent queries.
              */
-            const furniture = new Set(['command-group-header', 'group-more', 'history-chips', 'command-chips', 'mode-hint']);
+            const furniture = new Set(['command-group-header', 'group-more', 'history-chips', 'command-chips']);
             counts.set(
                 this.currentScope(),
                 this.searchMatches.filter((match) => !furniture.has(match.type)).length,
@@ -3451,8 +3438,7 @@ class SearchComponent {
             if (row.type === 'command-group-header') {
                 // An open group's rows are counted one by one below it.
                 if (!row.expanded && row.groupId !== 'inline_filters') count += Number(row.count) || 0;
-            } else if (row.type === 'group-more' || row.type === 'mode-hint') {
-                // The hint stands for the bookmarks a name search would find.
+            } else if (row.type === 'group-more') {
                 count += Number(row.count) || 0;
             } else if (row.type !== 'filter-completion') {
                 count += 1;
@@ -4445,17 +4431,13 @@ class SearchComponent {
                 displayName = this._escHtml(match.name);
             } else if (match.type === 'bookmark' || match.type === 'config' || match.type === 'colors') {
                 displayName = this._highlightQuery(match.bookmark.name, match.query);
-            } else if (match.type === 'mode-hint') {
-                displayName = this._escHtml(match.label || '');
             } else {
                 displayName = this._escHtml(match.name || '');
             }
 
             // For fuzzy/global search, don't show shortcut span to avoid empty space.
-            // The mode hint has no shortcut either: it is a sentence about the
-            // search, not a thing that can be opened.
             let shortcutHtml = '';
-            if (match.type !== 'fuzzy' && match.type !== 'global-search' && match.type !== 'mode-hint') {
+            if (match.type !== 'fuzzy' && match.type !== 'global-search') {
                 const rawShortcut = isNoticeRow ? match.shortcut : match.shortcut.toUpperCase();
                 const highlightedShortcut = match.query
                     ? this._highlightQuery(rawShortcut, match.query.toUpperCase())
@@ -4703,15 +4685,6 @@ class SearchComponent {
             } else if (selectedMatch.type === 'docker-container') {
                 this.closeSearch();
                 selectedMatch.action();
-            } else if (selectedMatch.type === 'mode-hint') {
-                // Do the thing the hint describes rather than only naming it:
-                // Enter or a click runs the same query the other way.
-                this.currentQuery = `/${selectedMatch.query}`;
-                // Reset before the update, which picks the first row that is not a
-                // group header; after it, Enter folded "Best matches".
-                this.selectedMatchIndex = 0;
-                this.updateSearch();
-                this.updateSelectionHighlight();
             } else if (selectedMatch.type === 'history') {
                 this.currentQuery = selectedMatch.completion;
                 this.selectedMatchIndex = 0;

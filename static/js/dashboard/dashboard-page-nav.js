@@ -414,7 +414,7 @@ class DashboardPageNav {
         const s = d.settings || {};
         const unread = s.inboxViewBadge === false ? 0
             : (s.inboxViewBadgeCounts === 'all'
-                ? (d.inbox?.activeItems?.().length || 0)
+                ? (d.inbox?.ownItems?.().length || 0)
                 : (d.inbox?.unreadCount?.() || 0));
         const previous = Number(this._lastInboxBadgeCount) || 0;
         if (unread > 0) {

@@ -34,15 +34,15 @@ type demoOutage struct {
 }
 
 var demoMonitors = []demoMonitor{
-	{url: "https://github.com/", page: 1, pingLow: 38, spread: 30, outages: []demoOutage{{daysAgo: 12.4, minutes: 35, code: 503}}},
-	{url: "https://news.ycombinator.com/", page: 1, pingLow: 170, spread: 90},
-	{url: "https://www.home-assistant.io/", page: 2, pingLow: 85, spread: 60, outages: []demoOutage{{daysAgo: 5.2, minutes: 120, code: 0}, {daysAgo: 1.1, minutes: 20, code: 502}}},
-	{url: "https://tailscale.com/", page: 2, pingLow: 28, spread: 25},
+	{url: "https://github.com/", page: 2, pingLow: 38, spread: 30, outages: []demoOutage{{daysAgo: 12.4, minutes: 35, code: 503}}},
+	{url: "https://news.ycombinator.com/", page: 2, pingLow: 170, spread: 90},
+	{url: "https://www.home-assistant.io/", page: 1, pingLow: 85, spread: 60, outages: []demoOutage{{daysAgo: 5.2, minutes: 120, code: 0}, {daysAgo: 1.1, minutes: 20, code: 502}}},
+	{url: "https://tailscale.com/", page: 1, pingLow: 28, spread: 25},
 	{url: "https://jellyfin.org/", page: 3, pingLow: 120, spread: 70, outages: []demoOutage{{daysAgo: 18.6, minutes: 60, code: 0}}},
-	{url: "https://gitlab.com/", page: 1, pingLow: 55, spread: 40, outages: []demoOutage{{daysAgo: 22.3, minutes: 90, code: 502}}},
-	{url: "https://lobste.rs/", page: 1, pingLow: 140, spread: 80, outages: []demoOutage{{daysAgo: 8.7, minutes: 45, code: 0}, {daysAgo: 2.4, minutes: 25, code: 503}}},
-	{url: "https://docs.docker.com/", page: 2, pingLow: 75, spread: 30, outages: []demoOutage{{daysAgo: 15, minutes: 30, code: 504}}},
-	{url: "https://hackaday.com/", page: 2, pingLow: 160, spread: 100},
+	{url: "https://gitlab.com/", page: 2, pingLow: 55, spread: 40, outages: []demoOutage{{daysAgo: 22.3, minutes: 90, code: 502}}},
+	{url: "https://lobste.rs/", page: 2, pingLow: 140, spread: 80, outages: []demoOutage{{daysAgo: 8.7, minutes: 45, code: 0}, {daysAgo: 2.4, minutes: 25, code: 503}}},
+	{url: "https://docs.docker.com/", page: 1, pingLow: 75, spread: 30, outages: []demoOutage{{daysAgo: 15, minutes: 30, code: 504}}},
+	{url: "https://hackaday.com/", page: 1, pingLow: 160, spread: 100},
 	{url: "https://selfh.st/", page: 3, pingLow: 95, spread: 60, outages: []demoOutage{{daysAgo: 26, minutes: 50, code: 503}}},
 	{url: "https://www.torproject.org/", page: 3, pingLow: 210, spread: 120, outages: []demoOutage{{daysAgo: 3.3, minutes: 240, code: 0}}},
 }
@@ -78,17 +78,17 @@ func demoNetUp(ms int, detail string, secondary int) func(n int, at, now time.Ti
 // widget draws: up, a certificate close to expiry, a changed DNS answer, and a
 // ping that has been failing for a while.
 var demoNetChecks = []demoNetCheck{
-	{url: "https://github.com/", page: 1,
+	{url: "https://github.com/", page: 2,
 		check:  NetCheck{ID: "de0000000001", Type: netTypeTCP, Enabled: true},
 		sample: demoNetUp(24, "443 open", 0)},
-	{url: "https://www.home-assistant.io/", page: 2,
+	{url: "https://www.home-assistant.io/", page: 1,
 		check:  NetCheck{ID: "de0000000002", Type: netTypeTLS, Enabled: true},
 		sample: demoNetUp(61, "TLS 1.3, 9 days left", 9)},
 	{url: "https://jellyfin.org/", page: 3,
 		check: NetCheck{ID: "de0000000003", Type: netTypeDNS, Enabled: true, Record: "MX", WatchDrift: true,
 			Baseline: "mail.example.org.", DriftDiff: "MX +mail2.example.org -mail.example.org", DriftAt: 1},
 		sample: demoNetUp(19, "MX mail2.example.org.", 0)},
-	{url: "https://gitlab.com/", page: 1,
+	{url: "https://gitlab.com/", page: 2,
 		check: NetCheck{ID: "de0000000004", Type: netTypePing, Enabled: true},
 		sample: func(n int, at, now time.Time) HealthSample {
 			if n < 6 {

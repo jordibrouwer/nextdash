@@ -595,7 +595,7 @@ body[data-mobile-panel] #dashboard-layout {
     background: var(--accent-primary);
     color: var(--on-accent, #fff);
 }
-.mfs-choice--primary span { color: color-mix(in srgb, var(--on-accent, #fff) 80%, transparent); }
+.mfs-choice--primary span { color: inherit; }
 .mfs-choice:disabled, .mfs-close:disabled, .mobile-first-start .mobile-btn:disabled { opacity: 0.6; }
 .mfs-lang, .mfs-field { display: grid; gap: 0.35rem; margin: 1.25rem 0 0.5rem; color: var(--text-secondary); font-size: 0.85rem; }
 .mfs-field { margin-top: 1rem; }

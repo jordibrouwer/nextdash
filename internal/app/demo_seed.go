@@ -10,11 +10,12 @@ import (
 )
 
 /*
-What the demo holds: three pages of real, public sites for programmers,
+What the demo holds: four pages of real, public sites for programmers,
 homelabbers and self-hosters, with tags, a few shortcuts and pins, usage that
 fills the smart collections, and a handful of widgets that cost the server
-nothing -- weather and notes run in the browser, health, inbox and duplicates
-count the demo's own data. No widget reads the host or fetches from outside (the Glances one reads Tower, in-process).
+nothing -- weather and notes run in the browser, health, uptime, inbox and
+duplicates count the demo's own data. No widget reads the host or fetches from
+outside: Glances reads Tower and Containers the demo's own engine, both in-process.
 */
 
 type demoLink struct {
@@ -25,6 +26,8 @@ type demoLink struct {
 	lastError                     string // a link that reads as broken in Health
 }
 
+// Widget ids start with w_ like any other: without it the store hands out a new
+// id on the first save, and the order below no longer names the widget.
 type demoPage struct {
 	name, icon string
 	categories []Category
@@ -45,6 +48,77 @@ const demoNotesText = "# Welcome to the nextDash demo\n\n" +
 
 func demoPages() []demoPage {
 	return []demoPage{
+		{
+			name: "Homelab", icon: "⌂",
+			categories: []Category{{ID: "platforms", Name: "Platforms"}, {ID: "network", Name: "Network"}, {ID: "home", Name: "Home"}, {ID: "community", Name: "Community"}, {ID: "makers", Name: "Makers"}, {ID: "docker", Name: "Docker"}, {ID: "unraid", Name: "Unraid"}, {ID: "daily", Name: "Daily"}},
+			links: []demoLink{
+				{name: "Proxmox VE docs", url: "https://pve.proxmox.com/wiki/Main_Page", category: "platforms", shortcut: "PX", tags: []string{"virtualization", "docs"}, opens: 14},
+				{name: "TrueNAS docs", url: "https://www.truenas.com/docs/", category: "platforms", tags: []string{"storage", "docs"}, opens: 3},
+				{name: "Unraid docs", url: "https://docs.unraid.net/", category: "platforms", tags: []string{"storage", "docs"}, opens: 5},
+				{name: "Docker docs", url: "https://docs.docker.com/", category: "platforms", shortcut: "DD", tags: []string{"docker", "docs"}, opens: 12},
+				{name: "Docker Hub", url: "https://hub.docker.com/", category: "platforms", tags: []string{"docker", "images"}, opens: 6},
+				{name: "OPNsense docs", url: "https://docs.opnsense.org/", category: "network", tags: []string{"firewall", "docs"}},
+				{name: "Tailscale", url: "https://tailscale.com/", category: "network", shortcut: "TS", tags: []string{"vpn", "network"}, opens: 9},
+				{name: "WireGuard", url: "https://www.wireguard.com/", category: "network", tags: []string{"vpn"}},
+				{name: "Pi-hole docs", url: "https://docs.pi-hole.net/", category: "network", tags: []string{"dns", "docs"}, opens: 2},
+				{name: "Home Assistant", url: "https://www.home-assistant.io/", category: "home", shortcut: "HA", tags: []string{"smart-home"}, pinned: true, opens: 21},
+				{name: "ESPHome", url: "https://esphome.io/", category: "home", tags: []string{"smart-home", "iot"}},
+				{name: "Zigbee2MQTT", url: "https://www.zigbee2mqtt.io/", category: "home", tags: []string{"smart-home", "iot"}},
+				{name: "ServeTheHome", url: "https://www.servethehome.com/", category: "community", tags: []string{"hardware", "news"}, opens: 4},
+				{name: "r/homelab", url: "https://www.reddit.com/r/homelab/", category: "community", tags: []string{"community"}, opens: 7},
+				// Moved years ago: the one Health shows as broken.
+				{name: "Old homelab wiki", url: "https://wiki.example.org/homelab", category: "community", tags: []string{"docs"}, lastError: "404 Not Found"},
+				{name: "Raspberry Pi", url: "https://www.raspberrypi.com/", category: "makers", shortcut: "RPI", tags: []string{"hardware", "iot"}, opens: 8},
+				{name: "Adafruit", url: "https://www.adafruit.com/", category: "makers", tags: []string{"hardware", "shop"}, opens: 3},
+				{name: "SparkFun", url: "https://www.sparkfun.com/", category: "makers", tags: []string{"hardware", "shop"}},
+				{name: "Wokwi", url: "https://wokwi.com/", category: "makers", tags: []string{"hardware", "simulator"}, opens: 4},
+				{name: "Flipper Zero", url: "https://flipperzero.one/", category: "makers", tags: []string{"hardware", "security"}, opens: 2},
+				{name: "Hackaday", url: "https://hackaday.com/", category: "makers", shortcut: "HD", tags: []string{"hardware", "news"}, pinned: true, opens: 17},
+				{name: "Hackster.io", url: "https://www.hackster.io/", category: "makers", tags: []string{"hardware", "projects"}},
+				{name: "Pine64", url: "https://pine64.org/", category: "makers", tags: []string{"hardware", "linux"}},
+				{name: "Framework", url: "https://frame.work/", category: "makers", tags: []string{"hardware"}},
+				{name: "OpenWrt", url: "https://openwrt.org/", category: "makers", tags: []string{"network", "linux"}, opens: 5},
+				{name: "Proxmox", url: "https://www.proxmox.com/", category: "platforms", tags: []string{"virtualization"}, opens: 5},
+				{name: "Cloudflare", url: "https://dash.cloudflare.com/", category: "network", shortcut: "CF", tags: []string{"dns", "network"}, opens: 8},
+				{name: "Cloudflare Speed Test", url: "https://speed.cloudflare.com/", category: "network", tags: []string{"network", "tools"}, opens: 2},
+				{name: "DNS Checker", url: "https://dnschecker.org/", category: "network", tags: []string{"dns", "tools"}, opens: 1},
+				{name: "SSL Labs", url: "https://www.ssllabs.com/ssltest/", category: "network", tags: []string{"tls", "security"}, opens: 2},
+				{name: "Compose file reference", url: "https://docs.docker.com/reference/compose-file/", category: "docker", tags: []string{"docker", "compose", "docs"}, opens: 9},
+				{name: "Portainer docs", url: "https://docs.portainer.io/", category: "docker", tags: []string{"docker", "docs"}, opens: 3},
+				{name: "Dozzle", url: "https://dozzle.dev/", category: "docker", tags: []string{"docker", "logs"}, opens: 4},
+				{name: "TRaSH Guides", url: "https://trash-guides.info/", category: "docker", tags: []string{"media", "guides"}, opens: 6},
+				{name: "r/docker", url: "https://www.reddit.com/r/docker/", category: "docker", tags: []string{"docker", "community"}, opens: 2},
+				{name: "Docker Blog", url: "https://www.docker.com/blog/", category: "docker", tags: []string{"docker", "news"}},
+				{name: "Unraid", url: "https://unraid.net/", category: "unraid", shortcut: "U", tags: []string{"unraid", "storage"}, opens: 7},
+				{name: "Unraid Forums", url: "https://forums.unraid.net/", category: "unraid", tags: []string{"unraid", "community"}, opens: 5},
+				{name: "Community Apps", url: "https://ca.unraid.net/", category: "unraid", tags: []string{"unraid", "apps"}, opens: 4},
+				{name: "r/unRAID", url: "https://www.reddit.com/r/unRAID/", category: "unraid", tags: []string{"unraid", "community"}, opens: 3},
+				{name: "Spaceinvader One", url: "https://www.youtube.com/@SpaceinvaderOne", category: "unraid", tags: []string{"unraid", "video"}, opens: 2},
+				{name: "Ibracorp docs", url: "https://docs.ibracorp.io/", category: "unraid", tags: []string{"unraid", "guides"}},
+				{name: "YouTube", url: "https://www.youtube.com/", category: "daily", shortcut: "YT", tags: []string{"video"}, opens: 24},
+				{name: "Gmail", url: "https://mail.google.com/", category: "daily", tags: []string{"mail"}, opens: 19},
+				{name: "Google Calendar", url: "https://calendar.google.com/", category: "daily", tags: []string{"calendar"}, opens: 13},
+				{name: "Spotify", url: "https://open.spotify.com/", category: "daily", tags: []string{"music"}, opens: 10},
+				{name: "Bluesky", url: "https://bsky.app/", category: "daily", tags: []string{"social"}, opens: 6},
+				{name: "Mastodon", url: "https://mastodon.social/", category: "daily", tags: []string{"social", "fediverse"}, opens: 3},
+				{name: "Google Maps", url: "https://maps.google.com/", category: "daily", tags: []string{"maps"}, opens: 4},
+			},
+			widgets: []Widget{
+				{ID: "w_demo_notes", Type: WidgetTypeNotes, Config: map[string]any{"text": demoNotesText}},
+				// Tower, the demo's Glances host (glances_demo.go).
+				{ID: "w_demo_glances", Type: WidgetTypeGlances, Config: map[string]any{"style": "graph"}},
+				// The seeded monitors, with the outages they had.
+				{ID: "w_demo_uptime", Type: WidgetTypeUptime, Config: map[string]any{"rows": 5}},
+				// The demo's own Docker engine (docker_demo.go).
+				{ID: "w_demo_containers", Type: WidgetTypeContainers, Config: map[string]any{"show": "all", "detail": "usage", "rows": 6}},
+				{ID: "w_demo_health", Type: WidgetTypeHealth, Config: map[string]any{}},
+				{ID: "w_demo_inbox", Type: WidgetTypeInbox, Config: map[string]any{}},
+			},
+			// Two widgets and the uptime across the top, then links: the first screen is
+			// what a visitor judges nextDash by, and it should show both. The other
+			// widgets stand between the categories.
+			order: []string{"w_demo_notes", "w_demo_glances", "w_demo_uptime", "daily", "platforms", "docker", "home", "w_demo_containers", "unraid", "network", "w_demo_health", "w_demo_inbox", "community", "makers"},
+		},
 		{
 			name: "Dev", icon: "</>",
 			categories: []Category{{ID: "code", Name: "Code"}, {ID: "docs", Name: "Docs"}, {ID: "tools", Name: "Tools"}, {ID: "news", Name: "News"}, {ID: "sec", Name: "Security"}, {ID: "linux", Name: "Linux"}, {ID: "play", Name: "Play"}},
@@ -100,51 +174,14 @@ func demoPages() []demoPage {
 				{name: "xkcd", url: "https://xkcd.com/", category: "play", tags: []string{"humour"}, opens: 11},
 				{name: "picoCTF", url: "https://picoctf.org/", category: "play", tags: []string{"security", "ctf"}},
 				{name: "CTFtime", url: "https://ctftime.org/", category: "play", tags: []string{"security", "ctf"}},
+				{name: "nextDash on GitHub", url: "https://github.com/jordibrouwer/nextdash", category: "code", shortcut: "NG", tags: []string{"git", "self-hosted"}, opens: 5},
+				{name: "IT-Tools", url: "https://it-tools.tech/", category: "tools", shortcut: "IT", tags: []string{"tools"}, opens: 9},
+				{name: "JSON Crack", url: "https://jsoncrack.com/editor", category: "tools", tags: []string{"json", "tools"}, opens: 2},
 			},
 			widgets: []Widget{
-				{ID: "demo-health", Type: WidgetTypeHealth, Config: map[string]any{}},
-				{ID: "demo-weather", Type: WidgetTypeWeather, Config: map[string]any{"forecastRange": "3day"}},
-				{ID: "demo-notes", Type: WidgetTypeNotes, Config: map[string]any{"text": demoNotesText}},
+				{ID: "w_demo_weather", Type: WidgetTypeWeather, Config: map[string]any{"forecastRange": "3day"}},
 			},
-			order: []string{"demo-notes", "code", "docs", "demo-weather", "tools", "news", "sec", "linux", "play", "demo-health"},
-		},
-		{
-			name: "Homelab", icon: "⌂",
-			categories: []Category{{ID: "platforms", Name: "Platforms"}, {ID: "network", Name: "Network"}, {ID: "home", Name: "Home"}, {ID: "community", Name: "Community"}, {ID: "makers", Name: "Makers"}},
-			links: []demoLink{
-				{name: "Proxmox VE docs", url: "https://pve.proxmox.com/wiki/Main_Page", category: "platforms", shortcut: "PX", tags: []string{"virtualization", "docs"}, opens: 14},
-				{name: "TrueNAS docs", url: "https://www.truenas.com/docs/", category: "platforms", tags: []string{"storage", "docs"}, opens: 3},
-				{name: "Unraid docs", url: "https://docs.unraid.net/", category: "platforms", tags: []string{"storage", "docs"}, opens: 5},
-				{name: "Docker docs", url: "https://docs.docker.com/", category: "platforms", shortcut: "DD", tags: []string{"docker", "docs"}, opens: 12},
-				{name: "Docker Hub", url: "https://hub.docker.com/", category: "platforms", tags: []string{"docker", "images"}, opens: 6},
-				{name: "OPNsense docs", url: "https://docs.opnsense.org/", category: "network", tags: []string{"firewall", "docs"}},
-				{name: "Tailscale", url: "https://tailscale.com/", category: "network", shortcut: "TS", tags: []string{"vpn", "network"}, opens: 9},
-				{name: "WireGuard", url: "https://www.wireguard.com/", category: "network", tags: []string{"vpn"}},
-				{name: "Pi-hole docs", url: "https://docs.pi-hole.net/", category: "network", tags: []string{"dns", "docs"}, opens: 2},
-				{name: "Home Assistant", url: "https://www.home-assistant.io/", category: "home", shortcut: "HA", tags: []string{"smart-home"}, pinned: true, opens: 21},
-				{name: "ESPHome", url: "https://esphome.io/", category: "home", tags: []string{"smart-home", "iot"}},
-				{name: "Zigbee2MQTT", url: "https://www.zigbee2mqtt.io/", category: "home", tags: []string{"smart-home", "iot"}},
-				{name: "ServeTheHome", url: "https://www.servethehome.com/", category: "community", tags: []string{"hardware", "news"}, opens: 4},
-				{name: "r/homelab", url: "https://www.reddit.com/r/homelab/", category: "community", tags: []string{"community"}, opens: 7},
-				// Moved years ago: the one Health shows as broken.
-				{name: "Old homelab wiki", url: "https://wiki.example.org/homelab", category: "community", tags: []string{"docs"}, lastError: "404 Not Found"},
-				{name: "Raspberry Pi", url: "https://www.raspberrypi.com/", category: "makers", shortcut: "RPI", tags: []string{"hardware", "iot"}, opens: 8},
-				{name: "Adafruit", url: "https://www.adafruit.com/", category: "makers", tags: []string{"hardware", "shop"}, opens: 3},
-				{name: "SparkFun", url: "https://www.sparkfun.com/", category: "makers", tags: []string{"hardware", "shop"}},
-				{name: "Wokwi", url: "https://wokwi.com/", category: "makers", tags: []string{"hardware", "simulator"}, opens: 4},
-				{name: "Flipper Zero", url: "https://flipperzero.one/", category: "makers", tags: []string{"hardware", "security"}, opens: 2},
-				{name: "Hackaday", url: "https://hackaday.com/", category: "makers", shortcut: "HD", tags: []string{"hardware", "news"}, pinned: true, opens: 17},
-				{name: "Hackster.io", url: "https://www.hackster.io/", category: "makers", tags: []string{"hardware", "projects"}},
-				{name: "Pine64", url: "https://pine64.org/", category: "makers", tags: []string{"hardware", "linux"}},
-				{name: "Framework", url: "https://frame.work/", category: "makers", tags: []string{"hardware"}},
-				{name: "OpenWrt", url: "https://openwrt.org/", category: "makers", tags: []string{"network", "linux"}, opens: 5},
-			},
-			widgets: []Widget{
-				{ID: "demo-inbox", Type: WidgetTypeInbox, Config: map[string]any{}},
-				// Tower, the demo's Glances host (glances_demo.go).
-				{ID: "demo-glances", Type: WidgetTypeGlances, Config: map[string]any{"style": "graph"}},
-			},
-			order: []string{"platforms", "network", "demo-inbox", "demo-glances", "home", "community", "makers"},
+			order: []string{"code", "docs", "w_demo_weather", "tools", "news", "sec", "linux", "play"},
 		},
 		{
 			name: "Self-hosted", icon: "▣",
@@ -180,9 +217,50 @@ func demoPages() []demoPage {
 				{name: "Schneier on Security", url: "https://www.schneier.com/", category: "privacy", tags: []string{"security", "news"}},
 			},
 			widgets: []Widget{
-				{ID: "demo-duplicates", Type: WidgetTypeDuplicates, Config: map[string]any{}},
+				{ID: "w_demo_duplicates", Type: WidgetTypeDuplicates, Config: map[string]any{}},
 			},
-			order: []string{"discover", "apps", "infra", "privacy", "demo-duplicates"},
+			order: []string{"discover", "apps", "infra", "privacy", "w_demo_duplicates"},
+		},
+		{
+			name: "News", icon: "≡",
+			categories: []Category{{ID: "tech", Name: "Tech news"}, {ID: "devblogs", Name: "Dev & blogs"}, {ID: "secnews", Name: "Security"}, {ID: "communities", Name: "Communities"}, {ID: "videos", Name: "Videos"}, {ID: "world", Name: "World"}},
+			links: []demoLink{
+				{name: "Ars Technica", url: "https://arstechnica.com/", category: "tech", shortcut: "ARS", tags: []string{"news", "tech"}, opens: 14},
+				{name: "The Verge", url: "https://www.theverge.com/", category: "tech", tags: []string{"news", "tech"}, opens: 11},
+				{name: "Tom's Hardware", url: "https://www.tomshardware.com/", category: "tech", tags: []string{"news", "hardware"}, opens: 4},
+				{name: "The Register", url: "https://www.theregister.com/", category: "tech", tags: []string{"news", "tech"}, opens: 7},
+				{name: "Slashdot", url: "https://slashdot.org/", category: "tech", tags: []string{"news", "tech"}, opens: 2},
+				{name: "Wired", url: "https://www.wired.com/", category: "tech", tags: []string{"news", "tech"}, opens: 3},
+				{name: "9to5Linux", url: "https://9to5linux.com/", category: "tech", tags: []string{"news", "linux"}, opens: 5},
+				{name: "GitHub Blog", url: "https://github.blog/", category: "devblogs", tags: []string{"blog", "git"}, opens: 4},
+				{name: "The Go Blog", url: "https://go.dev/blog/", category: "devblogs", tags: []string{"blog", "go"}, opens: 3},
+				{name: "Cloudflare Blog", url: "https://blog.cloudflare.com/", category: "devblogs", tags: []string{"blog", "network"}, opens: 6},
+				{name: "Stack Overflow Blog", url: "https://stackoverflow.blog/", category: "devblogs", tags: []string{"blog"}},
+				{name: "web.dev", url: "https://web.dev/", category: "devblogs", tags: []string{"web", "docs"}, opens: 4},
+				{name: "Smashing Magazine", url: "https://www.smashingmagazine.com/", category: "devblogs", tags: []string{"web", "blog"}, opens: 2},
+				{name: "InfoQ", url: "https://www.infoq.com/", category: "devblogs", tags: []string{"news", "architecture"}},
+				{name: "BleepingComputer", url: "https://www.bleepingcomputer.com/", category: "secnews", shortcut: "BC", tags: []string{"security", "news"}, opens: 9},
+				{name: "The Hacker News", url: "https://thehackernews.com/", category: "secnews", tags: []string{"security", "news"}, opens: 5},
+				{name: "CISA KEV Catalog", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", category: "secnews", tags: []string{"security", "cve"}, opens: 2},
+				{name: "NVD", url: "https://nvd.nist.gov/", category: "secnews", tags: []string{"security", "cve"}, opens: 1},
+				{name: "r/programming", url: "https://www.reddit.com/r/programming/", category: "communities", tags: []string{"community"}, opens: 4},
+				{name: "r/linux", url: "https://www.reddit.com/r/linux/", category: "communities", tags: []string{"community", "linux"}, opens: 5},
+				{name: "r/sysadmin", url: "https://www.reddit.com/r/sysadmin/", category: "communities", tags: []string{"community", "sysadmin"}, opens: 6},
+				{name: "Tildes", url: "https://tildes.net/", category: "communities", tags: []string{"community"}},
+				{name: "Jeff Geerling", url: "https://www.youtube.com/@JeffGeerling", category: "videos", tags: []string{"video", "homelab"}, opens: 8},
+				{name: "Techno Tim", url: "https://www.youtube.com/@TechnoTim", category: "videos", tags: []string{"video", "homelab"}, opens: 5},
+				{name: "Lawrence Systems", url: "https://www.youtube.com/@LAWRENCESYSTEMS", category: "videos", tags: []string{"video", "network"}, opens: 3},
+				{name: "NetworkChuck", url: "https://www.youtube.com/@NetworkChuck", category: "videos", tags: []string{"video", "network"}, opens: 4},
+				{name: "Level1Techs", url: "https://www.youtube.com/@Level1Techs", category: "videos", tags: []string{"video", "hardware"}, opens: 2},
+				{name: "Linus Tech Tips", url: "https://www.youtube.com/@LinusTechTips", category: "videos", tags: []string{"video", "hardware"}, opens: 6},
+				{name: "BBC News", url: "https://www.bbc.com/news", category: "world", tags: []string{"news", "world"}, opens: 12},
+				{name: "Reuters", url: "https://www.reuters.com/", category: "world", tags: []string{"news", "world"}, opens: 5},
+				{name: "AP News", url: "https://apnews.com/", category: "world", tags: []string{"news", "world"}, opens: 3},
+				{name: "The Guardian", url: "https://www.theguardian.com/", category: "world", tags: []string{"news", "world"}, opens: 7},
+				{name: "NPR", url: "https://www.npr.org/", category: "world", tags: []string{"news", "world"}, opens: 2},
+				{name: "DW", url: "https://www.dw.com/en/", category: "world", tags: []string{"news", "world"}, opens: 1},
+			},
+			order: []string{"tech", "devblogs", "secnews", "communities", "videos", "world"},
 		},
 	}
 }
@@ -246,7 +324,7 @@ func sortInt64s(values []int64) {
 	}
 }
 
-// writeDemoPages writes the three pages over a fresh install: the first in
+// writeDemoPages writes the four pages over a fresh install: the first in
 // main's place, the others after it.
 func (h *Handlers) writeDemoPages(now time.Time) error {
 	demoIconCache.Lock()
@@ -387,6 +465,9 @@ func (h *Handlers) fetchDemoIconsOnce() {
 		defer h.prefetchMu.Unlock()
 		for pageID := 1; pageID <= len(demoPages()); pageID++ {
 			for offset := 0; offset < 100 && demoOutboundOpen.Load(); offset += 8 {
+				// A batch the shared limit refuses halfway leaves its links without
+				// an icon for good, so it starts only with room for all of it.
+				waitForOutboundRoomFor(demoIconBatchRoom)
 				if result := h.prefetchBookmarkIconsBatch(pageID, 8, false, true, offset); result.Done {
 					break
 				}

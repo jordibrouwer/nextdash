@@ -68,13 +68,13 @@
          * kind that has a connection -- straight on that kind's connect screen.
          * Behind a link the picker is still the screen Back returns to.
          */
-        openWidgetWizard({ type, screen = 'choose' } = {}) {
+        openWidgetWizard({ type, screen = 'choose', server = '' } = {}) {
             this.openWidgetCatalogue({ focusType: type });
             if (screen !== 'connect' || !this.widgetWizardKind(type)) return;
             const pageValue = document.querySelector('#modal-text [data-widget-wizard-page]')?.value;
             const pageId = pageValue ? Number(pageValue) : null;
             this._widgetWizardPageId = pageId;
-            this.openWidgetWizardConnect(type, pageId);
+            this.openWidgetWizardConnect(type, pageId, server);
         },
 
         /*
@@ -109,13 +109,13 @@
          * password box's value, never in markup: the screen is drawn once and
          * only its result line and buttons change afterwards.
          */
-        openWidgetWizardConnect(type, pageId) {
+        openWidgetWizardConnect(type, pageId, server = '') {
             const service = global.DashboardConfig.MEDIA_SERVICES?.[type];
             const text = document.getElementById('modal-text');
             if ((!service && type !== 'custom') || !text) return;
             this._widgetWizard = {
                 type, pageId: pageId ?? null, screen: 'connect',
-                server: '', user: '', header: '', secret: '', test: null, busy: false, round: 0,
+                server, user: '', header: '', secret: '', test: null, busy: false, round: 0,
             };
             text.innerHTML = this.renderWidgetWizardConnect();
             const screen = text.querySelector('[data-widget-wizard-screen="connect"]');
@@ -153,8 +153,20 @@
                     void this.finishWidgetWizard();
                 }
             });
+            const box = screen.querySelector('[data-widget-wizard-server]');
+            if (box && server) box.value = server;
             this.syncWidgetWizardConnect();
-            screen.querySelector('[data-widget-wizard-server]')?.focus({ preventScroll: true });
+            // An address that is already there leaves the key to type.
+            const first = (server && screen.querySelector('[data-widget-wizard-user], [data-widget-wizard-secret]')) || box;
+            // Opened straight on this screen the modal is still fading in, and
+            // focus on a hidden field does nothing: again until it takes.
+            let tries = 0;
+            const focus = () => {
+                if (!first?.isConnected || (tries && screen.contains(document.activeElement) && document.activeElement !== box)) return;
+                first.focus({ preventScroll: true });
+                if (document.activeElement !== first && tries++ < 6) setTimeout(focus, 50);
+            };
+            focus();
         },
 
         /** How a service signs in when nothing has been chosen: qBittorrent's first mode. */

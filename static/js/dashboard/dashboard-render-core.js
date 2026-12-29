@@ -625,6 +625,8 @@ class DashboardRenderCore {
 
         const trailingWrap = document.createElement('span');
         trailingWrap.className = 'category-title-trailing';
+        // A type with something to explain puts a button before the chevron.
+        trailingWrap.innerHTML = window.DashboardWidgets?.[widget.type]?.headerButton?.(d) || '';
         const chevron = document.createElement('span');
         chevron.className = 'category-chevron';
         chevron.setAttribute('aria-hidden', 'true');
@@ -1278,6 +1280,7 @@ class DashboardRenderCore {
         clock: 'Clock',
         countdown: 'Countdown',
         timer: 'Timer',
+        garden: 'Garden',
         'feed-news': 'Watch feeds news',
         jellyfin: 'Jellyfin',
         emby: 'Emby',
@@ -1807,6 +1810,9 @@ class DashboardRenderCore {
             const reorderInstance = new DragReorder({
                 container: listElement,
                 itemSelector: '.bookmark-link',
+                // The featured card is always drawn first: dragged, it only
+                // jumped back.
+                fixedSelector: '.bookmark-featured',
                 /* Whole row is the drag handle so a bookmark can be grabbed anywhere.
                    The row's <a> has draggable=false (see createBookmarkRow) so the
                    browser's native link-drag can't hijack the reorder. The 500 ms

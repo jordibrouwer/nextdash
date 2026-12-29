@@ -255,6 +255,10 @@
             { key: 'tags', kind: 'tags', label: ['config.widgetTags', 'Only bookmarks with these tags'] },
             { key: 'rows', kind: 'int', min: 1, max: 20, label: ['config.widgetRows', 'Rows to show'] },
         ],
+        garden: [
+            { key: 'tags', kind: 'tags', label: ['config.widgetTags', 'Only bookmarks with these tags'] },
+            { key: 'rows', kind: 'int', min: 1, max: 20, label: ['config.widgetGardenPlants', 'Plants to show'] },
+        ],
         certs: [
             { key: 'withinDays', kind: 'int', min: 1, max: 730,
               label: ['config.widgetWithinDays', 'Expiring within (days)'] },
@@ -4050,6 +4054,7 @@
             health: 'How many bookmarks are broken, down, changed or fine — each figure opens its own filter.',
             nettests: 'A few of the network checks on your bookmarks — rows, tiles or a strip of the last day — from what is already measured.',
             uptime: 'The bookmarks you monitor, worst first, with uptime over the last week.',
+            garden: 'The bookmarks you monitor as plants: they grow with the days without an outage and droop while a service is down.',
             certs: 'Certificates about to expire, grouped by host rather than by bookmark.',
             domains: 'Domain names about to expire, by registered domain rather than by host.',
             trend: 'The health view\'s summary: the score and its direction over time, what is broken, and the monitors\' last day.',

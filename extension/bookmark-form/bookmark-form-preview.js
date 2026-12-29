@@ -783,7 +783,9 @@
                         muteChanged: state.muted !== state.initial.muted,
                     };
                 }
-                if (!wanted.length) return out;
+                // The server takes a watch along to the new address. This row says
+                // that address is not watched, so what came along goes.
+                if (!wanted.length) return moved ? { ...out, action: 'drop' } : out;
                 return {
                     ...out,
                     action: 'watch',
@@ -814,15 +816,21 @@
         const toast = (message, type = 'success') => dash?.showNotification?.(message, type, { duration: 4000, replace: true });
 
         /*
-         * The server keeps a watch under the address it was started from and
-         * does not follow an edit. The old one is dropped -- unless another
-         * bookmark still has that address, which the list then still shows.
+         * The server takes the watch along with an edited address, unless
+         * another bookmark still has the old one: then it stays there. What is
+         * left under an address no bookmark has any more is dropped.
          */
         if (intent.oldUrl && watch.key(intent.oldUrl) !== watch.key(url)) {
             await watch.load({ force: true });
             if (!watch.byKey.has(watch.key(intent.oldUrl))) await watch.unwatch(intent.oldUrl);
         }
 
+        if (intent.action === 'drop') {
+            if (watch.byKey.has(watch.key(url)) && !(await watch.unwatch(url))) {
+                toast(t('dashboard.feedWatchFailed', 'Could not save the watch'), 'error');
+            }
+            return false;
+        }
         if (intent.action === 'stop') {
             if (!(await watch.unwatch(url))) {
                 toast(t('dashboard.feedWatchFailed', 'Could not save the watch'), 'error');

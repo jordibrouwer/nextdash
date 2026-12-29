@@ -471,6 +471,12 @@
         (source.actions || []).forEach((action, index) => {
             const b = el('button', 'notification-bell-action', typeof action.label === 'function' ? action.label() : action.label);
             b.type = 'button';
+            if (action.iconSrc) {
+                const img = el('img', 'notification-bell-action-icon');
+                img.src = action.iconSrc;
+                img.alt = '';
+                b.prepend(img);
+            }
             if (action.primary) b.classList.add('is-primary');
             b.addEventListener('click', () => {
                 track({ action: 'row-action', source: source.id, name: action.name || (action.primary ? 'primary' : `secondary-${index}`) });

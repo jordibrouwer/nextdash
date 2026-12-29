@@ -135,7 +135,7 @@ func demoResetAt() int64 {
 }
 
 /*
-seedDemo writes the demo's data on top of a fresh install: three pages of
+seedDemo writes the demo's data on top of a fresh install: four pages of
 public sites (demo_seed.go), a few links waiting in the inbox, the ? searches,
 the weather for New York, and the first-run cards answered so a visitor lands
 on a working dashboard rather than on the template card.
@@ -200,6 +200,9 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	settings.CategorySortModesMigrated = true
 	settings.DockerBookmarkLinks = demoTimelineLinks
 	settings.CurrentPage = 1
+	// Today on Dev, where most of the opens are: the same list on every page,
+	// in the best spot each time, says nothing three times.
+	settings.SmartTodayPageIds = []int{2}
 	settings.QuickStart.Dismissed = true
 	settings.QuickStart.TemplatePicked = "keep"
 	// The demo does not ask: its visits are counted in a website of their own
@@ -216,6 +219,8 @@ func (h *Handlers) seedDemo(now time.Time) error {
 	settings.ActionBarEnabled = true
 	settings.ActionBarPosition = actionBarRight
 	settings.ActionBarAutoHideSeconds = 0
+	// A visitor who reads along for five minutes keeps the dashboard in view.
+	settings.RestScreenEnabled = false
 	// New bookmarks start unchecked: the demo checks no site.
 	settings.NewBookmarkCheckMode = "off"
 	return h.store.SaveSettings(settings)

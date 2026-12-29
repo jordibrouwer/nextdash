@@ -13,6 +13,13 @@
     'use strict';
     if (typeof global.DashboardConfig !== 'function') return;
 
+    // The garden's stages as filters, and the days each one takes
+    // (growthStages, health_growth.go).
+    const BM_GARDEN = ['seedling', 'young', 'grown', 'bloom'];
+    const BM_GARDEN_DAYS = [0, 7, 30, 90];
+    // In a row there are 36px: less air above the plant and half the pot.
+    const closeUp = (svg) => svg.replace('viewBox="0 0 90 118"', 'viewBox="7 10 76 94"');
+
     Object.assign(global.DashboardConfig.prototype, {
         /**
          * The Health module with its report loaded, or null when Health is
@@ -107,6 +114,84 @@
         bmHealthKeys(b) {
             if (!this._bmHealthModule) return [];
             return global.DashboardConfig.HEALTH_FILTERS.filter((key) => this.bmHealthMatches(b, key));
+        },
+
+        /* ── The plant of a monitored bookmark (dashboard-widget-garden.js) ─── */
+
+        bmPlant(b) {
+            return global.DashboardWidgetGarden?.plantOf?.(b?.url) || null;
+        },
+
+        /** What the Garden filters call it: its stage, or that it droops. */
+        bmGardenKey(b) {
+            const plant = this.bmPlant(b);
+            if (!plant) return '';
+            return plant.downSince > 0 ? 'drooping' : BM_GARDEN[plant.growth.stage];
+        },
+
+        bmGardenLabel(key) {
+            if (key === 'drooping') return this.t('config.bmGardenDrooping', 'Drooping');
+            const stage = global.DashboardWidgetGarden?.STAGES?.[BM_GARDEN.indexOf(key)];
+            return stage ? this.t(stage[0], stage[1]) : key;
+        },
+
+        /** For the sort: the longest grown first, what is down after them, the rest last. */
+        bmGrowthRank(b) {
+            const plant = this.bmPlant(b);
+            if (!plant) return -1;
+            const { stage, clean } = plant.growth;
+            return (plant.downSince > 0 ? 0 : 1000) + stage * 100 + clean;
+        },
+
+        /** The Garden group's rows; '' while nothing is monitored. */
+        renderBmGardenEntries(entry, counts) {
+            const draw = global.DashboardWidgetGarden?.drawPlant;
+            const keys = [...BM_GARDEN].reverse().concat('drooping');
+            if (!draw || !(this.bmGardenFilter || keys.some((key) => counts.garden.get(key)))) return '';
+            return keys.map((key) => {
+                const stage = key === 'drooping' ? 2 : BM_GARDEN.indexOf(key);
+                return entry('garden', key, this.bmGardenLabel(key), counts.garden.get(key) || 0, this.bmGardenFilter === key,
+                    `<span class="config-bm-rail-plant" aria-hidden="true">${closeUp(draw('sunflower', stage, key === 'drooping'))}</span>`);
+            }).join('');
+        },
+
+        /** The small plant at the end of a row's name, or in the panel's head. */
+        renderBmPlant(b, cls) {
+            const garden = global.DashboardWidgetGarden;
+            const plant = this.bmPlant(b);
+            if (!plant) return '';
+            const esc = (v) => this.dash.escapeHtml(v);
+            const { down, caption, hint } = garden.describe(this.dash, plant);
+            // Not a tab stop: a list of these would put one between every two
+            // rows, and the Health tab it opens has its own key.
+            return `<button type="button" class="${cls}${down ? ' is-down' : ''}" data-bm-plant tabindex="-1"
+                title="${esc(`${caption}\n${hint}`)}" aria-label="${esc(`${caption}. ${hint}`)}">${closeUp(garden.drawPlant(garden.kindOf(b.url), plant.growth.stage, down))}</button>`;
+        },
+
+        /** The Health tab's plant, large, with what it stands for. */
+        renderBmGardenCard(b) {
+            const garden = global.DashboardWidgetGarden;
+            const plant = this.bmPlant(b);
+            if (!plant) return '';
+            const esc = (v) => this.dash.escapeHtml(v);
+            const { growth } = plant;
+            const { down, stage, caption } = garden.describe(this.dash, plant);
+            const line = garden.summary(this.dash, plant);
+            const grown = growth.next > 0 ? BM_GARDEN_DAYS[growth.stage + 1] - growth.next : 90;
+            const steps = [1, 2, 3].map((i) => {
+                const from = BM_GARDEN_DAYS[i - 1];
+                const share = Math.max(0, Math.min(1, (grown - from) / (BM_GARDEN_DAYS[i] - from)));
+                return `<i style="flex:${BM_GARDEN_DAYS[i] - from}"><u style="width:${Math.round(share * 100)}%"></u><b>${BM_GARDEN_DAYS[i]}</b></i>`;
+            }).join('');
+            return `<div class="config-bm-garden${down ? ' is-down' : ''}" data-bm-garden>
+                    ${garden.drawPlant(garden.kindOf(b.url), growth.stage, down)}
+                    <div>
+                        <strong>${esc(down ? caption : stage)}</strong>
+                        <p>${esc(line)}</p>
+                        <div class="config-bm-garden-steps" aria-hidden="true">${steps}</div>
+                    </div>
+                    ${garden.infoButton(this.dash, { url: b.url, name: b.name })}
+                </div>`;
         },
 
         /**
@@ -387,6 +472,7 @@
                     </span>`;
             }).join('');
             return `
+                ${this.renderBmGardenCard(b)}
                 <div class="config-bm-health-viz">
                     ${ring}
                     <div class="config-bm-health-facts">
@@ -747,7 +833,7 @@
             // The checks' state is read again with the report (one bulk request).
             void this.loadBmNetIndex?.({ maxAgeMs: 5000 });
             this.repaintWorkbenchRail?.();
-            if (this.bmHealthFilter) this.repaintBookmarksList?.();
+            if (this.bmHealthFilter || this.bmGardenFilter) this.repaintBookmarksList?.();
             else this.syncWorkbenchRowsHealth();
             this.repaintWorkbenchPanel?.();
         },
@@ -773,6 +859,18 @@
                 const status = this.workbenchRowStatus?.(b);
                 if (status) row.setAttribute('data-lvs-status', status);
                 else row.removeAttribute('data-lvs-status');
+                if (this.bmViewColumn('growth')) {
+                    const plant = this.renderBmPlant(b, 'config-bm-plant');
+                    const old = row.querySelector('.config-bm-plant');
+                    if (old && !plant) old.remove();
+                    else if (plant) {
+                        const box = document.createElement('div');
+                        box.innerHTML = plant;
+                        const fresh = box.firstElementChild;
+                        if (!old) row.querySelector('.config-bm-name')?.append(fresh);
+                        else if (old.outerHTML !== fresh.outerHTML) old.replaceWith(fresh);
+                    }
+                }
                 const cell = row.querySelector('.config-bm-row-score');
                 const issue = this.bmHealthIssue(b);
                 const score = issue && Number.isFinite(Number(issue.score)) ? Number(issue.score) : null;

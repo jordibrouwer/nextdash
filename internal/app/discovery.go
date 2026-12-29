@@ -144,9 +144,11 @@ type discoveryState struct {
 	KindCategory map[int]map[string]string `json:"kindCategory,omitempty"`
 	RecentAdds   []discoveryRecentAdd      `json:"recentAdds,omitempty"`
 	// CardAdds is what the card's last Add placed, for its Undo; StarterReplaced
-	// says that Add also took the starter links off main.
+	// says that Add also took the starter links off main, StarterLegacy that
+	// they were the ones installs up to v1.38 started with.
 	CardAdds        []discoveryRecentAdd `json:"cardAdds,omitempty"`
 	StarterReplaced bool                 `json:"starterReplaced,omitempty"`
+	StarterLegacy   bool                 `json:"starterLegacy,omitempty"`
 	// Pending holds the new apps waiting for the reader's yes (asking first,
 	// the default), by container name, until Add or Ignore answers them.
 	Pending []string `json:"pending,omitempty"`

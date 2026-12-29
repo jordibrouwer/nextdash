@@ -91,6 +91,13 @@
             (i) => global.NotificationBellModel.outageId(i.checkId, i.downSince, i.downSinceCut, no));
     }
 
+    /** For the rest screen: how many checks are watched, and the bookmarks of those that are down. */
+    async function watched() {
+        if (!enabled()) return { total: 0, down: [] };
+        const items = (await load()).filter((i) => i.enabled && !i.muted && !i.state?.paused);
+        return { total: items.length, down: items.filter((i) => i.state?.ok === false).map((i) => i.name || i.url) };
+    }
+
     async function recoveredState() {
         if (!enabled()) return null;
         const items = (await load()).filter((i) => i.enabled && !i.muted && i.state && i.state.ok === true && i.recoveredAt > 0);
@@ -207,5 +214,5 @@
         register();
     }
 
-    global.NetBellSource = { refresh };
+    global.NetBellSource = { refresh, watched };
 }(typeof window !== 'undefined' ? window : globalThis));

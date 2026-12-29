@@ -74,6 +74,9 @@ func mergeOneBookmarkIntoKeeper(keeper *Bookmark, src Bookmark) {
 		// Both are checked on the address they share.
 		keeper.AllowInsecureTLS = keeper.AllowInsecureTLS || src.AllowInsecureTLS
 	}
+	if keeper.DependsOn == "" && src.DependsOn != canonicalBookmarkURLKey(keeper.URL) {
+		keeper.DependsOn = src.DependsOn
+	}
 	keeper.Monitor = keeper.Monitor || src.Monitor
 	keeper.WatchDrift = keeper.WatchDrift || src.WatchDrift
 	if keeper.MonitorIntervalMinutes == 0 {

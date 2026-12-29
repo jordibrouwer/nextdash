@@ -403,6 +403,7 @@ class DashboardConfig {
         this.bmHealthFilter = '';
         // The rail's Check type: 'any', a check type or 'down'. Memory only, like the tag filter's token row.
         this.bmCheckFilter = '';
+        this.bmGardenFilter = '';
         // null until the list is first rendered, when it takes the stored
         // preference. Health and Inbox both remember their sort; this list was
         // the only one that reset to page order on every visit.
@@ -961,6 +962,7 @@ class DashboardConfig {
         add('filter', this.bmCleanupFilter);
         add('health', this.bmHealthFilter);
         add('check', this.bmCheckFilter);
+        add('garden', this.bmGardenFilter);
         const tags = this.bookmarkTagFilters();
         if (tags.length) add('tag', tags.join(','));
         const sort = this.bmSort ?? this.defaultBookmarksSort();
@@ -992,7 +994,7 @@ class DashboardConfig {
         const at = raw.indexOf('?');
         const params = new URLSearchParams(at < 0 ? '' : raw.slice(at + 1));
         const before = JSON.stringify([this.bmQuery, this.bmCategoryFilter,
-            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
+            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bmGardenFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
 
         this.bmQuery = params.get('q') || '';
         this.bmCategoryFilter = params.get('cat') || '';
@@ -1003,6 +1005,8 @@ class DashboardConfig {
         this.bmHealthFilter = DashboardConfig.isHealthFilterKey(health) ? health : '';
         // With the network checks off nothing matches, and the rail has no entry to undo it with.
         this.bmCheckFilter = this.dash.settings?.netToolsEnabled === false ? '' : (params.get('check') || '');
+        const garden = params.get('garden') || '';
+        this.bmGardenFilter = DashboardConfig.BM_GARDEN_FILTERS.includes(garden) ? garden : '';
         const tags = (params.get('tag') || '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
         this.bmTagFilter = tags;
         // Absent means the default, as bookmarksFilterQuery() writes it: a
@@ -1017,7 +1021,7 @@ class DashboardConfig {
             : (this._bmGroupDefaultAtLoad ?? null);
 
         const after = JSON.stringify([this.bmQuery, this.bmCategoryFilter,
-            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
+            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bmGardenFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
         if (before === after) return false;
         this._bmDuplicateUrls = null;
         this.resetBookmarkVisibleLimit();
@@ -1563,6 +1567,7 @@ class DashboardConfig {
         }
         d.setActiveView(DashboardConfig.LIBRARY_VIEW);
         window.nextdashTrack?.('view:library');
+        this.trackHealthOpen('');
         d.pageNav?.setActiveConfigTab?.();
         if ((await this.loadAndRender()) === false) return false;
         this.restoreConfigHash();
@@ -1572,12 +1577,25 @@ class DashboardConfig {
     /** A #bookmarks… hash changed while the view is open: follow its page and filters. */
     applyLibraryHash(hash) {
         const asConfig = DashboardConfig.libraryHashAsConfig(hash);
+        const healthBefore = this.bmHealthFilter;
         const page = this.applyBookmarksPageFromHash(asConfig);
         const filters = this.applyBookmarksFiltersFromHash(asConfig);
+        this.trackHealthOpen(healthBefore);
         if (page || filters) {
             this.invalidateVisibleBookmarks();
             this.render();
         }
+    }
+
+    /**
+     * Health opened: the Bookmarks view on a health filter, whichever way that
+     * was asked for. It had an event of its own while it was a view; since it
+     * became a filter nothing said it was used. Going from one filter to
+     * another is not a second opening.
+     */
+    trackHealthOpen(before) {
+        if (before || !this.bmHealthFilter) return;
+        window.nextdashTrack?.('view:health', { filter: this.bmHealthFilter });
     }
 
     /** Opened again while a save still held up the way out: this is where the reader stays. */
@@ -4830,6 +4848,8 @@ class DashboardConfig {
         calendarUrl: ['calendar', 'ical', 'ics', 'agenda'],
         calendarIcsUrl: ['calendar', 'ical', 'ics', 'agenda', 'feed', 'widget'],
         openInNewTab: ['tab', 'window', 'target'],
+        restScreenEnabled: ['rest', 'screensaver', 'idle', 'dim', 'night', 'clock', 'tablet', 'wall', 'kiosk'],
+        restScreenMinutes: ['rest', 'screensaver', 'idle', 'timer', 'timeout'],
         openLinksNewTabMobile: ['tab', 'window', 'target', 'phone', 'mobile', 'touch'],
         hideToastsMobile: ['toast', 'notification', 'phone', 'mobile', 'touch', 'hide', 'quiet'],
         mobileHome: ['phone', 'mobile', 'start', 'home', 'screen', 'status', 'search', 'tab'],
@@ -5788,6 +5808,7 @@ class DashboardConfig {
         const intro = esc(this.t('config.overviewIntro', 'A snapshot of your setup. Anything that needs you is at the top.'));
         const zone = (label) => `<h3 class="config-overview-zone">${esc(label)}</h3>`;
         const aside = [
+            this.renderOverviewExtensionWidget(),
             this.renderOverviewNewsWidget(),
             this.renderOverviewVersionWidget(),
             this.renderOverviewFeaturesWidget(),
@@ -5831,6 +5852,21 @@ class DashboardConfig {
                 <p class="config-overview-support-text">${esc(this.t('config.overviewSupportText', 'nextDash is free and open-source, built in spare time. If it earns a place on your screen, a coffee keeps it going.'))}</p>
                 ${this.renderKofiSupport().replace(/<div class="help-support-block">[\s\S]*?<span class="help-support-label">[\s\S]*?<\/span>/, '<div class="config-overview-support-cta">')}
             </section>`;
+    }
+
+    /** The browser extension's two stores, always here for whoever closed the window about it. */
+    renderOverviewExtensionWidget() {
+        const stores = window.ExtensionStoresNotice;
+        if (!stores) return '';
+        const esc = (v) => this.dash.escapeHtml(v);
+        const docs = `<a class="config-widget-link" href="${esc(stores.DOCS_URL)}" target="_blank" rel="noopener noreferrer">${
+            esc(this.t('dashboard.extensionStoresHow', 'How it works'))} ↗</a>`;
+        return this.renderOverviewWidget({
+            id: 'extension',
+            title: this.t('config.overviewExtensionTitle', 'Browser extension'),
+            body: `<p class="config-overview-extension-text">${esc(this.t('config.overviewExtensionText', 'Save pages and find your bookmarks from any tab.'))}</p>${stores.tilesHtml('overview')}`,
+            note: docs,
+        });
     }
 
     /** One-line animated pointer to the feature tour on nextdash.cc. */
@@ -8315,7 +8351,7 @@ class DashboardConfig {
         const clean = {};
         for (const [key, value] of Object.entries(parsed)) {
             if (/Migrated$/.test(key) || key === 'showTipsOffMigrated'
-                || key === 'notesWidgetSeeded' || key === 'feedNewsWidgetSeeded' || key === 'firstRunInstall' || key === 'firstRunAt') continue;
+                || key === 'notesWidgetSeeded' || key === 'feedNewsWidgetSeeded' || key === 'gardenWidgetSeeded' || key === 'firstRunInstall' || key === 'firstRunAt') continue;
             clean[key] = value;
         }
         try {
@@ -9683,6 +9719,8 @@ class DashboardConfig {
         // General
         language: { info: ['languageInfoTitle', 'languageInfoMessage'], def: 'en' },
         openInNewTab: { info: ['openLinksInNewTabInfoTitle', 'openLinksInNewTabInfoMessage'], def: true },
+        restScreenEnabled: { hint: 'restScreenHint', def: true },
+        restScreenMinutes: { def: 5 },
         openLinksNewTabMobile: { info: ['openLinksNewTabMobileInfoTitle', 'openLinksNewTabMobileInfoMessage'], def: false },
         hideToastsMobile: { info: ['hideToastsMobileInfoTitle', 'hideToastsMobileInfoMessage'], def: true },
         hideCornerCardsMobile: { info: ['hideCornerCardsMobileInfoTitle', 'hideCornerCardsMobileInfoMessage'], def: true },
@@ -9764,7 +9802,7 @@ class DashboardConfig {
         showDashboardButton: { info: ['showDashboardButtonInfoTitle', 'showDashboardButtonInfoMessage'], def: true },
         showTagCloudButton: { info: ['showTagCloudButtonInfoTitle', 'showTagCloudButtonInfoMessage'], def: true },
         // Search
-        shortcutOpenMode: { info: ['shortcutOpenModeInfoTitle', 'shortcutOpenModeInfoMessage'], def: 'instant' },
+        shortcutOpenMode: { info: ['shortcutOpenModeInfoTitle', 'shortcutOpenModeInfoMessage'], def: 'delay' },
         rememberScrollPosition: { info: ['rememberScrollPositionInfoTitle', 'rememberScrollPositionInfoMessage'], def: true },
         detectSoftNotFound: { info: ['detectSoftNotFoundInfoTitle', 'detectSoftNotFoundInfoMessage'], def: true },
         certWarnDays: { info: ['certWarnDaysInfoTitle', 'certWarnDaysInfoMessage'], def: 0 },
@@ -9994,7 +10032,7 @@ class DashboardConfig {
         // Link previews
         linkPreviewMode: { info: ['linkPreviewModeInfoTitle', 'linkPreviewModeInfoMessage'], def: 'hover' },
         linkPreviewParts: { info: ['linkPreviewPartsInfoTitle', 'linkPreviewPartsInfoMessage'], def: null },
-        linkPreviewHoverDelayMs: { info: ['linkPreviewHoverDelayInfoTitle', 'linkPreviewHoverDelayInfoMessage'], def: 250 },
+        linkPreviewHoverDelayMs: { info: ['linkPreviewHoverDelayInfoTitle', 'linkPreviewHoverDelayInfoMessage'], def: 400 },
         // Sync
         faviconRefreshPolicy: { info: ['faviconRefreshPolicyInfoTitle', 'faviconRefreshPolicyInfoMessage'], def: 'on-save' },
         // Privacy
@@ -10665,6 +10703,7 @@ class DashboardConfig {
                         opt('added', t('config.bmViewColAdded', 'Added')),
                         opt('usage', t('config.bmViewColUsage', 'Usage')),
                         opt('score', t('config.bmViewColScore', 'Score')),
+                        opt('growth', t('config.bmViewColGrowth', 'Plant, beside the name')),
                     ] },
                     { field: 'bmViewUsageDays', type: 'select', label: t('config.bmViewUsageDaysLabel', 'Usage covers'), options: [
                         opt(7, t('config.bmViewDays7', '7 days')),
@@ -10684,6 +10723,7 @@ class DashboardConfig {
                     ] },
                     { field: 'bmViewRailBlocks', type: 'checkset', label: t('config.bmViewRailBlocksLabel', 'Blocks shown'), options: [
                         opt('views', t('config.bmViewRailViews', 'Views')),
+                        opt('garden', t('config.bmGarden', 'Garden')),
                         opt('health', t('config.bmViewRailHealth', 'Health')),
                         opt('checks', t('config.bmViewRailChecks', 'Check type')),
                         opt('pages', t('config.bmViewRailPages', 'Pages')),
@@ -10836,6 +10876,19 @@ class DashboardConfig {
                     bool('openInNewTab', 'config.openInNewTab', 'Open links in a new tab'),
                     chrome('hyprMode', 'config.hyprModeLabel', 'Hypr mode'),
                     bool('allowLocalBookmarks', 'config.allowLocalBookmarks', 'Allow local (non-http) bookmark URLs'),
+                ],
+            },
+            {
+                section: 'behavior',
+                tab: 'general',
+                title: t('config.generalGroupRest', 'Rest screen'),
+                note: t('config.generalGroupRestNote', 'For a tablet on the wall or a second screen: a dimmed dashboard with a large clock while nobody is there.'),
+                controls: [
+                    bool('restScreenEnabled', 'config.restScreenLabel', 'Show the rest screen when nobody is there'),
+                    { field: 'restScreenMinutes', type: 'select', numeric: true, label: t('config.restScreenAfterLabel', 'After'),
+                        options: [1, 2, 5, 10, 15, 30, 60].map((n) => opt(n, n === 1
+                            ? t('config.restScreenMinute', '1 minute')
+                            : t('config.restScreenMinutes', '{count} minutes').replace('{count}', String(n)))) },
                 ],
             },
             {
@@ -11260,7 +11313,7 @@ class DashboardConfig {
                             { value: 'off', label: t('config.linkPreviewModeOff', 'Off'),
                                 body: t('config.linkPreviewModeOffBody', 'The row keeps its ordinary tooltip.') },
                             { value: 'hover', label: t('config.linkPreviewModeHover', 'On hover'),
-                                body: t('config.linkPreviewModeHoverBody', 'Appears beside the row after the delay below.') },
+                                body: t('config.linkPreviewModeHoverBody', 'Appears beside or under the row after the delay below.') },
                             { value: 'keyboard', label: t('config.linkPreviewModeKeyboard', 'Keyboard only'),
                                 body: t('config.linkPreviewModeKeyboardBody', 'Never appears on its own; Shift + V opens it for the selected row.') },
                         ] },
@@ -11269,6 +11322,7 @@ class DashboardConfig {
                             opt(100, t('config.linkPreviewDelayFast', 'Fast (100ms)')),
                             opt(150, t('config.linkPreviewDelayBalanced', 'Balanced (150ms)')),
                             opt(250, t('config.linkPreviewDelaySlow', 'Calm (250ms)')),
+                            opt(400, t('config.linkPreviewDelayLater', 'Unhurried (400ms)')),
                         ] },
                     // Someone who writes no notes should never see a note row,
                     // and someone who monitors nothing never a status row.
@@ -15554,7 +15608,7 @@ class DashboardConfig {
      * is the way to build a tile nobody has written.
      */
     static WIDGET_TYPE_GROUPS = [
-        ['links', ['health', 'uptime', 'certs', 'domains', 'trend', 'nettests']],
+        ['links', ['health', 'uptime', 'garden', 'certs', 'domains', 'trend', 'nettests']],
         ['incoming', ['inbox', 'unsorted', 'sources']],
         ['upkeep', ['neglected', 'unchecked', 'duplicates', 'archive', 'trash', 'backups']],
         ['system', ['cpu', 'memory', 'disks', 'docker', 'containers', 'glances', 'beszel', 'beszel-system', 'beszel-attention', 'beszel-storage', 'adguard', 'pihole']],
@@ -18127,7 +18181,7 @@ class DashboardConfig {
     ];
 
     /** The types a reader may add. Mirrors the server's register. */
-    static WIDGET_TYPES = ['health', 'uptime', 'certs', 'domains', 'trend', 'inbox', 'unsorted', 'sources',
+    static WIDGET_TYPES = ['health', 'uptime', 'garden', 'certs', 'domains', 'trend', 'inbox', 'unsorted', 'sources',
         'neglected', 'archive', 'unchecked', 'duplicates', 'trash', 'backups',
         'cpu', 'memory', 'disks', 'docker', 'containers', 'weather', 'calendar', 'rss', 'feed-news', 'notes', 'stack', 'clock', 'countdown', 'timer', 'jellyfin', 'jellyfin-playing', 'emby', 'emby-playing', 'plex', 'plex-playing', 'sonarr', 'radarr', 'seerr', 'qbittorrent', 'sabnzbd', 'homeassistant', 'beszel', 'beszel-system', 'beszel-attention', 'beszel-storage', 'adguard', 'pihole', 'jellystat', 'bazarr', 'prowlarr', 'immich', 'immich-slideshow', 'immich-albums', 'immich-people', 'immich-status', 'glances', 'nettests', 'custom',
         'unraid', 'unraidArray', 'unraidParity', 'unraidShares', 'unraidVms', 'unraidUps', 'unraidNotifications'];
@@ -19429,7 +19483,7 @@ class DashboardConfig {
         // bmTagFilter is a list, and an empty array is truthy — ask for its
         // length or an unfiltered view would claim to be filtered.
         return !!(this.bmQuery || this.bmPageFilter || this.bmCategoryFilter
-            || this.bmCleanupFilter || this.bookmarkTagFilters().length || this.bmHealthFilter || this.bmCheckFilter);
+            || this.bmCleanupFilter || this.bookmarkTagFilters().length || this.bmHealthFilter || this.bmCheckFilter || this.bmGardenFilter);
     }
 
     computeBookmarkSubsetStats(bookmarks) {
@@ -19572,6 +19626,7 @@ class DashboardConfig {
         if (key === 'all' || key === 'cleanup') this.bmCleanupFilter = '';
         if (key === 'all' || key === 'health') this.bmHealthFilter = '';
         if (key === 'all' || key === 'check') this.bmCheckFilter = '';
+        if (key === 'all' || key === 'garden') this.bmGardenFilter = '';
         if (key === 'all') {
             this.clearBookmarkFilters();
             return;
@@ -20881,6 +20936,7 @@ class DashboardConfig {
             ['shortcut', this.t('config.bmViewColShortcut', 'Shortcut')],
             ['usage', this.t('config.bmViewColUsage', 'Usage')],
             ['score', this.t('config.sortByScore', 'Health score')],
+            ['growth', this.t('config.sortByGrowth', 'Plant growth')],
         ];
         return options.map(([v, label]) =>
             `<option value="${esc(v)}" ${this.bmSort === v ? 'selected' : ''}>${esc(label)}</option>`
@@ -21247,7 +21303,8 @@ class DashboardConfig {
 
     /** Every sort the list knows: the toolbar's and the headings'. */
     static BM_SORTS = ['page', 'name', 'url', 'category', 'recent', 'lastOpened', 'opens', 'pinned',
-        'tags', 'shortcut', 'usage', 'news', 'score'];
+        'tags', 'shortcut', 'usage', 'news', 'score', 'growth'];
+    static BM_GARDEN_FILTERS = ['seedling', 'young', 'grown', 'bloom', 'drooping'];
 
     /** '' groups nothing; every other value names a workbenchGroupKey shape. */
     static BM_GROUPS = ['', 'page', 'category', 'site', 'status', 'tag'];
@@ -21558,6 +21615,7 @@ class DashboardConfig {
         const { pageId: catPage, categoryId } = DashboardConfig.parseCategoryFilter(this.bmCategoryFilter || '');
         const health = this.bmHealthFilter;
         const check = this.bmCheckFilter;
+        const garden = this.bmGardenFilter;
         const categoryName = this.categoryNameLookup();
         return {
             query: (b) => !q || [b.name, b.url, categoryName(b), b.note, b.shortcut, (b.tags || []).join(' ')]
@@ -21582,6 +21640,7 @@ class DashboardConfig {
             },
             health: (b) => !health || Boolean(this.bmHealthMatches?.(b, health)),
             check: (b) => !check || Boolean(this.bmNetMatches?.(b, check)),
+            garden: (b) => !garden || this.bmGardenKey?.(b) === garden,
         };
     }
 
@@ -21617,6 +21676,7 @@ class DashboardConfig {
             this.bmQuery, this.bmPageFilter, this.bmCategoryFilter,
             this.bookmarkTagFilters(), this.bmCleanupFilter, this.bmHealthFilter,
             this.bmCheckFilter, this.bmCheckFilter ? this._bmNetGen || 0 : 0,
+            this.bmGardenFilter, this.bmGardenFilter || this.bmSort === 'growth' ? window.HealthFacts?.updatedAt || 0 : 0,
             this.bmSort ?? this.defaultBookmarksSort(), this.bmSortReverse, this.bmActiveGroup(),
             // Category names arrive per page, after the rows.
             this._bmCategoryRevision || 0,
@@ -21689,6 +21749,7 @@ class DashboardConfig {
             usage: (a, b) => usageSum(b) - usageSum(a),
             // Worst first. Rows without an issue score as healthy.
             score: (a, b) => Number(this.bmHealthIssue?.(a)?.score ?? 100) - Number(this.bmHealthIssue?.(b)?.score ?? 100),
+            growth: (a, b) => (this.bmGrowthRank?.(b) ?? -1) - (this.bmGrowthRank?.(a) ?? -1),
         }[this.bmSort ?? this.defaultBookmarksSort()] || null;
         const ordered = cmp && this.bmSortReverse ? (a, b) => cmp(b, a) : cmp;
         const sorted = ordered ? [...rows].sort(ordered) : rows;
@@ -22637,6 +22698,7 @@ class DashboardConfig {
         this.bmTagFilter = [];
         this.bmHealthFilter = '';
         this.bmCheckFilter = '';
+        this.bmGardenFilter = '';
         this.bmSelected.clear();
         this.resetBookmarkVisibleLimit();
         this._bmDuplicateUrls = null;
@@ -22761,6 +22823,14 @@ class DashboardConfig {
         // A tag on offer in a row, taken or turned down. In the capture phase,
         // so the row's own click (select it, open the panel) does not follow.
         listRoot.addEventListener('click', (e) => {
+            const plant = e.target.closest('[data-bm-plant]');
+            if (plant) {
+                e.preventDefault();
+                e.stopPropagation();
+                const b = this.findBookmarkByKey(plant.closest('.config-bm-row')?.getAttribute('data-bm-key'));
+                if (b) void this.openLibraryOnBookmark?.(b.pageId, b.url, { tab: 'health', focusRow: true });
+                return;
+            }
             const add = e.target.closest('[data-bm-offer-add]');
             const refuse = e.target.closest('[data-bm-offer-refuse]');
             const more = e.target.closest('[data-bm-offers-more]');
@@ -26846,7 +26916,9 @@ class DashboardConfig {
         const charts = esc(this.t('config.aboutChartCredits', 'Charts: {uplot} ({mit})'))
             .replace('{uplot}', link('https://github.com/leeoniya/uPlot', 'uPlot'))
             .replace('{mit}', link('https://github.com/leeoniya/uPlot/blob/master/LICENSE', 'MIT'));
+        const marks = esc(this.t('dashboard.extensionStoresMarks', 'Chrome is a trademark of Google LLC. Firefox is a trademark of the Mozilla Foundation.'));
         return `<p class="help-about-credits" data-about-icon-credits>${text}</p>
+            <p class="help-about-credits">${marks}</p>
             <p class="help-about-credits" data-about-chart-credits>${charts}</p>`;
     }
 

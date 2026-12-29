@@ -1223,7 +1223,9 @@
          * these", not "clear this if it happens to already be on".
          */
         applyBmHealthModalFilter(key) {
+            const before = this.bmHealthFilter;
             this.bmHealthFilter = key;
+            this.trackHealthOpen?.(before);
             this.resetBookmarkVisibleLimit();
             this._bmDuplicateUrls = null;
             this.repaintBookmarksList();

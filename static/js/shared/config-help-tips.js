@@ -150,6 +150,7 @@
                 'tipMaintNetRunOnce',
                 'tipMaintNetPing',
                 'tipMaintNetTrend',
+                'tipMaintDependsOn',
             ],
         },
         {
@@ -214,6 +215,7 @@
                 'tipTuneActionBar',
                 'tipTuneActionKeyHint',
                 'tipTuneGreeting',
+                'tipTuneRestScreen',
                 'tipTuneAnimations',
                 'tipTuneSwitcher',
                 'tipTunePreview',

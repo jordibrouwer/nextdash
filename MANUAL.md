@@ -264,6 +264,7 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
   - [Presets](#custom-widget-presets)
   - [When it shows nothing](#custom-widget-troubleshooting)
 - [Unraid widgets](#166-unraid-widgets)
+- [The Garden](#167-the-garden)
 
 </details>
 
@@ -813,7 +814,7 @@ Data is stored in `./data` next to the binary. `NEXTDASH_DATA_DIR` points it els
 1. **One question first** (**v1.35.0**). A new install opens on a single window: *Welcome*, the language (taken from your browser when it is one of the six), and *How do you want to start?* **Keep these example links**, **Start with an empty page**, a ready-made page (Homelab, Media server, Developer; [§9.8](#98-page-templates)) or **Import my bookmarks**. Closing the window keeps the example links. A ready-made page takes the place of the examples, the inbox's included. On a phone it is three short steps instead: keep the example links or start empty (with the language beside it), one first link (you can skip it), then **Go to the dashboard**.
 2. **The Quick start bar.** It sits at the bottom of the screen and opens when you click it; it no longer opens by itself. It holds the language, *About you* (weather and your name), *Your bookmarks* (**Import a CSV file** needs a `url` column; name, category, tags and notes are optional, and a link points to the other ways in under [§20](#20-data-backups-and-import)), *Look & learn* and the **Next steps**: ten, in the order a reader would take them: take the 1-minute tour, open the Bookmarks view, browse by tag, open the Inbox view, add a widget, turn on status checks, set up notifications, open the Config settings, learn the shortcuts and add a second page. On an Unraid server an eleventh, *Connect your Unraid server*, opens Config → Unraid. Three show at a time; **Show … more** lists the rest, and each step ticks itself off when you do it.
 3. **Quiet first days.** Until you add a link of your own (the form, a paste, the extension, an import, the inbox, any way), or for three days, a new install offers nothing by itself: no tips or suggestions in the bell, no coach notes, no corner cards, no *new* labels, no What's new, no apps card, no Quick launch corner button and no intros. A link that is down, an update and a reminder you set still come. **Show quick start again** (Behavior → Privacy & sync → Onboarding) brings the bar back after **Close for good**.
-4. **Example bookmarks.** Kept the example links? A new install starts with 98 links on two pages, so there is something to try search, tags and the keys on. **main** has Development, Docker, Unraid, Self-hosted, Tools and Daily, the **Today** collection and three widgets: Notes at the top right, and Health and Health trend at the bottom; **news** has Tech news, Dev & blogs, Security, Communities, Videos and News. With the Docker socket mounted, a card in the middle of the screen then offers the apps running on this server as bookmarks, once the guide, the tour and any corner card are out of the way ([§15.10](#1510-apps-it-finds-on-its-own)). The inbox starts with ten example links, none of them on the pages, to read, keep, promote or throw away ([§13](#13-inbox)).
+4. **Example bookmarks.** Kept the example links? A new install starts with twelve links on one page, enough to try search, tags and the keys on without a pile to clear away. **main** has Development, Homelab and Daily, and five widgets: Notes at the top right, and Health, Health trend, Watch feeds news and the Garden. With the Docker socket mounted, a card in the middle of the screen then offers the apps running on this server as bookmarks, once the guide, the tour and any corner card are out of the way ([§15.10](#1510-apps-it-finds-on-its-own)). The inbox starts with three example links, none of them on the page, to read, keep, promote or throw away; they do not count in the number on the **Inbox** button ([§13](#13-inbox)).
 5. **Your own bookmarks.** Import your browser's bookmark file under **Config → Data & backups** ([§20](#20-data-backups-and-import)), or add them with **+** and **&** ([§5](#5-adding-bookmarks)).
 6. **Config.** Press **`,`** or click the gear. Config is a view inside the dashboard; **`Escape`** takes you back.
 
@@ -874,7 +875,7 @@ nextDash also records when a bookmark was added and last changed, how often it w
 
 ### 3.4 The inbox
 
-The **inbox** holds links you want to keep before you know where they belong. It is a list of its own, not a page. A new install starts with ten example links in it, so there is something to triage. **Keep** sends a link to **Bookmarks → Unsorted** rather than filing it, for a link worth holding on to with no page yet. See [§13](#13-inbox).
+The **inbox** holds links you want to keep before you know where they belong. It is a list of its own, not a page. A new install starts with three example links in it, so there is something to triage. **Keep** sends a link to **Bookmarks → Unsorted** rather than filing it, for a link worth holding on to with no page yet. See [§13](#13-inbox).
 
 <a id="35-views"></a>
 
@@ -947,6 +948,17 @@ What needs you waits in the bell instead of popping up over your work: questions
 <p align="center"><sub>The bell, open: one row for new watched news, and the age of each row.</sub></p>
 
 The bell shakes and pulses for something new, with a short three-note tone (news from watched feeds has a softer two-note chime of its own); while anything is still unread the badge pulses once a minute and the bell shakes and pulses once an hour, without a tone; **Bell sound for new notifications** under Config → Behavior switches the tone off, and **Bring back dismissed notifications** there puts every answered row back.
+
+**A widget for a service you use.** When a bookmark points to a service on your home network that nextDash has a widget for, such as Jellyfin, Sonarr or Home Assistant, and no page has that widget yet, a quiet row offers it. **Add the widget** opens the connect screen with the address filled in; nothing is added until you finish it. There is one service at a time and a new one at most once a week. **No** is for that service and for good.
+
+**Shall nextDash keep an eye on this one?** When you have opened a service on your home network five times or more and nothing checks it yet, a quiet row offers to monitor it. **Yes, monitor it** switches monitoring on for that bookmark, on the usual interval; you change it later like any other monitor. There is one service at a time and a new one at most once a week. **No** is for that service and for good.
+
+<details>
+<summary>📷 Screenshot: the two offers in the bell</summary>
+
+<p align="center"><img src="screenshots/manual.md/04-bell-offers.jpg" alt="The bell with two rows: You open Paperless often, with Yes, monitor it and No, and Sonarr also has a widget for your dashboard, with Add the widget and No" width="420"></p>
+
+</details>
 
 An outage reaches the bell as soon as a check finishes, without waiting for the next refresh. An urgent row such as an outage always rings, even inside the five-minute pause that holds back quiet rows, and it rings once however many tabs are open. The browser tab says so too: while a monitored bookmark is down, the title starts with a red dot and the number (`🔴 2`), the favicon gets a red dot with the count (9+ above nine) and an installed app's icon shows the number as a badge. The red dot takes the place of the purple news dot. It goes away when the bookmark is up again or Health is switched off. A timer that ends while the tab is hidden puts a ⏰ in the title too, and turns the favicon dot green when nothing else needs the red or purple one. The timer's chime is its own, so its bell row shakes the bell without a second tone.
 
@@ -1062,6 +1074,8 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 
 **Occasional tips.** Tips do not pop up over your work. Two keyboard tips a day wait in the notifications bell ([§4](#the-notifications-bell)), a new pair each calendar day whether or not yesterday's were read, never one you have already read, each with a button to the place it is about. **Show occasional keyboard tips** (Behavior → Notifications & tips → Tips and tours) turns them off.
 
+**Keys you learn while you click.** Do the same thing with the mouse for the fifth time, such as opening the search, switching to a page or pinning from the right-click menu, and one short tip names the key that does it too. It comes once per action and never again. The same switch turns it off.
+
 <p align="center"><img src="screenshots/manual.md/17-onboarding-tips.jpg" alt="Config, Behavior, Notifications and tips, the Tips and tours group: the switch Show occasional keyboard tips and the switch Mark tours you have not seen" width="760"></p>
 
 **Tours start when you ask** (**v1.35.0**). No tour opens by itself, on a new or an existing install. A tour plays from a view's **Tour** button, `:tour`, `Shift + K` for the dashboard, its Quick start step, Config → Help → Inbox → **Guided tours** (every tour, *Seen* or *Not seen*, with **Start**) or the Onboarding list. A dot on a **Tour** button says you have not seen that tour; it goes once you have seen it or visited the view three times (counted per browser). **Mark tours you have not seen** (the same group) switches the dot off, as does switching off the keyboard tips. A tour closes with its view.
@@ -1079,7 +1093,7 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 - **Theme studio**: a row in the bell, *Not happy with how it looks? Press Shift+A to open the theme studio.* Shown once; a new install is shown it after its first day.
 - **Image updates**: a row in the bell, from the third visit to the Containers view: *Check images for updates?* names where to switch on the daily check (Config → Containers → Updates), which sends requests to the image registries. It comes back in 30 days until you do. Nothing updates by itself ([§15.5](#155-actions-and-updates)).
 - **Re-check links**: *Last link check was 9 days ago* when the newest check is a week old or more and re-checking in the background is off. **Re-check now** runs the checks, **Every day** switches the background re-check on at 24 hours, and **Not now** brings it back tomorrow and **Remind me in 30 days** puts it away.
-- **Browser extension**: a row in the bell, after a few visits and while nothing has ever arrived from the extension, saying the extension saves the page you are on straight to the Inbox. It comes back in two weeks ([§22](#22-browser-extension-and-capture)).
+- **Browser extension**: a small card at the top right, under the bell, with a button for the Chrome Web Store and one for Firefox Add-ons. It stays until you open a store or close it. A tip in the bell and a panel in Config → Overview have the same two links. The card and the tip stay away on a phone, in the demo and once you have saved a page with the extension ([§22](#22-browser-extension-and-capture)).
 - **Updated**: a row in the bell after an upgrade, once the release notes are closed: *Updated from v1.21.0 to v1.22.0. The notes are under the ★ button.* It reports what happened and never asks anything; it comes once per version and not on a new install.
 - **Others**: browser notifications, the theme studio and the tour of what moved.
 
@@ -1106,7 +1120,7 @@ The page's picture stands on the left of the card, beside the text.
 
 <img src="screenshots/manual.md/04-preview-card.jpg" alt="The link preview card of a bookmark: picture, description, a tag, when it was last opened, its shortcut and where it lives" width="408" align="left">
 
-A row with nothing to say is left out. **Config → Appearance → Previews** offers **Off**, **On hover** (default) and **Keyboard only**, a hover delay, and a checklist of rows. The player is the **Video player** row in that list. `v` works in every mode and keeps the card open with **Copy**, **Refresh** and **Edit**.
+A row with nothing to say is left out. **Config → Appearance → Previews** offers **Off**, **On hover** (default) and **Keyboard only**, a hover delay (400 ms on a new install; an install that already had one keeps it), and a checklist of rows. On hover the card opens beside the row when nothing stands there, else under it, so it does not cover the category next to it. The player is the **Video player** row in that list. `v` works in every mode and keeps the card open with **Copy**, **Refresh** and **Edit**.
 
 **Playing a video.** Nothing reaches YouTube or Vimeo while you hover: the poster is the picture your own server already fetched, and the player is built when you press it. From the keyboard, `v` puts the cursor on the play button and `Enter` starts it. `Esc` closes the card and ends the video, and so do the **✕** over the player and a click anywhere else. A click inside the player hands the keyboard to the provider, so `Esc` only works again once your pointer leaves the card.
 
@@ -1305,7 +1319,7 @@ A pin used to stay until you remembered to take it off. **Pin…** in a bookmark
 
 ### 🌟 A featured bookmark
 
-The one link you open ten times a day can stand out. **Feature** (**v1.36.0**) in the right-click menu, or **`Shift + R`** on the selected bookmark, draws it as a wide card at the top of its category, above the pinned rows, with its preview picture, name, description and host. It is the same bookmark: it opens, has its shortcut and menu, and is not listed twice. A category has one featured bookmark; featuring another takes the card from the first. **Stop featuring** in the same menu, or `Shift + R` again, puts it back. Moving it to another category also ends the card.
+The one link you open ten times a day can stand out. **Feature** (**v1.36.0**) in the right-click menu, or **`Shift + R`** on the selected bookmark, draws it as a wide card at the top of its category, above the pinned rows, with its preview picture, name, description and host. It is the same bookmark: it opens, has its shortcut and menu, and is not listed twice. A category has one featured bookmark; featuring another takes the card from the first. **Stop featuring** in the same menu, or `Shift + R` again, puts it back. Moving it to another category also ends the card. The card keeps its place at the top and cannot be dragged; the rows below it can.
 
 The Launcher layout, which has no room for a card, does not draw one. In a narrow category, and on a phone, the card stacks its picture above the text.
 
@@ -1657,11 +1671,11 @@ With the panel empty, the first group is **Usually now**: up to three bookmarks 
 
 | Setting | What happens |
 |---------|--------------|
-| **Open the moment it matches** (default) | The bookmark opens as soon as what you typed equals its shortcut. Fastest; can cut off an ordinary word that starts with those letters. |
-| **Open after a short pause** | The shortcut waits until you stop typing. |
+| **Open the moment it matches** | The bookmark opens as soon as what you typed equals its shortcut. Fastest; can cut off an ordinary word that starts with those letters. |
+| **Open after a short pause** (default on a new install) | The shortcut waits until you stop typing, so an ordinary word can carry on past it. |
 | **Press Enter to open** | Typing only narrows the list; the shortcut leads it. |
 
-**Switch search mode** (Behavior → Keyboard & search, or **`Shift + X`**) decides whether bare letters look for a shortcut or a name. When one finds nothing and the other would, the panel adds a row that searches the other way. With letters already typed, **`/`** does the same by hand and switches this one search; the letters stay where they are.
+**Switch search mode** (Behavior → Keyboard & search, or **`Shift + X`**) decides whether bare letters look for a shortcut or a name. When no shortcut starts with what you typed, the bookmarks with that name are listed instead, the best one selected: **`Enter`** opens it. Matching filters, such as a tag or a category, stand under the bookmarks. With letters already typed, **`/`** does the same by hand and switches this one search; the letters stay where they are.
 
 **A sum answers itself.** Type `15% of 240`, `2+2*3` or `5 km in mi` and the answer is the top row of the list, written as *expression = answer*. **`Enter`** copies the answer and says *Copied*. Sums use `+ - * / ^ %` and brackets. A conversion reads *number unit* `in` (or `to`) *unit* and covers length, weight, volume, time, data sizes, speed and temperature. It is worked out in your browser by a small parser of its own; nothing is sent anywhere and nothing is evaluated as code. Only what is plainly a sum is answered: a word or a shortcut never is, and neither is a phrase, range, phone number or date such as `24/7`, `20-30`, `06-12345678` or `03-11-2026`. A `-` or `/` counts as an operator only with a space on both sides. The answer shows in the ordinary search, not after `:`, `!`, `@` or a leading `=`, and the row is not counted in your search history.
 
@@ -1767,6 +1781,8 @@ With web search on ([§8.3](#83-beyond-the-current-page)), nextDash offers a sec
 ### 8.5 Commands (`:`)
 
 A lone **`:`** lists every command in five groups (Bookmarks, Search & navigate, Look & layout, Smart collections, Settings & tools), with your recent commands on top. Commands with an argument complete as you type. A toggle keeps the palette open and shows its new state; a setting command such as `:density`, `:columns` or `:theme` lists its choices with the one in force tinted and marked *current*.
+
+Each command in the list has a short sentence beside it that says what it does: `:DOCKER`, *Show your containers*.
 
 A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker` as *Did you mean*. One swapped, missing, extra or wrong letter counts as a single slip, two for names longer than four letters. Anything that already matches a command by its first letters is answered as before.
 
@@ -1971,7 +1987,7 @@ The column count of the grid is the ceiling. Spreading needs a limit on items pe
 
 | Collection | Shows |
 |------------|-------|
-| **Today** | What you tend to open at this time, tuned by keywords for office hours, evenings and weekends |
+| **Today** | What you tend to open at this time, tuned by keywords for office hours, evenings and weekends. Only links you have opened or pinned; until there are any, the collection does not show |
 | **Recently opened** | What you opened last |
 | **Recently added** | What you saved last (off by default) |
 | **Most used** | Ranked by opens; appears once you have opened bookmarks from the dashboard |
@@ -2185,6 +2201,7 @@ A summary at the top shows the score, the trend, the broken count and uptime ove
 | Group | Shows |
 |---|---|
 | **Views** | **All**, and questions about the filed library: never opened, not checked, opened once, untagged, not on HTTPS, no icon, duplicates, changed recently, plus **Unsorted** (✻), always shown, which swaps the pool for links kept from the inbox with no page yet |
+| **Garden** | The plants of the bookmarks you monitor, by stage: **In bloom** (90 days without an outage), **Fully grown** (30), **Young** (7), **Seedling**, and **Drooping** for what is down now. Stays away until something is monitored ([§16.7](#167-the-garden)) |
 | **Health** | Broken, Content, Duplicates, Stale, Unused, Unchecked, Monitored, Certificates, Healthy |
 | **Check type** | **Has checks**, one entry for each kind of network check this install can run (TCP, Ping, DNS, TLS, HTTP detail, JSON) and **Check down**, each with a count ([§11.14](#1114-the-tests-tab-network-checks)). It sits between Health and Pages, and stays away until a check exists |
 | **Pages** | Every page, with a **Manage** link to the pages & categories modal |
@@ -2202,7 +2219,9 @@ Active filters show as removable tokens above the groups, with **Clear filters**
 
 ### 11.2 The toolbar and the list
 
-The toolbar sits above the list: a **search** field (`/`) that matches name, URL, category, note, shortcut and tags; a count of what is shown; **Group** (No groups, Page, Category, Site, Status, Tag); **Sort** (Page order, Name A–Z, URL, Category, Recently added, Last opened, Most opened, Pinned first, Tags, Shortcut, Usage, Health score); and **Add bookmark**, which opens the full form on the page the list is filtered to.
+The toolbar sits above the list: a **search** field (`/`) that matches name, URL, category, note, shortcut and tags; a count of what is shown; **Group** (No groups, Page, Category, Site, Status, Tag); **Sort** (Page order, Name A–Z, URL, Category, Recently added, Last opened, Most opened, Pinned first, Tags, Shortcut, Usage, Health score, Plant growth); and **Add bookmark**, which opens the full form on the page the list is filtered to.
+
+A bookmark on **Monitor** has a small **plant** at the end of its name, the same one as in the Garden widget ([§16.7](#167-the-garden)). Point at it for the days without an outage; click it for the Health tab, which shows it large with the way to the next stage. It also stands in the head of the side panel. **Plant, beside the name** under Config → Bookmarks → View → Columns takes it out of the list.
 
 <p align="center"><img src="screenshots/manual.md/11-toolbar.jpg" alt="The Bookmarks view toolbar: the search field with its / key, the count of 29 bookmarks, a button to check the unchecked ones, Group, Sort, the density toggle and Add Bookmark" width="860"></p>
 <p align="center"><sub>The toolbar above the list.</sub></p>
@@ -2706,6 +2725,15 @@ One finding per check, in that order. The row badge reads *Moved*, *Retitled* or
 
 **Muting one bookmark.** Tick **Do not alert me about this bookmark** in its Expected response panel. It is still checked and shows as down with a *Muted* badge; only the message is held back. Un-muting during an outage still alerts. **Mute alerts** and **Unmute** in the Bookmarks view's selection bar change several rows at once.
 
+**One alert for a server and what runs on it.** Under **Depends on**, in the same panel, pick the monitored bookmark this one runs on, such as Proxmox for Jellyfin. While that one is down you get one alert, *Proxmox is offline (timeout), and 8 services depend on it*, and later one that it is back. The services on it send nothing in the meantime, webhook events included; they are still checked and still show as down. A service that stays down after its server is back gets the usual number of checks and then sends its own alert. It goes one level deep: a bookmark that depends on another cannot be depended on itself. The choice does not count while the server's bookmark is muted, no longer monitored, or has a new address; pick it again after changing the address.
+
+<details>
+<summary>📷 Screenshot: Depends on</summary>
+
+<p align="center"><img src="screenshots/manual.md/12-depends-on.jpg" alt="The Depends on field with a monitored bookmark chosen, and the note that you get one alert for that one and none for this one" width="360"></p>
+
+</details>
+
 <a id="browser-notifications"></a>
 
 **Browser notifications** reach a device even with nextDash closed. Switch them on from the dashboard card or under Monitoring → Notifications, then press **Enable on this device** and allow notifications. A test notification follows. **Contact address for push services** (under Monitoring → Notifications, with these settings) is an address push services can reach you at if a notification is misused; some of them require one.
@@ -2892,7 +2920,7 @@ The last two read *Possible cause*, and only when that machine is the Docker hos
 > [!NOTE]
 > **In short:** the inbox holds links you saved but have not filed. Triage them one key at a time, or keep them in Unsorted until they earn a category.
 
-The inbox holds links you want to keep before you decide where they go. Items live in `data/inbox.json`. A new install starts with ten example links in it (Caddy, Healthchecks, restic, Syncthing, Paperless-ngx, Immich, the Twelve-Factor App, SQLite, systemd and Julia Evans), none of them on the starter pages. *Start with an empty page* in the Quick start guide removes the ones you have not touched; *Reset all data* puts them back.
+The inbox holds links you want to keep before you decide where they go. Items live in `data/inbox.json`. A new install starts with three example links in it (Healthchecks, Immich and the Twelve-Factor App), none of them on the starter page. The number on the **Inbox** button leaves them out: it counts what you saved yourself. *Start with an empty page* in the Quick start guide removes the ones you have not touched; *Reset all data* puts them back.
 
 A link comes in from several places and leaves in one of three ways:
 
@@ -3575,6 +3603,7 @@ A page holds categories and, beside them, **widgets**: blocks that show somethin
 |---|---|
 | **Health** | Broken, down, changed and fine; each figure opens its filter |
 | **Uptime** | Monitored bookmarks, worst first, with a heartbeat. **Show the response time of the last day** adds a small line and the latest figure beside each row that is up |
+| **Garden** | Every monitored bookmark as a plant that grows with the days without an outage and droops while the service is down. What each state means, and why the garden is there: [§16.7](#167-the-garden). A new install starts with one, and an existing dashboard gets one once |
 | **Certificates** | Certificates close to expiry, per host. **Also list domains** adds the domains that run out in the same window |
 | **Domains** | Domain registrations close to expiry, per registered domain, and the domains no registry gives a date for |
 | **Health trend** | How the collection's health has moved, drawn like the summary in Collection health |
@@ -3738,6 +3767,7 @@ A tile with a row limit shows what it left out (*5 of 12*). A figure on a tile i
 | **Container list** | **Rows per column** (1 to 20, 6 by default), **Refresh every (seconds)** (5 to 3600, 30 by default) |
 | **Health** | **Figures to show**: *Broken*, *Down now*, *Content changed*, *Healthy*; none ticked shows all four |
 | **Uptime** | **Only what is down now**, **Show a sparkline per row** (on), **Only bookmarks with these tags**, **Rows to show** |
+| **Garden** | **Only bookmarks with these tags**, **Plants to show** (1 to 20, 8 by default). What is down always gets a place |
 | **Certificates** | **Expiring within (days)** (1 to 730, 30 by default), **Rows to show** |
 | **Domains** | **Expiring within (days)** (1 to 730, 60 by default), **Rows to show** |
 | **Health trend** | **Days to plot** (7 to 90, 30 by default) |
@@ -4235,6 +4265,78 @@ Seven widgets read an Unraid server through its API: **Unraid**, **Unraid array*
 <p align="center"><img src="screenshots/manual.md/17-unraid.jpg" alt="Config, Unraid on its Connection tab: the connection panel with the address, a saved API key, its three switches and the answer to Test connection naming the server, its Unraid and API versions and yes for every area, then a Widgets panel with the seven kinds as chips, each with an Add button" width="860"></p>
 
 </details>
+
+<a id="167-the-garden"></a>
+
+### 16.7 The Garden
+
+Every bookmark on **Monitor** is a plant. It grows with each day without an outage, goes back a step when there is one, and droops while the service is down.
+
+#### Why it is there
+
+Monitoring mostly talks when something breaks. A service that has quietly run for three months looks the same in a list as one you added yesterday. The Garden shows the other half: what has been reliable, and for how long. One look tells you which services you can count on, which ones keep falling back, and which one is down now.
+
+It is a view, not a second alarm. It sends no notifications, it changes nothing about the checks or the health score, and it makes no requests of its own: it reads the history the monitor already keeps.
+
+#### What each state means
+
+| | State | When | What you see | What it tells you |
+|:---:|---|---|---|---|
+| <img src="screenshots/manual.md/16-garden-seedling.svg" alt="Seedling: two small leaves in a pot" width="64"> | **Seedling** | The first days | Two small leaves in a pot | Nothing is known yet: it was added a short while ago, or it has had outages one after another. A new one says **New**, with its days |
+| <img src="screenshots/manual.md/16-garden-young.svg" alt="Young: a short stem with a few leaves" width="64"> | **Young** | From 7 days of growth | A small plant | A week of growth behind it |
+| <img src="screenshots/manual.md/16-garden-grown.svg" alt="Fully grown: a tall sunflower still in bud" width="64"> | **Fully grown** | From 30 days | The whole plant, not yet in flower | A month of growth: a service that normally just works |
+| <img src="screenshots/manual.md/16-garden-bloom.svg" alt="In bloom: the sunflower in flower" width="64"> | **In bloom** | From 90 days | The plant in flower, or a tree in blossom | The top. As good as it gets, and as far back as the history goes, so the days read **90+** |
+| <img src="screenshots/manual.md/16-garden-drooping.svg" alt="Drooping: the sunflower bent over and brown, with fallen petals" width="64"> | **Drooping** | While the service is down | A brown, bent plant, with how long it has been down | Look at this one now. It stands up again as soon as the service answers |
+
+Drooping is not a step in the growth: a plant in any of the other four states can droop. Once the service is back, it shows the state it has left.
+
+#### How it grows, and what an outage costs
+
+- **A day counts once it is over**, and only days without an outage add growth.
+- **An outage costs one stage.** The plant goes back to the start of the stage below: from in bloom to fully grown, from fully grown to young. It does not start over.
+- **A long outage costs more.** Each further day that is down from start to end takes another stage. An outage that only runs past midnight is still one outage.
+- **One failed check is not an outage**, unless it was the only check of that day. Two or more on the same day are.
+- **When nextDash itself was off**, the days it missed are not held against the plant.
+- **A bookmark with about 90 days of history** starts from full growth, and the outages in those days are taken off.
+
+So the plant and the days under it can differ. The days count from the last outage; the growth remembers more. A service that was in bloom and had one outage 6 days ago says **6 days** and is still fully grown.
+
+#### The kind of plant means nothing
+
+There are five kinds: a tree, a sunflower, a cactus, a fern and a tulip. The kind follows from the address, so a service always has the same plant and you learn to recognise it. A cactus is no better or worse than a tulip.
+
+<p align="center"><img src="screenshots/manual.md/16-garden-kinds.svg" alt="The five kinds side by side, all in bloom: a tree, a sunflower, a cactus, a fern and a tulip" width="530"></p>
+
+#### Where you see it
+
+| Place | What it shows |
+|---|---|
+| **The Garden widget** | A plant for each monitored bookmark, with its name and days. A click opens the bookmark in the Bookmarks view. Its settings, which tags and how many plants, are in [§16.1](#161-the-kinds) |
+| **The list in the Bookmarks view** | A small plant at the end of the name. Point at it for the state and the days; click it for the Health tab |
+| **The side panel** | The plant in the head, and large on the **Health** tab with a bar towards 7, 30 and 90 days |
+| **The rail in the Bookmarks view** | The **Garden** group filters the list by state, and **Sort → Plant growth** orders it |
+
+The round **i** on the widget, on the Health tab and beside the **Garden** heading in the rail opens a short version of this page. From the Health tab it starts with the plant you were looking at.
+
+<details>
+<summary>📷 Screenshot: the Garden widget</summary>
+
+<p align="center"><img src="screenshots/manual.md/16-garden-widget.jpg" alt="The Garden widget with eleven plants, each with its name and days: some in bloom at 90+ days, others fully grown, young or a seedling, and one drooping with how long it has been down" width="420"></p>
+
+</details>
+
+<details>
+<summary>📷 Screenshot: the plant on the Health tab</summary>
+
+<p align="center"><img src="screenshots/manual.md/16-garden-health-tab.jpg" alt="The side panel on its Health tab: a fully grown plant, 29 days without an outage and 54 days to the next stage, a bar towards 7, 30 and 90 days, and the round i at the top right" width="384"></p>
+
+</details>
+
+#### Turning it on and off
+
+- **A plant for a bookmark:** set its checking to **Monitor** ([§12](#12-checks-health)). Bookmarks on Periodic or without checking have no plant.
+- **The widget:** a new install starts with one, and an existing dashboard gets one once, last on its first page. Delete it and it stays away; add it again under **Config → Widgets**.
+- **The plants in the list and the Garden group:** Config → Bookmarks → View has a switch for each.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
@@ -4798,7 +4900,7 @@ Small drawings beside the shape settings show what a value looks like.
 | **Show tags on bookmark rows** | And **Tags shown before "+N"** |
 | **Category header** | How a category's name reads above its bookmarks. **Style**: Follow the theme (default), Clean, Underlined (optionally in the accent colour), Boxed, Label or Group card, which wraps the category and its bookmarks in one pane. **Size**: Small (default), Medium or Large; an install that was still on Medium moves to Small once. **Shown in the header**: chips for the category icon (chosen per category, from its menu), the count of bookmarks on the right, and the underline |
 
-**Previews** tab: one panel, **Link preview cards**: Off · On hover (default) · Keyboard only, a hover delay (Fast, Balanced, Calm) and **What the card shows**, as chips: image, site, author & date, video player, description, your note, tags, status & uptime, opens, shortcut & location ([§4](#4-the-dashboard)).
+**Previews** tab: one panel, **Link preview cards**: Off · On hover (default) · Keyboard only, a hover delay (Fast, Balanced, Calm, Unhurried) and **What the card shows**, as chips: image, site, author & date, video player, description, your note, tags, status & uptime, opens, shortcut & location ([§4](#4-the-dashboard)).
 
 <p align="center"><img src="screenshots/manual.md/16-appearance-rows.jpg" alt="Config, Appearance on its Rows tab: the open Favicons panel, the open Category header panel with its Style and Size choices and the Icon, Count and Underline chips, and the folded Bookmark display panel with a line of its values" width="860"></p>
 <p align="center"><sub>The Rows tab: two panels open, the third folded to its values; the header extras are chips.</sub></p>
@@ -4834,6 +4936,15 @@ Each chip group has **Show all / Hide all**.
 - **Date & time**: show date, show time (chips), date format, 12- or 24-hour clock. **Greeting style** (**v1.36.0**): **Lively** (the default) or **Classic**, with **Your birthday** (month-day) for the lively one ([§4](#the-header)).
 - **Weather**: on or off, **Location source** (a city you type in **Weather location**, or *Automatic (by IP)*), Celsius or Fahrenheit, refresh interval. The Weather widget reads the same settings, and with Fahrenheit the Glances page writes its temperatures in °F too. In its own panel, **Weather widget**, **More places for the weather widget** takes up to two more cities, separated by a semicolon (`Amsterdam; Berlin`): the widget then gets a button per place to switch between them, and remembers the one you picked in this browser. The header keeps showing the first place. Left empty, the widget is as before.
 - **Calendar**: **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
+
+**The rest screen.** For a tablet on the wall or a second screen: after five minutes without mouse, key or touch the dashboard dims until it only shines through, with a large clock, the date, the weather and one line about your services over it. **Config → Behavior → General → Rest screen** switches it off or on and sets the time, from 1 to 60 minutes. It is on by default; if you already had a dashboard, a row in the notifications bell asks once whether you want to turn it off. A phone never gets it. The line says that everything is up, or names what is down among your monitors and network checks; with nothing being watched there is no line, and when nextDash itself does not answer it says so. The weather shows when *Show weather next to the date* is on. Any movement, key or touch brings the dashboard back as it was, and that first click or key does nothing else. It stays dark with a light theme too, and it waits while a video plays, a window is open or something is full screen. To have it on one tablet only, switch on **Keep settings on this device only** there first.
+
+<details>
+<summary>📷 Screenshot: the rest screen</summary>
+
+<p align="center"><img src="screenshots/manual.md/04-rest-screen.jpg" alt="The rest screen: the dimmed dashboard behind a large clock, with the temperature, the weather and the date at the right, and a green dot with Everything is up"></p>
+
+</details>
 
 <a id="179-finding-and-resetting"></a>
 
@@ -5093,7 +5204,7 @@ Each page keeps up to 20 link states for 30 days, and about 5 MB; the oldest go 
 | Group | Settings |
 |---|---|
 | **The list** | Group by (as last chosen, or fixed), open sorted by, rows per load, address in the row (full, domain, hidden), row height (**Compact**, as tall as a row in Containers and Inbox, or **Comfortable**), colour rows by health |
-| **Columns** | Which columns show (tags, shortcut, pinned, opens, last opened, added, usage, score) and how many days *usage* covers |
+| **Columns** | Which columns show (tags, shortcut, pinned, opens, last opened, added, usage, score, the plant beside the name) and how many days *usage* covers |
 | **Rail** | Open or folded to start; which blocks show: Views, Health, Pages, Tags |
 | **Side panel** | Opens on the last tab, Details, Health or Usage; close on a click beside it; width (normal or wide) |
 | **Clicking** | A click opens the panel or only selects; a double click opens the bookmark or edits it |
@@ -5643,9 +5754,9 @@ Channel names: `mutate`, `status`, `security`, `health`, `sources`, `feeds`, `ar
 
 The **nextDash Bookmark Saver** in `extension/` saves the current tab to a page or to the inbox, and searches the bookmarks you have. It runs in Chrome and other Chromium browsers, and in Firefox 140 or later.
 
-**Install in Chrome or Chromium:** open `chrome://extensions/`, switch on **Developer mode**, click **Load unpacked** and choose the `extension/` folder.
+**Install in Chrome or Chromium:** open [nextDash Bookmark Saver](https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip) in the Chrome Web Store and click **Add to Chrome**. The same page works for Edge, Brave, Vivaldi and other Chromium browsers; Edge may ask you to allow extensions from other stores first. The browser updates it by itself. If you loaded the extension by hand before, remove that one on `chrome://extensions/` and enter your server address again in the new one: the browser sees them as two extensions. To try a build of your own, see [`extension/README.md`](extension/README.md#trying-the-chromium-build).
 
-**Install in Firefox:** run `npm run build:extension` in a source checkout, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `dist/extension/firefox/manifest.json`. Firefox does not keep an unsigned add-on: after a restart you load it again. More in [`extension/README.md`](extension/README.md).
+**Install in Firefox:** open [nextDash Bookmark Saver](https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/) on addons.mozilla.org and click **Add to Firefox**. It needs Firefox 140 or later on a computer; there is no version for Android. Firefox keeps it after a restart and updates it by itself. If you loaded the extension by hand before, remove that one first. To try a build of your own, see [`extension/README.md`](extension/README.md#trying-the-firefox-build).
 
 **Set up:** extension icon → **Settings** → your nextDash address, the write token if the server has one, and a default page. When you save, the browser asks to let the extension reach that address; it asks for no other site. If it has no access, for example after an update, the toolbar button shows **?** and the popup has **Allow access**.
 
@@ -6071,7 +6182,7 @@ Every count is rounded into a band. **Never recorded:** bookmark names, URLs, se
 - For the public demo only: `NEXTDASH_DEMO=1` turns an instance into a seeded demo that puts its data back to the start every `NEXTDASH_DEMO_RESET_MINUTES` (default 30) and once nobody has written for `NEXTDASH_DEMO_IDLE_MINUTES` (default 10). It empties its data directory on every start and reset, so it needs `NEXTDASH_DATA_DIR` set to a directory of its own and refuses one that holds a real install. Its Docker is an imaginary one, so the Containers view works too, compose stacks included: five stacks with a compose file and a `.env` that you can read, edit, check and run (Down stops a stack's containers and keeps them, so the stack stays on the list), and a reset puts them all back. See `deploy/demo/docker-compose.yml`.
 - Demo only: `NEXTDASH_DEMO_ANALYTICS_ID` is the Umami website id the demo counts its visits into (page views, events, heatmaps and screen replays), in a count separate from every install's. Unset, the demo counts nothing. The demo bar and Config → Privacy say so. A normal install ignores it, and `DISABLE_TELEMETRY` switches it off as well.
 - For the test suite only: `NEXTDASH_ICON_SETS_FIXTURE` and `NEXTDASH_UNRAID_FIXTURE` name a directory the app icon sets and the Unraid API answer from instead of the network. A real install leaves them unset.
-- For the test suite only: `NEXTDASH_SEED=minimal` starts a new data folder with the small one-page set instead of the 98 starter links, and `NEXTDASH_DISCOVERY_FIXTURE` names a JSON file that app discovery reads instead of the Docker socket. A real install leaves both unset.
+- For the test suite only: `NEXTDASH_SEED=minimal` starts a new data folder with the small one-page set instead of the twelve starter links, and `NEXTDASH_DISCOVERY_FIXTURE` names a JSON file that app discovery reads instead of the Docker socket. A real install leaves both unset.
 
 <a id="2410-sharing-the-status-page-over-the-internet"></a>
 

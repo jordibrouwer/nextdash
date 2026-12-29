@@ -1,0 +1,112 @@
+{
+  "tag": "v1.39.0",
+  "date": "29 December 2026",
+  "releasedAt": "2026-12-29",
+  "modalLead": "Your services grow as plants in the Garden, the dashboard rests behind a large clock when nobody is there, and a server that goes down sends one alert instead of a dozen.",
+  "sections": [
+    {
+      "title": "New",
+      "items": [
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "Your services as plants",
+          "text": "<strong>Your services as plants.</strong> In the <strong>Garden</strong> widget every bookmark you monitor is a plant. It grows with each day without an outage, blooms after 90 days and droops while the service is down. You find the widget at the end of your first page.",
+          "link": "#bookmarks",
+          "linkLabel": "Open Bookmarks",
+          "media": {
+            "image": "media/v1.39.0-garden.jpg",
+            "alt": "The Garden widget: eleven monitored bookmarks, each a plant with its name and its days without an outage, one of them drooping"
+          }
+        },
+        {
+          "badge": "new",
+          "highlight": true,
+          "title": "A rest screen when nobody is there",
+          "text": "<strong>A rest screen when nobody is there.</strong> After five quiet minutes the dashboard dims to a large clock with the date, the weather and one line about your services. Any movement brings it back. Set the time or switch it off under <strong>Behavior</strong>.",
+          "link": "#config/behavior/general",
+          "linkLabel": "Set the time",
+          "media": {
+            "image": "media/v1.39.0-rest-screen.jpg",
+            "alt": "The rest screen: a large clock over the dimmed dashboard, with the temperature, the weather, the date and Everything is up"
+          }
+        },
+        {
+          "badge": "new",
+          "text": "<strong>One alert when a server goes down.</strong> Pick the server under <strong>Depends on</strong> in a bookmark’s side panel. While it is down you get one alert, and none for the services on it."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>The bell offers to watch a service.</strong> Open one on your home network five times and the bell asks whether nextDash may keep an eye on it. It also offers a widget for a service you have a bookmark to.",
+          "link": "#config/behavior/notices",
+          "linkLabel": "Open the settings"
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Learn keys while you click.</strong> Do the same thing with the mouse five times and one short tip names the key for it."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>The browser extension is in the stores.</strong> Install it from the Chrome Web Store or Firefox Add-ons with the buttons on <strong>Config → Overview</strong>.",
+          "link": "#config/overview",
+          "linkLabel": "Open Overview"
+        }
+      ]
+    },
+    {
+      "title": "Search",
+      "items": [
+        {
+          "badge": "new",
+          "text": "<strong>A name is found when no shortcut matches.</strong> Type <em>dock</em> and press <kbd>Enter</kbd> to open the best match."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>Each command says what it does,</strong> in a short sentence beside it in the search panel."
+        }
+      ]
+    },
+    {
+      "title": "Dashboard",
+      "items": [
+        {
+          "badge": "new",
+          "text": "<strong>The preview card stays off the category beside it.</strong> It opens where there is empty space, or under the row."
+        },
+        {
+          "badge": "new",
+          "text": "<strong>A featured card uses the full width of a wide category,</strong> with the other bookmarks below it."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Every view opens at its top,</strong> also when you had scrolled down the dashboard."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Buttons in the accent colour are readable in every theme.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>The number on a watched feed shows its whole ring.</strong>"
+        }
+      ]
+    },
+    {
+      "title": "Bookmarks and Config",
+      "items": [
+        {
+          "badge": "fix",
+          "text": "<strong>All in the Bookmarks view shows how many bookmarks you have.</strong> It always said 0."
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Example links no longer count on the Inbox button.</strong>"
+        },
+        {
+          "badge": "fix",
+          "text": "<strong>Overview and Help open in your language</strong> when you go to them by their address."
+        }
+      ]
+    }
+  ]
+}

@@ -784,5 +784,18 @@
         return groups;
     }
 
-    global.TagSuggestions = { patternsFor, suggest, isPrivateHost };
+    /*
+     * The bookmarks that are an app running at home, as [{ item, app }]. By the
+     * host's label or the bookmark's name only: a port on its own is a guess,
+     * and this names the app to the reader.
+     */
+    function appsAtHome(items, apps) {
+        const index = appIndex(apps);
+        const homeDomains = homeDomainsOf(items, index);
+        return items.map((item) => ({ item, found: matchApp(item, index, homeDomains) }))
+            .filter(({ item, found }) => found && found.via !== 'port' && isHomeAddress(item.url, homeDomains))
+            .map(({ item, found }) => ({ item, app: found.app }));
+    }
+
+    global.TagSuggestions = { patternsFor, suggest, isPrivateHost, appsAtHome };
 })(window);

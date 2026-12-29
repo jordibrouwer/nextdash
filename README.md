@@ -425,18 +425,18 @@ environment:
 The [manual](MANUAL.md) explains everything.
 
 - **Bookmarks:** [pages and categories](MANUAL.md#9-pages-categories-and-collections), [edit mode](MANUAL.md#edit-mode), [tags and tag suggestions](MANUAL.md#10-tags), [Bookmarks view](MANUAL.md#11-the-bookmarks-view), [inbox](MANUAL.md#13-inbox).
-- **Search and keyboard:** [everything by key](MANUAL.md#7-keyboard), [search, commands, finders and sums](MANUAL.md#8-search-commands-and-finders), [Quick launch](MANUAL.md#quick-launch).
-- **Monitoring:** [uptime and collection health](MANUAL.md#118-collection-health), [network tests](MANUAL.md#1114-the-tests-tab-network-checks), [alerts](MANUAL.md#124-alerts), [status page](MANUAL.md#127-the-status-page), [watch feeds](MANUAL.md#14-watch-feeds).
-- **Widgets:** [64 kinds](MANUAL.md#16-widgets), including a [custom widget](MANUAL.md#165-the-custom-widget) for any JSON service.
+- **Search and keyboard:** [everything by key](MANUAL.md#7-keyboard), [search, commands, finders and sums](MANUAL.md#8-search-commands-and-finders), short tips that teach a key while you click, [Quick launch](MANUAL.md#quick-launch).
+- **Monitoring:** [uptime and collection health](MANUAL.md#118-collection-health), [network tests](MANUAL.md#1114-the-tests-tab-network-checks), [alerts](MANUAL.md#124-alerts) with one message when a server takes its services down, a [garden](MANUAL.md#167-the-garden) in which every monitored bookmark is a plant, [status page](MANUAL.md#127-the-status-page), [watch feeds](MANUAL.md#14-watch-feeds).
+- **Widgets:** [65 kinds](MANUAL.md#16-widgets), including a [custom widget](MANUAL.md#165-the-custom-widget) for any JSON service.
 - **Containers:** [Containers view](MANUAL.md#15-containers), [updates and rollback](MANUAL.md#155-actions-and-updates), [compose stacks](MANUAL.md#1512-compose-stacks), [Glances](MANUAL.md#16a-glances).
-- **Appearance:** [themes, backdrops and theme studio](MANUAL.md#17-appearance).
+- **Appearance:** [themes, backdrops and theme studio](MANUAL.md#17-appearance), and a [rest screen](MANUAL.md#17-appearance) with a large clock for a tablet on the wall.
 - **Data:** [imports, backups and trash](MANUAL.md#20-data-backups-and-import), [sources](MANUAL.md#202-sources), [logs](MANUAL.md#21-logs), an [emergency page](MANUAL.md#201-backups-data) with every link that opens without the server.
 
 ---
 
 ## What nextDash talks to
 
-- **Browser extension:** saves the current tab and finds your bookmarks from the toolbar button, the address bar (`nd`) or a Firefox sidebar. Load `extension/` as an unpacked extension. [Manual](MANUAL.md#22-browser-extension-and-capture)
+- **Browser extension:** saves the current tab and finds your bookmarks from the toolbar button, the address bar (`nd`) or a Firefox sidebar. Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip) or [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/). [Manual](MANUAL.md#22-browser-extension-and-capture)
 - **Capture route:** `GET /add?url=…&title=…` saves to the inbox. [Manual](MANUAL.md#222-capture-without-the-extension)
 - **[`integrations/`](integrations/):** shell, Raycast, [Dropzone 5](https://github.com/jordibrouwer/dropzone-script-for-nextdash-on-macos), Ulauncher, Alfred, Apple Shortcuts.
 - **Bookmarklet and share sheet:** [manual](MANUAL.md#23-phones-tablets-and-the-installed-app).

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gorilla/mux"
@@ -130,7 +131,19 @@ unedited. Icons, dates and health do not count; they change by themselves.
 Only then may a template take its place.
 */
 func (h *Handlers) isUntouchedMainPage() bool {
-	return h.isUntouchedSeedPage(defaultMainPage())
+	_, untouched := h.untouchedMainSeed()
+	return untouched
+}
+
+// untouchedMainSeed is the starter page main still is: today's, or the one an
+// install from before v1.39 got.
+func (h *Handlers) untouchedMainSeed() (PageWithBookmarks, bool) {
+	for _, seed := range []PageWithBookmarks{defaultMainPage(), legacyMainPage()} {
+		if h.isUntouchedSeedPage(seed) {
+			return seed, true
+		}
+	}
+	return PageWithBookmarks{}, false
 }
 
 // isUntouchedSeedPage is the same check for any page the seed writes.
@@ -139,8 +152,13 @@ func (h *Handlers) isUntouchedSeedPage(seed PageWithBookmarks) bool {
 	if !ok || page.Page.Name != seed.Page.Name {
 		return false
 	}
+	// The garden came later than the rest, so an older starter page may or may
+	// not have it; it holds nothing of the reader's either way.
+	isGarden := func(w Widget) bool { return w.ID == defaultGardenWidgetID }
+	widgets := slices.DeleteFunc(slices.Clone(page.Widgets), isGarden)
+	seedWidgets := slices.DeleteFunc(slices.Clone(seed.Widgets), isGarden)
 	if len(page.Categories) != len(seed.Categories) || len(page.Bookmarks) != len(seed.Bookmarks) ||
-		len(page.Widgets) != len(seed.Widgets) {
+		len(widgets) != len(seedWidgets) {
 		return false
 	}
 	for i, category := range seed.Categories {
@@ -155,8 +173,8 @@ func (h *Handlers) isUntouchedSeedPage(seed PageWithBookmarks) bool {
 			return false
 		}
 	}
-	for i, widget := range seed.Widgets {
-		got := page.Widgets[i]
+	for i, widget := range seedWidgets {
+		got := widgets[i]
 		if got.ID != widget.ID || got.Type != widget.Type {
 			return false
 		}
@@ -169,6 +187,31 @@ func (h *Handlers) isUntouchedSeedPage(seed PageWithBookmarks) bool {
 		}
 	}
 	return true
+}
+
+// starterGarden is the seeded garden widget while it is still on the page. A
+// template that takes the starter page's place brings widgets of its own; the
+// garden moves along, so every new install has it once whatever its start.
+func (h *Handlers) starterGarden(pageID int) *Widget {
+	widgets, _ := h.store.GetPageBlocks(pageID)
+	for _, widget := range widgets {
+		if widget.ID == defaultGardenWidgetID {
+			return &widget
+		}
+	}
+	return nil
+}
+
+// keepStarterGarden puts it back, last on the page.
+func (h *Handlers) keepStarterGarden(pageID int, garden *Widget) error {
+	if garden == nil {
+		return nil
+	}
+	widgets, order := h.store.GetPageBlocks(pageID)
+	if len(widgets) >= widgetMaxPerPage || slices.ContainsFunc(widgets, func(w Widget) bool { return w.Type == WidgetTypeGarden }) {
+		return nil
+	}
+	return h.store.SavePageBlocks(pageID, append(widgets, *garden), append(order, garden.ID))
 }
 
 // replacePageWithTemplate writes a plan over an existing page, taking the
@@ -305,7 +348,11 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 				target = page
 			}
 		}
+		garden := h.starterGarden(target.ID)
 		if !respondStorePersistError(w, h.replacePageWithTemplate(target, plan)) {
+			return
+		}
+		if !respondStorePersistError(w, h.keepStarterGarden(target.ID, garden)) {
 			return
 		}
 		// Picked as a set, not link by link: examples until used, like the
@@ -334,19 +381,19 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 }
 
 // clearStarterLinks takes the starter links and their categories off main
-// while main is still the untouched starter page; its widgets stay. The
-// starter news page goes too, if nobody has changed it: an empty start with
-// 46 links on page 2 is not empty. It reports whether it cleared anything.
+// while main is still the untouched starter page; its widgets stay. The news
+// page older installs started with goes too, if nobody has changed it: an
+// empty start with 46 links on page 2 is not empty. It reports whether it cleared anything.
 func (h *Handlers) clearStarterLinks() (bool, error) {
 	pageTemplateImportMu.Lock()
 	defer pageTemplateImportMu.Unlock()
-	if cleared, err := h.clearStarterMainLocked(); !cleared || err != nil {
+	if cleared, err := h.clearStarterMainLocked(); cleared == nil || err != nil {
 		return false, err
 	}
 	if err := h.removeUntouchedNewsPage(); err != nil {
 		return false, err
 	}
-	// The starter Inbox is starter content too: an empty start with ten links
+	// The starter Inbox is starter content too: an empty start with links
 	// waiting in the Inbox is not empty.
 	if err := h.clearStarterInbox(); err != nil {
 		return false, err
@@ -355,41 +402,43 @@ func (h *Handlers) clearStarterLinks() (bool, error) {
 }
 
 // clearStarterMain is clearStarterLinks for main alone: what "Replace starter
-// links" says it does, and all that its Undo puts back.
-func (h *Handlers) clearStarterMain() (bool, error) {
+// links" says it does, and all that its Undo puts back. It returns the starter
+// page it cleared, or nil when main was no longer one.
+func (h *Handlers) clearStarterMain() (*PageWithBookmarks, error) {
 	pageTemplateImportMu.Lock()
 	defer pageTemplateImportMu.Unlock()
 	return h.clearStarterMainLocked()
 }
 
-func (h *Handlers) clearStarterMainLocked() (bool, error) {
-	if !h.isUntouchedMainPage() {
-		return false, nil
+func (h *Handlers) clearStarterMainLocked() (*PageWithBookmarks, error) {
+	seed, untouched := h.untouchedMainSeed()
+	if !untouched {
+		return nil, nil
 	}
-	pageID := defaultMainPage().Page.ID
+	pageID := seed.Page.ID
 	if err := h.store.SaveBookmarksByPage(pageID, []Bookmark{}); err != nil {
-		return false, err
+		return nil, err
 	}
 	if err := h.store.SaveCategoriesByPage(pageID, []Category{}); err != nil {
-		return false, err
+		return nil, err
 	}
-	return true, nil
+	return &seed, nil
 }
 
-// removeUntouchedNewsPage deletes the starter news page while it is still
+// removeUntouchedNewsPage deletes the old starter news page while it is still
 // exactly as seeded, and takes it out of the page order. Not to the trash:
 // like main's starter links, nothing on it was the reader's.
 func (h *Handlers) removeUntouchedNewsPage() error {
-	if minimalSeed() || !h.isUntouchedSeedPage(defaultNewsPage()) {
+	if minimalSeed() || !h.isUntouchedSeedPage(legacyNewsPage()) {
 		return nil
 	}
-	if err := h.store.DeletePage(defaultNewsPageID); err != nil {
+	if err := h.store.DeletePage(legacyNewsPageID); err != nil {
 		return err
 	}
 	order := h.store.GetPageOrder()
 	kept := make([]int, 0, len(order))
 	for _, id := range order {
-		if id != defaultNewsPageID {
+		if id != legacyNewsPageID {
 			kept = append(kept, id)
 		}
 	}

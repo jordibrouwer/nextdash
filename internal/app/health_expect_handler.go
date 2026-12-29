@@ -49,6 +49,9 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 		// this handler already documents. A caller that omits it un-mutes, which
 		// is the same wholesale-replace semantics as every other field above.
 		NotifyMuted bool `json:"notifyMuted"`
+		// DependsOn is the address of the bookmark this one runs on. Unlike the
+		// rest it is left alone when a caller does not send it.
+		DependsOn *string `json:"dependsOn"`
 		/*
 		 * How to reach the service, as opposed to what to expect back.
 		 *
@@ -95,6 +98,15 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	dependsOn := ""
+	if req.DependsOn != nil {
+		var err error
+		if dependsOn, err = checkDependsOn(h.store.GetAllBookmarks(), req.URL, *req.DependsOn); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+
 	var applied Bookmark
 	moves, err := h.store.MutateBookmarksOnPageRevs(req.PageID, func(current []Bookmark) ([]Bookmark, error) {
 		// Re-checked under the store lock: the read above is a snapshot and the
@@ -110,6 +122,9 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 		bm.ExpectTextAbsent = req.ExpectTextAbsent && text != ""
 		bm.ExpectStatus = status
 		bm.NotifyMuted = req.NotifyMuted
+		if req.DependsOn != nil {
+			bm.DependsOn = dependsOn
+		}
 		/*
 		 * An address that is not http(s) is refused rather than stored: the
 		 * check would refuse it later anyway, and a field that silently keeps
@@ -176,6 +191,7 @@ func (h *Handlers) SetBookmarkExpectations(w http.ResponseWriter, r *http.Reques
 		"expectStatus":     applied.ExpectStatus,
 		"watchDrift":       applied.WatchDrift,
 		"notifyMuted":      applied.NotifyMuted,
+		"dependsOn":        applied.DependsOn,
 		"checkUrl":         applied.CheckURL,
 		"credentialId":     applied.CredentialID,
 		"allowInsecureTls": applied.AllowInsecureTLS,

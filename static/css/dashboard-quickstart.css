@@ -1313,3 +1313,120 @@ body:has(#app-modal.show .look-migration-modal) :is(.quickstart-card, .notice-ca
         grid-template-columns: 1fr;
     }
 }
+
+/* The browser extension's stores (extension-stores-notice.js): the two store links, drawn in the
+   card at the top right and in Config → Overview, and that card. */
+.extension-stores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: var(--space-2, 0.5rem);
+    margin-top: var(--space-3, 0.8rem);
+}
+
+.extension-store {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.6rem);
+    min-width: 0;
+    padding: var(--space-2, 0.55rem) var(--space-3, 0.65rem);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-4, 0.35rem);
+    background: var(--background-primary);
+    color: var(--text-primary);
+    line-height: 1.25;
+    text-align: left;
+    text-decoration: none;
+}
+
+.extension-store:hover,
+.extension-store.is-own {
+    border-color: var(--accent-primary);
+}
+
+/* The store this browser installs from. */
+.extension-store.is-own {
+    box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.extension-store:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.extension-store img {
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+
+.extension-store b,
+.extension-store small {
+    display: block;
+}
+
+.extension-store b {
+    font-size: var(--font-size-controls, 0.82rem);
+    font-weight: 600;
+}
+
+.extension-store small {
+    font-size: var(--font-size-small, 0.7rem);
+    color: var(--text-secondary);
+}
+
+/* The column in Overview has room for the browser's name only. */
+.config-widget--extension .extension-store small {
+    display: none;
+}
+
+.config-overview-extension-text {
+    margin: 0;
+}
+
+/* Stands until it is answered, so it lies under dialogs, the bell's panel and the coach notes.
+   Its place under the bell is set from script. */
+.extension-stores-card {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: calc(var(--layer-page-popover, 50) - 1);
+    width: 380px;
+    max-width: calc(100vw - 2rem);
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--background-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-5, 0.5rem);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+    font-family: var(--font-family-main, inherit);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-12px);
+    transition: opacity 0.26s ease, visibility 0.26s ease, transform 0.26s ease;
+}
+
+.extension-stores-card.show {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+/* About the browser, not about what another view shows: it waits in the bookmarks view. */
+body[data-active-view]:not([data-active-view="bookmarks"]) .extension-stores-card,
+body.look-studio-open .extension-stores-card {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .extension-stores-card {
+        transition: none;
+        transform: none;
+    }
+}
+
+.extension-stores-note {
+    margin: var(--space-2, 0.6rem) 0 0;
+    font-size: var(--font-size-small, 0.72rem);
+    color: var(--text-secondary);
+    line-height: 1.45;
+}

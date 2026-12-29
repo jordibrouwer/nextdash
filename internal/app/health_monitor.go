@@ -197,7 +197,8 @@ func (h *Handlers) dueMonitorTargetsWithHistory(now time.Time, history map[strin
 	// frequent of the two asks for: the first page's daily check was all the
 	// other page's five minutes got.
 	shortest := map[string]int{}
-	for _, bm := range h.store.GetAllBookmarks() {
+	all := h.store.GetAllBookmarks()
+	for _, bm := range all {
 		if key := canonicalBookmarkURLKey(bm.URL); bm.Monitor && key != "" {
 			minutes := clampMonitorIntervalMinutes(bm.MonitorIntervalMinutes)
 			if have, ok := shortest[key]; !ok || minutes < have {
@@ -205,6 +206,7 @@ func (h *Handlers) dueMonitorTargetsWithHistory(now time.Time, history map[strin
 			}
 		}
 	}
+	healthDependenciesOf(all, now).applyShortestIntervals(shortest)
 
 	for _, page := range h.store.GetPages() {
 		for _, bm := range h.store.GetBookmarksByPage(page.ID) {

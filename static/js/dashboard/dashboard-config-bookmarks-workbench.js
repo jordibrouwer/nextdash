@@ -26,6 +26,9 @@
         recent: 'descending', score: 'ascending',
     };
 
+    // All is the view without a key, and facetCounts leaves empty keys out.
+    const ALL_VIEWS = '*';
+
     Object.assign(global.DashboardConfig.prototype, {
 
     /** A Config → Bookmarks → View setting, or its default (the view as it was). */
@@ -152,7 +155,7 @@
         };
         const counts = global.BookmarkWorkbenchModel.facetCounts(all, {
             query: { keys: () => [], test: tests.query },
-            view: { keys: (b) => ['', ...cleanupKeys.filter((k) => matchesView(b, k))], test: tests.cleanup },
+            view: { keys: (b) => [ALL_VIEWS, ...cleanupKeys.filter((k) => matchesView(b, k))], test: tests.cleanup },
             page: { keys: (b) => [String(b.pageId)], test: tests.page },
             category: {
                 keys: (b) => (b.category ? [global.DashboardConfig.categoryFilterKey(b.pageId, b.category)] : []),
@@ -161,6 +164,7 @@
             tag: { keys: (b) => (b.tags || []).map((t) => String(t).trim().toLowerCase()), test: tests.tag },
             health: { keys: (b) => this.bmHealthKeys?.(b) || [], test: tests.health },
             check: { keys: (b) => this.bmNetKeys?.(b) || [], test: tests.check },
+            garden: { keys: (b) => [this.bmGardenKey?.(b) || ''], test: tests.garden },
         });
         this._bmFacetSource = all;
         this._bmFacetToken = token;
@@ -183,7 +187,7 @@
             return (this.dash.unsortedBookmarks || []).length;
         }
         if (!this.isUnsortedBookmarkView()) {
-            return counts.view.get(key) || 0;
+            return counts.view.get(key || ALL_VIEWS) || 0;
         }
         const filed = this.dash.allBookmarks || [];
         if (!key) return filed.length;
@@ -235,6 +239,7 @@
         tags.forEach((t) => token(`tag:${t}`, `#${t}`));
         if (this.bmHealthFilter) token('health', this.bmHealthFilterLabel?.(this.bmHealthFilter) || this.bmHealthFilter);
         if (this.bmCheckFilter) token('check', this.bmCheckFilterLabel?.(this.bmCheckFilter) || this.bmCheckFilter);
+        if (this.bmGardenFilter) token('garden', this.bmGardenLabel?.(this.bmGardenFilter) || this.bmGardenFilter);
         const tokenRow = tokens.length ? `
             <div class="config-bm-rail-tokens">${tokens.join('')}
                 <button type="button" class="config-bm-rail-clear-all" data-bm-rail-clear="all">${esc(this.t('config.clearBookmarkFilters', 'Clear filters'))}</button>
@@ -324,6 +329,8 @@
             ${show('health') ? this.renderBmHealthSummary?.() || '' : ''}
             ${tokenRow}
             ${show('views') ? group(this.t('config.bmViews', 'Views'), views, viewsMore) : ''}
+            ${show('garden') ? group(this.t('config.bmGarden', 'Garden'), this.renderBmGardenEntries?.(entry, counts) || '',
+                global.DashboardWidgetGarden?.infoButton(this.dash)) : ''}
             ${show('health') ? group(this.t('config.bmHealth', 'Health'), health) : ''}
             ${show('health') ? this.renderBmHttpsGroup?.(group) || '' : ''}
             ${show('checks') ? group(this.t('nettools.railTitle', 'Check type'), checkEntries) : ''}
@@ -401,8 +408,13 @@
         }
         if (kind === 'category') this.bmCategoryFilter = this.bmCategoryFilter === value ? '' : value;
         if (kind === 'cleanup') this.bmCleanupFilter = this.bmCleanupFilter === value ? '' : value;
-        if (kind === 'health') this.bmHealthFilter = this.bmHealthFilter === value ? '' : value;
+        if (kind === 'health') {
+            const before = this.bmHealthFilter;
+            this.bmHealthFilter = before === value ? '' : value;
+            this.trackHealthOpen(before);
+        }
         if (kind === 'check') this.bmCheckFilter = this.bmCheckFilter === value ? '' : value;
+        if (kind === 'garden') this.bmGardenFilter = this.bmGardenFilter === value ? '' : value;
         if (kind === 'tag') {
             const current = this.bookmarkTagFilters();
             this.bmTagFilter = current.includes(value)
@@ -624,6 +636,7 @@
                         <div class="config-bm-more-menu config-bm-icon-menu" role="menu" data-bm-icon-menu hidden>${this.renderBmIconModeItems(b)}</div>
                     </span>
                     <span class="config-bm-panel-title" title="${esc(b.name || b.url || '')}">${esc(b.name || this.formatBookmarkUrlDisplay(b.url))}</span>
+                    ${this.renderBmPlant?.(b, 'config-bm-panel-plant') || ''}
                     ${score == null ? '' : `<span class="config-bm-score" data-tone="${scoreTone}">${esc(String(score))}</span>`}
                     <span class="config-bm-more">
                         <button type="button" class="config-btn config-btn--small" data-bm-more-toggle aria-haspopup="menu" aria-expanded="false"
@@ -1415,6 +1428,10 @@
                 this.openBmHealthAcc?.('checking')?.querySelector('[data-check-mode]')?.focus();
                 return;
             }
+            if (e.target.closest('[data-bm-plant]')) {
+                this.setWorkbenchPanelTab('health');
+                return;
+            }
             const tabBtn = e.target.closest('[data-bm-tab-panel]');
             if (tabBtn) {
                 this.setWorkbenchPanelTab(tabBtn.dataset.bmTabPanel);
@@ -1888,7 +1905,7 @@
 
     renderWorkbenchNarrowButtons() {
         const esc = (v) => this.dash.escapeHtml(v);
-        const active = [this.bmQuery, this.bmPageFilter, this.bmCategoryFilter, this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter]
+        const active = [this.bmQuery, this.bmPageFilter, this.bmCategoryFilter, this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bmGardenFilter]
             .filter((v) => String(v || '').trim()).length + this.bookmarkTagFilters().length;
         return `
             <button type="button" class="config-btn config-btn--small config-bm-narrow-only config-bm-phone-only" data-bm-open-sheet>${esc(
@@ -2147,6 +2164,7 @@
                     ${domain ? `<span class="config-bm-domain">${esc(domain)}</span>` : ''}
                     ${ctx.isDuplicate(b) ? `<span class="config-bm-duplicate-badge">${esc(this.t('config.bookmarkDuplicateBadge', 'Duplicate'))}</span>` : ''}
                     ${crumb}
+                    ${col('growth') ? this.renderBmPlant?.(b, 'config-bm-plant') || '' : ''}
                 </span>
                 ${col('tags') ? `<span class="config-bm-tags" role="gridcell">${healthIssue
                     ? `<span class="config-bm-reason">${esc(healthReason)}</span>` : tagChips}</span>` : ''}

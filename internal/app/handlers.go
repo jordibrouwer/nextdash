@@ -1245,6 +1245,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				// bookmarks ever raise an alert, so a mute on any other row
 				// would render a control that governs nothing.
 				NotifyMuted: bm.Monitor && bm.NotifyMuted,
+				DependsOn:   bm.DependsOn,
 				CertHost:    bm.CertHost,
 				CertPort:    bm.CertPort,
 				Domain:      bookmarkDomain(bm),
@@ -4439,6 +4440,24 @@ func themeInkDirection(background string) string {
 	return "1"
 }
 
+// themeOnAccent is the text colour for a surface filled with the accent: the
+// page colour when that reads on it, else black or white, whichever reads
+// better. ColorValueUtils.onAccent is the same rule for the client's previews.
+func themeOnAccent(accent, page string) string {
+	fill, ok := hexLuminance(accent)
+	if !ok {
+		return page
+	}
+	if ink, ok := hexLuminance(page); ok && wcagRatio(ink, fill) >= 4.5 {
+		return page
+	}
+	dark, _ := hexLuminance("#000000")
+	if wcagRatio(dark, fill) >= wcagRatio(1, fill) {
+		return "#000000"
+	}
+	return "#ffffff"
+}
+
 // hexLuminance returns the WCAG relative luminance of a #rgb or #rrggbb colour.
 func hexLuminance(color string) (float64, bool) {
 	h := strings.TrimSpace(color)
@@ -4538,6 +4557,8 @@ func renderThemeCSSBlockWith(selector string, tc ThemeColors, seed int, withBack
     --border-secondary: ` + s.BorderSecondary + `;
     --accent-success: ` + s.AccentSuccess + `;
     --accent-primary: ` + accentPrimary + `;
+    --on-accent: ` + themeOnAccent(accentPrimary, s.BackgroundPrimary) + `;
+    --text-on-accent: var(--on-accent);
     --accent-warning: ` + s.AccentWarning + `;
     --accent-error: ` + s.AccentError + `;
     --accent-info: ` + themeAccentInfo(tc) + `;

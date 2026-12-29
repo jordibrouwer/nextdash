@@ -17,6 +17,7 @@ class DashboardInboxLoader {
         this._bootstrapPromise = null;
         this._items = [];
         this._loaded = false;
+        this._wasEnabled = false;
         this._fetchPromise = null;
     }
 
@@ -75,7 +76,6 @@ class DashboardInboxLoader {
                 if (this._module) return this._module.loadItems();
                 this._items = Array.isArray(data.items) ? data.items : [];
                 this._loaded = true;
-                window.DashboardInboxExtensionNotice?.onViewReady?.();
                 delete this.dash._widgetInbox;
                 window.TagSuggestLive?.autoSearch?.(this.dash);
                 return this._items;
@@ -172,12 +172,27 @@ class DashboardInboxLoader {
             return Promise.resolve(null);
         }
         if (this._bootstrapPromise) return this._bootstrapPromise;
+        this._wasEnabled = true;
         this._bootstrapPromise = this.loadItems()
             .catch(() => null)
             .finally(() => {
                 this._bootstrapPromise = null;
             });
         return this._bootstrapPromise;
+    }
+
+    /**
+     * After a settings save, and when the page has its settings: the list is
+     * read when it is not here yet, or when the inbox was just switched on.
+     * Saving any other setting changes nothing in it.
+     */
+    syncWithSettings() {
+        if (!this.isEnabled()) {
+            this._wasEnabled = false;
+            return Promise.resolve(null);
+        }
+        if (this._wasEnabled && this._itemsLoaded) return Promise.resolve(null);
+        return this.bootstrap();
     }
 
     async openInboxView(...args) {
@@ -227,8 +242,21 @@ class DashboardInboxLoader {
 
     /** Unread badge reads this before the view opens; safe default is zero. */
     unreadCount() {
-        if (this._module) return this._module.unreadCount?.() || 0;
-        return this.activeItems().filter((item) => !item.readAt).length;
+        return this.ownItems().filter((item) => !item.readAt).length;
+    }
+
+    /**
+     * One of the example links a new install finds in its inbox
+     * (default_inbox_seed.go). They are in the list, and in no count that asks
+     * for attention: a number on the header means something you saved.
+     */
+    static isStarterLink(item) {
+        return /^inl_starter[a-z]$/.test(String(item?.id || ''));
+    }
+
+    /** Everything awake that the reader saved: what the header badge counts. */
+    ownItems() {
+        return this.activeItems().filter((item) => !DashboardInboxLoader.isStarterLink(item));
     }
 
     setupEscapeShortcut() {

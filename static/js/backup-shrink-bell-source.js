@@ -11,7 +11,9 @@
  * A quiet system row: it is a state of the person's data that stays until they
  * act. GET /api/auto-backups/shrink is a directory listing on the server (the
  * counts are cached per archive), needs the write token like the backup list,
- * and answers nothing in the demo. "No" holds until another backup is shrunk.
+ * and answers nothing in the demo. The bell looks at its sources a few times
+ * while a page loads, so the answer is shared (nextDashFetchShared). "No"
+ * holds until another backup is shrunk.
  */
 (function initBackupShrinkBellSource(global) {
     'use strict';
@@ -41,7 +43,10 @@
     async function state() {
         let body = null;
         try {
-            const res = await api()('/api/auto-backups/shrink', { cache: 'no-store' });
+            const res = await (global.nextDashFetchShared || global.fetch)('/api/auto-backups/shrink', {
+                cache: 'no-store',
+                headers: global.nextDashWriteHeaders?.() || {},
+            });
             body = res.ok ? await res.json() : null;
         } catch {
             body = null;

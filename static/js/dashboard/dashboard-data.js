@@ -319,8 +319,8 @@ class DashboardData {
             if (typeof d.settings.showLinkPreviewCards === 'undefined') {
                 d.settings.showLinkPreviewCards = true;
             }
-            if (![100, 150, 250].includes(Number(d.settings.linkPreviewHoverDelayMs))) {
-                d.settings.linkPreviewHoverDelayMs = 250;
+            if (![100, 150, 250, 400].includes(Number(d.settings.linkPreviewHoverDelayMs))) {
+                d.settings.linkPreviewHoverDelayMs = 400;
             }
             // The mode is what the card reads; the boolean is kept in step so
             // everything still holding it — the command palette toggle, the
@@ -940,7 +940,7 @@ class DashboardData {
         const note = String(bookmark?.note ?? '').trim();
         // What the server leaves out when empty reads the same as false, 0 or ''.
         const settings = ['iconMode', 'monitor', 'monitorIntervalMinutes', 'expectText', 'expectTextAbsent',
-            'expectStatus', 'checkUrl', 'credentialId', 'allowInsecureTls', 'watchDrift', 'notifyMuted',
+            'expectStatus', 'checkUrl', 'credentialId', 'allowInsecureTls', 'watchDrift', 'notifyMuted', 'dependsOn',
             'featured', 'pinnedUntil'].map((key) => String(bookmark?.[key] || ''));
         const ignored = bookmark?.healthIgnored?.length ? JSON.stringify(bookmark.healthIgnored) : '';
         return [name, url, shortcut, category, tags, pinned, checkStatus, icon, note, ...settings, ignored].join('\x01');
@@ -1932,7 +1932,7 @@ class DashboardData {
             } catch (storageError) {
                 console.warn('Device-local settings mirror failed:', storageError);
             }
-            void d.inbox?.bootstrap?.();
+            void d.inbox?.syncWithSettings?.();
             /*
              * Adopt the fingerprint this save just produced.
              *
