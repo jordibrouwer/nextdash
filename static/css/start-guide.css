@@ -369,7 +369,7 @@ body.no-animations .start-guide-modal {
 }
 
 .start-guide-modal .sg-choice-primary span {
-    color: color-mix(in srgb, var(--on-accent, #fff) 80%, transparent);
+    color: inherit;
 }
 
 .start-guide-modal .sg-choice-primary:hover {

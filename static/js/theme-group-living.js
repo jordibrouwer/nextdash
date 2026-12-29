@@ -166,7 +166,7 @@
     const DRIFT_VARS = [
         '--dd-x', '--dd-rise',
         '--background-primary', '--background-secondary', '--background-dots', '--background-modal',
-        '--border-primary', '--border-secondary', '--accent-primary',
+        '--border-primary', '--border-secondary', '--accent-primary', '--on-accent',
     ];
 
     function startDaydrift(half) {
@@ -182,6 +182,8 @@
             root.style.setProperty('--border-primary', p.line);
             root.style.setProperty('--border-secondary', p.dots);
             root.style.setProperty('--accent-primary', p.accent);
+            const ink = window.ColorValueUtils?.onAccent?.(p.accent, p.page);
+            if (ink) root.style.setProperty('--on-accent', ink);
             document.body.setAttribute('data-living-phase', phaseOf(now.getHours()));
             const o = orbAt(hour);
             root.style.setProperty('--dd-x', `${o.x}%`);

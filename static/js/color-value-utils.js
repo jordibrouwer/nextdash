@@ -66,6 +66,8 @@
                 --border-secondary: ${colors.borderSecondary || ''};
                 --accent-success: ${accent};
                 --accent-primary: ${primary};
+                --on-accent: ${onAccent(primary, colors.backgroundPrimary || '')};
+                --text-on-accent: var(--on-accent);
                 --accent-warning: ${colors.accentWarning || ''};
                 --accent-error: ${colors.accentError || ''};
                 ${buildCharacterVars(colors)}
@@ -103,6 +105,13 @@
         return (lighter + 0.05) / (darker + 0.05);
     }
 
+    /** Text on a surface filled with the accent: themeOnAccent in handlers.go, for previews. */
+    function onAccent(accent, page) {
+        if (relativeLuminance(accent) == null) return page;
+        if ((contrastRatio(page, accent) || 0) >= 4.5) return page;
+        return contrastRatio('#000000', accent) >= contrastRatio('#ffffff', accent) ? '#000000' : '#ffffff';
+    }
+
     window.ColorValueUtils = {
         isValidCSSValue,
         buildVarsBlock,
@@ -110,5 +119,6 @@
         validateTextInput,
         relativeLuminance,
         contrastRatio,
+        onAccent,
     };
 })();
