@@ -170,3 +170,37 @@ test('in a stack, without a header of its own, the i stands above the plants', a
     await info.click();
     await expect(page.locator('#app-modal.show .garden-info-steps li')).toHaveCount(5);
 });
+
+/** The dashboard scrolled to its end, as someone clicking the last tile has it. */
+async function scrollDown(page) {
+    await page.setViewportSize({ width: 1200, height: 420 });
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    const y = await page.evaluate(() => window.scrollY);
+    expect(y).toBeGreaterThan(200);
+    return y;
+}
+
+test('a plant clicked at the end of the page opens the Bookmarks view at its top', async ({ page }) => {
+    const tile = await openGarden(page);
+    await scrollDown(page);
+    await plant(tile, 'Nextcloud').click();
+    await expect(page.locator('#config-bm-list')).toBeAttached();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator('#config-bm-search')).toBeInViewport();
+});
+
+for (const [view, open] of /** @type {[string, (page: any) => Promise<any>][]} */ ([
+    ['config', (page) => page.evaluate(() => document.querySelector('.config-link-anchor').click())],
+    ['inbox', (page) => page.keyboard.press('Shift+I')],
+])) {
+    test(`${view} opens at its top too, and the dashboard comes back where it was`, async ({ page }) => {
+        await openGarden(page);
+        const was = await scrollDown(page);
+        await open(page);
+        await expect.poll(() => page.evaluate(() => window.dashboardInstance.activeView)).toBe(view);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+        await page.goBack();
+        await expect.poll(() => page.evaluate(() => window.dashboardInstance.activeView)).toBe('bookmarks');
+        await expect.poll(() => page.evaluate((y) => Math.abs(window.scrollY - y) < 60, was)).toBe(true);
+    });
+}

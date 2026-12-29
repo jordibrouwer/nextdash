@@ -1284,6 +1284,14 @@ class Dashboard {
         if (previous === view) {
             return previous;
         }
+        // Leaving the grid for a view: where you were on the page is worth
+        // keeping, and this is the only moment the offset still belongs to the
+        // bookmarks layout: the lines below change the view, which the keeping
+        // checks, and the page's height with it. Coming back restores it — see
+        // restoreBookmarksViewForPage.
+        if (previous === 'bookmarks') {
+            this.data?.rememberScrollForPage?.(Number(this.currentPageId));
+        }
         this.activeView = view;
         // CSS that belongs to one view only (the grid's key legend) keys off this.
         document.body?.setAttribute('data-active-view', view);
@@ -1297,12 +1305,11 @@ class Dashboard {
         if (previous === 'config') {
             this.config?.instance?.saveLastConfigLocation?.();
         }
-        // Leaving the grid for a view: where you were on the page is worth
-        // keeping, and this is the only moment the offset still belongs to the
-        // bookmarks layout. Coming back restores it — see
-        // restoreBookmarksViewForPage.
-        if (previous === 'bookmarks' && view !== 'bookmarks') {
-            this.data?.rememberScrollForPage?.(Number(this.currentPageId));
+        // Every view opens at its top. The window kept the offset of what was
+        // left, so a view opened from the end of the dashboard showed its end.
+        // The dashboard has its own offset, put back when it returns.
+        if (view !== 'bookmarks' && window.scrollY > 0) {
+            window.scrollTo({ top: 0, behavior: 'instant' });
         }
         // The containers drawer sits on <body>, outside the layout the next
         // view repaints, so leaving has to take it down explicitly.

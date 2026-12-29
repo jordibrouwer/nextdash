@@ -144,7 +144,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/dashboard-tag-cloud.js":                              "d98acbda0628",
 	"js/dashboard-trash.js":                                  "77552feb8d02",
 	"js/dashboard-tutorial.js":                               "846fe8acd1e8",
-	"js/dashboard.js":                                        "ae69bafc844a",
+	"js/dashboard.js":                                        "45149d633aca",
 	"js/dashboard/action-bar-autohide.js":                    "c68f69a2c509",
 	"js/dashboard/action-key-hint.js":                        "9d91dad0b88f",
 	"js/dashboard/dashboard-block-move-intro.js":             "8d3cf88cdcdc",
