@@ -226,8 +226,21 @@ class DashboardInboxLoader {
 
     /** Unread badge reads this before the view opens; safe default is zero. */
     unreadCount() {
-        if (this._module) return this._module.unreadCount?.() || 0;
-        return this.activeItems().filter((item) => !item.readAt).length;
+        return this.ownItems().filter((item) => !item.readAt).length;
+    }
+
+    /**
+     * One of the example links a new install finds in its inbox
+     * (default_inbox_seed.go). They are in the list, and in no count that asks
+     * for attention: a number on the header means something you saved.
+     */
+    static isStarterLink(item) {
+        return /^inl_starter[a-z]$/.test(String(item?.id || ''));
+    }
+
+    /** Everything awake that the reader saved: what the header badge counts. */
+    ownItems() {
+        return this.activeItems().filter((item) => !DashboardInboxLoader.isStarterLink(item));
     }
 
     setupEscapeShortcut() {

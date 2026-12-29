@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// A fresh install has ten links waiting in its Inbox, unread, and none of them
+// A fresh install has three links waiting in its Inbox, unread, and none of them
 // is on the starter pages: the Inbox is for what is not yet in the collection.
 func TestFreshInstallSeedsTheInbox(t *testing.T) {
 	useDemoSeed(t)
@@ -15,8 +15,8 @@ func TestFreshInstallSeedsTheInbox(t *testing.T) {
 	store := NewStore()
 
 	items := store.GetInboxItems()
-	if len(items) != 10 {
-		t.Fatalf("starter inbox has %d links, want 10", len(items))
+	if len(items) != 3 {
+		t.Fatalf("starter inbox has %d links, want 3", len(items))
 	}
 	onPages := map[string]bool{}
 	hostsOnPages := map[string]bool{}
@@ -66,8 +66,8 @@ func TestStarterInboxStaysOutOfTheWay(t *testing.T) {
 	if err := fs.ResetAllData(); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(fs.GetInboxItems()); n != 10 {
-		t.Fatalf("after a reset the inbox has %d links, want 10", n)
+	if n := len(fs.GetInboxItems()); n != 3 {
+		t.Fatalf("after a reset the inbox has %d links, want 3", n)
 	}
 	// Seeded again over an inbox with something in it: nothing changes.
 	mine, _, err := fs.AddInboxLink(InboxLink{URL: "https://mine.example/read-me", Title: "Mine"}, false, 0)
@@ -75,8 +75,8 @@ func TestStarterInboxStaysOutOfTheWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	fs.seedStarterInbox(time.Now())
-	if n := len(fs.GetInboxItems()); n != 11 {
-		t.Fatalf("seeding over an inbox changed it: %d links, want 11 (%s)", n, mine.ID)
+	if n := len(fs.GetInboxItems()); n != 4 {
+		t.Fatalf("seeding over an inbox changed it: %d links, want 4 (%s)", n, mine.ID)
 	}
 }
 
@@ -89,8 +89,8 @@ func TestStartEmptyClearsTheStarterInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := h.store.GetInboxItems()
-	if len(items) != 10 {
-		t.Fatalf("starter inbox has %d links before, want 10", len(items))
+	if len(items) != 3 {
+		t.Fatalf("starter inbox has %d links before, want 3", len(items))
 	}
 	read := items[0].ID
 	if _, err := h.store.UpdateInboxLink(read, func(l *InboxLink) error { l.ReadAt = time.Now().UnixMilli(); return nil }); err != nil {

@@ -1725,7 +1725,9 @@ class DashboardInbox {
     unreadCount() {
         // A snoozed link is deliberately out of sight, so it must not drive the
         // unread badge — it would nag for something the user chose to defer.
-        return (this.items || []).filter((item) => !item.readAt && !this.isSnoozed(item)).length;
+        // The examples of a new install do not count either (isStarterLink).
+        return this.activeItems().filter((item) => !item.readAt
+            && !window.DashboardInboxLoader?.isStarterLink?.(item)).length;
     }
 
     /**

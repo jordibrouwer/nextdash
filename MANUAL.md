@@ -875,7 +875,7 @@ nextDash also records when a bookmark was added and last changed, how often it w
 
 ### 3.4 The inbox
 
-The **inbox** holds links you want to keep before you know where they belong. It is a list of its own, not a page. A new install starts with ten example links in it, so there is something to triage. **Keep** sends a link to **Bookmarks → Unsorted** rather than filing it, for a link worth holding on to with no page yet. See [§13](#13-inbox).
+The **inbox** holds links you want to keep before you know where they belong. It is a list of its own, not a page. A new install starts with three example links in it, so there is something to triage. **Keep** sends a link to **Bookmarks → Unsorted** rather than filing it, for a link worth holding on to with no page yet. See [§13](#13-inbox).
 
 <a id="35-views"></a>
 
@@ -2900,7 +2900,7 @@ The last two read *Possible cause*, and only when that machine is the Docker hos
 > [!NOTE]
 > **In short:** the inbox holds links you saved but have not filed. Triage them one key at a time, or keep them in Unsorted until they earn a category.
 
-The inbox holds links you want to keep before you decide where they go. Items live in `data/inbox.json`. A new install starts with ten example links in it (Caddy, Healthchecks, restic, Syncthing, Paperless-ngx, Immich, the Twelve-Factor App, SQLite, systemd and Julia Evans), none of them on the starter pages. *Start with an empty page* in the Quick start guide removes the ones you have not touched; *Reset all data* puts them back.
+The inbox holds links you want to keep before you decide where they go. Items live in `data/inbox.json`. A new install starts with three example links in it (Healthchecks, Immich and the Twelve-Factor App), none of them on the starter page. The number on the **Inbox** button leaves them out: it counts what you saved yourself. *Start with an empty page* in the Quick start guide removes the ones you have not touched; *Reset all data* puts them back.
 
 A link comes in from several places and leaves in one of three ways:
 
