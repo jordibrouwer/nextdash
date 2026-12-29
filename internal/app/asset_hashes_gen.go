@@ -371,6 +371,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/immich-bell-source.js":                               "061aaeba8850",
 	"js/inbox-tutorial.js":                                   "ef7ec3b8bbdc",
 	"js/kept-pile-notice.js":                                 "066479806c36",
+	"js/key-lessons.js":                                      "66e705011914",
 	"js/keyboard-navigation.js":                              "e23425bfd170",
 	"js/keyboard-tutorial.js":                                "07a7612102c7",
 	"js/keys-help-renamed-notice.js":                         "71d0049a27d1",

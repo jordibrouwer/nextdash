@@ -1067,6 +1067,8 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 
 **Occasional tips.** Tips do not pop up over your work. Two keyboard tips a day wait in the notifications bell ([§4](#the-notifications-bell)), a new pair each calendar day whether or not yesterday's were read, never one you have already read, each with a button to the place it is about. **Show occasional keyboard tips** (Behavior → Notifications & tips → Tips and tours) turns them off.
 
+**Keys you learn while you click.** Do the same thing with the mouse for the fifth time, such as opening the search, switching to a page or pinning from the right-click menu, and one short tip names the key that does it too. It comes once per action and never again. The same switch turns it off.
+
 <p align="center"><img src="screenshots/manual.md/17-onboarding-tips.jpg" alt="Config, Behavior, Notifications and tips, the Tips and tours group: the switch Show occasional keyboard tips and the switch Mark tours you have not seen" width="760"></p>
 
 **Tours start when you ask** (**v1.35.0**). No tour opens by itself, on a new or an existing install. A tour plays from a view's **Tour** button, `:tour`, `Shift + K` for the dashboard, its Quick start step, Config → Help → Inbox → **Guided tours** (every tour, *Seen* or *Not seen*, with **Start**) or the Onboarding list. A dot on a **Tour** button says you have not seen that tour; it goes once you have seen it or visited the view three times (counted per browser). **Mark tours you have not seen** (the same group) switches the dot off, as does switching off the keyboard tips. A tour closes with its view.
