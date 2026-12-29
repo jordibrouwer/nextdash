@@ -1,0 +1,17 @@
+{
+  "tag": "v1.39.1",
+  "date": "30 December 2026",
+  "releasedAt": "2026-12-30",
+  "modalLead": "The card about the browser extension in the stores also shows once if you already used the extension.",
+  "sections": [
+    {
+      "title": "Browser extension",
+      "items": [
+        {
+          "badge": "new",
+          "text": "<strong>The card about the stores also shows if you already used the extension.</strong> It reminds you to remove a copy you loaded by hand, because only the one from the store updates by itself."
+        }
+      ]
+    }
+  ]
+}
