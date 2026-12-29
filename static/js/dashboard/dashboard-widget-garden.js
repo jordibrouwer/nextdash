@@ -233,27 +233,57 @@
         return inUnits(dash, Math.floor(minutes / 1440), 'day', 'long');
     }
 
+    /** The plant of one address, or null when nothing monitors it. */
+    function plantOf(url) {
+        const entry = window.HealthFacts?.get?.(url);
+        if (!entry?.monitor) return null;
+        return {
+            growth: entry.growth || { stage: 0, clean: 0, watched: 0, next: 0 },
+            downSince: Number(entry.downSince) || 0,
+        };
+    }
+
+    /** A plant in words: its stage, the line under it and what comes next. */
+    function describe(dash, { growth, downSince }) {
+        const say = (key, fallback) => window.DashboardWidgetUtils.label(dash, `dashboard.${key}`, fallback);
+        const down = downSince > 0;
+        const days = inUnits(dash, growth.clean, 'day', 'long');
+        let caption = growth.clean >= FULL_DAYS ? inUnits(dash, FULL_DAYS, 'day', 'long').replace(/\p{Nd}+/u, (d) => `${d}+`) : days;
+        if (growth.stage === 0 && growth.clean === growth.watched) {
+            caption = growth.clean > 0
+                ? say('widgetGardenNew', 'New, {days}').replace('{days}', days)
+                : say('widgetGardenNewToday', 'New');
+        }
+        if (down) caption = say('widgetGardenDown', 'Down, {time}').replace('{time}', downFor(dash, downSince));
+        const stage = say(STAGES[growth.stage][0].replace('dashboard.', ''), STAGES[growth.stage][1]);
+        const next = growth.next > 0
+            ? say('widgetGardenNext', '{days} to the next stage').replace('{days}', inUnits(dash, growth.next, 'day', 'long'))
+            : '';
+        const hint = down
+            ? say('widgetGardenDownHint', 'Down now. The plant recovers when the service answers again.')
+            : [stage, next].filter(Boolean).join(' · ');
+        return { down, stage, next, caption, hint };
+    }
+
     /** The monitored bookmarks, one per address, in the order of the pages. */
     function plantsOf(dash) {
         const facts = window.HealthFacts;
         if (!facts?.get || !facts.updatedAt) return null;
         const found = new Map();
         (dash.allBookmarks || dash.bookmarks || []).forEach((bookmark) => {
-            const entry = facts.get(bookmark?.url);
-            if (!entry?.monitor) return;
+            const plant = plantOf(bookmark?.url);
+            if (!plant) return;
             const key = keyOf(bookmark.url);
             const tags = (Array.isArray(bookmark.tags) ? bookmark.tags : []).map((tag) => String(tag).trim().toLowerCase());
             if (found.has(key)) {
                 found.get(key).tags.push(...tags);
                 return;
             }
-            const growth = entry.growth || { stage: 0, clean: 0, watched: 0, next: 0 };
             found.set(key, {
                 url: bookmark.url,
                 name: String(bookmark.name || '').trim() || window.DashboardWidgetUtils.host(bookmark.url),
                 tags,
-                growth,
-                downSince: Number(entry.downSince) || 0,
+                ...plant,
             });
         });
         return [...found.values()];
@@ -288,15 +318,7 @@
         garden.className = 'dashboard-garden';
         plants.filter((plant) => chosen.has(plant)).forEach((plant) => {
             const { growth } = plant;
-            const down = plant.downSince > 0;
-            const days = inUnits(dash, growth.clean, 'day', 'long');
-            let caption = growth.clean >= FULL_DAYS ? inUnits(dash, FULL_DAYS, 'day', 'long').replace(/\p{Nd}+/u, (d) => `${d}+`) : days;
-            if (growth.stage === 0 && growth.clean === growth.watched) {
-                caption = growth.clean > 0
-                    ? say('widgetGardenNew', 'New, {days}').replace('{days}', days)
-                    : say('widgetGardenNewToday', 'New');
-            }
-            if (down) caption = say('widgetGardenDown', 'Down, {time}').replace('{time}', downFor(dash, plant.downSince));
+            const { down, caption, hint } = describe(dash, plant);
 
             const button = document.createElement('button');
             button.type = 'button';
@@ -312,12 +334,6 @@
             detail.textContent = caption;
             button.append(name, detail);
 
-            const stage = say(STAGES[growth.stage][0].replace('dashboard.', ''), STAGES[growth.stage][1]);
-            const hint = down
-                ? say('widgetGardenDownHint', 'Down now. The plant recovers when the service answers again.')
-                : [stage, growth.next > 0
-                    ? say('widgetGardenNext', '{days} to the next stage').replace('{days}', inUnits(dash, growth.next, 'day', 'long'))
-                    : ''].filter(Boolean).join(' · ');
             button.title = `${plant.name}\n${hint}`;
             button.setAttribute('aria-label', `${plant.name}: ${caption}. ${hint}`);
             utils.bindRowAction(button, dash, {
@@ -334,5 +350,5 @@
 
     window.DashboardWidgets = window.DashboardWidgets || {};
     window.DashboardWidgets.garden = render;
-    window.DashboardWidgetGarden = { KINDS, kindOf, drawPlant };
+    window.DashboardWidgetGarden = { KINDS, STAGES, kindOf, plantOf, describe, drawPlant };
 })();

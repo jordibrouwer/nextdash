@@ -4134,8 +4134,8 @@ var bmViewChoices = map[string][]string{
 	"keyLegend":   {"below", "above", "off"},
 }
 
-var bmViewColumns = []string{"tags", "shortcut", "pinned", "opens", "last", "added", "usage", "score"}
-var bmViewRailBlocks = []string{"views", "health", "checks", "pages", "tags"}
+var bmViewColumns = []string{"tags", "shortcut", "pinned", "opens", "last", "added", "usage", "score", "growth"}
+var bmViewRailBlocks = []string{"views", "garden", "health", "checks", "pages", "tags"}
 
 // bmViewChoice keeps a value the view knows, or its default.
 func bmViewChoice(kind, value string) string {

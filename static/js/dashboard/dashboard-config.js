@@ -403,6 +403,7 @@ class DashboardConfig {
         this.bmHealthFilter = '';
         // The rail's Check type: 'any', a check type or 'down'. Memory only, like the tag filter's token row.
         this.bmCheckFilter = '';
+        this.bmGardenFilter = '';
         // null until the list is first rendered, when it takes the stored
         // preference. Health and Inbox both remember their sort; this list was
         // the only one that reset to page order on every visit.
@@ -961,6 +962,7 @@ class DashboardConfig {
         add('filter', this.bmCleanupFilter);
         add('health', this.bmHealthFilter);
         add('check', this.bmCheckFilter);
+        add('garden', this.bmGardenFilter);
         const tags = this.bookmarkTagFilters();
         if (tags.length) add('tag', tags.join(','));
         const sort = this.bmSort ?? this.defaultBookmarksSort();
@@ -992,7 +994,7 @@ class DashboardConfig {
         const at = raw.indexOf('?');
         const params = new URLSearchParams(at < 0 ? '' : raw.slice(at + 1));
         const before = JSON.stringify([this.bmQuery, this.bmCategoryFilter,
-            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
+            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bmGardenFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
 
         this.bmQuery = params.get('q') || '';
         this.bmCategoryFilter = params.get('cat') || '';
@@ -1003,6 +1005,8 @@ class DashboardConfig {
         this.bmHealthFilter = DashboardConfig.isHealthFilterKey(health) ? health : '';
         // With the network checks off nothing matches, and the rail has no entry to undo it with.
         this.bmCheckFilter = this.dash.settings?.netToolsEnabled === false ? '' : (params.get('check') || '');
+        const garden = params.get('garden') || '';
+        this.bmGardenFilter = DashboardConfig.BM_GARDEN_FILTERS.includes(garden) ? garden : '';
         const tags = (params.get('tag') || '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
         this.bmTagFilter = tags;
         // Absent means the default, as bookmarksFilterQuery() writes it: a
@@ -1017,7 +1021,7 @@ class DashboardConfig {
             : (this._bmGroupDefaultAtLoad ?? null);
 
         const after = JSON.stringify([this.bmQuery, this.bmCategoryFilter,
-            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
+            this.bmCleanupFilter, this.bmHealthFilter, this.bmCheckFilter, this.bmGardenFilter, this.bookmarkTagFilters(), this.bmSort, this.bmGroup, this.bmSortReverse]);
         if (before === after) return false;
         this._bmDuplicateUrls = null;
         this.resetBookmarkVisibleLimit();
@@ -10681,6 +10685,7 @@ class DashboardConfig {
                         opt('added', t('config.bmViewColAdded', 'Added')),
                         opt('usage', t('config.bmViewColUsage', 'Usage')),
                         opt('score', t('config.bmViewColScore', 'Score')),
+                        opt('growth', t('config.bmViewColGrowth', 'Plant, beside the name')),
                     ] },
                     { field: 'bmViewUsageDays', type: 'select', label: t('config.bmViewUsageDaysLabel', 'Usage covers'), options: [
                         opt(7, t('config.bmViewDays7', '7 days')),
@@ -10700,6 +10705,7 @@ class DashboardConfig {
                     ] },
                     { field: 'bmViewRailBlocks', type: 'checkset', label: t('config.bmViewRailBlocksLabel', 'Blocks shown'), options: [
                         opt('views', t('config.bmViewRailViews', 'Views')),
+                        opt('garden', t('config.bmGarden', 'Garden')),
                         opt('health', t('config.bmViewRailHealth', 'Health')),
                         opt('checks', t('config.bmViewRailChecks', 'Check type')),
                         opt('pages', t('config.bmViewRailPages', 'Pages')),
@@ -19445,7 +19451,7 @@ class DashboardConfig {
         // bmTagFilter is a list, and an empty array is truthy — ask for its
         // length or an unfiltered view would claim to be filtered.
         return !!(this.bmQuery || this.bmPageFilter || this.bmCategoryFilter
-            || this.bmCleanupFilter || this.bookmarkTagFilters().length || this.bmHealthFilter || this.bmCheckFilter);
+            || this.bmCleanupFilter || this.bookmarkTagFilters().length || this.bmHealthFilter || this.bmCheckFilter || this.bmGardenFilter);
     }
 
     computeBookmarkSubsetStats(bookmarks) {
@@ -19588,6 +19594,7 @@ class DashboardConfig {
         if (key === 'all' || key === 'cleanup') this.bmCleanupFilter = '';
         if (key === 'all' || key === 'health') this.bmHealthFilter = '';
         if (key === 'all' || key === 'check') this.bmCheckFilter = '';
+        if (key === 'all' || key === 'garden') this.bmGardenFilter = '';
         if (key === 'all') {
             this.clearBookmarkFilters();
             return;
@@ -20897,6 +20904,7 @@ class DashboardConfig {
             ['shortcut', this.t('config.bmViewColShortcut', 'Shortcut')],
             ['usage', this.t('config.bmViewColUsage', 'Usage')],
             ['score', this.t('config.sortByScore', 'Health score')],
+            ['growth', this.t('config.sortByGrowth', 'Plant growth')],
         ];
         return options.map(([v, label]) =>
             `<option value="${esc(v)}" ${this.bmSort === v ? 'selected' : ''}>${esc(label)}</option>`
@@ -21263,7 +21271,8 @@ class DashboardConfig {
 
     /** Every sort the list knows: the toolbar's and the headings'. */
     static BM_SORTS = ['page', 'name', 'url', 'category', 'recent', 'lastOpened', 'opens', 'pinned',
-        'tags', 'shortcut', 'usage', 'news', 'score'];
+        'tags', 'shortcut', 'usage', 'news', 'score', 'growth'];
+    static BM_GARDEN_FILTERS = ['seedling', 'young', 'grown', 'bloom', 'drooping'];
 
     /** '' groups nothing; every other value names a workbenchGroupKey shape. */
     static BM_GROUPS = ['', 'page', 'category', 'site', 'status', 'tag'];
@@ -21574,6 +21583,7 @@ class DashboardConfig {
         const { pageId: catPage, categoryId } = DashboardConfig.parseCategoryFilter(this.bmCategoryFilter || '');
         const health = this.bmHealthFilter;
         const check = this.bmCheckFilter;
+        const garden = this.bmGardenFilter;
         const categoryName = this.categoryNameLookup();
         return {
             query: (b) => !q || [b.name, b.url, categoryName(b), b.note, b.shortcut, (b.tags || []).join(' ')]
@@ -21598,6 +21608,7 @@ class DashboardConfig {
             },
             health: (b) => !health || Boolean(this.bmHealthMatches?.(b, health)),
             check: (b) => !check || Boolean(this.bmNetMatches?.(b, check)),
+            garden: (b) => !garden || this.bmGardenKey?.(b) === garden,
         };
     }
 
@@ -21633,6 +21644,7 @@ class DashboardConfig {
             this.bmQuery, this.bmPageFilter, this.bmCategoryFilter,
             this.bookmarkTagFilters(), this.bmCleanupFilter, this.bmHealthFilter,
             this.bmCheckFilter, this.bmCheckFilter ? this._bmNetGen || 0 : 0,
+            this.bmGardenFilter, this.bmGardenFilter || this.bmSort === 'growth' ? window.HealthFacts?.updatedAt || 0 : 0,
             this.bmSort ?? this.defaultBookmarksSort(), this.bmSortReverse, this.bmActiveGroup(),
             // Category names arrive per page, after the rows.
             this._bmCategoryRevision || 0,
@@ -21705,6 +21717,7 @@ class DashboardConfig {
             usage: (a, b) => usageSum(b) - usageSum(a),
             // Worst first. Rows without an issue score as healthy.
             score: (a, b) => Number(this.bmHealthIssue?.(a)?.score ?? 100) - Number(this.bmHealthIssue?.(b)?.score ?? 100),
+            growth: (a, b) => (this.bmGrowthRank?.(b) ?? -1) - (this.bmGrowthRank?.(a) ?? -1),
         }[this.bmSort ?? this.defaultBookmarksSort()] || null;
         const ordered = cmp && this.bmSortReverse ? (a, b) => cmp(b, a) : cmp;
         const sorted = ordered ? [...rows].sort(ordered) : rows;
@@ -22653,6 +22666,7 @@ class DashboardConfig {
         this.bmTagFilter = [];
         this.bmHealthFilter = '';
         this.bmCheckFilter = '';
+        this.bmGardenFilter = '';
         this.bmSelected.clear();
         this.resetBookmarkVisibleLimit();
         this._bmDuplicateUrls = null;
@@ -22777,6 +22791,14 @@ class DashboardConfig {
         // A tag on offer in a row, taken or turned down. In the capture phase,
         // so the row's own click (select it, open the panel) does not follow.
         listRoot.addEventListener('click', (e) => {
+            const plant = e.target.closest('[data-bm-plant]');
+            if (plant) {
+                e.preventDefault();
+                e.stopPropagation();
+                const b = this.findBookmarkByKey(plant.closest('.config-bm-row')?.getAttribute('data-bm-key'));
+                if (b) void this.openLibraryOnBookmark?.(b.pageId, b.url, { tab: 'health', focusRow: true });
+                return;
+            }
             const add = e.target.closest('[data-bm-offer-add]');
             const refuse = e.target.closest('[data-bm-offer-refuse]');
             const more = e.target.closest('[data-bm-offers-more]');

@@ -2187,6 +2187,7 @@ A summary at the top shows the score, the trend, the broken count and uptime ove
 | Group | Shows |
 |---|---|
 | **Views** | **All**, and questions about the filed library: never opened, not checked, opened once, untagged, not on HTTPS, no icon, duplicates, changed recently, plus **Unsorted** (✻), always shown, which swaps the pool for links kept from the inbox with no page yet |
+| **Garden** | The plants of the bookmarks you monitor, by stage: **In bloom** (90 days without an outage), **Fully grown** (30), **Young** (7), **Seedling**, and **Drooping** for what is down now. Stays away until something is monitored ([§16.1](#161-the-kinds)) |
 | **Health** | Broken, Content, Duplicates, Stale, Unused, Unchecked, Monitored, Certificates, Healthy |
 | **Check type** | **Has checks**, one entry for each kind of network check this install can run (TCP, Ping, DNS, TLS, HTTP detail, JSON) and **Check down**, each with a count ([§11.14](#1114-the-tests-tab-network-checks)). It sits between Health and Pages, and stays away until a check exists |
 | **Pages** | Every page, with a **Manage** link to the pages & categories modal |
@@ -2204,7 +2205,9 @@ Active filters show as removable tokens above the groups, with **Clear filters**
 
 ### 11.2 The toolbar and the list
 
-The toolbar sits above the list: a **search** field (`/`) that matches name, URL, category, note, shortcut and tags; a count of what is shown; **Group** (No groups, Page, Category, Site, Status, Tag); **Sort** (Page order, Name A–Z, URL, Category, Recently added, Last opened, Most opened, Pinned first, Tags, Shortcut, Usage, Health score); and **Add bookmark**, which opens the full form on the page the list is filtered to.
+The toolbar sits above the list: a **search** field (`/`) that matches name, URL, category, note, shortcut and tags; a count of what is shown; **Group** (No groups, Page, Category, Site, Status, Tag); **Sort** (Page order, Name A–Z, URL, Category, Recently added, Last opened, Most opened, Pinned first, Tags, Shortcut, Usage, Health score, Plant growth); and **Add bookmark**, which opens the full form on the page the list is filtered to.
+
+A bookmark on **Monitor** has a small **plant** at the end of its name, the same one as in the Garden widget ([§16.1](#161-the-kinds)). Point at it for the days without an outage; click it for the Health tab, which shows it large with the way to the next stage. It also stands in the head of the side panel. **Plant, beside the name** under Config → Bookmarks → View → Columns takes it out of the list.
 
 <p align="center"><img src="screenshots/manual.md/11-toolbar.jpg" alt="The Bookmarks view toolbar: the search field with its / key, the count of 29 bookmarks, a button to check the unchecked ones, Group, Sort, the density toggle and Add Bookmark" width="860"></p>
 <p align="center"><sub>The toolbar above the list.</sub></p>
@@ -5099,7 +5102,7 @@ Each page keeps up to 20 link states for 30 days, and about 5 MB; the oldest go 
 | Group | Settings |
 |---|---|
 | **The list** | Group by (as last chosen, or fixed), open sorted by, rows per load, address in the row (full, domain, hidden), row height (**Compact**, as tall as a row in Containers and Inbox, or **Comfortable**), colour rows by health |
-| **Columns** | Which columns show (tags, shortcut, pinned, opens, last opened, added, usage, score) and how many days *usage* covers |
+| **Columns** | Which columns show (tags, shortcut, pinned, opens, last opened, added, usage, score, the plant beside the name) and how many days *usage* covers |
 | **Rail** | Open or folded to start; which blocks show: Views, Health, Pages, Tags |
 | **Side panel** | Opens on the last tab, Details, Health or Usage; close on a click beside it; width (normal or wide) |
 | **Clicking** | A click opens the panel or only selects; a double click opens the bookmark or edits it |
