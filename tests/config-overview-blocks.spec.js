@@ -307,9 +307,11 @@ test.describe('Config overview — from nextDash', () => {
             // The grid is what closing config reveals; it has no `dashboard-layout` class.
             await expect(page.locator('#dashboard-layout.config-layout')).toHaveCount(0, { timeout: 10_000 });
         } else if (first.go.view) {
+            // Health has no view of its own: it opens the Bookmarks view, whose layout is called library.
+            const layout = ['health', 'bookmarks'].includes(first.go.view) ? 'library' : first.go.view;
             await expect.poll(() => page.evaluate(() =>
                 document.getElementById('dashboard-layout')?.className || ''), { timeout: 10_000 })
-                .toContain(`${first.go.view}-layout`);
+                .toContain(`${layout}-layout`);
         } else {
             await expect.poll(() => page.evaluate(() => window.dashboardInstance.config.section), { timeout: 10_000 })
                 .toBe(first.go.section);

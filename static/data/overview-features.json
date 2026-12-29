@@ -2,6 +2,74 @@
   "_comment": "The New features carousel on Config → Overview, newest first. Moved out of dashboard-config.js, where the same English text also lived as fallbacks beside the locale files — 48 KB of the module, loaded to draw a panel most visits never reach. Keys are unchanged, so every translation still applies.",
   "features": [
     {
+      "titleKey": "config.overviewNewFeatureGardenTitle",
+      "titleFallback": "Your services as plants",
+      "whatKey": "config.overviewNewFeatureGardenWhat",
+      "whatFallback": "A service that has quietly run for months looked the same as one you added yesterday.",
+      "howKey": "config.overviewNewFeatureGardenHow",
+      "howFallback": "In the Garden widget every monitored bookmark is a plant. It grows with each day without an outage, blooms after 90 days and droops while the service is down.",
+      "enableKey": "config.overviewNewFeatureGardenEnable",
+      "enableFallback": "Every dashboard gets the widget once, at the end of the first page. Set a bookmark to Monitor and it grows there.",
+      "ctaKey": "config.overviewNewFeatureGardenCta",
+      "ctaFallback": "See your monitored bookmarks →",
+      "go": {
+        "filter": "monitored",
+        "view": "health"
+      },
+      "since": "v1.39.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureRestScreenTitle",
+      "titleFallback": "A rest screen when nobody is there",
+      "whatKey": "config.overviewNewFeatureRestScreenWhat",
+      "whatFallback": "A dashboard on a wall tablet stayed bright all day, too small to read from across the room.",
+      "howKey": "config.overviewNewFeatureRestScreenHow",
+      "howFallback": "After five quiet minutes it dims to a large clock with the date, the weather and one line about your services. Any movement brings the dashboard back.",
+      "enableKey": "config.overviewNewFeatureRestScreenEnable",
+      "enableFallback": "It is on by default. Set the time or switch it off under Behavior → General.",
+      "ctaKey": "config.overviewNewFeatureRestScreenCta",
+      "ctaFallback": "Set the time →",
+      "go": {
+        "section": "behavior",
+        "behaviorTab": "general"
+      },
+      "since": "v1.39.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureDependsOnTitle",
+      "titleFallback": "One alert when a server goes down",
+      "whatKey": "config.overviewNewFeatureDependsOnWhat",
+      "whatFallback": "A server that went down sent an alert for itself and one for every service on it.",
+      "howKey": "config.overviewNewFeatureDependsOnHow",
+      "howFallback": "Choose the bookmark a service depends on. While that one is down you get a single alert, which says how many depend on it. A service that stays down afterwards still gets its own.",
+      "enableKey": "config.overviewNewFeatureDependsOnEnable",
+      "enableFallback": "Open a monitored bookmark, go to Expectations in its side panel, and pick the server under Depends on.",
+      "ctaKey": "config.overviewNewFeatureDependsOnCta",
+      "ctaFallback": "See your monitored bookmarks →",
+      "go": {
+        "filter": "monitored",
+        "view": "health"
+      },
+      "since": "v1.39.0"
+    },
+    {
+      "titleKey": "config.overviewNewFeatureBellOffersTitle",
+      "titleFallback": "nextDash offers to watch a service",
+      "whatKey": "config.overviewNewFeatureBellOffersWhat",
+      "whatFallback": "Monitoring only helped for the services you remembered to switch it on for.",
+      "howKey": "config.overviewNewFeatureBellOffersHow",
+      "howFallback": "Open a service on your home network five times and the bell asks whether to keep an eye on it. When a service you have a bookmark to also has a widget, the bell offers that too. No is for good.",
+      "enableKey": "config.overviewNewFeatureBellOffersEnable",
+      "enableFallback": "Nothing to switch on. At most one new offer of each kind a week.",
+      "ctaKey": "config.overviewNewFeatureBellOffersCta",
+      "ctaFallback": "See the notification settings →",
+      "go": {
+        "section": "behavior",
+        "behaviorTab": "notices"
+      },
+      "since": "v1.39.0"
+    },
+    {
       "titleKey": "config.overviewNewFeatureExtensionSearchTitle",
       "titleFallback": "Find bookmarks from any tab",
       "whatKey": "config.overviewNewFeatureExtensionSearchWhat",

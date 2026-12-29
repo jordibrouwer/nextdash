@@ -205,6 +205,7 @@ nextDash looks after your services a little more by itself. It offers to watch t
 
 - **fix — All in the rail shows how many bookmarks it leads back to.** It always said 0. There is also room between the groups again.
 - **fix — The Overview and Help are in your language when opened by their address.** They stayed English until you opened them another way.
+- **fix — The browser extension card is in your language from the start.** One sentence on it stayed English until Config had been opened (`locale_scope.go`).
 
 ### Other
 
@@ -224,6 +225,7 @@ nextDash looks after your services a little more by itself. It offers to watch t
 - Config → Help covers the rest screen, *Depends on*, the offers in the bell, the key tips, the Garden and the plants, and installing the extension from the stores, with two new tips. All in the six languages.
 - The screenshots of the manual and the README are retaken with this version, and the rest screen, the two offers and *Depends on* have one for the first time.
 - The feature list in the README names the Garden, the rest screen, the key tips and *Depends on*.
+- Config → Overview and News & features have cards for the Garden, the rest screen, *Depends on* and the offers in the bell, in six languages. The printed cheat sheet names the key for commands correctly.
 
 ## v1.38.0 — 24 December 2026
 
