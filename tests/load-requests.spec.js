@@ -19,6 +19,7 @@ const BELL_READS = [
     '/api/reminders/due',
     '/api/discovery',
     '/api/net/checks',
+    '/api/auto-backups/shrink',
 ];
 
 /*

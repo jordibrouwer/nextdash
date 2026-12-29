@@ -342,8 +342,9 @@
      */
     const HEALTH_READS = ['/api/bookmark-health', '/api/health', '/api/net/'];
     const WRITE_SCOPES = [
-        // The statuses this tab pinged: they land in the health report only.
-        [/^\/api\/health\/statuses(?:[?#]|$)/, HEALTH_READS],
+        // The statuses this tab pinged: they land in the health report only,
+        // not in what the network tests measured.
+        [/^\/api\/health\/statuses(?:[?#]|$)/, ['/api/bookmark-health', '/api/health']],
         // The hosts this tab has seen: discovery's own data only.
         [/^\/api\/discovery\/host-seen(?:[?#]|$)/, ['/api/discovery']],
     ];

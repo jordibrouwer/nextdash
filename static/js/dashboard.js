@@ -370,7 +370,7 @@ class Dashboard {
             this.initializeSwipeNavigation();
             this.initializeHyprMode();
             this.renderPageNavigation();
-            void (this.inbox.bootstrap?.() ?? this.inbox.loadItems?.()).then(() => {
+            void (this.inbox.syncWithSettings?.() ?? this.inbox.loadItems?.()).then(() => {
                 this.pageNav?.updateInboxTabBadge?.();
             });
             this.renderDashboard({ animate: true });

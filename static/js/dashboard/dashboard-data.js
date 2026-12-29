@@ -1932,7 +1932,7 @@ class DashboardData {
             } catch (storageError) {
                 console.warn('Device-local settings mirror failed:', storageError);
             }
-            void d.inbox?.bootstrap?.();
+            void d.inbox?.syncWithSettings?.();
             /*
              * Adopt the fingerprint this save just produced.
              *

@@ -17,6 +17,7 @@ class DashboardInboxLoader {
         this._bootstrapPromise = null;
         this._items = [];
         this._loaded = false;
+        this._wasEnabled = false;
         this._fetchPromise = null;
     }
 
@@ -171,12 +172,27 @@ class DashboardInboxLoader {
             return Promise.resolve(null);
         }
         if (this._bootstrapPromise) return this._bootstrapPromise;
+        this._wasEnabled = true;
         this._bootstrapPromise = this.loadItems()
             .catch(() => null)
             .finally(() => {
                 this._bootstrapPromise = null;
             });
         return this._bootstrapPromise;
+    }
+
+    /**
+     * After a settings save, and when the page has its settings: the list is
+     * read when it is not here yet, or when the inbox was just switched on.
+     * Saving any other setting changes nothing in it.
+     */
+    syncWithSettings() {
+        if (!this.isEnabled()) {
+            this._wasEnabled = false;
+            return Promise.resolve(null);
+        }
+        if (this._wasEnabled && this._itemsLoaded) return Promise.resolve(null);
+        return this.bootstrap();
     }
 
     async openInboxView(...args) {
