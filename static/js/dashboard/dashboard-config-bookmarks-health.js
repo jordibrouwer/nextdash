@@ -175,11 +175,8 @@
             if (!plant) return '';
             const esc = (v) => this.dash.escapeHtml(v);
             const { growth } = plant;
-            const { down, stage, next, caption, hint } = garden.describe(this.dash, plant);
-            const line = down ? hint : [
-                growth.clean > 0 ? this.t('config.bmGardenClean', '{days} without an outage').replace('{days}', caption) : caption,
-                next,
-            ].filter(Boolean).join(' · ');
+            const { down, stage, caption } = garden.describe(this.dash, plant);
+            const line = garden.summary(this.dash, plant);
             const grown = growth.next > 0 ? BM_GARDEN_DAYS[growth.stage + 1] - growth.next : 90;
             const steps = [1, 2, 3].map((i) => {
                 const from = BM_GARDEN_DAYS[i - 1];
@@ -193,6 +190,7 @@
                         <p>${esc(line)}</p>
                         <div class="config-bm-garden-steps" aria-hidden="true">${steps}</div>
                     </div>
+                    ${garden.infoButton(this.dash, { url: b.url, name: b.name })}
                 </div>`;
         },
 

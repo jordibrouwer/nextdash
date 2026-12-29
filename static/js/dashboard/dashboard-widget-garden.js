@@ -18,7 +18,8 @@
         ['dashboard.widgetGardenGrown', 'Fully grown'],
         ['dashboard.widgetGardenBloom', 'In bloom'],
     ];
-    const FULL_DAYS = 90;
+    const STAGE_DAYS = [0, 7, 30, 90];
+    const FULL_DAYS = STAGE_DAYS[3];
     const SOIL = { x: 45, y: 90 };
 
     /* ── The drawing: paper cut-outs in two shades ─────────────────────── */
@@ -265,6 +266,96 @@
         return { down, stage, next, caption, hint };
     }
 
+    /** "41 days without an outage · 49 days to the next stage", or what being down means. */
+    function summary(dash, plant) {
+        const { down, caption, next, hint } = describe(dash, plant);
+        if (down) return hint;
+        const clean = plant.growth.clean > 0
+            ? window.DashboardWidgetUtils.label(dash, 'config.bmGardenClean', '{days} without an outage').replace('{days}', caption)
+            : caption;
+        return [clean, next].filter(Boolean).join(' · ');
+    }
+
+    /* ── What the plants mean: one window, opened from three places ────── */
+
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    /** The round i. With an address, the window starts with that bookmark's own plant. */
+    function infoButton(dash, { url = '', name = '' } = {}) {
+        const label = esc(window.DashboardWidgetUtils.label(dash, 'dashboard.widgetGardenInfo', 'What the plants mean'));
+        return `<button type="button" class="garden-info-btn" data-garden-info="${esc(url)}" data-garden-name="${esc(name)}"
+            aria-haspopup="dialog" aria-label="${label}" title="${label}">i</button>`;
+    }
+
+    function infoHtml(dash, url, name) {
+        const say = (key, fallback) => esc(window.DashboardWidgetUtils.label(dash, key.includes('.') ? key : `dashboard.${key}`, fallback));
+        const bold = (text) => text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        const plant = url ? plantOf(url) : null;
+        const kind = plant ? kindOf(url) : 'sunflower';
+        const now = plant ? describe(dash, plant) : null;
+
+        let mine = '';
+        if (plant) {
+            const { growth } = plant;
+            // Further along than its days without an outage: it was set back, not started over.
+            const kept = !now.down && growth.next > 0 && STAGE_DAYS[growth.stage + 1] - growth.next > growth.clean;
+            const title = now.down ? say('config.bmGardenDrooping', 'Drooping') : esc(now.stage);
+            mine = `<div class="garden-info-mine">${drawPlant(kind, growth.stage, now.down)}<div>
+                <strong>${esc(name)}: ${title}</strong>
+                <p>${esc(summary(dash, plant))}${kept ? `<br>${say('widgetGardenInfoKept', 'It kept part of its growth after the last outage.')}` : ''}</p>
+            </div></div>`;
+        }
+
+        const step = (stage, label, detail, down) => {
+            const current = plant && (down ? now.down : !now.down && plant.growth.stage === stage);
+            return `<li${down ? ' class="is-down"' : ''}${current ? ' aria-current="true"' : ''}>${drawPlant(kind, stage, down)}<strong>${label}</strong><span>${detail}</span></li>`;
+        };
+        const steps = STAGES.map(([key, fallback], stage) => step(stage, say(key, fallback),
+            stage ? esc(inUnits(dash, STAGE_DAYS[stage], 'day', 'long')) : say('widgetGardenInfoStart', 'at the start'), false));
+        steps.push(step(2, say('config.bmGardenDrooping', 'Drooping'), say('widgetGardenInfoDown', 'down right now'), true));
+
+        return `<div class="garden-info">
+            <p>${say('widgetGardenInfoIntro', 'Every bookmark on Monitor is a plant. The longer it runs without an outage, the bigger it gets.')}</p>
+            ${mine}
+            <ol class="garden-info-steps">${steps.join('')}</ol>
+            <ul class="garden-info-rules">
+                <li>${bold(say('widgetGardenInfoOutage', '**After an outage** a plant goes back one stage, not to the start. So it can be bigger than its days suggest.'))}</li>
+                <li>${bold(say('widgetGardenInfoBlip', '**One failed check** is not an outage, unless it was the only check that day.'))}</li>
+                <li>${bold(say('widgetGardenInfoKind', '**The kind of plant** means nothing: every address gets one of its own and keeps it.'))}</li>
+            </ul>
+        </div>`;
+    }
+
+    function openInfo(dash, { url = '', name = '' } = {}) {
+        if (!window.AppModal?.alert) return;
+        const say = (key, fallback) => window.DashboardWidgetUtils.label(dash, key, fallback);
+        void window.AppModal.alert({
+            title: say('dashboard.widgetGardenInfoTitle', 'What your plants tell you'),
+            htmlMessage: infoHtml(dash, url, name),
+            confirmText: say('config.gotIt', 'Got it'),
+            modalMaxWidth: '640px',
+        });
+    }
+
+    /*
+     * Answered before anything under it: in a widget the button stands in a
+     * header that folds on a click, on Enter and on a long press.
+     */
+    const infoOf = (event) => event.target.closest?.('[data-garden-info]');
+    document.addEventListener('click', (event) => {
+        const button = infoOf(event);
+        if (!button) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openInfo(window.dashboardInstance, { url: button.dataset.gardenInfo, name: button.dataset.gardenName });
+    }, true);
+    ['pointerdown', 'mousedown', 'touchstart', 'dblclick'].forEach((type) => {
+        document.addEventListener(type, (event) => { if (infoOf(event)) event.stopPropagation(); }, { capture: true, passive: true });
+    });
+    document.addEventListener('keydown', (event) => {
+        if ((event.key === 'Enter' || event.key === ' ') && infoOf(event)) event.stopPropagation();
+    }, true);
+
     /** The monitored bookmarks, one per address, in the order of the pages. */
     function plantsOf(dash) {
         const facts = window.HealthFacts;
@@ -293,6 +384,8 @@
         const utils = window.DashboardWidgetUtils;
         const say = (key, fallback) => utils.label(dash, `dashboard.${key}`, fallback);
         const wrap = utils.panel(body);
+        // In a stack the tile has no header of its own to hold it.
+        if (body.closest('.dashboard-stack-panel')) wrap.insertAdjacentHTML('afterbegin', infoButton(dash));
         const all = plantsOf(dash);
         if (!all) {
             utils.say(wrap, 'dashboard-widget-waiting', say('widgetUptimeWaiting', 'Checking…'));
@@ -350,5 +443,7 @@
 
     window.DashboardWidgets = window.DashboardWidgets || {};
     window.DashboardWidgets.garden = render;
-    window.DashboardWidgetGarden = { KINDS, STAGES, kindOf, plantOf, describe, drawPlant };
+    // Stands in the tile's header (createWidgetElement).
+    render.headerButton = infoButton;
+    window.DashboardWidgetGarden = { KINDS, STAGES, kindOf, plantOf, describe, summary, infoButton, drawPlant };
 })();

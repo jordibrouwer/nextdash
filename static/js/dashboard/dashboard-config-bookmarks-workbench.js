@@ -329,7 +329,8 @@
             ${show('health') ? this.renderBmHealthSummary?.() || '' : ''}
             ${tokenRow}
             ${show('views') ? group(this.t('config.bmViews', 'Views'), views, viewsMore) : ''}
-            ${show('garden') ? group(this.t('config.bmGarden', 'Garden'), this.renderBmGardenEntries?.(entry, counts) || '') : ''}
+            ${show('garden') ? group(this.t('config.bmGarden', 'Garden'), this.renderBmGardenEntries?.(entry, counts) || '',
+                global.DashboardWidgetGarden?.infoButton(this.dash)) : ''}
             ${show('health') ? group(this.t('config.bmHealth', 'Health'), health) : ''}
             ${show('health') ? this.renderBmHttpsGroup?.(group) || '' : ''}
             ${show('checks') ? group(this.t('nettools.railTitle', 'Check type'), checkEntries) : ''}

@@ -2308,6 +2308,7 @@ html body .config-bm-more-menu .config-btn {
 }
 
 .config-bm-garden {
+    position: relative;
     display: grid;
     grid-template-columns: 84px minmax(0, 1fr);
     gap: var(--space-3, 0.75rem);
@@ -2319,6 +2320,16 @@ html body .config-bm-more-menu .config-btn {
 .config-bm-garden > svg {
     width: 84px;
     height: 110px;
+}
+
+.config-bm-garden > .garden-info-btn {
+    position: absolute;
+    top: var(--space-2, 0.5rem);
+    right: 0;
+}
+
+.config-bm-rail-title > .garden-info-btn {
+    margin-left: auto;
 }
 
 .config-bm-garden p {

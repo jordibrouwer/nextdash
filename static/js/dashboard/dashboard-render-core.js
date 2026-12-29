@@ -625,6 +625,8 @@ class DashboardRenderCore {
 
         const trailingWrap = document.createElement('span');
         trailingWrap.className = 'category-title-trailing';
+        // A type with something to explain puts a button before the chevron.
+        trailingWrap.innerHTML = window.DashboardWidgets?.[widget.type]?.headerButton?.(d) || '';
         const chevron = document.createElement('span');
         chevron.className = 'category-chevron';
         chevron.setAttribute('aria-hidden', 'true');

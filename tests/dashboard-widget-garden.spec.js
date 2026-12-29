@@ -118,3 +118,55 @@ test('a garden with nothing monitored says how to plant something', async ({ pag
     });
     await expect(page.locator('.dashboard-widget[data-widget-type="garden"] .dashboard-widget-empty')).toContainText('Set a bookmark to Monitor');
 });
+
+test('the i in the header explains the plants and leaves the tile open', async ({ page }) => {
+    const tile = await openGarden(page);
+    const info = tile.locator('.category-title [data-garden-info]');
+    const modal = page.locator('#app-modal.show');
+    await info.click();
+    await expect(modal).toContainText('What your plants tell you');
+    // The five states, and nobody's own plant.
+    await expect(modal.locator('.garden-info-steps li')).toHaveText([
+        /Seedling.*at the start/s, /Young.*7 days/s, /Fully grown.*30 days/s, /In bloom.*90 days/s, /Drooping.*down right now/s,
+    ]);
+    await expect(modal.locator('.garden-info-mine, [aria-current]')).toHaveCount(0);
+    if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.GARDEN_OUT}/info-widget.png` }); }
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(tile).toHaveAttribute('data-collapsed', 'false');
+    // Enter on it opens the window; it does not fold the tile around it.
+    await info.focus();
+    await page.keyboard.press('Enter');
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tile).toHaveAttribute('data-collapsed', 'false');
+    if (process.env.GARDEN_OUT) { await page.waitForTimeout(400); await tile.screenshot({ path: `${process.env.GARDEN_OUT}/info-tile.png` }); }
+    // Its focus ring (4px) stays clear of the fold arrow beside it.
+    const edge = async (locator) => { const box = await locator.boundingBox(); return [box?.x || 0, (box?.x || 0) + (box?.width || 0)]; };
+    expect((await edge(tile.locator('.category-chevron')))[0] - (await edge(info))[1]).toBeGreaterThanOrEqual(9);
+    // The header itself still folds.
+    await tile.locator('.category-title-name').click();
+    await expect(tile).toHaveAttribute('data-collapsed', 'true');
+});
+
+test('in a stack, without a header of its own, the i stands above the plants', async ({ page }) => {
+    await openGarden(page);
+    await page.evaluate(async () => {
+        const d = window.dashboardInstance;
+        const headers = { 'Content-Type': 'application/json', ...(window.nextDashWriteHeaders?.() || {}) };
+        const id = 'w_aaaaaaaaaaaa';
+        const res = await (window.nextDashFetch || fetch)(`/api/pages/${d.currentPageId}/blocks`, {
+            method: 'PUT', headers, body: JSON.stringify({ widgets: [
+                { id, type: 'garden', title: 'Garden', config: {} },
+                { id: 'w_cccccccccccc', type: 'stack', title: 'Pad', config: { members: [id] } },
+            ] }),
+        });
+        d.widgets = (await res.json()).widgets;
+        d.renderDashboard({ animate: false, forceFull: true });
+    });
+    const info = page.locator('.dashboard-stack-panel [data-garden-info]');
+    await expect(info).toHaveCount(1);
+    if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await page.locator('.dashboard-widget[data-widget-type="stack"]').screenshot({ path: `${process.env.GARDEN_OUT}/info-stack.png` }); }
+    await info.click();
+    await expect(page.locator('#app-modal.show .garden-info-steps li')).toHaveCount(5);
+});

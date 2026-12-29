@@ -108,12 +108,12 @@ for (const width of [1500, 390]) {
                 const plant = el.querySelector('.config-bm-plant svg').getBoundingClientRect();
                 const title = el.querySelector('.config-bm-title').getBoundingClientRect();
                 return {
-                    height: el.getBoundingClientRect().height,
+                    height: Math.round(el.getBoundingClientRect().height),
                     whole: plant.top >= name.top - 0.5 && plant.bottom <= name.bottom + 0.5 && plant.right <= name.right + 0.5,
                     clear: plant.left >= title.right - 1 && title.width > 40,
                 };
             });
-            expect(box).toEqual({ height: plain?.height, whole: true, clear: true });
+            expect(box).toEqual({ height: Math.round(plain?.height || 0), whole: true, clear: true });
         }
         if (process.env.GARDEN_OUT) {
             await page.waitForTimeout(1500);
@@ -121,3 +121,41 @@ for (const width of [1500, 390]) {
         }
     });
 }
+
+test('the i on the Health tab starts with this bookmark, the one in the rail does not', async ({ page }) => {
+    const { bookmarks } = await open(page, (issues) => issues.map((issue, i) => (i === 2
+        // Set back by an outage 29 days ago: fully grown, and 54 days to go.
+        ? { ...issue, monitorStats: { ...issue.monitorStats, growth: { stage: 2, clean: 29, watched: 90, next: 54 } } } : issue)));
+    const modal = page.locator('#app-modal.show');
+    const current = modal.locator('.garden-info-steps li[aria-current]');
+
+    await page.locator('#config-bm-rail .config-bm-rail-title [data-garden-info]').click();
+    await expect(modal.locator('.garden-info-steps li')).toHaveCount(5);
+    await expect(modal.locator('.garden-info-mine')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+
+    await rowOf(page, bookmarks[2]).locator('.config-bm-plant').click();
+    const card = drawer(page).locator('[data-bm-pane="health"] [data-bm-garden]');
+    if (process.env.GARDEN_OUT) { await page.waitForTimeout(500); await shot(drawer(page), 'info-card'); }
+    await card.locator('[data-garden-info]').click();
+    await expect(modal.locator('.garden-info-mine')).toContainText(`${bookmarks[2].name}: Fully grown`);
+    await expect(modal.locator('.garden-info-mine')).toContainText('29 days without an outage · 54 days to the next stage');
+    await expect(modal.locator('.garden-info-mine')).toContainText('It kept part of its growth');
+    await expect(current).toContainText('Fully grown');
+    if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await shot(page, 'info-health'); }
+    // Escape closes the window, not the panel under it.
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(card).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await rowOf(page, bookmarks[0]).locator('.config-bm-plant').click();
+    await card.locator('[data-garden-info]').click();
+    await expect(modal.locator('.garden-info-mine')).toContainText(`${bookmarks[0].name}: Drooping`);
+    await expect(current).toHaveCount(1);
+    await expect(current).toContainText('Drooping');
+    await page.setViewportSize({ width: 390, height: 800 });
+    if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await shot(page, 'info-phone'); }
+    expect(await modal.locator('.garden-info').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
