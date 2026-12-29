@@ -221,6 +221,9 @@ nextDash looks after your services a little more by itself. It offers to watch t
 - `MANUAL.md` has a section of its own for the Garden, with a drawing of each stage, and covers the other new features.
 - The manual and both READMEs install the extension from the Chrome Web Store and Mozilla's add-on site instead of loading it by hand.
 - All new texts are in the six languages, and so are the help texts about search and shortcuts.
+- Config → Help covers the rest screen, *Depends on*, the offers in the bell, the key tips, the Garden and the plants, and installing the extension from the stores, with two new tips. All in the six languages.
+- The screenshots of the manual and the README are retaken with this version, and the rest screen, the two offers and *Depends on* have one for the first time.
+- The feature list in the README names the Garden, the rest screen, the key tips and *Depends on*.
 
 ## v1.38.0 — 24 December 2026
 

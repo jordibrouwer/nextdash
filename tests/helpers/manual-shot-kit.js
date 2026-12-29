@@ -212,13 +212,18 @@ function tidyDemoData(dir, patch) {
     settings.weatherUnit = 'celsius';
     // The plain greeting: the lively one says Merry Christmas on a seed made that day.
     settings.greetingMode = 'classic';
+    // The rest screen is on, as on any install, and its one-time question is
+    // answered: the server asks it only when these settings are not there yet.
+    Object.assign(settings, { restScreenEnabled: true, restScreenMinutes: 5, restScreenAsk: false });
     // No session tips: a toast would sit over the corner of whatever is shot.
     settings.enableSessionTips = false;
     // ... and has been through the tours, so no tour or card is waiting in the corner.
     settings.discoverabilityState = {
         ...(settings.discoverabilityState || {}),
         seenSettingPromos: [...new Set([...((settings.discoverabilityState || {}).seenSettingPromos || []),
-            'kept-pile-v1', 'theme-studio-hint-v1', 'mobile-page-swipe-hint-v1'])],
+            'kept-pile-v1', 'theme-studio-hint-v1', 'mobile-page-swipe-hint-v1',
+            // The browser extension's card under the bell, and its tip.
+            'extension-stores-card-v1', 'extension-stores-taken-v1'])],
         seenTips: [...new Set([...((settings.discoverabilityState || {}).seenTips || []),
             'dashboardTutorialV3', 'bookmarksTutorialV1', 'containersTutorialV3', 'inboxTutorialV3', 'blockMoveIntro', 'blockMoveCoach'])],
     };
@@ -813,6 +818,12 @@ async function shot(page, name) {
  * shows nothing. Full frames are for shots where the page is the subject.
  */
 async function crop(page, locator, name, pad = 24, maxHeight = Infinity) {
+    // For nextdash.cc, whose pages show the whole window.
+    if (process.env.SHOTS_FULL_FRAME) {
+        fs.mkdirSync(path.dirname(path.join(OUT, name)), { recursive: true });
+        await page.screenshot({ path: path.join(OUT, name), type: 'jpeg', quality: 84 });
+        return;
+    }
     const box = await boxAround(Array.isArray(locator) ? locator : [locator]);
     if (!box) throw new Error(`${name}: nothing to crop`);
     const view = page.viewportSize() || DESKTOP;

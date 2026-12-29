@@ -46,8 +46,14 @@ stop_server() {
   PID=""
 }
 
-echo "building the server"
-(cd "$ROOT" && go build -o "$BIN" .) || { echo "build failed" >&2; exit 1; }
+# The demo of v1.38.0, whatever is checked out: the shot specs name its pages by
+# number (Dev, Homelab, Self-hosted) and its links by name, and the demo has
+# been rearranged since. The shots themselves run on the checked-out app.
+SEED_REF="${SEED_REF:-v1.38.0}"
+echo "building the $SEED_REF server"
+mkdir -p "$WORK/src"
+git -C "$ROOT" archive "$SEED_REF" | tar -x -C "$WORK/src" || { echo "no $SEED_REF to seed from" >&2; exit 1; }
+(cd "$WORK/src" && go build -o "$BIN" .) || { echo "build failed" >&2; exit 1; }
 
 # 1. The server seeds itself, fetching favicons and link previews once.
 rm -rf "$OUT" "$WORK/demo"

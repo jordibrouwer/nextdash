@@ -824,9 +824,11 @@ test('11 rail, toolbar and header band', async ({ page }) => {
     await openBookmarksView(page);
     await snap(page, page.locator('.config-view--library .lvs-header'), '11-header-band.jpg', { pad: 8 });
     await snap(page, page.locator('.config-bm-toolbar'), '11-toolbar.jpg', { pad: 8 });
-    // The summary, Views and Health; Pages, Categories and Tags follow below.
-    // The crop stops where Health ends, before the next heading.
-    const railTop = [page.locator('#config-bm-rail .config-bm-health-summary'), page.locator('#config-bm-rail .config-bm-rail-group').nth(1)];
+    // The summary, Views, Garden and Health; Pages, Categories and Tags follow below.
+    // The crop stops where Health ends, before the next heading. Taller than the
+    // other shots, or the last rows are under the key legend.
+    await page.setViewportSize({ ...DESKTOP, height: 1200 });
+    const railTop = [page.locator('#config-bm-rail .config-bm-health-summary'), page.locator('#config-bm-rail .config-bm-rail-group').nth(2)];
     const railBox = await boxAround(railTop);
     await snap(page, railTop, '11-rail.jpg', { pad: 10, maxHeight: Math.floor(railBox.height) + 10 });
 });

@@ -105,5 +105,7 @@ test('12 an error told to stop reporting', async ({ page }) => {
     await panel.locator('.config-bm-health-ignored').first().waitFor();
     // Pacing for the capture, not a condition: the panel finishes redrawing.
     await page.waitForTimeout(600);
+    // The toast with Undo would cover the foot of the panel.
+    await page.locator('.app-notification').evaluateAll((all) => all.forEach((el) => el.remove()));
     await snap(page, panel, '12-ignored-error.jpg', { pad: 0 });
 });

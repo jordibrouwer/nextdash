@@ -953,6 +953,13 @@ The bell shakes and pulses for something new, with a short three-note tone (news
 
 **Shall nextDash keep an eye on this one?** When you have opened a service on your home network five times or more and nothing checks it yet, a quiet row offers to monitor it. **Yes, monitor it** switches monitoring on for that bookmark, on the usual interval; you change it later like any other monitor. There is one service at a time and a new one at most once a week. **No** is for that service and for good.
 
+<details>
+<summary>📷 Screenshot: the two offers in the bell</summary>
+
+<p align="center"><img src="screenshots/manual.md/04-bell-offers.jpg" alt="The bell with two rows: You open Paperless often, with Yes, monitor it and No, and Sonarr also has a widget for your dashboard, with Add the widget and No" width="420"></p>
+
+</details>
+
 An outage reaches the bell as soon as a check finishes, without waiting for the next refresh. An urgent row such as an outage always rings, even inside the five-minute pause that holds back quiet rows, and it rings once however many tabs are open. The browser tab says so too: while a monitored bookmark is down, the title starts with a red dot and the number (`🔴 2`), the favicon gets a red dot with the count (9+ above nine) and an installed app's icon shows the number as a badge. The red dot takes the place of the purple news dot. It goes away when the bookmark is up again or Health is switched off. A timer that ends while the tab is hidden puts a ⏰ in the title too, and turns the favicon dot green when nothing else needs the red or purple one. The timer's chime is its own, so its bell row shakes the bell without a second tone.
 
 <a id="the-page-switcher"></a>
@@ -1086,7 +1093,7 @@ A bookmark row shows its icon, name, optional tags, the shortcut letters and, wh
 - **Theme studio**: a row in the bell, *Not happy with how it looks? Press Shift+A to open the theme studio.* Shown once; a new install is shown it after its first day.
 - **Image updates**: a row in the bell, from the third visit to the Containers view: *Check images for updates?* names where to switch on the daily check (Config → Containers → Updates), which sends requests to the image registries. It comes back in 30 days until you do. Nothing updates by itself ([§15.5](#155-actions-and-updates)).
 - **Re-check links**: *Last link check was 9 days ago* when the newest check is a week old or more and re-checking in the background is off. **Re-check now** runs the checks, **Every day** switches the background re-check on at 24 hours, and **Not now** brings it back tomorrow and **Remind me in 30 days** puts it away.
-- **Browser extension**: a row in the bell, after a few visits and while nothing has ever arrived from the extension, saying the extension saves the page you are on straight to the Inbox. It comes back in two weeks ([§22](#22-browser-extension-and-capture)).
+- **Browser extension**: a small card at the top right, under the bell, with a button for the Chrome Web Store and one for Firefox Add-ons. It stays until you open a store or close it. A tip in the bell and a panel in Config → Overview have the same two links. The card and the tip stay away on a phone, in the demo and once you have saved a page with the extension ([§22](#22-browser-extension-and-capture)).
 - **Updated**: a row in the bell after an upgrade, once the release notes are closed: *Updated from v1.21.0 to v1.22.0. The notes are under the ★ button.* It reports what happened and never asks anything; it comes once per version and not on a new install.
 - **Others**: browser notifications, the theme studio and the tour of what moved.
 
@@ -2719,6 +2726,13 @@ One finding per check, in that order. The row badge reads *Moved*, *Retitled* or
 **Muting one bookmark.** Tick **Do not alert me about this bookmark** in its Expected response panel. It is still checked and shows as down with a *Muted* badge; only the message is held back. Un-muting during an outage still alerts. **Mute alerts** and **Unmute** in the Bookmarks view's selection bar change several rows at once.
 
 **One alert for a server and what runs on it.** Under **Depends on**, in the same panel, pick the monitored bookmark this one runs on, such as Proxmox for Jellyfin. While that one is down you get one alert, *Proxmox is offline (timeout), and 8 services depend on it*, and later one that it is back. The services on it send nothing in the meantime, webhook events included; they are still checked and still show as down. A service that stays down after its server is back gets the usual number of checks and then sends its own alert. It goes one level deep: a bookmark that depends on another cannot be depended on itself. The choice does not count while the server's bookmark is muted, no longer monitored, or has a new address; pick it again after changing the address.
+
+<details>
+<summary>📷 Screenshot: Depends on</summary>
+
+<p align="center"><img src="screenshots/manual.md/12-depends-on.jpg" alt="The Depends on field with a monitored bookmark chosen, and the note that you get one alert for that one and none for this one" width="360"></p>
+
+</details>
 
 <a id="browser-notifications"></a>
 
@@ -4924,6 +4938,13 @@ Each chip group has **Show all / Hide all**.
 - **Calendar**: **Calendar URL** (the link in the date popover) and **Calendar feed URL (.ics)** (what the Calendar widget reads).
 
 **The rest screen.** For a tablet on the wall or a second screen: after five minutes without mouse, key or touch the dashboard dims until it only shines through, with a large clock, the date, the weather and one line about your services over it. **Config → Behavior → General → Rest screen** switches it off or on and sets the time, from 1 to 60 minutes. It is on by default; if you already had a dashboard, a row in the notifications bell asks once whether you want to turn it off. A phone never gets it. The line says that everything is up, or names what is down among your monitors and network checks; with nothing being watched there is no line, and when nextDash itself does not answer it says so. The weather shows when *Show weather next to the date* is on. Any movement, key or touch brings the dashboard back as it was, and that first click or key does nothing else. It stays dark with a light theme too, and it waits while a video plays, a window is open or something is full screen. To have it on one tablet only, switch on **Keep settings on this device only** there first.
+
+<details>
+<summary>📷 Screenshot: the rest screen</summary>
+
+<p align="center"><img src="screenshots/manual.md/04-rest-screen.jpg" alt="The rest screen: the dimmed dashboard behind a large clock, with the temperature, the weather and the date at the right, and a green dot with Everything is up"></p>
+
+</details>
 
 <a id="179-finding-and-resetting"></a>
 
