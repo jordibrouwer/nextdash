@@ -8825,7 +8825,7 @@
     "healthRecheckNoticeLabel": "Ofrecer volver a comprobar enlaces",
     "healthRecheckNoticeHint": "Una tarjeta cuando la última comprobación de enlaces es antigua y la nueva comprobación automática está desactivada. Desactivarla no toca la comprobación de enlaces en sí.",
     "inboxExtensionNoticeLabel": "Ofrecer la extensión del navegador",
-    "inboxExtensionNoticeHint": "Una tarjeta en la bandeja que apunta a la extensión del navegador, hasta que la hayas usado una vez. Desactivarla deja la bandeja tal como está.",
+    "inboxExtensionNoticeHint": "Una ventana que aparece una sola vez y un consejo en la campana sobre la extensión del navegador, hasta que hayas guardado una página con ella. Desactivarla quita también la línea de la bandeja vacía.",
     "overviewExtensionTitle": "Extensión del navegador",
     "overviewExtensionText": "Guarda páginas y encuentra tus marcadores desde cualquier pestaña.",
     "updatedNoticeLabel": "Mostrar qué cambió tras una actualización",

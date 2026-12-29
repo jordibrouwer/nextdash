@@ -8851,7 +8851,7 @@
     "healthRecheckNoticeLabel": "Erneute Linkprüfung anbieten",
     "healthRecheckNoticeHint": "Eine Karte, wenn die letzte Linkprüfung alt ist und die automatische erneute Prüfung aus ist. Wenn du sie ausschaltest, bleibt die Linkprüfung selbst unberührt.",
     "inboxExtensionNoticeLabel": "Die Browsererweiterung anbieten",
-    "inboxExtensionNoticeHint": "Eine Karte im Posteingang, die auf die Browsererweiterung hinweist, bis du sie einmal benutzt hast. Wenn du sie ausschaltest, bleibt der Posteingang unverändert.",
+    "inboxExtensionNoticeHint": "Ein einmaliges Fenster und ein Tipp in der Glocke zur Browsererweiterung, bis du damit eine Seite gespeichert hast. Ausschalten entfernt auch die Zeile aus dem leeren Posteingang.",
     "overviewExtensionTitle": "Browsererweiterung",
     "overviewExtensionText": "Speichere Seiten und finde deine Lesezeichen aus jedem Tab.",
     "updatedNoticeLabel": "Nach einem Update zeigen, was sich geändert hat",

@@ -8851,7 +8851,7 @@
     "healthRecheckNoticeLabel": "Proposer de revérifier les liens",
     "healthRecheckNoticeHint": "Une carte quand la dernière vérification des liens est ancienne et que la revérification automatique est désactivée. La désactiver ne touche pas à la vérification des liens elle-même.",
     "inboxExtensionNoticeLabel": "Proposer l’extension du navigateur",
-    "inboxExtensionNoticeHint": "Une carte dans l’Inbox qui renvoie vers l’extension du navigateur, jusqu’à ce que vous l’ayez utilisée une fois. La désactiver laisse l’Inbox telle quelle.",
+    "inboxExtensionNoticeHint": "Une fenêtre affichée une seule fois et une astuce dans la cloche au sujet de l’extension du navigateur, jusqu’à ce que vous ayez enregistré une page avec elle. La désactiver retire aussi la ligne de l’Inbox vide.",
     "overviewExtensionTitle": "Extension du navigateur",
     "overviewExtensionText": "Enregistrez des pages et retrouvez vos favoris depuis n’importe quel onglet.",
     "updatedNoticeLabel": "Montrer ce qui a changé après une mise à jour",
