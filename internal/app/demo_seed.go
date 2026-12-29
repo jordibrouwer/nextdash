@@ -465,6 +465,9 @@ func (h *Handlers) fetchDemoIconsOnce() {
 		defer h.prefetchMu.Unlock()
 		for pageID := 1; pageID <= len(demoPages()); pageID++ {
 			for offset := 0; offset < 100 && demoOutboundOpen.Load(); offset += 8 {
+				// A batch the shared limit refuses halfway leaves its links without
+				// an icon for good, so it starts only with room for all of it.
+				waitForOutboundRoomFor(demoIconBatchRoom)
 				if result := h.prefetchBookmarkIconsBatch(pageID, 8, false, true, offset); result.Done {
 					break
 				}

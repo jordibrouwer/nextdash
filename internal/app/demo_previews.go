@@ -271,7 +271,18 @@ has room. The favicon round just before spends most of a minute's worth, and a
 refused request would leave the preview empty rather than late.
 */
 func waitForOutboundRoom() {
-	for i := 0; i < 60 && demoOutboundOpen.Load() && globalOutboundLimiter.saturated("global"); i++ {
+	waitForOutboundRoomFor(1)
+}
+
+// demoIconBatchRoom is what eight favicons may cost: the page, a guess or two
+// at its icon, and the icon itself.
+const demoIconBatchRoom = 40
+
+// waitForOutboundRoomFor waits until n requests fit. A limit set below n would
+// never have that much room, so an empty window is enough there.
+func waitForOutboundRoomFor(n int) {
+	n = min(n, outboundRequestsPerMinute())
+	for i := 0; i < 60 && demoOutboundOpen.Load() && globalOutboundLimiter.room("global") < n; i++ {
 		time.Sleep(2 * time.Second)
 	}
 }
