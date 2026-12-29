@@ -140,7 +140,7 @@ class Dashboard {
             showLinkPreviewCards: true,
             linkPreviewMode: 'hover',
             linkPreviewParts: null,
-            linkPreviewHoverDelayMs: 250,
+            linkPreviewHoverDelayMs: 400,
             showSiteNews: true,
             categorySortModesMigrated: true,
             layoutPreset: 'masonry',

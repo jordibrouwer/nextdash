@@ -165,6 +165,40 @@ test.describe('the preview card', () => {
         expect(Math.round(second.y)).toBe(Math.round(first.y));
     });
 
+    test('it does not cover the category beside it', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await openDashboard(page, 'hover');
+        // A row with another category or widget right beside it.
+        const row = await page.evaluateHandle(() => {
+            const blocks = [...document.querySelectorAll('.category')].map((el) => [el, el.getBoundingClientRect()]);
+            return [...document.querySelectorAll('.category .bookmark-link')].find((link) => {
+                const own = link.closest('.category');
+                const r = link.getBoundingClientRect();
+                return r.bottom < 500 && blocks.some(([el, b]) => el !== own && b.left >= r.right && b.left - r.right < 200
+                    && b.top < r.bottom && b.bottom > r.top);
+            });
+        });
+        await row.asElement().hover();
+        await expect(page.locator('.bookmark-preview-card.is-visible')).toBeVisible({ timeout: 10_000 });
+        const seen = await row.evaluate((link) => {
+            const c = document.querySelector('.bookmark-preview-card.is-visible');
+            const own = link.closest('.category');
+            const x = parseFloat(c.style.left);
+            const y = parseFloat(c.style.top);
+            const w = c.offsetWidth;
+            const h = c.offsetHeight;
+            const over = (r) => r.left < x + w && r.right > x && r.top < y + h && r.bottom > y;
+            return {
+                row: over(link.getBoundingClientRect()),
+                // Only what stands beside it: the block under this one may be reached.
+                beside: [...document.querySelectorAll('.category')].filter((el) => el !== own
+                    && el.getBoundingClientRect().left >= own.getBoundingClientRect().right
+                    && over(el.getBoundingClientRect())).length,
+            };
+        });
+        expect(seen).toEqual({ row: false, beside: 0 });
+    });
+
     test('a pinned card is not taken over by hovering another row, and a refresh does not reopen a closed one', async ({ page }) => {
         await page.route('**/api/bookmark-preview*', (route) => route.fulfill({
             json: { title: 'Answer', description: '', image: '', imageSource: '', domain: 'x' },

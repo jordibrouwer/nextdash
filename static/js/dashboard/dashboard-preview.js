@@ -58,10 +58,11 @@ class DashboardPreview {
      *
      * Calm by default: a card that opens the moment the pointer crosses a row
      * opens on rows you were only passing over on the way somewhere else.
+     * 250 ms was the default up to v1.38; an install that has it keeps it.
      */
     previewHoverDelay() {
         const stored = Number(this.dash.settings?.linkPreviewHoverDelayMs);
-        return [100, 150, 250].includes(stored) ? stored : 250;
+        return [100, 150, 250, 400].includes(stored) ? stored : 400;
     }
 
     /** Cards at all — by hover or by key. */
@@ -2020,8 +2021,26 @@ class DashboardPreview {
     }
 
 
+    /** The category or widget a row stands in. */
+    previewColumnOf(row) {
+        return row?.closest?.('.category') || null;
+    }
+
+    /** Whether a card at this place would lie over another category or widget. */
+    coversNeighbour(row, x, y, width, height) {
+        const own = this.previewColumnOf(row);
+        if (!own) return false;
+        return [...document.querySelectorAll('.category')].some((block) => {
+            if (block === own || block.contains(own) || own.contains(block)) return false;
+            const r = block.getBoundingClientRect();
+            return r.width > 0 && r.height > 0
+                && r.left < x + width && r.right > x && r.top < y + height && r.bottom > y;
+        });
+    }
+
     /**
-     * Place the card beside its row, once.
+     * Place the card near its row, once: beside it over empty space, else
+     * under it.
      *
      * It used to be repositioned on every pixel of mousemove, so reaching it
      * meant chasing something that moved away, and on a dense grid it slid
@@ -2037,8 +2056,10 @@ class DashboardPreview {
 
         // offsetWidth/Height ignore the open animation's scale transform, which
         // made the card look narrower than it ends up and the flip miscount.
-        const width = card.offsetWidth || 360;
-        const height = card.offsetHeight || 140;
+        card.classList.remove('is-narrow');
+        card.style.maxWidth = '';
+        let width = card.offsetWidth || 360;
+        let height = card.offsetHeight || 140;
         const vw = document.documentElement.clientWidth || window.innerWidth;
         const vh = window.innerHeight;
 
@@ -2047,20 +2068,44 @@ class DashboardPreview {
         let left;
         let top;
         if (box && box.width) {
-            const roomRight = vw - margin - (box.right + gap);
-            const roomLeft = box.left - gap - margin;
+            const right = box.right + gap;
+            const toLeft = box.left - width - gap;
+            const fitsRight = right + width <= vw - margin;
+            const fitsLeft = toLeft >= margin;
+            const besideTop = Math.min(Math.max(margin, box.top), Math.max(margin, vh - height - margin));
+            const free = (x) => !this.coversNeighbour(row, x, besideTop, width, height);
+            const fitsBelow = () => box.bottom + gap + height <= vh - margin;
+            const fitsAbove = () => box.top - gap - height >= margin;
             top = box.top;
-            if (roomRight >= width) {
-                left = box.right + gap;
-            } else if (roomLeft >= width) {
-                left = box.left - width - gap;
+            if (fitsRight && free(right)) {
+                left = right;
+            } else if (fitsLeft && free(toLeft)) {
+                left = toLeft;
             } else {
-                // Neither side clears the row. Sitting beside it would cover
-                // the row under the cursor, so go below it (above near the
-                // bottom edge) and keep it on screen.
-                left = box.left;
-                top = box.bottom + gap;
-                if (top + height > vh - margin) top = box.top - height - gap;
+                // Beside it stands another category, or nothing fits there. So
+                // under the row (above near the bottom edge), within its own
+                // column: it covers rows of the list you are in, and a peek
+                // lets the pointer through to those. A card with its picture
+                // on the left is wider than a column; it goes on top then.
+                const column = this.previewColumnOf(row)?.getBoundingClientRect();
+                if (column && width > column.width && column.width >= 260) {
+                    card.classList.add('is-narrow');
+                    card.style.maxWidth = `${Math.floor(column.width)}px`;
+                    width = card.offsetWidth || width;
+                    height = card.offsetHeight || height;
+                }
+                if (fitsBelow() || fitsAbove() || !(fitsRight || fitsLeft)) {
+                    left = column ? Math.max(column.left, Math.min(box.left, column.right - width)) : box.left;
+                    top = fitsBelow() || !fitsAbove() ? box.bottom + gap : box.top - height - gap;
+                } else {
+                    // Too tall for above and below: covering a neighbour is
+                    // better than covering the row itself.
+                    card.classList.remove('is-narrow');
+                    card.style.maxWidth = '';
+                    width = card.offsetWidth || width;
+                    height = card.offsetHeight || height;
+                    left = fitsRight ? right : toLeft;
+                }
             }
         } else {
             const x = Number(event?.clientX ?? vw / 2);

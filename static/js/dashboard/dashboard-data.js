@@ -319,8 +319,8 @@ class DashboardData {
             if (typeof d.settings.showLinkPreviewCards === 'undefined') {
                 d.settings.showLinkPreviewCards = true;
             }
-            if (![100, 150, 250].includes(Number(d.settings.linkPreviewHoverDelayMs))) {
-                d.settings.linkPreviewHoverDelayMs = 250;
+            if (![100, 150, 250, 400].includes(Number(d.settings.linkPreviewHoverDelayMs))) {
+                d.settings.linkPreviewHoverDelayMs = 400;
             }
             // The mode is what the card reads; the boolean is kept in step so
             // everything still holding it — the command palette toggle, the

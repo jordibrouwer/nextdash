@@ -1109,7 +1109,7 @@ The page's picture stands on the left of the card, beside the text.
 
 <img src="screenshots/manual.md/04-preview-card.jpg" alt="The link preview card of a bookmark: picture, description, a tag, when it was last opened, its shortcut and where it lives" width="408" align="left">
 
-A row with nothing to say is left out. **Config → Appearance → Previews** offers **Off**, **On hover** (default) and **Keyboard only**, a hover delay, and a checklist of rows. The player is the **Video player** row in that list. `v` works in every mode and keeps the card open with **Copy**, **Refresh** and **Edit**.
+A row with nothing to say is left out. **Config → Appearance → Previews** offers **Off**, **On hover** (default) and **Keyboard only**, a hover delay (400 ms on a new install; an install that already had one keeps it), and a checklist of rows. On hover the card opens beside the row when nothing stands there, else under it, so it does not cover the category next to it. The player is the **Video player** row in that list. `v` works in every mode and keeps the card open with **Copy**, **Refresh** and **Edit**.
 
 **Playing a video.** Nothing reaches YouTube or Vimeo while you hover: the poster is the picture your own server already fetched, and the player is built when you press it. From the keyboard, `v` puts the cursor on the play button and `Enter` starts it. `Esc` closes the card and ends the video, and so do the **✕** over the player and a click anywhere else. A click inside the player hands the keyboard to the provider, so `Esc` only works again once your pointer leaves the card.
 
@@ -4882,7 +4882,7 @@ Small drawings beside the shape settings show what a value looks like.
 | **Show tags on bookmark rows** | And **Tags shown before "+N"** |
 | **Category header** | How a category's name reads above its bookmarks. **Style**: Follow the theme (default), Clean, Underlined (optionally in the accent colour), Boxed, Label or Group card, which wraps the category and its bookmarks in one pane. **Size**: Small (default), Medium or Large; an install that was still on Medium moves to Small once. **Shown in the header**: chips for the category icon (chosen per category, from its menu), the count of bookmarks on the right, and the underline |
 
-**Previews** tab: one panel, **Link preview cards**: Off · On hover (default) · Keyboard only, a hover delay (Fast, Balanced, Calm) and **What the card shows**, as chips: image, site, author & date, video player, description, your note, tags, status & uptime, opens, shortcut & location ([§4](#4-the-dashboard)).
+**Previews** tab: one panel, **Link preview cards**: Off · On hover (default) · Keyboard only, a hover delay (Fast, Balanced, Calm, Unhurried) and **What the card shows**, as chips: image, site, author & date, video player, description, your note, tags, status & uptime, opens, shortcut & location ([§4](#4-the-dashboard)).
 
 <p align="center"><img src="screenshots/manual.md/16-appearance-rows.jpg" alt="Config, Appearance on its Rows tab: the open Favicons panel, the open Category header panel with its Style and Size choices and the Icon, Count and Underline chips, and the folded Bookmark display panel with a line of its values" width="860"></p>
 <p align="center"><sub>The Rows tab: two panels open, the third folded to its values; the header extras are chips.</sub></p>

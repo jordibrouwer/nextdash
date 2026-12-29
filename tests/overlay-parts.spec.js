@@ -180,6 +180,7 @@ test.describe('overlay parts', () => {
         await setTheme(request, THEME_PER_MATERIAL.glass);
         await openDashboard(page);
 
+        await page.setViewportSize({ width: 1700, height: 1000 });
         const hoverCard = async () => {
             await page.evaluate(() => {
                 const d = window.dashboardInstance;
@@ -194,6 +195,11 @@ test.describe('overlay parts', () => {
                 document.querySelectorAll('.bookmark-preview-card').forEach((c) => c.classList.remove('is-visible'));
             });
             const link = page.locator('.bookmark-link').nth(2).locator('.bookmark-open').first();
+            // With room beside it: under a row in a narrow column the picture goes on top.
+            await link.evaluate((el) => {
+                const own = el.closest('.category');
+                document.querySelectorAll('.category').forEach((c) => { if (c !== own) c.style.display = 'none'; });
+            });
             await link.scrollIntoViewIfNeeded();
             await link.hover();
             await page.waitForSelector('.bookmark-preview-card.is-visible', { timeout: 10_000 });

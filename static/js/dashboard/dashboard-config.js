@@ -10028,7 +10028,7 @@ class DashboardConfig {
         // Link previews
         linkPreviewMode: { info: ['linkPreviewModeInfoTitle', 'linkPreviewModeInfoMessage'], def: 'hover' },
         linkPreviewParts: { info: ['linkPreviewPartsInfoTitle', 'linkPreviewPartsInfoMessage'], def: null },
-        linkPreviewHoverDelayMs: { info: ['linkPreviewHoverDelayInfoTitle', 'linkPreviewHoverDelayInfoMessage'], def: 250 },
+        linkPreviewHoverDelayMs: { info: ['linkPreviewHoverDelayInfoTitle', 'linkPreviewHoverDelayInfoMessage'], def: 400 },
         // Sync
         faviconRefreshPolicy: { info: ['faviconRefreshPolicyInfoTitle', 'faviconRefreshPolicyInfoMessage'], def: 'on-save' },
         // Privacy
@@ -11296,7 +11296,7 @@ class DashboardConfig {
                             { value: 'off', label: t('config.linkPreviewModeOff', 'Off'),
                                 body: t('config.linkPreviewModeOffBody', 'The row keeps its ordinary tooltip.') },
                             { value: 'hover', label: t('config.linkPreviewModeHover', 'On hover'),
-                                body: t('config.linkPreviewModeHoverBody', 'Appears beside the row after the delay below.') },
+                                body: t('config.linkPreviewModeHoverBody', 'Appears beside or under the row after the delay below.') },
                             { value: 'keyboard', label: t('config.linkPreviewModeKeyboard', 'Keyboard only'),
                                 body: t('config.linkPreviewModeKeyboardBody', 'Never appears on its own; Shift + V opens it for the selected row.') },
                         ] },
@@ -11305,6 +11305,7 @@ class DashboardConfig {
                             opt(100, t('config.linkPreviewDelayFast', 'Fast (100ms)')),
                             opt(150, t('config.linkPreviewDelayBalanced', 'Balanced (150ms)')),
                             opt(250, t('config.linkPreviewDelaySlow', 'Calm (250ms)')),
+                            opt(400, t('config.linkPreviewDelayLater', 'Unhurried (400ms)')),
                         ] },
                     // Someone who writes no notes should never see a note row,
                     // and someone who monitors nothing never a status row.

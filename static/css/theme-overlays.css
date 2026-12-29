@@ -999,15 +999,15 @@ html[data-theme] body[data-material-style="signature"]:not([data-cat-surface="gl
 }
 
 
-/* ── The preview card: with a picture, the picture stands on the left of the title and the text ───── */
-html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card.is-visible:has(.bookmark-preview-card-image-wrap:not([hidden])) {
+/* ── The preview card: with a picture, the picture stands on the left of the title and the text; under a row (.is-narrow) it stands on top ───── */
+html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:not(.is-narrow).is-visible:has(.bookmark-preview-card-image-wrap:not([hidden])) {
     display: grid;
     grid-template-columns: 9.5rem minmax(0, 1fr);
     width: min(520px, calc(100vw - 24px));
     align-items: start;
 }
 
-html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:has(.bookmark-preview-card-image-wrap:not([hidden])) .bookmark-preview-card-image-wrap {
+html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:not(.is-narrow):has(.bookmark-preview-card-image-wrap:not([hidden])) .bookmark-preview-card-image-wrap {
     grid-column: 1;
     grid-row: 1 / span 3;
     align-self: stretch;
@@ -1018,22 +1018,22 @@ html[data-theme] body[data-material-style="signature"]:not([data-material=""])[d
     border-right: 1px solid var(--ov-rule-soft);
 }
 
-html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:has(.bookmark-preview-card-image-wrap:not([hidden])) .bookmark-preview-card-head {
+html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:not(.is-narrow):has(.bookmark-preview-card-image-wrap:not([hidden])) .bookmark-preview-card-head {
     grid-column: 2;
     grid-row: 1;
 }
 
-html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:has(.bookmark-preview-card-image-wrap:not([hidden])) :is(.bookmark-preview-card-description, .bookmark-preview-card-empty) {
+html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:not(.is-narrow):has(.bookmark-preview-card-image-wrap:not([hidden])) :is(.bookmark-preview-card-description, .bookmark-preview-card-empty) {
     grid-column: 2;
     grid-row: 2;
 }
 
-html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:has(.bookmark-preview-card-image-wrap:not([hidden])) .bookmark-preview-card-note {
+html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:not(.is-narrow):has(.bookmark-preview-card-image-wrap:not([hidden])) .bookmark-preview-card-note {
     grid-column: 2;
     grid-row: 3;
 }
 
-html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:has(.bookmark-preview-card-image-wrap:not([hidden])) :is(.bookmark-preview-card-tags, .bookmark-preview-card-related, .bookmark-preview-card-facts, .bookmark-preview-card-embed) {
+html[data-theme] body[data-material-style="signature"]:not([data-material=""])[data-material] .bookmark-preview-card:not(.is-narrow):has(.bookmark-preview-card-image-wrap:not([hidden])) :is(.bookmark-preview-card-tags, .bookmark-preview-card-related, .bookmark-preview-card-facts, .bookmark-preview-card-embed) {
     grid-column: 1 / -1;
 }
 

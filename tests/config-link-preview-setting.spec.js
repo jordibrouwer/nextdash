@@ -64,17 +64,17 @@ test.describe('the link preview setting', () => {
         expect(await page.evaluate(() => window.dashboardInstance.settings.showLinkPreviewCards)).toBe(true);
     });
 
-    test('the delays offered are the delays honoured, and Calm is the default', async ({ page }) => {
+    test('the delays offered are the delays honoured, and the slowest is the default', async ({ page }) => {
         await openDisplayTab(page);
         const values = await page.locator('[data-behavior-field="linkPreviewHoverDelayMs"] option')
             .evaluateAll((els) => els.map((e) => Number(e.value)));
-        expect(values).toEqual([100, 150, 250]);
+        expect(values).toEqual([100, 150, 250, 400]);
 
         // A card that opens the moment the pointer crosses a row opens on rows
         // you were only passing over, so the calm end is where it starts.
         const meta = await page.evaluate(() =>
             window.dashboardInstance.config.fieldMeta('linkPreviewHoverDelayMs')?.def);
-        expect(meta).toBe(250);
+        expect(meta).toBe(400);
         const unset = await page.evaluate(() => {
             const d = window.dashboardInstance;
             const kept = d.settings.linkPreviewHoverDelayMs;
@@ -83,7 +83,7 @@ test.describe('the link preview setting', () => {
             d.settings.linkPreviewHoverDelayMs = kept;
             return used;
         });
-        expect(unset).toBe(250);
+        expect(unset).toBe(400);
     });
 
     test('the checklist writes the card’s rows, and the sample follows', async ({ page }) => {

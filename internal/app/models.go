@@ -2131,7 +2131,7 @@ func (fs *FileStore) initializeDefaultFiles() {
 			LinkPreviewMode:                 "hover",
 			ShowSiteNews:                    true,
 			PreviewImageCacheMB:             200,
-			LinkPreviewHoverDelayMs:         250,
+			LinkPreviewHoverDelayMs:         400,
 			ShowShortcuts:                   true,
 			ShortcutDisplay:                 shortcutDisplayAlways,
 			ShowPinIcon:                     false,
@@ -5042,7 +5042,7 @@ func (fs *FileStore) getSettingsShared() Settings {
 			LinkPreviewMode:                 "hover",
 			ShowSiteNews:                    true,
 			PreviewImageCacheMB:             200,
-			LinkPreviewHoverDelayMs:         250,
+			LinkPreviewHoverDelayMs:         400,
 			ShowShortcuts:                   true,
 			ShortcutDisplay:                 shortcutDisplayAlways,
 			ShowPinIcon:                     false,
@@ -5502,8 +5502,8 @@ func (fs *FileStore) getSettingsShared() Settings {
 		if _, ok := rawSettings["showSiteNews"]; !ok {
 			settings.ShowSiteNews = true
 		}
-		if settings.LinkPreviewHoverDelayMs != 100 && settings.LinkPreviewHoverDelayMs != 150 && settings.LinkPreviewHoverDelayMs != 250 {
-			settings.LinkPreviewHoverDelayMs = 250
+		if settings.LinkPreviewHoverDelayMs != 100 && settings.LinkPreviewHoverDelayMs != 150 && settings.LinkPreviewHoverDelayMs != 250 && settings.LinkPreviewHoverDelayMs != 400 {
+			settings.LinkPreviewHoverDelayMs = 400
 		}
 		if _, ok := rawSettings["showPinIcon"]; !ok {
 			settings.ShowPinIcon = false
