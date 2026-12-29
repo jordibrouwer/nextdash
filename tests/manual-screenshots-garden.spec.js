@@ -80,6 +80,7 @@ test('16 garden on the health tab', async ({ page }) => {
     await row.locator('.config-bm-plant').click();
     const card = page.locator('[data-bm-pane="health"] [data-bm-garden]');
     await expect(card).toContainText('29 days without an outage');
+    // Pacing for the picture: the panel comes to rest first.
     await page.waitForTimeout(1_200);
     await snap(page, page.locator('[data-lvs-drawer-panel]').first(), '16-garden-health-tab.jpg', { pad: 0, maxHeight: 482 });
 });

@@ -36,7 +36,7 @@ async function openHelp(page, tab) {
 }
 
 const CASES = [
-    { tab: 'search', needles: [/typing a bookmark shortcut/i, /short pause/i] },
+    { tab: 'search', needles: [/typing a bookmark shortcut/i, /once you stop typing/i] },
     { tab: 'organizing', needles: [/already saved this on/i, /come back where you were/i, /Watch feeds/] },
     // "Working through the list" — and the Ten links / Rot report cards it
     // covers — moved to the Bookmarks view tab with the standalone health view.

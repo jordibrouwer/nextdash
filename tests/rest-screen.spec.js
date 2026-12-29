@@ -32,13 +32,15 @@ async function load(page, { summary = { monitoredCount: 2 }, bookmarks = [], ok 
 
 test('it comes up when idle, never when off, and the first movement takes it away', async ({ page }) => {
     await load(page);
-    await page.waitForTimeout(6000); // one look of the timer, with the setting off
+    // Guards a check that nothing appears: one look of the timer, with the setting off.
+    await page.waitForTimeout(6000);
     await expect(screen(page)).toHaveCount(0);
     await page.evaluate(() => { window.dashboardInstance.settings.restScreenEnabled = true; window.dashboardInstance.settings.restScreenMinutes = 0.01; });
     await expect(screen(page)).toBeVisible({ timeout: 12_000 });
     await expect(line(page)).toHaveText('Everything is up');
     await expect(page.locator('.rest-screen-temp')).toHaveText('4°C');
     await page.evaluate(() => { window.dashboardInstance.settings.restScreenMinutes = 60; });
+    // Pacing for the screenshot: the dimming comes to rest first.
     await page.waitForTimeout(1600);
     await page.screenshot({ path: test.info().outputPath('rest-ok.png') });
     await page.mouse.move(320, 320);
@@ -53,6 +55,7 @@ test('it names what is down, and says so when the server does not answer', async
     await page.evaluate(() => window.RestScreen.rest());
     await expect(line(page)).toHaveText('2 services are down: Paperless, Gitea');
     await page.setViewportSize({ width: 800, height: 1100 });
+    // Pacing for the screenshot: the dimming comes to rest first.
     await page.waitForTimeout(1600);
     await page.screenshot({ path: test.info().outputPath('rest-down-portrait.png') });
     await page.evaluate(() => window.RestScreen.wake());

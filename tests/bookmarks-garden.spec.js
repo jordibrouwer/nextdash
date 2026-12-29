@@ -34,6 +34,7 @@ test('only a monitored row has a plant, and it opens the Health tab', async ({ p
     const mine = rowOf(page, bookmarks[2]).locator('.config-bm-plant');
     await expect(mine).toHaveAttribute('aria-label', '41 days. Fully grown · 49 days to the next stage');
     if (process.env.GARDEN_OUT) {
+        // Only for a screenshot by hand: the picture is taken once the page is still.
         await page.waitForTimeout(1500);
         await shot(page, 'bm-list');
     }
@@ -42,6 +43,7 @@ test('only a monitored row has a plant, and it opens the Health tab', async ({ p
     await expect(card).toBeVisible();
     await expect(card).toContainText('Fully grown');
     await expect(card).toContainText('41 days without an outage · 49 days to the next stage');
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) await page.waitForTimeout(400);
     await shot(drawer(page), 'bm-health');
 });
@@ -52,6 +54,7 @@ test('the plant stands in the panel head on the other tabs, and a click goes to 
     await drawer(page).locator('[data-bm-tab-panel="details"]').click();
     const plant = drawer(page).locator('.config-bm-panel-plant');
     await expect(plant).toBeVisible();
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) await page.waitForTimeout(400);
     await shot(drawer(page), 'bm-head');
     // The drawing hangs under the first line: the part over the address is its own.
@@ -116,6 +119,7 @@ for (const width of [1500, 390]) {
             expect(box).toEqual({ height: Math.round(plain?.height || 0), whole: true, clear: true });
         }
         if (process.env.GARDEN_OUT) {
+            // Only for a screenshot by hand: the picture is taken once the page is still.
             await page.waitForTimeout(1500);
             await shot(page, `bm-${width}`);
         }
@@ -137,12 +141,14 @@ test('the i on the Health tab starts with this bookmark, the one in the rail doe
 
     await rowOf(page, bookmarks[2]).locator('.config-bm-plant').click();
     const card = drawer(page).locator('[data-bm-pane="health"] [data-bm-garden]');
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) { await page.waitForTimeout(500); await shot(drawer(page), 'info-card'); }
     await card.locator('[data-garden-info]').click();
     await expect(modal.locator('.garden-info-mine')).toContainText(`${bookmarks[2].name}: Fully grown`);
     await expect(modal.locator('.garden-info-mine')).toContainText('29 days without an outage · 54 days to the next stage');
     await expect(modal.locator('.garden-info-mine')).toContainText('It kept part of its growth');
     await expect(current).toContainText('Fully grown');
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await shot(page, 'info-health'); }
     // Escape closes the window, not the panel under it.
     await page.keyboard.press('Escape');
@@ -156,6 +162,7 @@ test('the i on the Health tab starts with this bookmark, the one in the rail doe
     await expect(current).toHaveCount(1);
     await expect(current).toContainText('Drooping');
     await page.setViewportSize({ width: 390, height: 800 });
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await shot(page, 'info-phone'); }
     expect(await modal.locator('.garden-info').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

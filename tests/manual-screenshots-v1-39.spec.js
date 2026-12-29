@@ -49,6 +49,7 @@ test('04 offers in the bell', async ({ page }) => {
     await expect(rows).toHaveCount(2);
     // Only the two rows this is about, so they fit in one crop.
     await page.locator('.notification-bell-row:not([data-bell-id="monitor-offer"]):not([data-bell-id^="service-widget-"])').evaluateAll((all) => all.forEach((el) => el.remove()));
+    // Pacing for the picture: the panel comes to rest first.
     await page.waitForTimeout(500);
     await crop(page, page.locator('.notification-bell-panel'), '04-bell-offers.jpg', 12);
 });

@@ -130,6 +130,7 @@ test('the i in the header explains the plants and leaves the tile open', async (
         /Seedling.*at the start/s, /Young.*7 days/s, /Fully grown.*30 days/s, /In bloom.*90 days/s, /Drooping.*down right now/s,
     ]);
     await expect(modal.locator('.garden-info-mine, [aria-current]')).toHaveCount(0);
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.GARDEN_OUT}/info-widget.png` }); }
     await page.keyboard.press('Escape');
     await expect(modal).toHaveCount(0);
@@ -140,6 +141,7 @@ test('the i in the header explains the plants and leaves the tile open', async (
     await expect(modal).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(tile).toHaveAttribute('data-collapsed', 'false');
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) { await page.waitForTimeout(400); await tile.screenshot({ path: `${process.env.GARDEN_OUT}/info-tile.png` }); }
     // Its focus ring (4px) stays clear of the fold arrow beside it.
     const edge = async (locator) => { const box = await locator.boundingBox(); return [box?.x || 0, (box?.x || 0) + (box?.width || 0)]; };
@@ -166,6 +168,7 @@ test('in a stack, without a header of its own, the i stands above the plants', a
     });
     const info = page.locator('.dashboard-stack-panel [data-garden-info]');
     await expect(info).toHaveCount(1);
+    // Only for a screenshot by hand: the picture is taken once the page is still.
     if (process.env.GARDEN_OUT) { await page.waitForTimeout(600); await page.locator('.dashboard-widget[data-widget-type="stack"]').screenshot({ path: `${process.env.GARDEN_OUT}/info-stack.png` }); }
     await info.click();
     await expect(page.locator('#app-modal.show .garden-info-steps li')).toHaveCount(5);

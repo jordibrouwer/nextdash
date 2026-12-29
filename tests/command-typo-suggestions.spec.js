@@ -28,7 +28,7 @@ test('a swapped or missing letter offers the real command', async ({ page }) => 
     await dashboard(page);
     const swapped = await ask(page, ':dokcer');
     expect(swapped.map((r) => r.shortcut)).toContain(':DOCKER');
-    expect(swapped[0].meta).toBeTruthy();
+    expect(swapped[0].meta).toContain('Did you mean');
     const missing = await ask(page, ':helth');
     expect(missing.map((r) => r.shortcut)).toContain(':HEALTH');
 });
@@ -36,7 +36,9 @@ test('a swapped or missing letter offers the real command', async ({ page }) => 
 test('a plain prefix and an exact name are untouched', async ({ page }) => {
     await dashboard(page);
     const prefix = await ask(page, ':doc');
-    expect(prefix.every((r) => r.meta === null)).toBe(true);
+    // Each says what it does; none is marked as a guess.
+    expect(prefix.length).toBeGreaterThan(0);
+    expect(prefix.every((r) => r.meta && !r.meta.includes('Did you mean'))).toBe(true);
     expect((await ask(page, ':zzzzzz'))).toEqual([]);
     expect((await ask(page, ':ab'))).toEqual([]);
 });

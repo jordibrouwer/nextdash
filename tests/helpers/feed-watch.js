@@ -64,7 +64,8 @@ async function installWithBookmark(request, site, name = 'Stub Blog') {
     const cats = await (await request.get(`/api/categories?page=${pid}`)).json();
     const category = cats[0]?.id || 'cat';
     expect((await request.post(`/api/bookmarks?page=${pid}`, {
-        data: [{ name, url: site.url, category }], headers,
+        // Opened once, long ago: Today leaves out what was never opened, and it leads the grid.
+        data: [{ name, url: site.url, category, lastOpened: 1 }], headers,
     })).ok()).toBe(true);
     return { pid, name, key: site.url.replace(/\/$/, '') };
 }

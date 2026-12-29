@@ -124,7 +124,7 @@ func defaultMainPage() PageWithBookmarks {
 // minimalMainPage is the one-page starter set the e2e suite runs against
 // (NEXTDASH_SEED=minimal), as it was before the demo set.
 func minimalMainPage() PageWithBookmarks {
-	return PageWithBookmarks{
+	page := PageWithBookmarks{
 		Page: Page{
 			ID:   1,
 			Name: "main",
@@ -193,6 +193,13 @@ func minimalMainPage() PageWithBookmarks {
 			{Name: "Google", URL: "https://google.com", Shortcut: "", Category: "search", CheckStatus: false, Tags: []string{"search"}},
 		},
 	}
+	// The links count as opened once, long ago. Today leaves out what was never
+	// opened, and the specs start at the top of the grid, where Today stands.
+	// The oldest stamp there is, so nothing reads as recent.
+	for i := range page.Bookmarks {
+		page.Bookmarks[i].LastOpened = 1
+	}
+	return page
 }
 
 // hasAnyPageFile says whether the data directory already holds a page.

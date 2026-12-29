@@ -246,11 +246,15 @@ test('the filter and the changed toggle in the band are wired up', async ({ page
 });
 
 test.describe('a tab kept only for the page expires too', () => {
+    // Minutes without a movement are what the rest screen waits for, and it lies over the page.
+    const noRestScreen = (page) => page.evaluate(() => { window.dashboardInstance.settings.restScreenEnabled = false; });
+
     // Bookmarks keeps its tab for the life of the page, not in the browser.
     // The clock runs on, so the five minutes are real time to the page.
     test('back after more than five minutes opens the first tab', async ({ page }) => {
         await page.clock.install();
         await open(page, '#config/bookmarks');
+        await noRestScreen(page);
         await page.locator('[data-bm-tab="tags"]').click();
         await expect(page.locator('[data-bm-tab="tags"]')).toHaveAttribute('aria-selected', 'true');
         await page.locator('[data-config-section="overview"]').click();
@@ -262,6 +266,7 @@ test.describe('a tab kept only for the page expires too', () => {
     test('reading one tab for a while does not count as gone', async ({ page }) => {
         await page.clock.install();
         await open(page, '#config/bookmarks');
+        await noRestScreen(page);
         await page.locator('[data-bm-tab="tags"]').click();
         await page.clock.fastForward('10:00');
         await page.locator('[data-config-section="overview"]').click();

@@ -138,7 +138,7 @@ test.describe('config pages & tags', () => {
         });
         await page.route('**/api/bookmarks?all=true', async (route) => {
             await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
-                { name: 'A', url: 'https://a.com', pageId: 1, category: 'Work', tags: ['dev'] },
+                { name: 'A', url: 'https://a.com', pageId: 1, category: 'Work', tags: ['dev'], lastOpened: 1 },
                 { name: 'B', url: 'https://b.com', pageId: 1, category: 'Work', tags: [] },
                 { name: 'C', url: 'https://c.com', pageId: 1, category: 'Fun', tags: [] },
             ]) });

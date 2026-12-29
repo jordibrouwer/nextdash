@@ -625,7 +625,8 @@ test.describe('phase 2: logs, releases, note, stats', () => {
 
 test.describe('the row letter l opens the popover for the selected dashboard bookmark', () => {
     test('with the keyboard cursor on a bookmark it opens; Esc closes it again', async ({ page }) => {
-        await open(page, '');
+        // Opened before, so Today stands at the top and the first arrow key lands on a bookmark.
+        await open(page, '', { bookmarks: BOOKMARKS.map((b) => ({ ...b, lastOpened: 1 })) });
         await ready(page);
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('l');

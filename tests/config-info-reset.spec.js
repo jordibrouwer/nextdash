@@ -110,7 +110,9 @@ test.describe('config info + reset affordances', () => {
             // control of its own, so there is nothing for an ℹ to sit beside.
             'newBookmarkCategory',
             // A hint line under the control says what each does.
-            'shortcutsModifierOnly', 'weatherMorePlaces',
+            'shortcutsModifierOnly', 'weatherMorePlaces', 'restScreenEnabled',
+            // The time behind the rest screen's toggle, on the row under that hint.
+            'restScreenMinutes',
             // The bell's sound carries a hint line under the toggle, and the name for the
             // greeting a note above it: the explanation is on screen, so no ℹ.
             'bellSound', 'celebrations', 'greetingName', 'greetingMode', 'greetingBirthday',
