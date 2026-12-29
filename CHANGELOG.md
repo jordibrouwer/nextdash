@@ -218,7 +218,7 @@ nextDash looks after your services a little more by itself. It offers to watch t
 
 - `MANUAL.md` has a section of its own for the Garden, with a drawing of each stage, and covers the other new features.
 - The manual and both READMEs install the extension from the Chrome Web Store and Mozilla's add-on site instead of loading it by hand.
-- The texts of the new features are in all six languages. Two help texts about search and shortcuts are updated in English only so far.
+- All new texts are in the six languages, and so are the help texts about search and shortcuts.
 
 ## v1.38.0 — 24 December 2026
 
