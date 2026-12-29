@@ -2069,6 +2069,8 @@
     "widgetGardenDown": "Hors ligne, {time}",
     "widgetGardenNext": "Encore {days} avant l’étape suivante",
     "widgetGardenDownHint": "Hors ligne. La plante se remet dès que le service répond.",
+    "widgetGardenNone": "Rien n’est encore planté. Passez un signet en mode Monitor et il pousse ici à chaque jour sans panne.",
+    "widgetGardenNoTag": "Aucun signet surveillé ne porte l’un de ces tags.",
     "widgetUptimeWaiting": "Vérification…",
     "widgetMenuTitle": "Actions du widget",
     "widgetMenuRename": "Renommer",

@@ -108,3 +108,13 @@ test('a plant opens its bookmark in the Bookmarks view', async ({ page }) => {
     await plant(tile, 'Immich').click();
     await expect(page).toHaveURL(/#bookmarks\?q=Immich/);
 });
+
+test('a garden with nothing monitored says how to plant something', async ({ page }) => {
+    await openGarden(page);
+    await page.evaluate(() => {
+        const d = window.dashboardInstance;
+        d.allBookmarks = [];
+        d.renderCore.refreshWidgets('garden');
+    });
+    await expect(page.locator('.dashboard-widget[data-widget-type="garden"] .dashboard-widget-empty')).toContainText('Set a bookmark to Monitor');
+});

@@ -2069,6 +2069,8 @@
     "widgetGardenDown": "Offline, {time}",
     "widgetGardenNext": "Noch {days} bis zur nächsten Stufe",
     "widgetGardenDownHint": "Gerade offline. Die Pflanze erholt sich, sobald der Dienst wieder antwortet.",
+    "widgetGardenNone": "Noch nichts gepflanzt. Stelle ein Lesezeichen auf Monitor, dann wächst es hier mit jedem Tag ohne Ausfall.",
+    "widgetGardenNoTag": "Kein überwachtes Lesezeichen hat eines dieser Tags.",
     "widgetUptimeWaiting": "Wird geprüft…",
     "widgetMenuTitle": "Widget-Aktionen",
     "widgetMenuRename": "Umbenennen",

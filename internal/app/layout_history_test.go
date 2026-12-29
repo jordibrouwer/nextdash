@@ -70,10 +70,10 @@ func TestLayoutHistoryKeepsTheStateBeforeABurst(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("a burst of three saves left %d entries, want 1", len(entries))
 	}
-	// The one entry is the page before the burst began -- the three widgets a
+	// The one entry is the page before the burst began -- the four widgets a
 	// new page starts with -- so restoring it takes away all three the burst added
 	// (the later saves of the burst are not entries of their own).
-	if entries[0].Widgets != 3 || len(entries[0].Removes) != 3 {
+	if entries[0].Widgets != 4 || len(entries[0].Removes) != 3 {
 		t.Errorf("entry = %+v", entries[0])
 	}
 	for _, name := range entries[0].Removes {

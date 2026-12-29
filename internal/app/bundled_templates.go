@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gorilla/mux"
@@ -171,6 +172,31 @@ func (h *Handlers) isUntouchedSeedPage(seed PageWithBookmarks) bool {
 	return true
 }
 
+// starterGarden is the seeded garden widget while it is still on the page. A
+// template that takes the starter page's place brings widgets of its own; the
+// garden moves along, so every new install has it once whatever its start.
+func (h *Handlers) starterGarden(pageID int) *Widget {
+	widgets, _ := h.store.GetPageBlocks(pageID)
+	for _, widget := range widgets {
+		if widget.ID == defaultGardenWidgetID {
+			return &widget
+		}
+	}
+	return nil
+}
+
+// keepStarterGarden puts it back, last on the page.
+func (h *Handlers) keepStarterGarden(pageID int, garden *Widget) error {
+	if garden == nil {
+		return nil
+	}
+	widgets, order := h.store.GetPageBlocks(pageID)
+	if len(widgets) >= widgetMaxPerPage || slices.ContainsFunc(widgets, func(w Widget) bool { return w.Type == WidgetTypeGarden }) {
+		return nil
+	}
+	return h.store.SavePageBlocks(pageID, append(widgets, *garden), append(order, garden.ID))
+}
+
 // replacePageWithTemplate writes a plan over an existing page, taking the
 // template's name, icon and colour with it.
 func (h *Handlers) replacePageWithTemplate(page Page, plan pageTemplatePlan) error {
@@ -305,7 +331,11 @@ func (h *Handlers) ApplyOnboardingTemplate(w http.ResponseWriter, r *http.Reques
 				target = page
 			}
 		}
+		garden := h.starterGarden(target.ID)
 		if !respondStorePersistError(w, h.replacePageWithTemplate(target, plan)) {
+			return
+		}
+		if !respondStorePersistError(w, h.keepStarterGarden(target.ID, garden)) {
 			return
 		}
 		// Picked as a set, not link by link: examples until used, like the

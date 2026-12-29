@@ -2068,6 +2068,8 @@
     "widgetGardenDown": "Caído, {time}",
     "widgetGardenNext": "Faltan {days} para la siguiente etapa",
     "widgetGardenDownHint": "Caído ahora. La planta se recupera cuando el servicio vuelve a responder.",
+    "widgetGardenNone": "Aún no hay nada plantado. Pon un marcador en Vigilado y crecerá aquí con cada día sin cortes.",
+    "widgetGardenNoTag": "Ningún marcador vigilado tiene una de estas etiquetas.",
     "widgetUptimeWaiting": "Comprobando…",
     "widgetMenuTitle": "Acciones del widget",
     "widgetMenuRename": "Renombrar",

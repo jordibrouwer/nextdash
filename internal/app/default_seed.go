@@ -97,6 +97,8 @@ func defaultMainPage() PageWithBookmarks {
 			{ID: defaultNotesWidgetID, Type: WidgetTypeNotes, Config: notesStarterConfig()},
 			// Empty until a feed is watched, and says how to start then.
 			{ID: defaultFeedNewsWidgetID, Type: WidgetTypeFeedNews, Config: map[string]any{}},
+			// Empty until a bookmark is monitored, and says so then.
+			defaultGardenWidget(),
 		},
 		BlockOrder: []string{
 			"development",
@@ -105,6 +107,7 @@ func defaultMainPage() PageWithBookmarks {
 			defaultHealthWidgetID,
 			defaultTrendWidgetID,
 			defaultFeedNewsWidgetID,
+			defaultGardenWidgetID,
 		},
 		Bookmarks: []Bookmark{
 			// The project itself, twice: the site is where a new install
@@ -285,6 +288,8 @@ func minimalMainPage() PageWithBookmarks {
 			// it shows what the widget does and is one Edit away from yours.
 			{ID: defaultNotesWidgetID, Type: WidgetTypeNotes, Config: notesStarterConfig()},
 			{ID: defaultFeedNewsWidgetID, Type: WidgetTypeFeedNews, Config: map[string]any{}},
+			// Empty until a bookmark is monitored, and says so then.
+			defaultGardenWidget(),
 		},
 		// The widget leads, then the categories in the order above. Without
 		// an explicit order the widget would fall wherever resolveBlockOrder
@@ -294,6 +299,7 @@ func minimalMainPage() PageWithBookmarks {
 			"development", "media", "social", "search", "utilities",
 			defaultNotesWidgetID,
 			defaultFeedNewsWidgetID,
+			defaultGardenWidgetID,
 		},
 		Bookmarks: []Bookmark{
 			// The project's own site, in the seed rather than only behind the

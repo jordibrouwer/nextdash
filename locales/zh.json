@@ -2069,6 +2069,8 @@
     "widgetGardenDown": "离线，{time}",
     "widgetGardenNext": "距离下一阶段还有 {days}",
     "widgetGardenDownHint": "当前离线。服务恢复响应后，植物也会恢复。",
+    "widgetGardenNone": "还没有种下任何植物。把书签设为持续监控，每过一天无故障，它就会在这里长大一点。",
+    "widgetGardenNoTag": "没有受监控的书签带有这些标签。",
     "widgetUptimeWaiting": "正在检查…",
     "widgetMenuTitle": "小组件操作",
     "widgetMenuRename": "重命名",

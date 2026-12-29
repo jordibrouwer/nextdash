@@ -495,6 +495,7 @@ type Settings struct {
 	PreviewImagesStrippedMigrated   bool           `json:"previewImagesStrippedMigrated,omitempty"`
 	CustomPercentGuessMigrated      bool           `json:"customPercentGuessMigrated,omitempty"`
 	FeedNewsWidgetSeeded            bool           `json:"feedNewsWidgetSeeded,omitempty"`            // one-time: Watch feeds news widget on the first page; a field, so a settings save does not drop it and bring a removed widget back
+	GardenWidgetSeeded              bool           `json:"gardenWidgetSeeded,omitempty"`              // one-time: garden widget on the first page; a field, as above
 	NotesWidgetSeeded               bool           `json:"notesWidgetSeeded,omitempty"`               // one-time: notes widget on the first page; a field, or a settings save dropped it and a removed widget came back
 	ConfigButtonDefaultOnMigrated   bool           `json:"configButtonDefaultOnMigrated,omitempty"`   // one-time: restore config header icon after visibility fix
 	SurfaceDefaultsMigrated         bool           `json:"surfaceDefaultsMigrated,omitempty"`         // one-time: backdrop on, glow off, depth — the three Surfaces answers agreed on once
@@ -1366,6 +1367,14 @@ const defaultNotesWidgetID = "w_000000000002"
 // defaultFeedNewsWidgetID is the Watch feeds news widget a fresh install ships
 // with, and the one existing installs get once (migrateFeedNewsWidgetOnFirstPage).
 const defaultFeedNewsWidgetID = "w_000000000004"
+
+// defaultGardenWidgetID is the garden a fresh install ships with, and the one
+// existing installs get once (migrateGardenWidgetOnFirstPage).
+const defaultGardenWidgetID = "w_000000000005"
+
+func defaultGardenWidget() Widget {
+	return Widget{ID: defaultGardenWidgetID, Type: WidgetTypeGarden, Config: map[string]any{}}
+}
 
 // defaultThemeID is the theme a fresh install starts on. Existing dashboards
 // keep whatever they already have.
@@ -2297,67 +2306,42 @@ func (fs *FileStore) initializeDefaultFiles() {
 	fs.migrateCustomPercentToGuess()
 	fs.migrateNotesWidgetOnFirstPage()
 	fs.migrateFeedNewsWidgetOnFirstPage()
+	fs.migrateGardenWidgetOnFirstPage()
 	fs.migrateCategoryIconsIntoNames()
 
 }
 
 /*
- * One-time migration: a notes widget on the first page of an existing install.
+ * One-time migrations: a widget new installs ship with, on the first page of an
+ * existing one.
  *
- * New installs ship with one; this gives everyone else the same, once. It goes
- * last in the page's order so nothing already arranged moves, and it is skipped
- * when any page has a notes widget or the page is full. The marker is set in
- * every one of those cases, and after the write: a reader who deletes the
- * widget does not get it back on the next start.
+ * It goes last in the page's order so nothing already arranged moves, and it is
+ * skipped when any page has a widget of that kind or the page is full. The
+ * marker is set in every one of those cases, and after the write: a reader who
+ * deletes the widget does not get it back on the next start.
  */
 func (fs *FileStore) migrateNotesWidgetOnFirstPage() {
-	if fs.migrationMarkerSet("notesWidgetSeeded") {
-		return
-	}
-	pages := fs.GetPages()
-	for _, page := range pages {
-		widgets, _ := fs.GetPageBlocks(page.ID)
-		for _, widget := range widgets {
-			if widget.Type == WidgetTypeNotes {
-				fs.setMigrationMarker("notesWidgetSeeded")
-				return
-			}
-		}
-	}
-	for _, page := range pages {
-		if page.Hidden {
-			continue
-		}
-		widgets, order := fs.GetPageBlocks(page.ID)
-		if len(widgets) < widgetMaxPerPage {
-			widgets = append(widgets, Widget{ID: defaultNotesWidgetID, Type: WidgetTypeNotes, Config: notesStarterConfig()})
-			order = append(order, defaultNotesWidgetID)
-			if err := fs.SavePageBlocks(page.ID, widgets, order); err != nil {
-				return // unmarked: the next start tries again
-			}
-		}
-		break
-	}
-	fs.setMigrationMarker("notesWidgetSeeded")
+	fs.seedWidgetOnFirstPage("notesWidgetSeeded", Widget{ID: defaultNotesWidgetID, Type: WidgetTypeNotes, Config: notesStarterConfig()})
 }
 
-/*
- * One-time migration: a Watch feeds news widget on the first page of an
- * existing install, as the notes widget got one. It goes last in the page's
- * order so nothing already arranged moves, and it is skipped when any page has
- * one or the page is full. The marker is set in every one of those cases and
- * after the write: a reader who deletes the widget does not get it back.
- */
 func (fs *FileStore) migrateFeedNewsWidgetOnFirstPage() {
-	if fs.migrationMarkerSet("feedNewsWidgetSeeded") {
+	fs.seedWidgetOnFirstPage("feedNewsWidgetSeeded", Widget{ID: defaultFeedNewsWidgetID, Type: WidgetTypeFeedNews, Config: map[string]any{}})
+}
+
+func (fs *FileStore) migrateGardenWidgetOnFirstPage() {
+	fs.seedWidgetOnFirstPage("gardenWidgetSeeded", defaultGardenWidget())
+}
+
+func (fs *FileStore) seedWidgetOnFirstPage(marker string, seed Widget) {
+	if fs.migrationMarkerSet(marker) {
 		return
 	}
 	pages := fs.GetPages()
 	for _, page := range pages {
 		widgets, _ := fs.GetPageBlocks(page.ID)
 		for _, widget := range widgets {
-			if widget.Type == WidgetTypeFeedNews {
-				fs.setMigrationMarker("feedNewsWidgetSeeded")
+			if widget.Type == seed.Type {
+				fs.setMigrationMarker(marker)
 				return
 			}
 		}
@@ -2368,15 +2352,13 @@ func (fs *FileStore) migrateFeedNewsWidgetOnFirstPage() {
 		}
 		widgets, order := fs.GetPageBlocks(page.ID)
 		if len(widgets) < widgetMaxPerPage {
-			widgets = append(widgets, Widget{ID: defaultFeedNewsWidgetID, Type: WidgetTypeFeedNews, Config: map[string]any{}})
-			order = append(order, defaultFeedNewsWidgetID)
-			if err := fs.SavePageBlocks(page.ID, widgets, order); err != nil {
+			if err := fs.SavePageBlocks(page.ID, append(widgets, seed), append(order, seed.ID)); err != nil {
 				return // unmarked: the next start tries again
 			}
 		}
 		break
 	}
-	fs.setMigrationMarker("feedNewsWidgetSeeded")
+	fs.setMigrationMarker(marker)
 }
 
 /*
@@ -6346,6 +6328,7 @@ func (fs *FileStore) SaveSettings(settings Settings) error {
 			settings.CustomPercentGuessMigrated = settings.CustomPercentGuessMigrated || stored.CustomPercentGuessMigrated
 			settings.NotesWidgetSeeded = settings.NotesWidgetSeeded || stored.NotesWidgetSeeded
 			settings.FeedNewsWidgetSeeded = settings.FeedNewsWidgetSeeded || stored.FeedNewsWidgetSeeded
+			settings.GardenWidgetSeeded = settings.GardenWidgetSeeded || stored.GardenWidgetSeeded
 			settings.HideEmptyCategoriesMigrated = settings.HideEmptyCategoriesMigrated || stored.HideEmptyCategoriesMigrated
 			settings.ShortcutDisplayAlwaysMigrated = settings.ShortcutDisplayAlwaysMigrated || stored.ShortcutDisplayAlwaysMigrated
 			settings.ConfigButtonDefaultOnMigrated = settings.ConfigButtonDefaultOnMigrated || stored.ConfigButtonDefaultOnMigrated

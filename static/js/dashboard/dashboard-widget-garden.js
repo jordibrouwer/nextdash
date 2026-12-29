@@ -272,7 +272,10 @@
             .map((tag) => String(tag).trim().toLowerCase()).filter(Boolean);
         const plants = wanted.length ? all.filter((p) => p.tags.some((tag) => wanted.includes(tag))) : all;
         if (!plants.length) {
-            utils.say(wrap, 'dashboard-widget-empty', say('widgetUptimeNone', 'No bookmarks are being monitored.'));
+            // On a new install this is the first thing the tile says.
+            utils.say(wrap, 'dashboard-widget-empty', all.length
+                ? say('widgetGardenNoTag', 'No monitored bookmark has one of these tags.')
+                : say('widgetGardenNone', 'Nothing planted yet. Set a bookmark to Monitor and it grows here with every day without an outage.'));
             return;
         }
 

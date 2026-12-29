@@ -2226,6 +2226,8 @@
     "widgetGardenDown": "Down, {time}",
     "widgetGardenNext": "{days} to the next stage",
     "widgetGardenDownHint": "Down now. The plant recovers when the service answers again.",
+    "widgetGardenNone": "Nothing planted yet. Set a bookmark to Monitor and it grows here with every day without an outage.",
+    "widgetGardenNoTag": "No monitored bookmark has one of these tags.",
     "widgetUptimeWaiting": "Checking…",
     "widgetMenuTitle": "Widget actions",
     "widgetMenuRename": "Rename",

@@ -2084,6 +2084,8 @@
     "widgetGardenDown": "Plat, {time}",
     "widgetGardenNext": "Nog {days} tot de volgende stap",
     "widgetGardenDownHint": "Ligt nu plat. De plant herstelt als de dienst weer antwoordt.",
+    "widgetGardenNone": "Er is nog niets geplant. Zet een bookmark op Monitor en hij groeit hier met elke dag zonder storing.",
+    "widgetGardenNoTag": "Geen bewaakte bookmark heeft een van deze tags.",
     "widgetUptimeWaiting": "Controleren…",
     "widgetMenuTitle": "Widget-acties",
     "widgetMenuRename": "Naam wijzigen",
