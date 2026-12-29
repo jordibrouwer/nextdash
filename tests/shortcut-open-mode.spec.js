@@ -8,9 +8,7 @@ const { markWhatsNewSeen, dismissBlockingOverlays, dismissOnboardingIfPresent } 
  * Until v1.2.0 a shortcut fired the moment the query matched it and nothing
  * longer shared its letters, which swallowed ordinary words mid-word; v1.2.0
  * made Enter the only opener. Both are defensible, so both are here, with a
- * middle that opens once you stop typing — and Enter stays the default,
- * because it is the one whose behaviour does not depend on the shortcuts you
- * happen to own.
+ * middle that opens once you stop typing, which a new install starts on.
  */
 
 async function dashboard(page) {

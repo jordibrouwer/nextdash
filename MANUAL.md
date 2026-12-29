@@ -1657,8 +1657,8 @@ With the panel empty, the first group is **Usually now**: up to three bookmarks 
 
 | Setting | What happens |
 |---------|--------------|
-| **Open the moment it matches** (default) | The bookmark opens as soon as what you typed equals its shortcut. Fastest; can cut off an ordinary word that starts with those letters. |
-| **Open after a short pause** | The shortcut waits until you stop typing. |
+| **Open the moment it matches** | The bookmark opens as soon as what you typed equals its shortcut. Fastest; can cut off an ordinary word that starts with those letters. |
+| **Open after a short pause** (default on a new install) | The shortcut waits until you stop typing, so an ordinary word can carry on past it. |
 | **Press Enter to open** | Typing only narrows the list; the shortcut leads it. |
 
 **Switch search mode** (Behavior → Keyboard & search, or **`Shift + X`**) decides whether bare letters look for a shortcut or a name. When one finds nothing and the other would, the panel adds a row that searches the other way. With letters already typed, **`/`** does the same by hand and switches this one search; the letters stay where they are.

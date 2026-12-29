@@ -201,7 +201,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/dashboard/dashboard-config-widget-media.js":          "30d525bce026",
 	"js/dashboard/dashboard-config-widget-wizard.js":         "cc9956188af1",
 	"js/dashboard/dashboard-config-widgets.js":               "6938b43a196f",
-	"js/dashboard/dashboard-config.js":                       "b0d34becb540",
+	"js/dashboard/dashboard-config.js":                       "5a24a5d58db9",
 	"js/dashboard/dashboard-context-menu.js":                 "2cd0cbdcc665",
 	"js/dashboard/dashboard-data.js":                         "ed4970e83d30",
 	"js/dashboard/dashboard-date-weather.js":                 "21c6cffdc1b9",

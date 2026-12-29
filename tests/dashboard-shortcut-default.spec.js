@@ -3,18 +3,15 @@ const { test, expect } = require('./fixtures');
 const { markWhatsNewSeen, dismissBlockingOverlays, dismissOnboardingIfPresent } = require('./e2e-helpers');
 
 /**
- * A shortcut opens the moment it matches — the default, again.
+ * A new install opens a shortcut after a short pause.
  *
- * v1.2.0 made Enter the default: typing narrowed the list and nothing opened by
- * itself. The reason was real — an instant shortcut can swallow an ordinary word
- * that starts with the same letters, and which words survive depends on the
- * shortcuts you own — but it was the rare case, and the cure charged every
- * shortcut a second keystroke on every use. v1.3.0 puts the default back and
- * says so in the release notes.
+ * The default has moved between "the moment it matches" and "Enter". On a fresh
+ * install the first cut words short: "youtube" opened YouTube at its "y". The
+ * pause keeps the shortcut and lets the word carry on. An install that has a
+ * mode keeps it.
  *
- * What this file pins is the default itself, since that is what changed twice.
- * The three modes' own behaviour is tests/shortcut-open-mode.spec.js, and the
- * escape hatch is asserted here only far enough to show it is still there.
+ * What this file pins is the default itself. The three modes' own behaviour is
+ * tests/shortcut-open-mode.spec.js.
  */
 
 async function dashboard(page) {
@@ -78,18 +75,29 @@ async function watchOpens(page) {
 const opened = (page) => page.evaluate(() => window.__opened || []);
 
 test.describe('the shortcut default', () => {
-    test('a fresh install opens the shortcut without Enter', async ({ page }) => {
+    test('a fresh install opens the shortcut without Enter, after a pause', async ({ page }) => {
         await dashboard(page);
         await seedShortcut(page, 'Zenith', 'ZN');
         // The setting is read from what the server sent, so this is the default
         // as an install actually receives it — not one written by the test.
         expect(await page.evaluate(() =>
-            window.dashboardInstance.searchComponent.shortcutOpenMode())).toBe('instant');
+            window.dashboardInstance.searchComponent.shortcutOpenMode())).toBe('delay');
 
         await watchOpens(page);
         await page.keyboard.type('zn', { delay: 60 });
         await expect.poll(() => opened(page), { timeout: 5_000 })
             .toEqual([expect.stringContaining('zenith.example.com')]);
+    });
+
+    test('and a word that carries on past a shortcut arrives whole', async ({ page }) => {
+        await dashboard(page);
+        await seedShortcut(page, 'Quartz', 'QU');
+        await watchOpens(page);
+        await page.keyboard.type('quarry', { delay: 55 });
+        await expect.poll(() => query(page), { timeout: 5_000 }).toMatch(/^quarry$/i);
+        // Longer than the pause: nothing was left waiting to open.
+        await page.waitForTimeout(700);
+        expect(await opened(page)).toEqual([]);
     });
 
     test('and the way out of it is still there', async ({ page }) => {
