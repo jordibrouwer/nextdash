@@ -58,6 +58,14 @@ test('the plant stands in the panel head on the other tabs, and a click goes to 
     if (process.env.GARDEN_OUT) await page.waitForTimeout(400);
     await shot(drawer(page), 'bm-head');
     // The drawing hangs under the first line: the part over the address is its own.
+    const under = await plant.locator('svg').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((y) => [0.1, 0.5, 0.9].map((x) => {
+            const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+            return hit?.closest('.config-bm-panel-plant') ? 'plant' : String(hit?.className);
+        })).filter((name) => name !== 'plant');
+    });
+    expect(under).toEqual([]);
     await plant.locator('svg').click();
     await expect(drawer(page).locator('[data-bm-tab-panel="health"]')).toHaveClass(/is-active/);
     await expect(plant).toBeHidden();

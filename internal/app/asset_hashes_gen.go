@@ -18,7 +18,7 @@ var precomputedAssetHashes = map[string]string{
 	"css/checkup.css":                                        "f770a90a6405",
 	"css/coach-note.css":                                     "eece10d7b2d6",
 	"css/colors.css":                                         "ff3a681f67c7",
-	"css/config-bookmarks-workbench.css":                     "ae1c48109145",
+	"css/config-bookmarks-workbench.css":                     "cdf4672829cd",
 	"css/config-setting-promo.css":                           "d980b33c2b27",
 	"css/config-structure.css":                               "259d83a8204d",
 	"css/config-tabs.css":                                    "cfd64390e4dd",

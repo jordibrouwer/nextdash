@@ -2277,7 +2277,10 @@ html body .config-bm-more-menu .config-btn {
     grid-template-columns: auto minmax(0, 1fr) 54px auto auto;
 }
 
+/* Above the address and the place, or a click on the pot opens the site. */
 .config-bm-panel-plant {
+    position: relative;
+    z-index: 1;
     align-self: start;
     margin-bottom: -43px;
 }
