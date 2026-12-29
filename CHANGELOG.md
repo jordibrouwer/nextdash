@@ -227,6 +227,8 @@ nextDash looks after your services a little more by itself. It offers to watch t
 - The feature list in the README names the Garden, the rest screen, the key tips and *Depends on*.
 - Config → Overview and News & features have cards for the Garden, the rest screen, *Depends on* and the offers in the bell, in six languages. The printed cheat sheet names the key for commands correctly.
 
+---
+
 ## v1.38.0 — 24 December 2026
 
 The browser extension can now find your bookmarks, not only save them: from the toolbar button, from the address bar with `nd`, and from a sidebar in Firefox, typos included and also while your server is away. Statistics shows what you really use: what you open more or less than last month, favourites you forgot, which tags and keys you use, and what you save and never open again. Sixteen more rounds of code review fix some five hundred bugs. The ones that matter most: work that could be lost or land on the wrong bookmark, a stack that could start on empty folders, and alerts that were wrong or never came.
