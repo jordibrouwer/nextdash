@@ -37,10 +37,12 @@ var localeLazyPrefixes = []string{"help", "overview"}
 
 // localeHelpAlways are keys under those prefixes that are read outside the
 // config module -- the What's new modal prints the Ko-fi label and the update
-// link, the update notice prints the update body -- so they stay in the core
-// scope whatever their name suggests.
+// link, the update notice prints the update body, the browser extension card
+// prints the overview's sentence -- so they stay in the core scope whatever
+// their name suggests.
 var localeHelpAlways = map[string]bool{
 	"helpSupportKofi":             true,
+	"overviewExtensionText":       true,
 	"overviewUpdateAvailableBody": true,
 	"overviewUpdateAvailableCta":  true,
 	"overviewUpdateDismiss":       true,
