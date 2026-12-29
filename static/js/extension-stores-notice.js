@@ -13,9 +13,11 @@
  * and nothing else, shows in the bookmarks view alone, and lies under every
  * dialog and the bell's own panel.
  *
- * Neither the card nor the tip is for a phone, the demo, or for someone who
- * already saved a page with the extension: /api/inbox-stats counts what came in
- * through it, which is the only evidence the server has.
+ * Neither the card nor the tip is for a phone or the demo. The tip is not for
+ * someone who already saved a page with the extension either: /api/inbox-stats
+ * counts what came in through it, which is the only evidence the server has.
+ * The card is: that evidence cannot tell a copy from a store from one loaded by
+ * hand, which never updates, so it adds a line about removing the old copy.
  */
 (function initExtensionStoresNotice(global) {
     'use strict';
@@ -101,26 +103,36 @@
         void global.NotificationBell?.refreshAll?.();
     }
 
+    /** null when the server cannot say: no evidence either way, so nothing is told now. */
     async function extensionUsed() {
         if (used !== null) return used;
         try {
             const res = await fetch('/api/inbox-stats');
-            if (!res.ok) return true; // no evidence either way: say nothing now
+            if (!res.ok) return null;
             const stats = await res.json();
             used = Number(stats?.bySource?.extension) > 0;
             return used;
         } catch (_) {
-            return true;
+            return null;
         }
     }
 
     /** What holds for the card and the tip alike. */
-    async function worthTelling() {
+    function mayTell() {
         const settings = dash()?.settings;
         if (!settings || settings.enableInboxExtensionNotice === false) return false;
         if (global.DemoLock?.on || global.isPhoneDevice?.()) return false;
-        if (hasSeen(TAKEN_ID)) return false;
-        return !(await extensionUsed());
+        return !hasSeen(TAKEN_ID);
+    }
+
+    /** The tip: for who has yet to find the extension. */
+    async function worthTelling() {
+        return mayTell() && (await extensionUsed()) === false;
+    }
+
+    /** The card: once for everyone. */
+    async function cardWanted() {
+        return mayTell() && (await extensionUsed()) !== null;
     }
 
     /** The two store links. `from` names the place, for the statistics. */
@@ -178,6 +190,7 @@
                 <p class="notice-card-text">${esc(t('dashboard.extensionStoresIntro', 'The official nextDash extension is in the Chrome Web Store and on Firefox Add-ons.'))}
                     ${esc(t('config.overviewExtensionText', 'Save pages and find your bookmarks from any tab.'))}</p>
                 ${tilesHtml('card')}
+                ${used ? `<p class="extension-stores-note" data-extension-old-copy>${esc(t('dashboard.extensionStoresOldCopy', 'Did you load the extension by hand before? Then remove that copy first. The one from the store updates by itself.'))}</p>` : ''}
                 <p class="extension-stores-note">${esc(t('dashboard.extensionStoresNote', 'Edge, Brave and Vivaldi use the Chrome version. You can find both links again in Config → Overview.'))}</p>
             </div>`;
         el.querySelector('[data-extension-close]').addEventListener('click', () => {
@@ -208,7 +221,7 @@
             attempts += 1;
             if (cardEl || cardAnswered()) return;
             // Asked again after the wait for the stats: the moment may have passed.
-            if (free() && (await worthTelling()) && free() && !cardAnswered()) {
+            if (free() && (await cardWanted()) && free() && !cardAnswered()) {
                 showCard();
                 return;
             }
@@ -259,5 +272,5 @@
         init();
     }
 
-    global.ExtensionStoresNotice = { tilesHtml, worthTelling, cardAnswered, DOCS_URL, PROMO_ID, TAKEN_ID, SEEN_KEY };
+    global.ExtensionStoresNotice = { tilesHtml, worthTelling, cardWanted, cardAnswered, DOCS_URL, PROMO_ID, TAKEN_ID, SEEN_KEY };
 }(typeof window !== 'undefined' ? window : globalThis));

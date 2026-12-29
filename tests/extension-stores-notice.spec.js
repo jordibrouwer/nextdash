@@ -112,7 +112,7 @@ test.describe('the browser extension stores', () => {
         await expect(row(page)).toHaveCount(0);
     });
 
-    test('nothing for someone who uses the extension, or switched the offer off', async ({ page }) => {
+    test('no tip for someone who uses the extension, or switched the offer off', async ({ page }) => {
         await load(page);
         expect(await worthTelling(page)).toBe(true);
         await page.evaluate(() => { window.dashboardInstance.settings.enableInboxExtensionNotice = false; });
@@ -120,6 +120,33 @@ test.describe('the browser extension stores', () => {
 
         await load(page, { bySource: { extension: 1 } });
         expect(await worthTelling(page)).toBe(false);
+    });
+
+    test('someone who used the extension gets the card once, with the way out of an old copy', async ({ page }) => {
+        await load(page, { showCard: true, bySource: { extension: 2 } });
+        await expect(card(page)).toBeVisible({ timeout: 25_000 });
+        await expect(card(page).locator('[data-extension-old-copy]')).toContainText('remove that copy first');
+        // The tip in the bell is for who has yet to find the extension.
+        await openBell(page);
+        await expect(row(page)).toHaveCount(0);
+        await page.evaluate(() => window.NotificationBell.close?.());
+        await card(page).getByRole('button', { name: 'Close' }).click();
+        await expect(page.locator('.extension-stores-card')).toHaveCount(0);
+        expect(await page.evaluate(() => window.ExtensionStoresNotice.cardAnswered())).toBe(true);
+    });
+
+    test('a newcomer reads nothing about an old copy', async ({ page }) => {
+        await load(page, { showCard: true });
+        await expect(card(page)).toBeVisible({ timeout: 25_000 });
+        await expect(card(page).locator('[data-extension-old-copy]')).toHaveCount(0);
+    });
+
+    test('no card when the server cannot say whether the extension is used', async ({ page }) => {
+        await load(page);
+        await page.route('**/api/inbox-stats', (route) => route.fulfill({ status: 500, body: '' }));
+        await page.reload();
+        await page.waitForFunction(() => window.ExtensionStoresNotice && window.dashboardInstance?.settings);
+        expect(await page.evaluate(() => window.ExtensionStoresNotice.cardWanted())).toBe(false);
     });
 
     test('Overview keeps both links', async ({ page, context }) => {

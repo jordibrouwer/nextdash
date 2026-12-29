@@ -353,7 +353,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/docker-update-notice.js":                             "7a325cd59a7a",
 	"js/edit-mode-notice.js":                                 "6516954257f3",
 	"js/error-report.js":                                     "abc1774a3a08",
-	"js/extension-stores-notice.js":                          "8019c3b2a28b",
+	"js/extension-stores-notice.js":                          "ebd02f3f9077",
 	"js/feed-watch-notice.js":                                "20528f53fa64",
 	"js/feed-watch-tab-badge.js":                             "5f3e099e297a",
 	"js/first-start-templates.js":                            "14c5c19cbd25",
