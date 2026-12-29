@@ -1308,7 +1308,7 @@ A pin used to stay until you remembered to take it off. **Pin…** in a bookmark
 
 ### 🌟 A featured bookmark
 
-The one link you open ten times a day can stand out. **Feature** (**v1.36.0**) in the right-click menu, or **`Shift + R`** on the selected bookmark, draws it as a wide card at the top of its category, above the pinned rows, with its preview picture, name, description and host. It is the same bookmark: it opens, has its shortcut and menu, and is not listed twice. A category has one featured bookmark; featuring another takes the card from the first. **Stop featuring** in the same menu, or `Shift + R` again, puts it back. Moving it to another category also ends the card.
+The one link you open ten times a day can stand out. **Feature** (**v1.36.0**) in the right-click menu, or **`Shift + R`** on the selected bookmark, draws it as a wide card at the top of its category, above the pinned rows, with its preview picture, name, description and host. It is the same bookmark: it opens, has its shortcut and menu, and is not listed twice. A category has one featured bookmark; featuring another takes the card from the first. **Stop featuring** in the same menu, or `Shift + R` again, puts it back. Moving it to another category also ends the card. The card keeps its place at the top and cannot be dragged; the rows below it can.
 
 The Launcher layout, which has no room for a card, does not draw one. In a narrow category, and on a phone, the card stacks its picture above the text.
 

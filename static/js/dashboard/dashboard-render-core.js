@@ -1810,6 +1810,9 @@ class DashboardRenderCore {
             const reorderInstance = new DragReorder({
                 container: listElement,
                 itemSelector: '.bookmark-link',
+                // The featured card is always drawn first: dragged, it only
+                // jumped back.
+                fixedSelector: '.bookmark-featured',
                 /* Whole row is the drag handle so a bookmark can be grabbed anywhere.
                    The row's <a> has draggable=false (see createBookmarkRow) so the
                    browser's native link-drag can't hijack the reorder. The 500 ms

@@ -25,6 +25,8 @@ class DragReorder {
 
         this.itemSelector = options.itemSelector || null;
         this.handleSelector = options.handleSelector || null;
+        // Items that keep their place: never picked up, still part of the order.
+        this.fixedSelector = options.fixedSelector || null;
         this.delegateItemDragOver = Boolean(options.delegateItemDragOver);
         this.touchContainerSelector = options.touchContainerSelector || '.bookmarks-list[data-category-id]';
         this.onReorder = options.onReorder || null;
@@ -89,8 +91,9 @@ class DragReorder {
             if (!item.classList.contains('is-idle')) {
                 item.classList.add('is-idle');
             }
+            const fixed = Boolean(this.fixedSelector && item.matches(this.fixedSelector));
             const element = this.handleSelector ? item.querySelector(this.handleSelector) : item;
-            if (element) {
+            if (element && !fixed) {
                 if (this.useCoarsePointerDrag) {
                     element.addEventListener('touchstart', this.touchStartHandler, { passive: false });
                     element.addEventListener('touchmove', this.touchMoveHandler, { passive: false });
