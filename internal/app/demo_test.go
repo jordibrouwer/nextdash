@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -72,7 +73,7 @@ func TestDemoEmptiesItsOwnDirectory(t *testing.T) {
 
 // The seed: three pages of public sites, light widgets only, the weather for
 // New York, and the first-run cards answered.
-func TestDemoSeedsThreePagesOfPublicSites(t *testing.T) {
+func TestDemoSeedsFourPagesOfPublicSites(t *testing.T) {
 	h := newDemoHandlers(t)
 	pages := h.store.GetPages()
 	names := []string{}
@@ -109,11 +110,11 @@ func TestDemoSeedsThreePagesOfPublicSites(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(names, ",") != "Homelab,Dev,Self-hosted" {
+	if strings.Join(names, ",") != "Homelab,Dev,Self-hosted,News" {
 		t.Fatalf("pages: %v", names)
 	}
-	if total < 95 || total > 105 || tagged != total {
-		t.Errorf("%d bookmarks, %d tagged; want about 100, all tagged", total, tagged)
+	if total < 155 || total > 170 || tagged != total {
+		t.Errorf("%d bookmarks, %d tagged; want about 160, all tagged", total, tagged)
 	}
 	settings := h.store.GetSettings()
 	if !settings.ActionBarEnabled || settings.ActionBarPosition != actionBarRight || settings.ActionBarAutoHideSeconds != 0 {
@@ -126,8 +127,8 @@ func TestDemoSeedsThreePagesOfPublicSites(t *testing.T) {
 	if !settings.OnboardingCompleted || settings.QuickStart.TemplatePicked == "" || !settings.QuickStart.Dismissed {
 		t.Errorf("first-run cards not answered: %+v", settings.QuickStart)
 	}
-	if len(h.store.GetInboxItems()) == 0 {
-		t.Error("the inbox is empty")
+	if n := len(h.store.GetInboxItems()); n != len(demoInboxEntries) || n < 30 {
+		t.Errorf("%d inbox links, want all %d, and at least 30", n, len(demoInboxEntries))
 	}
 	if kept := h.store.GetBookmarksByPage(unsortedPageID); len(kept) != 3 {
 		t.Errorf("%d kept links, want 3", len(kept))
@@ -374,5 +375,37 @@ func TestDemoPageOrderNamesItsWidgets(t *testing.T) {
 				t.Errorf("%s: widget %q is not placed by the order", page.name, w.ID)
 			}
 		}
+	}
+}
+
+// Every category of a demo page has links and a place, no link names a missing
+// category, and an address comes twice only for the Duplicates widget.
+func TestDemoLinksHaveAPlace(t *testing.T) {
+	seen := map[string]int{}
+	for _, page := range demoPages() {
+		used := map[string]int{}
+		for _, link := range page.links {
+			used[link.category]++
+			seen[canonicalBookmarkURLKey(link.url)]++
+		}
+		for _, category := range page.categories {
+			if used[category.ID] == 0 || !slices.Contains(page.order, category.ID) {
+				t.Errorf("%s: category %s has %d links or no place", page.name, category.ID, used[category.ID])
+			}
+			delete(used, category.ID)
+		}
+		for id := range used {
+			t.Errorf("%s: links in unknown category %s", page.name, id)
+		}
+	}
+	twice := 0
+	for key, n := range seen {
+		if n > 1 {
+			twice++
+			t.Logf("twice: %s", key)
+		}
+	}
+	if twice != 2 {
+		t.Errorf("%d addresses come twice, want the two for the Duplicates widget", twice)
 	}
 }

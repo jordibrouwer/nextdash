@@ -191,7 +191,8 @@ nextDash looks after your services a little more by itself. It offers to watch t
 
 - **changed — A new install starts with twelve links on one page:** Development, Homelab and Daily, instead of 98 links on two pages. A new Inbox has three example links instead of ten.
 - **changed — A new install opens a shortcut after a short pause** of 0.4 seconds, so a word such as *youtube* no longer opens a link at its first letter. An existing install keeps the mode it has.
-- **improved — The demo opens on a homelab page,** with Glances, uptime, containers and health above the links.
+- **improved — The demo opens on a homelab page,** with a note, Glances and uptime across the top and the links right under them.
+- **improved — The demo has more to look at:** 162 links on four pages instead of 101 on three, with a News page and Docker, Unraid and Daily on the homelab page, and 36 links in the Inbox instead of 21 (`demo_seed.go`, `demo_inbox.go`).
 - **fix — Example links no longer count on the Inbox button.** The number is only what you saved yourself.
 
 ### Browser extension

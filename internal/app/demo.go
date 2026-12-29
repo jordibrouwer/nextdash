@@ -135,7 +135,7 @@ func demoResetAt() int64 {
 }
 
 /*
-seedDemo writes the demo's data on top of a fresh install: three pages of
+seedDemo writes the demo's data on top of a fresh install: four pages of
 public sites (demo_seed.go), a few links waiting in the inbox, the ? searches,
 the weather for New York, and the first-run cards answered so a visitor lands
 on a working dashboard rather than on the template card.
