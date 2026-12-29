@@ -148,6 +148,9 @@ test.describe('the Delete key on a bookmark', () => {
             last = now;
             return same;
         }, { timeout: 15_000, intervals: [150] }).toBeGreaterThanOrEqual(5);
+        // Blocks that grew above it may have pushed the row out of the window; the arrow keys would have kept it in view.
+        await page.evaluate(({ url }) => document.querySelector(`.bookmark-link[data-bookmark-url="${CSS.escape(url)}"]`)
+            ?.scrollIntoView({ block: 'center', behavior: 'instant' }), { url: PROBE_URL });
 
         await page.keyboard.press('Delete');
         await expect(page.locator('#delete-popover')).toBeVisible({ timeout: 5000 });
