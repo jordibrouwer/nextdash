@@ -93,8 +93,8 @@ async function markWhatsNewSeen(page, options = {}) {
             localStorage.setItem('nextdash:mode-strip-intro-seen', '1');
             // And the one that points at the Quick launch corner element, over the top-right corner.
             localStorage.setItem('nextdash:quick-launch-intro-seen', '1');
-            // And the one-time window about the browser extension's stores: a dialog over the page.
-            localStorage.setItem('nextdash:extension-stores-seen', '1');
+            // And the card about the browser extension's stores: it stands at the top right until answered.
+            localStorage.setItem('nextdash:extension-stores-closed', '1');
             if (confirmCheatsheet) {
                 localStorage.setItem('nextdash:dashboard-cheatsheet-promo-confirmed-v1', '1');
             }

@@ -2,29 +2,34 @@
  * The browser extension is in the Chrome Web Store and on Firefox Add-ons.
  *
  * Told in three places, all fed from here:
- *   - a window in the middle of the dashboard, once per install;
+ *   - a small card at the top right of the dashboard, under the bell;
  *   - a tip in the bell, there until it is read or a store was opened;
  *   - a panel in Config → Overview (renderOverviewExtensionWidget), always.
  *
- * The window counts as answered the moment it is shown, so closing it any way
- * at all leaves it answered. It waits for the same free moment a corner card
- * does (NoticeCard.cornerIsFree: no other dialog, not in the first start's
- * quiet, bookmarks view, not the demo). Neither the window nor the tip is for
- * a phone, or for someone who already saved a page with the extension:
- * /api/inbox-stats counts what came in through it, which is the only evidence
- * the server has.
+ * The card stays until it is answered: a store opened (from here, the bell or
+ * Overview), or its ×. Nothing else closes it, and a reload brings it back. It
+ * is not a corner card (.quickstart-card): those share one corner and wait for
+ * each other, and this one may stand for days. It waits for the first start
+ * and nothing else, shows in the bookmarks view alone, and lies under every
+ * dialog and the bell's own panel.
+ *
+ * Neither the card nor the tip is for a phone, the demo, or for someone who
+ * already saved a page with the extension: /api/inbox-stats counts what came in
+ * through it, which is the only evidence the server has.
  */
 (function initExtensionStoresNotice(global) {
     'use strict';
 
-    const PROMO_ID = 'extension-stores-v1';
+    const PROMO_ID = 'extension-stores-card-v1';
     // A store was opened, from any of the three places: the tip has nothing left to say.
     const TAKEN_ID = 'extension-stores-taken-v1';
-    // The window's answer in this browser too, for when the server could not keep it.
-    const SEEN_KEY = 'nextdash:extension-stores-seen';
+    // The card's × in this browser too, for when the server could not keep it.
+    const SEEN_KEY = 'nextdash:extension-stores-closed';
     const START_DELAY_MS = 3500;
     const RETRY_MS = 2000;
     const MAX_ATTEMPTS = 150;
+    const TEARDOWN_MS = 260;
+    const EDGE = 16;
     const DOCS_URL = 'https://nextdash.cc/docs/browser-extension-and-capture.html';
 
     const STORES = {
@@ -42,7 +47,7 @@
         },
     };
 
-    let shown = false;
+    let cardEl = null;
     let used = null; // cached for the session once /api/inbox-stats answers
 
     function dash() {
@@ -75,7 +80,7 @@
         return global.DiscoverabilityState?.hasSeenSettingPromo?.(id) === true;
     }
 
-    function windowAnswered() {
+    function cardAnswered() {
         if (hasSeen(PROMO_ID)) return true;
         try {
             return global.localStorage?.getItem(SEEN_KEY) === '1';
@@ -84,7 +89,7 @@
         }
     }
 
-    function markWindowAnswered() {
+    function markCardAnswered() {
         global.DiscoverabilityState?.markSettingPromoSeen?.(PROMO_ID);
         try { global.localStorage?.setItem(SEEN_KEY, '1'); } catch (_) { /* the server keeps it */ }
     }
@@ -92,6 +97,7 @@
     function storeOpened(id, from) {
         track(id, from);
         global.DiscoverabilityState?.markSettingPromoSeen?.(TAKEN_ID);
+        closeCard();
         void global.NotificationBell?.refreshAll?.();
     }
 
@@ -108,7 +114,7 @@
         }
     }
 
-    /** What holds for the window and the tip alike. */
+    /** What holds for the card and the tip alike. */
     async function worthTelling() {
         const settings = dash()?.settings;
         if (!settings || settings.enableInboxExtensionNotice === false) return false;
@@ -138,56 +144,72 @@
     // A middle click opens the store in a background tab, and sends no click.
     document.addEventListener('auxclick', (event) => { if (event.button === 1) onStoreClick(event); });
 
-    function openDocs() {
-        track('docs');
-        global.open(DOCS_URL, '_blank', 'noopener');
+    /** Under the bell, in line with its right edge; in the window's corner when there is no bell. */
+    function placeCard() {
+        if (!cardEl) return;
+        const rect = document.querySelector('.notification-bell-button')?.getBoundingClientRect();
+        const drawn = rect && rect.width > 0 && rect.bottom > 0;
+        const right = drawn ? document.documentElement.clientWidth - rect.right : EDGE;
+        cardEl.style.top = `${Math.round(drawn ? rect.bottom + 12 : EDGE)}px`;
+        cardEl.style.right = `${Math.round(Math.max(EDGE, right))}px`;
     }
 
-    function show() {
-        if (!global.AppModal || shown) return;
-        shown = true;
-        markWindowAnswered();
-        track('shown');
-        const search = esc(t('dashboard.extensionStoresPointSearch', 'Type {key} and a space in the address bar to search'))
-            .replace('{key}', '<kbd>nd</kbd>');
-        global.AppModal.show({
-            title: t('dashboard.extensionStoresTitle', 'nextDash is now in your browser'),
-            htmlMessage: `
-                <div class="extension-stores-window">
-                    <div class="extension-stores-pitch">
-                        <div>
-                            <p>${esc(t('dashboard.extensionStoresIntro', 'The official nextDash extension is in the Chrome Web Store and on Firefox Add-ons.'))}</p>
-                            <ul>
-                                <li>${esc(t('dashboard.extensionStoresPointSave', 'Save the page you are on from the toolbar'))}</li>
-                                <li>${esc(t('dashboard.extensionStoresPointFind', 'Find your bookmarks from any tab'))}</li>
-                                <li>${search}</li>
-                            </ul>
-                        </div>
-                        <img src="/static/img/extension/search.webp" width="700" height="678"
-                             alt="${esc(t('dashboard.extensionStoresImageAlt', 'The extension’s popup, with bookmarks found for “dock”'))}">
-                    </div>
-                    ${tilesHtml('window')}
-                    <p class="extension-stores-note">${esc(t('dashboard.extensionStoresNote', 'Edge, Brave and Vivaldi use the Chrome version. You can find both links again in Config → Overview.'))}</p>
-                    <p class="extension-stores-note extension-stores-marks">${esc(t('dashboard.extensionStoresMarks', 'Chrome is a trademark of Google LLC. Firefox is a trademark of the Mozilla Foundation.'))}</p>
-                </div>`,
-            confirmText: t('dashboard.extensionStoresHow', 'How it works'),
-            cancelText: t('dashboard.extensionStoresGotIt', 'Got it'),
-            modalClass: 'extension-stores-modal',
-            modalMaxWidth: '42rem',
-            initialFocusSelector: '#modal-actions .modal-button:last-child',
-            onConfirm: openDocs,
+    function closeCard() {
+        const el = cardEl;
+        if (!el) return;
+        cardEl = null;
+        global.removeEventListener('resize', placeCard);
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), TEARDOWN_MS);
+    }
+
+    function showCard() {
+        if (cardEl) return;
+        const el = document.createElement('section');
+        el.className = 'extension-stores-card';
+        el.setAttribute('aria-label', t('dashboard.extensionStoresTitle', 'nextDash is now in your browser'));
+        el.innerHTML = `
+            <div class="quickstart-stripe"></div>
+            <div class="quickstart-inner">
+                <div class="quickstart-head">
+                    <p class="quickstart-title">${esc(t('dashboard.extensionStoresTitle', 'nextDash is now in your browser'))}</p>
+                    <button type="button" class="quickstart-close" data-extension-close aria-label="${esc(t('dashboard.newThemesClose', 'Close'))}">×</button>
+                </div>
+                <p class="notice-card-text">${esc(t('dashboard.extensionStoresIntro', 'The official nextDash extension is in the Chrome Web Store and on Firefox Add-ons.'))}
+                    ${esc(t('config.overviewExtensionText', 'Save pages and find your bookmarks from any tab.'))}</p>
+                ${tilesHtml('card')}
+                <p class="extension-stores-note">${esc(t('dashboard.extensionStoresNote', 'Edge, Brave and Vivaldi use the Chrome version. You can find both links again in Config → Overview.'))}</p>
+            </div>`;
+        el.querySelector('[data-extension-close]').addEventListener('click', () => {
+            track('close');
+            markCardAnswered();
+            closeCard();
         });
+        document.body.appendChild(el);
+        cardEl = el;
+        placeCard();
+        global.addEventListener('resize', placeCard);
+        requestAnimationFrame(() => el.classList.add('show'));
+        track('shown');
+    }
+
+    /** Not during a fresh install's quiet start, nor over the animation that shows how blocks move. */
+    function free() {
+        const settings = dash()?.settings;
+        if (!settings) return false;
+        const quiet = global.FirstStart?.quiet?.(settings) ?? null;
+        if (quiet === true || (quiet === null && settings.onboardingCompleted === false)) return false;
+        return !document.body.classList.contains('is-block-move-intro');
     }
 
     function start() {
         let attempts = 0;
-        const free = () => global.AppModal && global.NoticeCard?.cornerIsFree?.('extension-stores') === true;
         const tick = async () => {
             attempts += 1;
-            if (shown || windowAnswered()) return;
+            if (cardEl || cardAnswered()) return;
             // Asked again after the wait for the stats: the moment may have passed.
-            if (free() && (await worthTelling()) && free() && !windowAnswered()) {
-                show();
+            if (free() && (await worthTelling()) && free() && !cardAnswered()) {
+                showCard();
                 return;
             }
             if (attempts < MAX_ATTEMPTS) setTimeout(tick, RETRY_MS);
@@ -237,5 +259,5 @@
         init();
     }
 
-    global.ExtensionStoresNotice = { tilesHtml, worthTelling, windowAnswered, DOCS_URL, PROMO_ID, TAKEN_ID, SEEN_KEY };
+    global.ExtensionStoresNotice = { tilesHtml, worthTelling, cardAnswered, DOCS_URL, PROMO_ID, TAKEN_ID, SEEN_KEY };
 }(typeof window !== 'undefined' ? window : globalThis));

@@ -310,7 +310,7 @@ html[data-theme] body[data-depth="glass"] :is(
     .config-choices,
     #dashboard-layout > .empty-state,
     .feed-row,
-    .quickstart-card,
+    :is(.quickstart-card, .extension-stores-card),
     .inbox-item,
     .lvs-summary,
     /* .lvs-group staat hier bewust niet: een rail is een lijst, geen plaat. Op
@@ -555,7 +555,7 @@ html[data-theme] body:not([data-depth="flat"]) :is(
     .config-panel,
     .config-choices,
     .lvs-summary,
-    .quickstart-card,
+    :is(.quickstart-card, .extension-stores-card),
     .health-monitor-stat
 ) {
     /* De twee randen plus de schaduw, in één declaratie omdat box-shadow niet
@@ -601,7 +601,7 @@ html[data-theme] body:not([data-depth="flat"]) .search-container {
     .feed-row,
     .search-container,
     .button-container,
-    .quickstart-card,
+    :is(.quickstart-card, .extension-stores-card),
     .inbox-item,
     .lvs-summary,
     .lvs-filter,

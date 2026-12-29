@@ -4,15 +4,15 @@ const { dismissOnboardingIfPresent, dismissBlockingOverlays, markWhatsNewSeen, W
 
 /**
  * The browser extension is in the Chrome Web Store and on Firefox Add-ons:
- * a window that opens once, a tip in the bell and a panel in Config → Overview.
+ * a card at the top right that stays until it is answered, a tip in the bell and a panel in Config → Overview.
  */
-const SEEN_KEY = 'nextdash:extension-stores-seen';
+const SEEN_KEY = 'nextdash:extension-stores-closed';
 const CHROME = 'https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip';
 const FIREFOX = 'https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/';
-const dialog = (page) => page.locator('#app-modal.show .extension-stores-modal');
+const card = (page) => page.locator('.extension-stores-card.show');
 const row = (page) => page.locator('.notification-bell-row[data-bell-id="extension-stores"]');
 
-async function load(page, { window: showWindow = false, bySource = { paste: 3 }, settings = {} } = {}) {
+async function load(page, { showCard = false, bySource = { paste: 3 }, settings = {} } = {}) {
     await page.setViewportSize({ width: 1500, height: 950 });
     const res = await page.request.post('/api/settings', {
         data: {
@@ -28,18 +28,17 @@ async function load(page, { window: showWindow = false, bySource = { paste: 3 },
     // The stores themselves are never visited.
     await page.context().route(/chromewebstore\.google\.com|addons\.mozilla\.org/, (route) => route.fulfill({ body: 'store' }));
     await markWhatsNewSeen(page);
-    if (showWindow) {
-        // Runs after the helper's own script; only on the first load, so a reload keeps the answer.
+    if (showCard) {
+        // The helper's own script marks the card closed on every load; this runs after it and takes
+        // that back, so what keeps the card away after its × is the answer the server holds.
         await page.addInitScript((key) => {
-            if (sessionStorage.getItem('window-test')) return;
-            sessionStorage.setItem('window-test', '1');
             localStorage.removeItem(key);
         }, SEEN_KEY);
     }
     await page.goto('/');
     await page.waitForFunction(() => window.dashboardInstance?.settings && window.ExtensionStoresNotice, null, { timeout: 15_000 });
     await dismissOnboardingIfPresent(page);
-    if (!showWindow) await dismissBlockingOverlays(page);
+    if (!showCard) await dismissBlockingOverlays(page);
 }
 
 async function openBell(page) {
@@ -52,22 +51,45 @@ const worthTelling = (page) => page.evaluate(() => window.ExtensionStoresNotice.
 test.describe('the browser extension stores', () => {
     test.describe.configure({ mode: 'serial' });
 
-    test('the window opens once, with a link to each store', async ({ page }) => {
-        await load(page, { window: true });
-        await expect(dialog(page)).toBeVisible({ timeout: 25_000 });
-        await expect(dialog(page).locator('[data-extension-store="chrome"]')).toHaveAttribute('href', CHROME);
-        await expect(dialog(page).locator('[data-extension-store="firefox"]')).toHaveAttribute('href', FIREFOX);
+    test('the card stays until its × is used, also over a reload', async ({ page }) => {
+        await load(page, { showCard: true });
+        await expect(card(page)).toBeVisible({ timeout: 25_000 });
+        await expect(card(page).locator('[data-extension-store="chrome"]')).toHaveAttribute('href', CHROME);
+        await expect(card(page).locator('[data-extension-store="firefox"]')).toHaveAttribute('href', FIREFOX);
         // The tests run in Chromium: that store is the reader's own.
-        await expect(dialog(page).locator('.extension-store.is-own')).toHaveAttribute('data-extension-store', 'chrome');
-        await dialog(page).getByRole('button', { name: 'Got it' }).click();
-        await expect(dialog(page)).toHaveCount(0);
+        await expect(card(page).locator('.extension-store.is-own')).toHaveAttribute('data-extension-store', 'chrome');
+        // Neither Escape nor a click beside it is an answer.
+        await page.keyboard.press('Escape');
+        await page.mouse.click(5, 500);
+        await expect(card(page)).toBeVisible();
+        // Another view hides it, and the bookmarks bring it back.
+        await page.evaluate(() => { window.location.hash = 'config'; });
+        await expect(card(page)).toBeHidden();
+        await page.evaluate(() => { window.location.hash = '#1'; });
+        await expect(card(page)).toBeVisible();
 
         await page.reload();
+        await expect(card(page)).toBeVisible({ timeout: 25_000 });
+        await card(page).getByRole('button', { name: 'Close' }).click();
+        await expect(page.locator('.extension-stores-card')).toHaveCount(0);
+        expect(await page.evaluate(() => window.ExtensionStoresNotice.cardAnswered())).toBe(true);
+        await page.evaluate(() => window.DiscoverabilityState.persistNow());
+        await page.reload();
         await page.waitForFunction(() => window.ExtensionStoresNotice && window.dashboardInstance?.settings);
-        expect(await page.evaluate(() => window.ExtensionStoresNotice.windowAnswered())).toBe(true);
-        // Closing the window is no answer to the tip.
+        expect(await page.evaluate(() => window.ExtensionStoresNotice.cardAnswered())).toBe(true);
+        // Closing the card is no answer to the tip.
         await openBell(page);
         await expect(row(page)).toBeVisible();
+    });
+
+    test('a store opened from the card takes the card and the tip away', async ({ page, context }) => {
+        await load(page, { showCard: true });
+        await expect(card(page)).toBeVisible({ timeout: 25_000 });
+        const popup = context.waitForEvent('page');
+        await card(page).locator('[data-extension-store="firefox"]').click();
+        await popup;
+        await expect(page.locator('.extension-stores-card')).toHaveCount(0);
+        expect(await worthTelling(page)).toBe(false);
     });
 
     test('a store opened from the bell takes the tip away', async ({ page, context }) => {

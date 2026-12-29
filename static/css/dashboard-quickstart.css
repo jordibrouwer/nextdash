@@ -1315,7 +1315,7 @@ body:has(#app-modal.show .look-migration-modal) :is(.quickstart-card, .notice-ca
 }
 
 /* The browser extension's stores (extension-stores-notice.js): the two store links, drawn in the
-   one-time window and in Config → Overview, and the window around them. */
+   card at the top right and in Config → Overview, and that card. */
 .extension-stores {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
@@ -1383,53 +1383,50 @@ body:has(#app-modal.show .look-migration-modal) :is(.quickstart-card, .notice-ca
     margin: 0;
 }
 
-.extension-stores-pitch {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 15.5rem;
-    gap: var(--space-4, 1.4rem);
-    align-items: center;
-    text-align: left;
-}
-
-.extension-stores-pitch p {
-    margin: 0 0 var(--space-3, 0.7rem);
-    line-height: 1.55;
-}
-
-.extension-stores-pitch ul {
-    margin: 0;
-    padding-left: 1.1rem;
-    line-height: 1.7;
-}
-
-.extension-stores-pitch > img {
-    width: 100%;
-    height: auto;
+/* Stands until it is answered, so it lies under dialogs, the bell's panel and the coach notes.
+   Its place under the bell is set from script. */
+.extension-stores-card {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: calc(var(--layer-page-popover, 50) - 1);
+    width: 380px;
+    max-width: calc(100vw - 2rem);
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--background-secondary);
     border: 1px solid var(--border-primary);
-    border-radius: var(--radius-4, 0.4rem);
+    border-radius: var(--radius-5, 0.5rem);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+    font-family: var(--font-family-main, inherit);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-12px);
+    transition: opacity 0.26s ease, visibility 0.26s ease, transform 0.26s ease;
 }
 
-.extension-stores-window .extension-stores-note {
+.extension-stores-card.show {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+/* About the browser, not about what another view shows: it waits in the bookmarks view. */
+body[data-active-view]:not([data-active-view="bookmarks"]) .extension-stores-card,
+body.look-studio-open .extension-stores-card {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .extension-stores-card {
+        transition: none;
+        transform: none;
+    }
+}
+
+.extension-stores-note {
     margin: var(--space-2, 0.6rem) 0 0;
     font-size: var(--font-size-small, 0.72rem);
     color: var(--text-secondary);
     line-height: 1.45;
-}
-
-.extension-stores-window .extension-stores-marks {
-    margin-top: var(--space-1, 0.25rem);
-}
-
-/* "Got it" is the answer most readers want, so it carries the accent. */
-html body .extension-stores-modal .modal-actions .modal-button:last-child {
-    background: var(--accent-primary);
-    border-color: var(--accent-primary);
-    color: var(--on-accent);
-    font-weight: 700;
-}
-
-@media (max-width: 640px) {
-    .extension-stores-pitch {
-        grid-template-columns: 1fr;
-    }
 }
