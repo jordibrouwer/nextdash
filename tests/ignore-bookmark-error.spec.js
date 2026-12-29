@@ -209,6 +209,13 @@ test('ignoring a failure asks for a fresh badge count, which feeds the tab title
 });
 
 test('the Bookmarks view rail has an Ignored filter that narrows the list to ignored bookmarks', async ({ page }) => {
+    // A link of its own that was never opened: the start page's links count as opened once.
+    const url = 'https://example.com/never-opened-ignored';
+    const added = await page.request.post('/api/bookmarks/add', {
+        data: { page: 1, bookmark: { name: 'Never opened', url } },
+        headers: { 'X-NextDash-Token': WRITE_TOKEN },
+    });
+    expect(added.ok()).toBe(true);
     await loadDashboard(page);
     await page.evaluate(() => window.dashboardInstance.config.openLibraryView());
     await page.waitForFunction(() => Boolean(window.dashboardInstance.config._bmHealthByUrl), null, { timeout: 20_000 });
@@ -217,12 +224,12 @@ test('the Bookmarks view rail has an Ignored filter that narrows the list to ign
 
     // Nothing is ignored in a fresh data set, so it filters to nothing; ignoring
     // one bookmark through the real write makes it the only row.
-    await page.evaluate(async () => {
+    await page.evaluate(async (address) => {
         const d = window.dashboardInstance;
-        const b = d.allBookmarks[0];
+        const b = d.allBookmarks.find((x) => x.url === address);
         const health = await d.health.load();
         await health.writeIgnores({ pageId: Number(b.pageId), index: d.allBookmarks.filter((x) => x.pageId === b.pageId).indexOf(b), url: b.url }, { add: ['unused'] });
-    });
+    }, url);
     await page.evaluate(() => window.dashboardInstance.config.refreshBmHealth({ refresh: true }));
     await page.locator('.config-bm-rail-item', { hasText: 'Ignored' }).click();
     await expect(page).toHaveURL(/health=ignored/);

@@ -136,6 +136,18 @@ test.describe('the Delete key on a bookmark', () => {
         const added = await addProbeBookmark(page);
         test.skip(!added, 'could not add the probe bookmark');
         await focusProbeRow(page);
+        // The widgets above draw their content a moment after the grid: measured before that, the row still moves.
+        let last = '';
+        let same = 0;
+        await expect.poll(async () => {
+            const now = await page.evaluate(({ url }) => {
+                const row = document.querySelector(`.bookmark-link[data-bookmark-url="${CSS.escape(url)}"]`);
+                return `${row?.getBoundingClientRect().top} ${document.documentElement.scrollHeight}`;
+            }, { url: PROBE_URL });
+            same = now === last ? same + 1 : 0;
+            last = now;
+            return same;
+        }, { timeout: 15_000, intervals: [150] }).toBeGreaterThanOrEqual(5);
 
         await page.keyboard.press('Delete');
         await expect(page.locator('#delete-popover')).toBeVisible({ timeout: 5000 });

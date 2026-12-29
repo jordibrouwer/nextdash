@@ -33,6 +33,8 @@ async function openDashboard(page) {
 }
 
 async function seed(request) {
+    // Today stands above the seeded category and would push it out of the picture.
+    await request.post('/api/settings', { headers: HEADERS, data: { showSmartTodayCollection: false } });
     const cats = await (await request.get('/api/categories?page=1')).json();
     await request.post('/api/categories?page=1', {
         headers: HEADERS,

@@ -53,6 +53,8 @@ test.describe('phone', () => {
         await open(page);
         await page.evaluate(() => {
             const d = window.dashboardInstance;
+            // The start page's links count as opened once, long ago.
+            d.allBookmarks.forEach((b) => { b.lastOpened = 0; });
             d.allBookmarks.slice(0, 2).forEach((b, i) => { b.lastOpened = Date.now() - i * 1000; });
             window.MobileTabbar.sync();
         });

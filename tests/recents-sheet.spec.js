@@ -53,7 +53,6 @@ async function seedRecent(page, count) {
                 body: JSON.stringify(rows.map((b) => ({ ...b, lastOpened: 0, openCount: 0 }))),
             });
         }
-        const existing = await (await fetch(`/api/bookmarks?page=${pageId}`)).json();
         const additions = Array.from({ length: n }, (_, index) => ({
             name: `Recent sheet ${index + 1}`,
             url: `https://example.com/recent-sheet-${base}-${index}`,
@@ -66,15 +65,12 @@ async function seedRecent(page, count) {
             openCount: 3,
             createdAt: base - index * 60_000,
         }));
-        // Drop what an earlier test in this file seeded: the store is reset per
-        // file, not per test, so its entries would still be the most recent.
-        const cleared = existing
-            .filter((b) => !String(b.name || '').startsWith('Recent sheet'))
-            .map((b) => ({ ...b, lastOpened: 0, openCount: 0 }));
+        // These are the whole page: a link the server already knows as opened stays opened,
+        // whatever is posted, and would count in the sheet as well.
         await api(`/api/bookmarks?page=${pageId}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify([...cleared, ...additions]),
+            body: JSON.stringify(additions),
         });
         await dash.loadData();
         await dash.loadAllBookmarks?.();

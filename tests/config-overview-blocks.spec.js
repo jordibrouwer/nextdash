@@ -180,11 +180,12 @@ test.describe('Config overview — your install', () => {
             const rows = await res.json();
             // All but the first two, which stay the reader's own, never opened.
             const out = rows.map((row, i) => {
-                if (i < 2 || Number(row.openCount) || Number(row.lastOpened)) {
+                // The start page's links carry the oldest stamp there is (1), which is no use to speak of.
+                if (i < 2 || Number(row.openCount) || Number(row.lastOpened) > 1) {
                     return { ...row, openCount: 0, lastOpened: 0 };
                 }
                 marked += 1;
-                return { ...row, example: true };
+                return { ...row, lastOpened: 0, example: true };
             });
             await route.fulfill({ response: res, json: out });
         });

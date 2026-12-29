@@ -43,12 +43,13 @@ async function openDashboard(page, settings) {
 }
 
 test('a left column slides away after the chosen delay', async ({ page }) => {
-    await openDashboard(page, { actionBarPosition: 'left', actionBarAutoHideSeconds: 2 });
+    // Five seconds: the count starts while openDashboard is still saving, and a slow machine takes a while over that.
+    await openDashboard(page, { actionBarPosition: 'left', actionBarAutoHideSeconds: 5 });
     await expect(bar(page)).toBeVisible();
     // A fixed wait: the delay is a real time, and part-way through it the bar must still be out.
     await page.waitForTimeout(800);
     expect(await hidden(page), 'gone before its time').toBe(false);
-    await expect.poll(() => hidden(page), { timeout: 4000 }).toBe(true);
+    await expect.poll(() => hidden(page), { timeout: 10_000 }).toBe(true);
     // Out of view is out of reach.
     await expect(bar(page)).toHaveAttribute('inert', '');
 });
