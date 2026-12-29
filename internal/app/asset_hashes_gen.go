@@ -384,6 +384,7 @@ var precomputedAssetHashes = map[string]string{
 	"js/mobile-tabbar.js":                                    "495419b40d86",
 	"js/modal.js":                                            "6c9b3651a138",
 	"js/mode-strip-intro.js":                                 "a0d508b220ed",
+	"js/monitor-offer-notice.js":                             "18cfb15d799a",
 	"js/monitoring-tutorial.js":                              "3d7f552651d9",
 	"js/net-bell-source.js":                                  "b4b168ec9e47",
 	"js/net-tests-notice.js":                                 "e0ab57022f0a",
