@@ -75,6 +75,8 @@ type MonitorStats struct {
 	// Keeping every sample instead would mean rewriting megabytes every minute;
 	// a daily roll-up is the real answer and a larger piece of work.
 	CoveredMs int64 `json:"coveredMs,omitempty"`
+	// Growth is the garden widget's plant (health_growth.go).
+	Growth *MonitorGrowth `json:"growth,omitempty"`
 }
 
 // uptimeRatio computes the reachable fraction over the window ending at now.
@@ -313,6 +315,7 @@ func buildMonitorStatsWithDays(samples []HealthSample, days []HealthDay, interva
 		LastPingMs:      last.PingMs,
 		TotalChecks:     len(samples),
 		CoveredMs:       last.T - samples[0].T,
+		Growth:          monitorGrowth(samples, days, now),
 	}
 	// Covered span includes the summarised days: the point of the field is "how
 	// much history is behind this figure", and a folded day is history.

@@ -3579,6 +3579,7 @@ A page holds categories and, beside them, **widgets**: blocks that show somethin
 |---|---|
 | **Health** | Broken, down, changed and fine; each figure opens its filter |
 | **Uptime** | Monitored bookmarks, worst first, with a heartbeat. **Show the response time of the last day** adds a small line and the latest figure beside each row that is up |
+| **Garden** | Every monitored bookmark as a plant, one of five kinds. It is a seedling at first, young after 7 days without an outage, fully grown after 30 and in bloom after 90. An outage sets it back one stage, and each further day that is down from start to end another; one failed check on its own does not count. While the service is down the plant droops and says for how long. A click opens the bookmark in the Bookmarks view |
 | **Certificates** | Certificates close to expiry, per host. **Also list domains** adds the domains that run out in the same window |
 | **Domains** | Domain registrations close to expiry, per registered domain, and the domains no registry gives a date for |
 | **Health trend** | How the collection's health has moved, drawn like the summary in Collection health |
@@ -3742,6 +3743,7 @@ A tile with a row limit shows what it left out (*5 of 12*). A figure on a tile i
 | **Container list** | **Rows per column** (1 to 20, 6 by default), **Refresh every (seconds)** (5 to 3600, 30 by default) |
 | **Health** | **Figures to show**: *Broken*, *Down now*, *Content changed*, *Healthy*; none ticked shows all four |
 | **Uptime** | **Only what is down now**, **Show a sparkline per row** (on), **Only bookmarks with these tags**, **Rows to show** |
+| **Garden** | **Only bookmarks with these tags**, **Plants to show** (1 to 20, 8 by default). What is down always gets a place |
 | **Certificates** | **Expiring within (days)** (1 to 730, 30 by default), **Rows to show** |
 | **Domains** | **Expiring within (days)** (1 to 730, 60 by default), **Rows to show** |
 | **Health trend** | **Days to plot** (7 to 90, 30 by default) |

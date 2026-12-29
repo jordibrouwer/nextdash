@@ -37,6 +37,9 @@ const (
 	// WidgetTypeUptime lists monitored bookmarks by how well they have been
 	// answering -- what is down now, uptime over a window, the longest outage.
 	WidgetTypeUptime WidgetType = "uptime"
+	// WidgetTypeGarden draws each monitored bookmark as a plant that grows with
+	// the days without an outage (health_growth.go).
+	WidgetTypeGarden WidgetType = "garden"
 	// WidgetTypeCerts lists certificates about to expire, grouped by host: ten
 	// bookmarks on one domain are one line, because expiry is a property of the
 	// host and not of any one bookmark.
@@ -225,6 +228,7 @@ const (
 var knownWidgetTypes = map[WidgetType]struct{}{
 	WidgetTypeHealth:          {},
 	WidgetTypeUptime:          {},
+	WidgetTypeGarden:          {},
 	WidgetTypeCerts:           {},
 	WidgetTypeDomains:         {},
 	WidgetTypeTrend:           {},

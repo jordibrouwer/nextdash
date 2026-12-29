@@ -26,6 +26,7 @@
     const SAMPLES = {
         health: { rows: [['broken', '3', 'bad'], ['down now', '1', 'warn'], ['healthy', '412', 'good']] },
         uptime: { big: '99.2%', spark: [90, 95, 60, 100, 97, 100, 99] },
+        garden: { rows: [['Jellyfin', '90+ days', 'good'], ['Immich', '41 days', 'good'], ['Sonarr', 'down', 'bad']] },
         certs: { rows: [['nas.lan', '12 days', 'warn'], ['git.lan', '71 days', 'good']] },
         domains: { rows: [['photos-home.com', '23 days', 'warn'], ['wiki-intern.org', '212 days', 'good']] },
         trend: { big: '+12', spark: [30, 42, 38, 55, 61, 58, 70] },

@@ -427,7 +427,7 @@ The [manual](MANUAL.md) explains everything.
 - **Bookmarks:** [pages and categories](MANUAL.md#9-pages-categories-and-collections), [edit mode](MANUAL.md#edit-mode), [tags and tag suggestions](MANUAL.md#10-tags), [Bookmarks view](MANUAL.md#11-the-bookmarks-view), [inbox](MANUAL.md#13-inbox).
 - **Search and keyboard:** [everything by key](MANUAL.md#7-keyboard), [search, commands, finders and sums](MANUAL.md#8-search-commands-and-finders), [Quick launch](MANUAL.md#quick-launch).
 - **Monitoring:** [uptime and collection health](MANUAL.md#118-collection-health), [network tests](MANUAL.md#1114-the-tests-tab-network-checks), [alerts](MANUAL.md#124-alerts), [status page](MANUAL.md#127-the-status-page), [watch feeds](MANUAL.md#14-watch-feeds).
-- **Widgets:** [64 kinds](MANUAL.md#16-widgets), including a [custom widget](MANUAL.md#165-the-custom-widget) for any JSON service.
+- **Widgets:** [65 kinds](MANUAL.md#16-widgets), including a [custom widget](MANUAL.md#165-the-custom-widget) for any JSON service.
 - **Containers:** [Containers view](MANUAL.md#15-containers), [updates and rollback](MANUAL.md#155-actions-and-updates), [compose stacks](MANUAL.md#1512-compose-stacks), [Glances](MANUAL.md#16a-glances).
 - **Appearance:** [themes, backdrops and theme studio](MANUAL.md#17-appearance).
 - **Data:** [imports, backups and trash](MANUAL.md#20-data-backups-and-import), [sources](MANUAL.md#202-sources), [logs](MANUAL.md#21-logs), an [emergency page](MANUAL.md#201-backups-data) with every link that opens without the server.

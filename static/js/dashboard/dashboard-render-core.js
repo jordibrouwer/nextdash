@@ -1278,6 +1278,7 @@ class DashboardRenderCore {
         clock: 'Clock',
         countdown: 'Countdown',
         timer: 'Timer',
+        garden: 'Garden',
         'feed-news': 'Watch feeds news',
         jellyfin: 'Jellyfin',
         emby: 'Emby',

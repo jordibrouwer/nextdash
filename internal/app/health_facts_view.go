@@ -48,6 +48,8 @@ type HealthFactsRow struct {
 	// on every dashboard load would be the weight this view exists to avoid,
 	// so the shape here is one letter per bucket -- see heartbeatStates.
 	Heartbeat string `json:"heartbeat,omitempty"`
+	// Growth is the garden widget's; absent until the first check.
+	Growth *MonitorGrowth `json:"growth,omitempty"`
 }
 
 // factsHeartbeatBuckets is how much of the bar the compact view carries.
@@ -133,6 +135,7 @@ func buildHealthFactsReport(report BookmarkHealthReport) HealthFactsReport {
 			row.DownSince = stats.DownSince
 			row.DownSinceCut = stats.DownSinceCut
 			row.Heartbeat = heartbeatStates(stats.Heartbeat)
+			row.Growth = stats.Growth
 		}
 		// A monitored bookmark keeps its row whatever it has to say. It is the
 		// subject of the uptime widget, and a monitor switched on this morning

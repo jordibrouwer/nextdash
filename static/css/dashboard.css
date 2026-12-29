@@ -6992,6 +6992,48 @@ button.dashboard-widget-row.keyboard-selected {
     color: var(--text-tertiary);
 }
 
+/* The garden: a row stood on end, with a plant on top. The columns follow the
+   width the tile was given. */
+.dashboard-garden {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr));
+    gap: 0.5rem 0.25rem;
+}
+
+.dashboard-widget-row.dashboard-garden-plant {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+    text-align: center;
+}
+
+.dashboard-garden-plant svg {
+    display: block;
+    width: 100%;
+    max-width: 7rem;
+    height: auto;
+    margin-bottom: 0.2rem;
+}
+
+.dashboard-garden-name,
+.dashboard-garden-days {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-garden-days {
+    font-size: var(--text-xs, 0.72rem);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-tertiary);
+}
+
+.dashboard-widget-row--bad .dashboard-garden-days {
+    color: var(--accent-error);
+}
+
 /* A row that is information, not a task: nothing to click, nothing to fix. */
 .dashboard-widget-row--quiet {
     cursor: default;
