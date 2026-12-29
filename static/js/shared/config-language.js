@@ -71,6 +71,8 @@ class ConfigLanguage {
         try {
             const response = await fetch(ConfigLanguage.localeUrl(lang, 'core'));
             if (response.ok) {
+                const loaded = await response.json();
+                if (ticket !== this._loadTicket) return;
                 // Keep the Help scope if it is already in and still the right
                 // language. This assignment replaces the whole bundle, so a core
                 // load that lands after ensureHelpTranslations — a reload onto a
@@ -82,8 +84,6 @@ class ConfigLanguage {
                     ? Object.fromEntries(Object.entries(this.translations?.config || {})
                         .filter(([k]) => ConfigLanguage.isLazyConfigKey(k)))
                     : null;
-                const loaded = await response.json();
-                if (ticket !== this._loadTicket) return;
                 this.translations = loaded;
                 this.currentLanguage = lang;
                 // Dates and screen readers go by the page's own language.
@@ -93,6 +93,12 @@ class ConfigLanguage {
                     this.translations.config = { ...(this.translations.config || {}), ...keptHelp };
                 } else {
                     this._helpLoadedFor = null;
+                }
+                // Asked for once, it comes along with every language after it:
+                // opened by its address, Config asks before the language is known.
+                if (this._helpWanted) {
+                    await this.ensureHelpTranslations(lang);
+                    if (ticket !== this._loadTicket) return;
                 }
                 this.applyTranslations();
             } else {
@@ -111,6 +117,7 @@ class ConfigLanguage {
      * translation, better than a blank panel.
      */
     async ensureHelpTranslations(lang) {
+        this._helpWanted = true;
         const language = lang || this.currentLanguage;
         if (!language || this._helpLoadedFor === language) return;
         // Keyed by language. One shared promise meant a request for German
