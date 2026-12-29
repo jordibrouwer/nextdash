@@ -408,7 +408,11 @@
         }
         if (kind === 'category') this.bmCategoryFilter = this.bmCategoryFilter === value ? '' : value;
         if (kind === 'cleanup') this.bmCleanupFilter = this.bmCleanupFilter === value ? '' : value;
-        if (kind === 'health') this.bmHealthFilter = this.bmHealthFilter === value ? '' : value;
+        if (kind === 'health') {
+            const before = this.bmHealthFilter;
+            this.bmHealthFilter = before === value ? '' : value;
+            this.trackHealthOpen(before);
+        }
         if (kind === 'check') this.bmCheckFilter = this.bmCheckFilter === value ? '' : value;
         if (kind === 'garden') this.bmGardenFilter = this.bmGardenFilter === value ? '' : value;
         if (kind === 'tag') {

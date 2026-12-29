@@ -51,6 +51,24 @@ test.describe('view analytics events', () => {
         });
     });
 
+    test('opening Health is reported, whichever way it is asked for', async ({ page }) => {
+        await openConfig(page);
+        await captureTracks(page);
+        const health = async () => (await tracks(page)).filter((t) => t.name === 'view:health');
+
+        await page.evaluate(() => window.dashboardInstance.health.openHealthView());
+        await expect.poll(health).toHaveLength(1);
+        expect((await health())[0].props.filter).toMatch(/^[a-z-]+$/);
+
+        // Another filter is not another opening; clearing it and choosing one is.
+        const toggle = (value) => page.evaluate((v) => window.dashboardInstance.config.toggleRailFilter('health', v), value);
+        await toggle('unused');
+        expect(await health()).toHaveLength(1);
+        await toggle('unused');
+        await toggle('stale');
+        expect(await health()).toHaveLength(2);
+    });
+
     test('a sub-tab reached by keyboard is distinguishable from a click', async ({ page }) => {
         await openConfig(page);
         await page.evaluate(() => (window.dashboardInstance.config.behaviorTab = window.dashboardInstance.config.behaviorTab || 'general', window.dashboardInstance.config).openConfigView('behavior'));

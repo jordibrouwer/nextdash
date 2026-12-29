@@ -1567,6 +1567,7 @@ class DashboardConfig {
         }
         d.setActiveView(DashboardConfig.LIBRARY_VIEW);
         window.nextdashTrack?.('view:library');
+        this.trackHealthOpen('');
         d.pageNav?.setActiveConfigTab?.();
         if ((await this.loadAndRender()) === false) return false;
         this.restoreConfigHash();
@@ -1576,12 +1577,25 @@ class DashboardConfig {
     /** A #bookmarks… hash changed while the view is open: follow its page and filters. */
     applyLibraryHash(hash) {
         const asConfig = DashboardConfig.libraryHashAsConfig(hash);
+        const healthBefore = this.bmHealthFilter;
         const page = this.applyBookmarksPageFromHash(asConfig);
         const filters = this.applyBookmarksFiltersFromHash(asConfig);
+        this.trackHealthOpen(healthBefore);
         if (page || filters) {
             this.invalidateVisibleBookmarks();
             this.render();
         }
+    }
+
+    /**
+     * Health opened: the Bookmarks view on a health filter, whichever way that
+     * was asked for. It had an event of its own while it was a view; since it
+     * became a filter nothing said it was used. Going from one filter to
+     * another is not a second opening.
+     */
+    trackHealthOpen(before) {
+        if (before || !this.bmHealthFilter) return;
+        window.nextdashTrack?.('view:health', { filter: this.bmHealthFilter });
     }
 
     /** Opened again while a save still held up the way out: this is where the reader stays. */
