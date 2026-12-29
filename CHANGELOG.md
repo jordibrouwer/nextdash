@@ -12,6 +12,7 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 
 ## Table of contents
 
+- [v1.39.0 — 29 December 2026](#v1390--29-december-2026)
 - [v1.38.0 — 24 December 2026](#v1380--24-december-2026)
 - [v1.37.0 — 24 December 2026](#v1370--24-december-2026)
 - [v1.36.0 — 18 December 2026](#v1360--18-december-2026)
@@ -156,6 +157,68 @@ Releases before v1.0.0, on the old calendar numbering (up to v2026.09.09.3), are
 - [v1.0.0 — 13 August 2026](#v100--13-august-2026)
 - [Older releases (archive)](CHANGELOG-ARCHIVE.md)
 - [How releases are numbered](#how-releases-are-numbered)
+
+## v1.39.0 — 29 December 2026
+
+nextDash looks after your services a little more by itself. It offers to watch the ones you open often, sends one alert when a server takes its services down with it, and grows a garden in which every monitored bookmark is a plant. When nobody is there, the dashboard dims to a large clock and one line about your services. New installs start with one tidy page, and the browser extension can be installed from the Chrome and Firefox stores.
+
+### Services and monitoring
+
+- **new — Garden.** A widget in which every monitored bookmark is a plant, one of five kinds. It is young after 7 days without an outage, fully grown after 30 and in bloom after 90. An outage costs one stage, and the plant droops while the service is down. The settings choose tags and the number of plants; what is down always gets a place. Every dashboard gets the widget once, at the end of the first page, unless it has one already; delete it and it stays away. A round **i** explains the plants.
+- **new — The plant in the Bookmarks view.** Small behind the name of a monitored bookmark, and large on its Health tab with the way to the next stage. A Garden group in the rail filters by stage or on what droops, and you can sort by growth. Both can be switched off under View.
+- **new — One alert when a server goes down.** A bookmark can name the monitored bookmark it depends on (*Depends on*, in the Expected response panel). While that one is down, the services on it send nothing, and its own alert says how many depend on it. A service that stays down after its server is back still gets its alert. A server is checked at least as often as what runs on it.
+- **new — An offer to watch what you open often.** When you have opened a service on your home network five times or more and nothing checks it, a row in the bell asks whether nextDash may keep an eye on it. Yes switches monitoring on; No is for that service and for good. At most one new offer a week (`monitor-offer-notice.js`).
+- **new — An offer for a widget.** When a bookmark points to a service at home that has a widget, such as Jellyfin or Sonarr, and you have no such widget yet, a row in the bell offers it and opens the connect screen with the address filled in. At most one new offer a week (`service-widget-notice.js`).
+
+### Dashboard
+
+- **new — Rest screen.** After five minutes without mouse, key or touch the dashboard dims until it only shines through, with a large clock, the date, the weather and one line that says everything is up or names what is down. Any movement brings it back, and the click or key that wakes it does nothing else. It is on by default; Config → Behavior → General has the switch and the time, from 1 to 60 minutes. If you already had a dashboard, a row in the bell asks once whether to turn it off. It does not come on phones or in the demo (`rest-screen.js`).
+- **new — Learn keys while you click.** Do the same thing with the mouse for the fifth time and one short tip names the key that does it too, once per action. It covers the buttons, the page tabs and the right-click menu, and goes off with *Show occasional keyboard tips* (`key-lessons.js`).
+- **improved — The preview card stays off the category beside it.** It opens beside the row where there is empty space, else under the row within its own column, with the picture on top. There is a new delay of 400 ms, the default for new installs; an existing install keeps its own.
+- **improved — A featured card spans every column of a wide category,** with the other bookmarks below it.
+- **changed — A featured card stays in its place.** It is always drawn first, so it can no longer be dragged: it only jumped back. The rows under it still can.
+- **improved — Today shows only when there is something to show.** Links that were never opened or pinned are left out, and without any the collection stays away.
+- **fix — Every view opens at its top.** A view opened from further down the dashboard showed its end instead of its start. Going back to the dashboard returns you to where you were.
+- **fix — Text on the accent colour is readable in every theme.** The chosen option in the welcome window was white on gold. Each theme now gets a text colour that reads on its accent, with a contrast of at least 4.5 in all built-in themes (`--on-accent`).
+- **fix — The count badge of a watched feed shows its whole ring.** The right side was cut off.
+
+### Search
+
+- **improved — A name is found when no shortcut matches.** Typing *dock* selected the Filters header, and `Enter` opened nothing. Now the bookmarks with that name are listed with the best one selected, and matching filters stand under them. The row *Press / to search names* is gone.
+- **improved — Each command says what it does.** A short sentence stands beside every command in the palette.
+
+### New installs and the demo
+
+- **changed — A new install starts with twelve links on one page:** Development, Homelab and Daily, instead of 98 links on two pages. A new Inbox has three example links instead of ten.
+- **changed — A new install opens a shortcut after a short pause** of 0.4 seconds, so a word such as *youtube* no longer opens a link at its first letter. An existing install keeps the mode it has.
+- **improved — The demo opens on a homelab page,** with Glances, uptime, containers and health above the links.
+- **fix — Example links no longer count on the Inbox button.** The number is only what you saved yourself.
+
+### Browser extension
+
+- **new — In the Chrome Web Store and on Firefox Add-ons.** A small card at the top right of the dashboard has a button for each store and stays until you open one or close it. A tip in the bell and a panel in Config → Overview have the same links. The card and the tip do not show on a phone, in the demo, or once you have saved a page with the extension, and *Offer the browser extension* switches them off. They replace the tip *Fill your Inbox from the browser*.
+- **new — A build for Safari.** `npm run build:extension-safari` wraps the extension in a signed Mac app, for Safari 18.4 or later and without the address bar keyword. It is not in a store: you build it yourself (`extension/README.md`).
+
+### Bookmarks view and Config
+
+- **fix — All in the rail shows how many bookmarks it leads back to.** It always said 0. There is also room between the groups again.
+- **fix — The Overview and Help are in your language when opened by their address.** They stayed English until you opened them another way.
+
+### Other
+
+- **improved — A new install makes 43 requests at start instead of 50,** and saving a setting no longer reads the Inbox again.
+- **improved — Usage figures count opening Health** when the Bookmarks view opens on a health filter. This only applies if you share usage figures.
+
+### Tests
+
+- New browser tests for the Garden, the offers in the bell, the key tips, the rest screen, the views opening at their top and the featured card, and Go tests for the accent colour and the rest screen's defaults.
+- Two container tests wait for the result instead of racing it.
+
+### Docs
+
+- `MANUAL.md` has a section of its own for the Garden, with a drawing of each stage, and covers the other new features.
+- The manual and both READMEs install the extension from the Chrome Web Store and Mozilla's add-on site instead of loading it by hand.
+- The texts of the new features are in all six languages. Two help texts about search and shortcuts are updated in English only so far.
 
 ## v1.38.0 — 24 December 2026
 
