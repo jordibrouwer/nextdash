@@ -70,6 +70,31 @@ for (const viewport of [{ width: 1500, height: 950 }, { width: 375, height: 812 
     });
 }
 
+// The ring is a shadow around the badge, so it takes no room of its own: a badge
+// at the very edge of the link had its right side cut off by the link's overflow.
+test('the whole ring of the badge is inside whatever clips it', async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 950 });
+    await withNews(page, Array.from({ length: 12 }, (_, i) => newsItem(i + 1)));
+    await openDashboard(page);
+    const badge = link(page).locator('.bookmark-news-badge');
+    await expect(badge).toHaveText('9+');
+    const room = await badge.evaluate((el) => {
+        const own = el.getBoundingClientRect();
+        const out = [];
+        for (let box = el.parentElement; box && !box.classList.contains('bookmark-link'); box = box.parentElement) {
+            if (getComputedStyle(box).overflowX === 'visible') continue;
+            const r = box.getBoundingClientRect();
+            out.push({ box: box.className, right: r.right - own.right, top: own.top - r.top, left: own.left - r.left });
+        }
+        return out;
+    });
+    for (const side of room) {
+        expect(side.right, side.box).toBeGreaterThanOrEqual(2);
+        expect(side.top, side.box).toBeGreaterThanOrEqual(2);
+        expect(side.left, side.box).toBeGreaterThanOrEqual(2);
+    }
+});
+
 test('compact density hides the headline and keeps the row height', async ({ page, request }) => {
     const { headers } = require('./helpers/feed-watch');
     expect((await request.post('/api/settings', { data: { densityMode: 'compact' }, headers })).ok()).toBe(true);

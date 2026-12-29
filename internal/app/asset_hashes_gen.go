@@ -52,7 +52,7 @@ var precomputedAssetHashes = map[string]string{
 	"css/enhanced-features.css":                              "2b423504534b",
 	"css/favicon-prefetch.css":                               "32ea7f0ffa14",
 	"css/feed-row.css":                                       "a7983318aad6",
-	"css/feed-watch.css":                                     "0d959fe3f68a",
+	"css/feed-watch.css":                                     "1384a08c93dd",
 	"css/font-size.css":                                      "dfc7ea377b4f",
 	"css/fonts.css":                                          "f16cfe4fac06",
 	"css/glances-tutorial.css":                               "0433c682d3ff",

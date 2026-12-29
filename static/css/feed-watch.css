@@ -70,6 +70,8 @@
    plays three times when the row appears, then it rests. */
 .bookmark-news-badge {
     margin-left: 0.3em;
+    /* Room for the ring: a shadow takes none, and the link cuts off at its edge. */
+    margin-right: 4px;
     color: var(--on-accent, var(--text-on-accent, var(--background-primary)));
     background: var(--accent-primary, var(--feed-news-color, #8b5cf6));
     border-color: transparent;
