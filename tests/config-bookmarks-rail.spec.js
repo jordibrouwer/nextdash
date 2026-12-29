@@ -1,7 +1,7 @@
 // @ts-check
 const { test, expect } = require('./fixtures');
 const { WRITE_TOKEN } = require('./e2e-helpers');
-const { openBookmarks, sidePanel } = require('./config-bookmarks-helpers');
+const { openBookmarks, openBookmarksWithRows, sidePanel } = require('./config-bookmarks-helpers');
 
 /*
  * The bookmark list as a workbench: filters down the left, rows in the
@@ -181,5 +181,39 @@ test.describe('the bookmarks workbench', () => {
             await page.request.post(`/api/bookmarks?page=${pid}`, { data: bmsBefore, headers });
             await page.request.post(`/api/categories?page=${pid}`, { data: catsBefore, headers });
         }
+    });
+});
+
+test.describe('the Views and the groups under them', () => {
+    const rows = [
+        { name: 'One', url: 'https://one.example/', pageId: 1, category: 'a', tags: ['x'] },
+        { name: 'Two', url: 'https://two.example/', pageId: 1, category: 'a', tags: ['x'] },
+        { name: 'Three', url: 'https://three.example/', pageId: 1, category: 'a', tags: [] },
+    ];
+
+    test('All counts what it would show, under a view and with another filter on', async ({ page }) => {
+        await openBookmarksWithRows(page, rows);
+        const all = page.locator('#config-bm-rail [data-bm-rail="cleanup"][data-value=""]');
+        await expect(all.locator('.config-bm-rail-count')).toHaveText('3');
+        await expect(all).not.toHaveClass(/is-empty/);
+        // A view narrows the list, not what All leads back to.
+        await page.locator('#config-bm-rail [data-bm-rail="cleanup"][data-value="untagged"]').click();
+        await expect(page.locator('#config-bm-list .config-bm-row')).toHaveCount(1);
+        await expect(all.locator('.config-bm-rail-count')).toHaveText('3');
+        await all.click();
+        // A tag does narrow it: All stays within the other filters.
+        await page.locator('#config-bm-rail [data-bm-rail="tag"][data-value="x"]').click();
+        await expect(all.locator('.config-bm-rail-count')).toHaveText('2');
+    });
+
+    test('every group stands clear of the one above it', async ({ page }) => {
+        await openBookmarksWithRows(page, rows);
+        // Polled: the view's stylesheet can land after its rows, and the rail
+        // is drawn again when the health report comes in.
+        const smallest = () => page.locator('#config-bm-rail .config-bm-rail-group').evaluateAll((list) => {
+            const gaps = list.slice(1).map((group, i) => Math.round(group.getBoundingClientRect().top - list[i].getBoundingClientRect().bottom));
+            return gaps.length > 1 ? Math.min(...gaps) : -1;
+        });
+        await expect.poll(smallest).toBeGreaterThanOrEqual(8);
     });
 });

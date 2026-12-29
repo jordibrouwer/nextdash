@@ -214,6 +214,11 @@
     gap: 1px;
 }
 
+/* The rail's own gap does not reach them: they sit one element deeper. */
+.config-bm-rail-group + .config-bm-rail-group {
+    margin-top: var(--space-3, 0.75rem);
+}
+
 /* Values copied from .lvs-group-title (list-view-shell.css). */
 .config-bm-rail-title {
     display: flex;

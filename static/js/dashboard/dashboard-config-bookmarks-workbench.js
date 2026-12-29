@@ -26,6 +26,9 @@
         recent: 'descending', score: 'ascending',
     };
 
+    // All is the view without a key, and facetCounts leaves empty keys out.
+    const ALL_VIEWS = '*';
+
     Object.assign(global.DashboardConfig.prototype, {
 
     /** A Config → Bookmarks → View setting, or its default (the view as it was). */
@@ -152,7 +155,7 @@
         };
         const counts = global.BookmarkWorkbenchModel.facetCounts(all, {
             query: { keys: () => [], test: tests.query },
-            view: { keys: (b) => ['', ...cleanupKeys.filter((k) => matchesView(b, k))], test: tests.cleanup },
+            view: { keys: (b) => [ALL_VIEWS, ...cleanupKeys.filter((k) => matchesView(b, k))], test: tests.cleanup },
             page: { keys: (b) => [String(b.pageId)], test: tests.page },
             category: {
                 keys: (b) => (b.category ? [global.DashboardConfig.categoryFilterKey(b.pageId, b.category)] : []),
@@ -184,7 +187,7 @@
             return (this.dash.unsortedBookmarks || []).length;
         }
         if (!this.isUnsortedBookmarkView()) {
-            return counts.view.get(key) || 0;
+            return counts.view.get(key || ALL_VIEWS) || 0;
         }
         const filed = this.dash.allBookmarks || [];
         if (!key) return filed.length;
