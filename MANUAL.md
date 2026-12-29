@@ -264,6 +264,7 @@ This manual describes nextDash as it is now. It follows the same topics as Confi
   - [Presets](#custom-widget-presets)
   - [When it shows nothing](#custom-widget-troubleshooting)
 - [Unraid widgets](#166-unraid-widgets)
+- [The Garden](#167-the-garden)
 
 </details>
 
@@ -2187,7 +2188,7 @@ A summary at the top shows the score, the trend, the broken count and uptime ove
 | Group | Shows |
 |---|---|
 | **Views** | **All**, and questions about the filed library: never opened, not checked, opened once, untagged, not on HTTPS, no icon, duplicates, changed recently, plus **Unsorted** (✻), always shown, which swaps the pool for links kept from the inbox with no page yet |
-| **Garden** | The plants of the bookmarks you monitor, by stage: **In bloom** (90 days without an outage), **Fully grown** (30), **Young** (7), **Seedling**, and **Drooping** for what is down now. Stays away until something is monitored ([§16.1](#161-the-kinds)) |
+| **Garden** | The plants of the bookmarks you monitor, by stage: **In bloom** (90 days without an outage), **Fully grown** (30), **Young** (7), **Seedling**, and **Drooping** for what is down now. Stays away until something is monitored ([§16.7](#167-the-garden)) |
 | **Health** | Broken, Content, Duplicates, Stale, Unused, Unchecked, Monitored, Certificates, Healthy |
 | **Check type** | **Has checks**, one entry for each kind of network check this install can run (TCP, Ping, DNS, TLS, HTTP detail, JSON) and **Check down**, each with a count ([§11.14](#1114-the-tests-tab-network-checks)). It sits between Health and Pages, and stays away until a check exists |
 | **Pages** | Every page, with a **Manage** link to the pages & categories modal |
@@ -2207,7 +2208,7 @@ Active filters show as removable tokens above the groups, with **Clear filters**
 
 The toolbar sits above the list: a **search** field (`/`) that matches name, URL, category, note, shortcut and tags; a count of what is shown; **Group** (No groups, Page, Category, Site, Status, Tag); **Sort** (Page order, Name A–Z, URL, Category, Recently added, Last opened, Most opened, Pinned first, Tags, Shortcut, Usage, Health score, Plant growth); and **Add bookmark**, which opens the full form on the page the list is filtered to.
 
-A bookmark on **Monitor** has a small **plant** at the end of its name, the same one as in the Garden widget ([§16.1](#161-the-kinds)). Point at it for the days without an outage; click it for the Health tab, which shows it large with the way to the next stage. It also stands in the head of the side panel. **Plant, beside the name** under Config → Bookmarks → View → Columns takes it out of the list.
+A bookmark on **Monitor** has a small **plant** at the end of its name, the same one as in the Garden widget ([§16.7](#167-the-garden)). Point at it for the days without an outage; click it for the Health tab, which shows it large with the way to the next stage. It also stands in the head of the side panel. **Plant, beside the name** under Config → Bookmarks → View → Columns takes it out of the list.
 
 <p align="center"><img src="screenshots/manual.md/11-toolbar.jpg" alt="The Bookmarks view toolbar: the search field with its / key, the count of 29 bookmarks, a button to check the unchecked ones, Group, Sort, the density toggle and Add Bookmark" width="860"></p>
 <p align="center"><sub>The toolbar above the list.</sub></p>
@@ -3582,7 +3583,7 @@ A page holds categories and, beside them, **widgets**: blocks that show somethin
 |---|---|
 | **Health** | Broken, down, changed and fine; each figure opens its filter |
 | **Uptime** | Monitored bookmarks, worst first, with a heartbeat. **Show the response time of the last day** adds a small line and the latest figure beside each row that is up |
-| **Garden** | Every monitored bookmark as a plant, one of five kinds. It is a seedling at first, young after 7 days without an outage, fully grown after 30 and in bloom after 90. An outage sets it back one stage, and each further day that is down from start to end another; one failed check on its own does not count. While the service is down the plant droops and says for how long. A click opens the bookmark in the Bookmarks view. A new install starts with one, and an existing dashboard gets one once, last on its first page; delete it and it stays away |
+| **Garden** | Every monitored bookmark as a plant that grows with the days without an outage and droops while the service is down. What each state means, and why the garden is there: [§16.7](#167-the-garden). A new install starts with one, and an existing dashboard gets one once |
 | **Certificates** | Certificates close to expiry, per host. **Also list domains** adds the domains that run out in the same window |
 | **Domains** | Domain registrations close to expiry, per registered domain, and the domains no registry gives a date for |
 | **Health trend** | How the collection's health has moved, drawn like the summary in Collection health |
@@ -4244,6 +4245,78 @@ Seven widgets read an Unraid server through its API: **Unraid**, **Unraid array*
 <p align="center"><img src="screenshots/manual.md/17-unraid.jpg" alt="Config, Unraid on its Connection tab: the connection panel with the address, a saved API key, its three switches and the answer to Test connection naming the server, its Unraid and API versions and yes for every area, then a Widgets panel with the seven kinds as chips, each with an Add button" width="860"></p>
 
 </details>
+
+<a id="167-the-garden"></a>
+
+### 16.7 The Garden
+
+Every bookmark on **Monitor** is a plant. It grows with each day without an outage, goes back a step when there is one, and droops while the service is down.
+
+#### Why it is there
+
+Monitoring mostly talks when something breaks. A service that has quietly run for three months looks the same in a list as one you added yesterday. The Garden shows the other half: what has been reliable, and for how long. One look tells you which services you can count on, which ones keep falling back, and which one is down now.
+
+It is a view, not a second alarm. It sends no notifications, it changes nothing about the checks or the health score, and it makes no requests of its own: it reads the history the monitor already keeps.
+
+#### What each state means
+
+| | State | When | What you see | What it tells you |
+|:---:|---|---|---|---|
+| <img src="screenshots/manual.md/16-garden-seedling.svg" alt="Seedling: two small leaves in a pot" width="64"> | **Seedling** | The first days | Two small leaves in a pot | Nothing is known yet: it was added a short while ago, or it has had outages one after another. A new one says **New**, with its days |
+| <img src="screenshots/manual.md/16-garden-young.svg" alt="Young: a short stem with a few leaves" width="64"> | **Young** | From 7 days of growth | A small plant | A week of growth behind it |
+| <img src="screenshots/manual.md/16-garden-grown.svg" alt="Fully grown: a tall sunflower still in bud" width="64"> | **Fully grown** | From 30 days | The whole plant, not yet in flower | A month of growth: a service that normally just works |
+| <img src="screenshots/manual.md/16-garden-bloom.svg" alt="In bloom: the sunflower in flower" width="64"> | **In bloom** | From 90 days | The plant in flower, or a tree in blossom | The top. As good as it gets, and as far back as the history goes, so the days read **90+** |
+| <img src="screenshots/manual.md/16-garden-drooping.svg" alt="Drooping: the sunflower bent over and brown, with fallen petals" width="64"> | **Drooping** | While the service is down | A brown, bent plant, with how long it has been down | Look at this one now. It stands up again as soon as the service answers |
+
+Drooping is not a step in the growth: a plant in any of the other four states can droop. Once the service is back, it shows the state it has left.
+
+#### How it grows, and what an outage costs
+
+- **A day counts once it is over**, and only days without an outage add growth.
+- **An outage costs one stage.** The plant goes back to the start of the stage below: from in bloom to fully grown, from fully grown to young. It does not start over.
+- **A long outage costs more.** Each further day that is down from start to end takes another stage. An outage that only runs past midnight is still one outage.
+- **One failed check is not an outage**, unless it was the only check of that day. Two or more on the same day are.
+- **When nextDash itself was off**, the days it missed are not held against the plant.
+- **A bookmark with about 90 days of history** starts from full growth, and the outages in those days are taken off.
+
+So the plant and the days under it can differ. The days count from the last outage; the growth remembers more. A service that was in bloom and had one outage 6 days ago says **6 days** and is still fully grown.
+
+#### The kind of plant means nothing
+
+There are five kinds: a tree, a sunflower, a cactus, a fern and a tulip. The kind follows from the address, so a service always has the same plant and you learn to recognise it. A cactus is no better or worse than a tulip.
+
+<p align="center"><img src="screenshots/manual.md/16-garden-kinds.svg" alt="The five kinds side by side, all in bloom: a tree, a sunflower, a cactus, a fern and a tulip" width="530"></p>
+
+#### Where you see it
+
+| Place | What it shows |
+|---|---|
+| **The Garden widget** | A plant for each monitored bookmark, with its name and days. A click opens the bookmark in the Bookmarks view. Its settings, which tags and how many plants, are in [§16.1](#161-the-kinds) |
+| **The list in the Bookmarks view** | A small plant at the end of the name. Point at it for the state and the days; click it for the Health tab |
+| **The side panel** | The plant in the head, and large on the **Health** tab with a bar towards 7, 30 and 90 days |
+| **The rail in the Bookmarks view** | The **Garden** group filters the list by state, and **Sort → Plant growth** orders it |
+
+The round **i** on the widget, on the Health tab and beside the **Garden** heading in the rail opens a short version of this page. From the Health tab it starts with the plant you were looking at.
+
+<details>
+<summary>📷 Screenshot: the Garden widget</summary>
+
+<p align="center"><img src="screenshots/manual.md/16-garden-widget.jpg" alt="The Garden widget with eleven plants, each with its name and days: some in bloom at 90+ days, others fully grown, young or a seedling, and one drooping with how long it has been down" width="420"></p>
+
+</details>
+
+<details>
+<summary>📷 Screenshot: the plant on the Health tab</summary>
+
+<p align="center"><img src="screenshots/manual.md/16-garden-health-tab.jpg" alt="The side panel on its Health tab: a fully grown plant, 29 days without an outage and 54 days to the next stage, a bar towards 7, 30 and 90 days, and the round i at the top right" width="384"></p>
+
+</details>
+
+#### Turning it on and off
+
+- **A plant for a bookmark:** set its checking to **Monitor** ([§12](#12-checks-health)). Bookmarks on Periodic or without checking have no plant.
+- **The widget:** a new install starts with one, and an existing dashboard gets one once, last on its first page. Delete it and it stays away; add it again under **Config → Widgets**.
+- **The plants in the list and the Garden group:** Config → Bookmarks → View has a switch for each.
 
 <sub>[↑ Contents](#table-of-contents)</sub>
 
