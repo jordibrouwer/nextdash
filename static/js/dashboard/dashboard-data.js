@@ -940,7 +940,7 @@ class DashboardData {
         const note = String(bookmark?.note ?? '').trim();
         // What the server leaves out when empty reads the same as false, 0 or ''.
         const settings = ['iconMode', 'monitor', 'monitorIntervalMinutes', 'expectText', 'expectTextAbsent',
-            'expectStatus', 'checkUrl', 'credentialId', 'allowInsecureTls', 'watchDrift', 'notifyMuted',
+            'expectStatus', 'checkUrl', 'credentialId', 'allowInsecureTls', 'watchDrift', 'notifyMuted', 'dependsOn',
             'featured', 'pinnedUntil'].map((key) => String(bookmark?.[key] || ''));
         const ignored = bookmark?.healthIgnored?.length ? JSON.stringify(bookmark.healthIgnored) : '';
         return [name, url, shortcut, category, tags, pinned, checkStatus, icon, note, ...settings, ignored].join('\x01');

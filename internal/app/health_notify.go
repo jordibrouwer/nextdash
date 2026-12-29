@@ -80,6 +80,9 @@ type monitorNotification struct {
 	DownSince  int64 `json:"downSince,omitempty"`
 	DurationMs int64 `json:"durationMs,omitempty"`
 	DownChecks int   `json:"downChecks,omitempty"`
+	// Dependents is set on "down" only: how many monitored bookmarks depend on
+	// this one and stay quiet while it is down (health_depends.go).
+	Dependents int `json:"dependents,omitempty"`
 	// Title and Source are set by notices that are not about a monitor (a
 	// container, docker_notify.go): the title is the sentence as written, and
 	// Source says where it came from for a receiver reading the raw JSON.
@@ -207,6 +210,21 @@ func (h *Handlers) pendingMonitorNotificationsAlerted(transitions []monitorTrans
 	// so later passes can see it.
 	alerted := map[string]bool{}
 
+	deps := healthDependenciesOf(h.store.GetAllBookmarks(), time.Now())
+	// Whether a bookmark is failing: by this round's own check, else the last
+	// one stored.
+	downNow := map[string]bool{}
+	for _, t := range transitions {
+		downNow[t.key] = !t.up
+	}
+	failing := func(key string) bool {
+		if down, ok := downNow[key]; ok {
+			return down
+		}
+		up, known := lastSampleUp(withoutMaintenanceSamples(history[key]))
+		return known && !up
+	}
+
 	for _, t := range transitions {
 		// A muted bookmark is checked and recorded like any other; only the
 		// message is withheld. Skipped before the alert bookkeeping below rather
@@ -245,6 +263,13 @@ func (h *Handlers) pendingMonitorNotificationsAlerted(transitions []monitorTrans
 			// "Have we alerted?" is therefore read from the recorded flag instead of
 			// being inferred from the count.
 			if failures >= threshold && !currentOutageAlerted(prior) {
+				// What it runs on is down: that one speaks for both. By URL, so a
+				// network check of the bookmark waits as well.
+				if parent := deps.parent[canonicalBookmarkURLKey(t.url)]; parent != "" {
+					if failing(parent) || failuresSinceParentReturned(prior, history[parent])+1 < threshold {
+						continue
+					}
+				}
 				pending = append(pending, monitorNotification{
 					Event:    "down",
 					Name:     t.name,
@@ -255,6 +280,8 @@ func (h *Handlers) pendingMonitorNotificationsAlerted(transitions []monitorTrans
 					Failures: failures,
 					Check:    t.check,
 					CheckID:  t.checkID,
+					// Its network checks do not speak for the services on it.
+					Dependents: dependentsOf(deps, t),
 				})
 				alerted[t.key] = true
 			}
@@ -752,10 +779,17 @@ func monitorNotificationTitle(n monitorNotification) string {
 		}
 		return name + ": TLS certificate expiring soon"
 	}
+	text := name + " is offline"
 	if n.Error != "" {
-		return name + " is offline (" + n.Error + ")"
+		text += " (" + n.Error + ")"
 	}
-	return name + " is offline"
+	switch {
+	case n.Dependents == 1:
+		text += ", and 1 service depends on it"
+	case n.Dependents > 1:
+		text += fmt.Sprintf(", and %d services depend on it", n.Dependents)
+	}
+	return text
 }
 
 // TestMonitorNotification sends one synthetic "down" notification through the

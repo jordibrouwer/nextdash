@@ -154,6 +154,7 @@ func historyBookmark(bm Bookmark) Bookmark {
 		AllowInsecureTLS:       bm.AllowInsecureTLS,
 		WatchDrift:             bm.WatchDrift,
 		NotifyMuted:            bm.NotifyMuted,
+		DependsOn:              bm.DependsOn,
 		HealthIgnored:          append([]HealthIgnore(nil), bm.HealthIgnored...),
 	}
 }

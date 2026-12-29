@@ -1245,6 +1245,7 @@ func (h *Handlers) buildBookmarkHealthReport() BookmarkHealthReport {
 				// bookmarks ever raise an alert, so a mute on any other row
 				// would render a control that governs nothing.
 				NotifyMuted: bm.Monitor && bm.NotifyMuted,
+				DependsOn:   bm.DependsOn,
 				CertHost:    bm.CertHost,
 				CertPort:    bm.CertPort,
 				Domain:      bookmarkDomain(bm),

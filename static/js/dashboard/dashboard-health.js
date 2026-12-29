@@ -810,6 +810,8 @@ class DashboardHealth {
                     ))}</span>
                 </div>
 
+                ${this.renderDependsOnField(issue)}
+
                 <div class="health-expect-toggles">
                     <label class="health-expect-check">
                         <input type="checkbox" data-watch-drift ${issue.watchDrift ? 'checked' : ''}>
@@ -822,6 +824,59 @@ class DashboardHealth {
                 </div>
 
         `;
+    }
+
+    /**
+     * Which monitored bookmark this one runs on. While that one is down this
+     * one sends no alert of its own (internal/app/health_depends.go).
+     *
+     * One level: a bookmark that depends on something is not offered, and one
+     * that others depend on gets a line saying so in place of the choice.
+     */
+    renderDependsOnField(issue) {
+        const esc = (v) => this.escape(v);
+        const keyOf = (url) => window.BookmarkUrlUtils.canonicalBookmarkURLKey(url);
+        const own = keyOf(issue.url);
+        const chosen = String(issue.dependsOn || '');
+        const monitored = new Map();
+        const linked = new Set();
+        const dependents = new Set();
+        (this.dash.allBookmarks || []).forEach((b) => {
+            if (!b?.monitor) return;
+            const key = keyOf(b.url);
+            if (b.dependsOn) linked.add(key);
+            if (b.dependsOn === own && key !== own) dependents.add(key);
+            if (key !== own && !monitored.has(key)) monitored.set(key, String(b.name || '').trim() || b.url);
+        });
+        const label = this.t('dashboard.healthDependsOnLabel', 'Depends on');
+        if (dependents.size) {
+            return `
+                <div class="health-expect-field">
+                    <span class="health-expect-label">${esc(label)}</span>
+                    <span class="health-expect-note" data-depends-on-note>${esc(this.t(
+                        'dashboard.healthDependsOnParent',
+                        'Other bookmarks depend on this one ({count}). While it is down, only this one sends an alert.'
+                    ).replace('{count}', String(dependents.size)))}</span>
+                </div>`;
+        }
+        const choices = [...monitored].filter(([key]) => key === chosen || !linked.has(key))
+            .sort((a, b) => a[1].localeCompare(b[1]));
+        // A bookmark that is gone or no longer monitored is still what is stored.
+        if (chosen && !monitored.has(chosen)) choices.push([chosen, chosen]);
+        if (!choices.length) return '';
+        const id = `depends-on-${esc(issue.pageId)}-${esc(issue.index)}`;
+        return `
+                <div class="health-expect-field">
+                    <label class="health-expect-label" for="${id}">${esc(label)}</label>
+                    <select id="${id}" class="health-expect-input" data-depends-on>
+                        <option value="">${esc(this.t('dashboard.healthDependsOnNone', 'Nothing'))}</option>
+                        ${choices.map(([key, name]) => `<option value="${esc(key)}" ${key === chosen ? 'selected' : ''}>${esc(name)}</option>`).join('')}
+                    </select>
+                    <span class="health-expect-note">${esc(this.t(
+                        'dashboard.healthDependsOnNote',
+                        'The server or service this one runs on. While that is down, you get one alert for it and none for this one.'
+                    ))}</span>
+                </div>`;
     }
 
     /* ── Actions ───────────────────────────────────────────────────────── */
@@ -1928,6 +1983,7 @@ class DashboardHealth {
         const status = field('[data-expect-status]', (el) => String(el.value || '').trim(), String(issue.expectStatus || ''));
         const watchDrift = field('[data-watch-drift]', (el) => Boolean(el.checked), Boolean(issue.watchDrift));
         const notifyMuted = field('[data-notify-muted]', (el) => Boolean(el.checked), Boolean(issue.notifyMuted));
+        const dependsOn = field('[data-depends-on]', (el) => String(el.value || ''), String(issue.dependsOn || ''));
         // Reachability: present whether or not the bookmark is monitored, so
         // these are read unconditionally rather than from the monitored block.
         const checkUrl = String(wrap.querySelector('[data-check-url]')?.value || '').trim();
@@ -1985,7 +2041,7 @@ class DashboardHealth {
                 body: JSON.stringify({
                     pageId, index: issue.index, url,
                     expectText: text, expectTextAbsent: absent, expectStatus: status,
-                    watchDrift, notifyMuted,
+                    watchDrift, notifyMuted, dependsOn,
                     checkUrl, credentialId, allowInsecureTls,
                 }),
             });

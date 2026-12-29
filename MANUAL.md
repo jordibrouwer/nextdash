@@ -2708,6 +2708,8 @@ One finding per check, in that order. The row badge reads *Moved*, *Retitled* or
 
 **Muting one bookmark.** Tick **Do not alert me about this bookmark** in its Expected response panel. It is still checked and shows as down with a *Muted* badge; only the message is held back. Un-muting during an outage still alerts. **Mute alerts** and **Unmute** in the Bookmarks view's selection bar change several rows at once.
 
+**One alert for a server and what runs on it.** Under **Depends on**, in the same panel, pick the monitored bookmark this one runs on, such as Proxmox for Jellyfin. While that one is down you get one alert, *Proxmox is offline (timeout), and 8 services depend on it*, and later one that it is back. The services on it send nothing in the meantime, webhook events included; they are still checked and still show as down. A service that stays down after its server is back gets the usual number of checks and then sends its own alert. It goes one level deep: a bookmark that depends on another cannot be depended on itself. The choice does not count while the server's bookmark is muted, no longer monitored, or has a new address; pick it again after changing the address.
+
 <a id="browser-notifications"></a>
 
 **Browser notifications** reach a device even with nextDash closed. Switch them on from the dashboard card or under Monitoring → Notifications, then press **Enable on this device** and allow notifications. A test notification follows. **Contact address for push services** (under Monitoring → Notifications, with these settings) is an address push services can reach you at if a notification is misused; some of them require one.

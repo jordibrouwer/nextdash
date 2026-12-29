@@ -166,6 +166,7 @@ func bookmarkSettingsFingerprint(bm Bookmark) string {
 		strconv.FormatBool(bm.AllowInsecureTLS),
 		strconv.FormatBool(bm.WatchDrift),
 		strconv.FormatBool(bm.NotifyMuted),
+		bm.DependsOn,
 		strconv.FormatBool(bm.Featured),
 		strconv.FormatInt(bm.PinnedUntil, 10),
 		string(ignored),

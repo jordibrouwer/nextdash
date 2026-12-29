@@ -655,6 +655,9 @@ func monitorNotificationFields(n monitorNotification) map[string]any {
 	if n.Check != "" {
 		fields["check"] = n.Check
 	}
+	if n.Dependents > 0 {
+		fields["dependents"] = n.Dependents
+	}
 	if n.DurationMs > 0 {
 		fields["durationMs"] = n.DurationMs
 	}

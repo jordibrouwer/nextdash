@@ -210,6 +210,9 @@ type Bookmark struct {
 	// bookmark saved before this existed and silently mute the whole collection.
 	// Muted-by-absence is the migration-free direction.
 	NotifyMuted bool `json:"notifyMuted,omitempty"`
+	// DependsOn is the URL key of the monitored bookmark this one runs on: while
+	// that one is down, this one sends no alert of its own (health_depends.go).
+	DependsOn string `json:"dependsOn,omitempty"`
 	/*
 	 * HealthIgnored is the health conditions this bookmark has been told to stop
 	 * reporting -- an archive page that is allowed to be stale, a link behind a
@@ -7668,6 +7671,8 @@ type HealthIssue struct {
 	// still shows its real status — muting withholds the message, not the
 	// finding — so the view needs this to say so on the row.
 	NotifyMuted bool `json:"notifyMuted,omitempty"`
+	// DependsOn is the URL key of the bookmark this one's alerts wait for.
+	DependsOn string `json:"dependsOn,omitempty"`
 	// CertHost is the hostname to look up in the report's certificates map — the
 	// post-redirect host a check actually saw, which can differ from this
 	// bookmark's own URL. Empty until a check has recorded one.
