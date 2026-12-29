@@ -1771,6 +1771,8 @@ With web search on ([§8.3](#83-beyond-the-current-page)), nextDash offers a sec
 
 A lone **`:`** lists every command in five groups (Bookmarks, Search & navigate, Look & layout, Smart collections, Settings & tools), with your recent commands on top. Commands with an argument complete as you type. A toggle keeps the palette open and shows its new state; a setting command such as `:density`, `:columns` or `:theme` lists its choices with the one in force tinted and marked *current*.
 
+Each command in the list has a short sentence beside it that says what it does: `:DOCKER`, *Show your containers*.
+
 A slip in a command is forgiven. Type `:dokcer` and the palette offers `:docker` as *Did you mean*. One swapped, missing, extra or wrong letter counts as a single slip, two for names longer than four letters. Anything that already matches a command by its first letters is answered as before.
 
 <details>

@@ -742,6 +742,7 @@ class SearchCommandsComponent {
                 name: '',
                 shortcut: `:${commandName.toUpperCase()}`,
                 completion: `:${commandName.toUpperCase()} `,
+                meta: this.aboutCommand(commandName),
                 type: 'command-completion'
             }));
         }
@@ -799,7 +800,7 @@ class SearchCommandsComponent {
             name: '',
             shortcut: `:${name.toUpperCase()}`,
             completion: `:${name.toUpperCase()}${tail}`,
-            meta: hint,
+            meta: [hint, this.aboutCommand(name)].filter(Boolean).join(' · '),
             type: 'command-completion',
         }));
     }
@@ -842,18 +843,21 @@ class SearchCommandsComponent {
         const names = Object.keys(this.availableCommands).filter((name) => !(phone && name === 'ask'));
         const starts = names.filter((name) => name.startsWith(needle));
         const inside = names.filter((name) => !name.startsWith(needle) && name.includes(needle));
-        const groupOf = (name) => this.commandGroups.find((g) => g.commands.includes(name));
-        return [...starts, ...inside].slice(0, limit).map((name) => {
-            const group = groupOf(name);
-            return {
-                name: '',
-                shortcut: `:${name.toUpperCase()}`,
-                completion: `:${name.toUpperCase()} `,
-                meta: group ? this._t(group.labelKey, group.label) : null,
-                type: 'command-completion',
-                scope: 'commands',
-            };
-        });
+        return [...starts, ...inside].slice(0, limit).map((name) => ({
+            name: '',
+            shortcut: `:${name.toUpperCase()}`,
+            completion: `:${name.toUpperCase()} `,
+            meta: this.aboutCommand(name),
+            type: 'command-completion',
+            scope: 'commands',
+        }));
+    }
+
+    /** What a command does, in one short sentence, for its row in a list. */
+    aboutCommand(name) {
+        const table = SearchCommandsComponent.COMMAND_ABOUT;
+        const about = table[name] || table[SearchCommandsComponent.COMMAND_ALIASES[name]];
+        return about ? this._t(about[0], about[1]) : null;
     }
 
     /** How many commands a plain word would answer with, uncapped. */
@@ -922,6 +926,7 @@ class SearchCommandsComponent {
                             completion: useCtx
                                 ? `:${cmd.toUpperCase()} ${ctxName}`
                                 : `:${cmd.toUpperCase()} `,
+                            meta: this.aboutCommand(cmd),
                             type: 'command-completion',
                             groupId: group.id
                         });
@@ -5956,6 +5961,119 @@ class SearchCommandsComponent {
         }];
     }
 }
+
+/*
+ * What each command does, by its name: the line under it in every list. A new
+ * command gets one here (tests/command-about.spec.js asks for it).
+ */
+SearchCommandsComponent.COMMAND_ABOUT = {
+    new: ['commands.aboutNew', 'Add a bookmark, with every field'],
+    add: ['commands.aboutAdd', 'Add a bookmark quickly, on one line'],
+    remove: ['commands.aboutRemove', 'Delete a bookmark'],
+    note: ['commands.aboutNote', "Read or write a bookmark's note"],
+    pin: ['commands.aboutPin', 'Pin a bookmark, for good or for a while'],
+    unpin: ['commands.aboutUnpin', 'Unpin a bookmark'],
+    remind: ['commands.aboutRemind', 'Set or clear a reminder on a bookmark'],
+    related: ['commands.aboutRelated', 'Show the links that belong with a bookmark'],
+    move: ['commands.aboutMove', 'Move a bookmark to another category or page'],
+    edit: ['commands.aboutEdit', 'Edit a bookmark, or switch edit mode'],
+    copy: ['commands.aboutCopy', "Copy a bookmark's address"],
+    tag: ['commands.aboutTag', 'Browse tags, or add and remove one'],
+    open: ['commands.aboutOpen', 'Open several bookmarks at once'],
+    goto: ['commands.aboutGoto', 'Go to an address or a part of the app'],
+    find: ['commands.aboutFind', 'Show only matching bookmarks on this page'],
+    stale: ['commands.aboutStale', 'List bookmarks you have not opened in a while'],
+    duplicates: ['commands.aboutDuplicates', 'List addresses you saved more than once'],
+    checkup: ['commands.aboutCheckup', 'One guided round of tidying up'],
+    archive: ['commands.aboutArchive', "Keep a local copy of a bookmark's page"],
+    save: ['commands.aboutSave', 'Save this search to use again'],
+    saved: ['commands.aboutSaved', 'Your saved searches'],
+    history: ['commands.aboutHistory', 'What you searched for before'],
+    sort: ['commands.aboutSort', 'Sort the bookmarks in a category'],
+    page: ['commands.aboutPage', 'Switch to another page, or create one'],
+    category: ['commands.aboutCategory', 'Jump to a category, or create one'],
+    recent: ['commands.aboutRecent', 'Bookmarks you opened recently'],
+    overview: ['commands.aboutOverview', 'All your pages side by side'],
+    inbox: ['commands.aboutInbox', 'Links you saved to look at later'],
+    unsorted: ['commands.aboutUnsorted', 'Kept bookmarks without a place on a page'],
+    news: ['commands.aboutNews', 'News from the feeds you watch'],
+    cloud: ['commands.aboutCloud', 'All your tags in one window'],
+    filter: ['commands.aboutFilter', 'Show the bookmarks with a tag'],
+    theme: ['commands.aboutTheme', 'Choose a color theme'],
+    depth: ['commands.aboutDepth', 'How far categories stand off the page'],
+    surface: ['commands.aboutSurface', 'What categories and widgets sit on'],
+    widgetbg: ['commands.aboutWidgetbg', 'Give widgets a background, or none'],
+    widgetopacity: ['commands.aboutWidgetopacity', 'How solid widgets are'],
+    effects: ['commands.aboutEffects', "How strongly the theme's effects show"],
+    contrast: ['commands.aboutContrast', 'How much text stands out'],
+    backdrop: ['commands.aboutBackdrop', "The theme's drawing behind the page"],
+    pattern: ['commands.aboutPattern', 'Dots, lines or a grid in the background'],
+    harmonize: ['commands.aboutHarmonize', 'Color the icons to match the theme'],
+    layout: ['commands.aboutLayout', 'Choose how the grid is laid out'],
+    density: ['commands.aboutDensity', 'How close together the rows stand'],
+    columns: ['commands.aboutColumns', 'How many columns the page has'],
+    width: ['commands.aboutWidth', 'Spread a category over several columns'],
+    fontsize: ['commands.aboutFontsize', 'Make text larger or smaller'],
+    packed: ['commands.aboutPacked', 'Stack categories tightly, without gaps'],
+    preview: ['commands.aboutPreview', 'The card you get when you hover a bookmark'],
+    favicons: ['commands.aboutFavicons', 'Show website icons, or fetch them again'],
+    rows: ['commands.aboutRows', 'How strongly the row you are on lights up'],
+    title: ['commands.aboutTitle', 'Show or hide the dashboard title'],
+    opacity: ['commands.aboutOpacity', 'How visible the background is'],
+    animations: ['commands.aboutAnimations', 'Turn movement on or off'],
+    status: ['commands.aboutStatus', 'Show whether sites are online'],
+    dark: ['commands.aboutDark', 'Switch between light and dark'],
+    lang: ['commands.aboutLang', 'Change the language'],
+    buttons: ['commands.aboutButtons', 'Choose the action buttons you see'],
+    actionbar: ['commands.aboutAction', 'Where the action bar stands, and when it hides'],
+    action: ['commands.aboutAction', 'Where the action bar stands, and when it hides'],
+    header: ['commands.aboutHeader', 'Choose what the header shows'],
+    glow: ['commands.aboutGlow', 'How strongly things glow'],
+    buttonstyle: ['commands.aboutButtonstyle', 'How the header buttons look'],
+    switcher: ['commands.aboutSwitcher', 'How the page switcher looks'],
+    maxtabs: ['commands.aboutMaxtabs', 'How many page tabs fit in the header'],
+    maxactions: ['commands.aboutMaxactions', 'How many action buttons fit in the header'],
+    clock: ['commands.aboutClock', 'Where the clock stands'],
+    time: ['commands.aboutTime', '24-hour or 12-hour time'],
+    unit: ['commands.aboutUnit', 'Weather in °C or °F'],
+    weather: ['commands.aboutWeather', 'Choose the town for the weather'],
+    spacing: ['commands.aboutSpacing', 'The space between categories'],
+    columngap: ['commands.aboutColumngap', 'The space between columns'],
+    margins: ['commands.aboutMargins', 'The space beside the page'],
+    highlight: ['commands.aboutHighlight', 'How strongly the row you are on lights up'],
+    items: ['commands.aboutItems', 'How many bookmarks a category shows'],
+    collapse: ['commands.aboutCollapse', 'Start with categories folded or open'],
+    empty: ['commands.aboutEmpty', 'Show or hide empty categories'],
+    tags: ['commands.aboutTags', 'Show or hide tags on the rows'],
+    shortcuts: ['commands.aboutShortcuts', 'Show the shortcut when you hover a header link'],
+    locklayout: ['commands.aboutLocklayout', 'Stop things from being dragged by accident'],
+    legend: ['commands.aboutLegend', 'Show or hide the keys under the page'],
+    heat: ['commands.aboutHeat', 'Color bookmarks by how often you open them'],
+    hypr: ['commands.aboutHypr', 'Turn Hypr mode on or off'],
+    studio: ['commands.aboutStudio', 'Make your own look'],
+    collections: ['commands.aboutCollections', 'Turn Today, Most used and the like on or off'],
+    config: ['commands.aboutConfig', 'Open the settings'],
+    backup: ['commands.aboutBackup', 'Open your backups'],
+    trash: ['commands.aboutTrash', 'Bring back what you deleted'],
+    export: ['commands.aboutExport', 'Download a backup of everything'],
+    import: ['commands.aboutImport', 'Restore a backup, or add a page from a file'],
+    share: ['commands.aboutShare', 'Save this page as a file for someone else'],
+    postcard: ['commands.aboutPostcard', 'Share this page as an image'],
+    tour: ['commands.aboutTour', 'Replay a guided tour'],
+    metadata: ['commands.aboutMetadata', 'Bookmarks that have no preview yet'],
+    health: ['commands.aboutHealth', 'Which bookmarks are broken or need a look'],
+    docker: ['commands.aboutDocker', 'Show your containers'],
+    service: ['commands.aboutService', 'Everything about one service in one window'],
+    glances: ['commands.aboutGlances', 'How busy your server is'],
+    monitor: ['commands.aboutMonitor', 'How many sites are checked, or stop checking'],
+    reload: ['commands.aboutReload', 'Load the page again'],
+    cheat: ['commands.aboutCheat', 'All keyboard shortcuts'],
+    whatsnew: ['commands.aboutWhatsnew', 'What changed in the latest version'],
+    digest: ['commands.aboutDigest', 'Your week in a short summary'],
+    changes: ['commands.aboutChanges', 'A tour of what changed'],
+    telemetry: ['commands.aboutTelemetry', 'Turn sharing usage figures on or off'],
+    ask: ['commands.aboutAsk', 'Ask the assistant a question'],
+};
 
 // Export for use in other modules
 window.SearchCommandsComponent = SearchCommandsComponent;
