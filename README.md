@@ -8,6 +8,15 @@
 
 **A keyboard-first, self-hosted dashboard for your links, your services and your homelab. No accounts, no cloud, no noise.**
 
+**🧩 New: official browser extensions.** Save the page you are on and search your bookmarks from any tab.
+
+<table>
+  <tr>
+    <td align="center"><a href="https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip"><img src="static/img/extension/chrome.png" alt="Chrome" width="40" height="40" /><br /><b>Chrome Web Store</b></a><br /><sub>Chrome, Edge, Brave, Vivaldi and other Chromium browsers</sub></td>
+    <td align="center"><a href="https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/"><img src="static/img/extension/firefox.png" alt="Firefox" width="40" height="40" /><br /><b>Firefox Add-ons</b></a><br /><sub>Firefox 140 or later, on a computer</sub></td>
+  </tr>
+</table>
+
 - **Bookmarks:** pages, categories, tags, notes, an inbox, smart collections, and one search panel.
 - **Monitoring:** dead links, uptime, certificate and domain expiry, a status page, and alerts.
 - **Containers:** logs, start, stop and update with rollback for your Docker host.

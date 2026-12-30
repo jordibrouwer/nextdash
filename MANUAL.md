@@ -6,6 +6,15 @@
 
 **A complete guide to the keyboard-first bookmark dashboard.**
 
+**🧩 New: official browser extensions.** Save the page you are on and search your bookmarks from any tab. How it works is in [§22.1 The extension](#221-the-extension).
+
+<table>
+  <tr>
+    <td align="center"><a href="https://chromewebstore.google.com/detail/nextdash-bookmark-saver/jpgmhccpiikhmbfljlflbnpjmdjcimip"><img src="static/img/extension/chrome.png" alt="Chrome" width="40" height="40" /><br /><b>Chrome Web Store</b></a><br /><sub>Chrome, Edge, Brave, Vivaldi and other Chromium browsers</sub></td>
+    <td align="center"><a href="https://addons.mozilla.org/firefox/addon/nextdash-bookmark-saver/"><img src="static/img/extension/firefox.png" alt="Firefox" width="40" height="40" /><br /><b>Firefox Add-ons</b></a><br /><sub>Firefox 140 or later, on a computer</sub></td>
+  </tr>
+</table>
+
 | | Resource | Where to look |
 |---|----------|---------------|
 | 🚀 | **Install & security** | [README.md](README.md): Docker, environment variables, production setup |
